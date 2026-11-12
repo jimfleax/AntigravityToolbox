@@ -12,6 +12,9 @@ export function createApp(dependencies = {}) {
   if (dependencies.presenceLocks) {
     app.locals.presenceLocks = dependencies.presenceLocks;
   }
+  if (dependencies.rootDir) {
+    app.locals.rootDir = dependencies.rootDir;
+  }
 
   app.use(cors());
   app.use(express.json());

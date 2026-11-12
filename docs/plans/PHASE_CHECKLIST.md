@@ -7,8 +7,8 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 ## Progress Overview
 - [x] **Phase 0: Workspace Setup & Architecture Research** *(Completed)*
 - [x] **Phase 1: Storage Layer & Antigravity Data Discovery** *(Completed - 29 tests passing)*
-- [x] **Phase 2: Conversation Cataloging, Organization & Sorting Backend API** *(Completed - 55 tests passing across 10 suites)*
-- [ ] **Phase 3: Full-Text Search (FTS5) & Transcript Streaming Engine**
+- [x] **Phase 2: Conversation Cataloging, Organization & Sorting Backend API** *(Completed - 55 tests passing)*
+- [x] **Phase 3: Full-Text Search (FTS5) & Transcript Streaming Engine** *(Completed - 94 tests passing across 13 suites)*
 - [ ] **Phase 4: Operations Backend (Read, Delete, Copy ID, Resume CLI, Export)**
 - [ ] **Phase 5: Modern Dashboard Frontend (React + Tailwind UI)**
 - [ ] **Phase 6: Production Packaging, CLI Runner & End-to-End Verification**
@@ -89,27 +89,28 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 ### Phase 3: Full-Text Search (FTS5) & Transcript Streaming Engine
 - **Objective**: Implement instantaneous full-text search across all turns and build the transcript parsing engine.
 - **Subphases & Deliverables**:
-  - [ ] **3.1 Full-Text Search Engine (`server/src/services/searchService.js`)**
+  - [x] **3.1 Full-Text Search Engine (`server/src/services/searchService.js`)**
     - Direct integration with SQLite `conversations_fts` virtual table.
     - Queries title, workspace, user requests, and agent responses with BM25 ranking and highlighted match snippets.
     - Fallback regex search for unindexed or newly created conversations.
-  - [ ] **3.2 Transcript Parser & Event Streamer (`server/src/services/transcriptService.js`)**
+  - [x] **3.2 Transcript Parser & Event Streamer (`server/src/services/transcriptService.js`)**
     - Streams and parses `brain/<id>/.system_generated/logs/transcript.jsonl`.
     - Automatically checks `transcript_full.jsonl` when `truncated_fields` is indicated.
     - Assembles raw log lines into clean structured message turns:
       - `USER_INPUT`: Request content, timestamp.
       - `PLANNER_RESPONSE`: Assistant response markdown, reasoning/thinking traces.
       - `TOOL_CALL`: Tool name (e.g. `run_command`, `write_file`), arguments, execution status, and output.
-  - [ ] **3.3 Artifacts & Workspace File Inspector**
-    - Scans `brain/<id>/` for generated markdown plans, images, or scratch files.
-  - [ ] **3.4 REST API Endpoints**
+  - [x] **3.3 Artifacts & Workspace File Inspector (`server/src/services/artifactService.js`)**
+    - Scans `brain/<id>/` for generated markdown plans, images, or scratch files with categorization.
+  - [x] **3.4 REST API Endpoints (`server/src/controllers/searchController.js`, `server/src/controllers/transcriptController.js`, `server/src/routes/api.js`)**
     - `GET /api/search?q=:query`: Fast search returning matching conversations and excerpt snippets.
     - `GET /api/conversations/:id/transcript`: Returns structured turns and metadata for a conversation.
     - `GET /api/conversations/:id/artifacts`: Returns generated artifact files.
 - **Testable / Verifiable Criteria**:
-  - Integration test verifying `GET /api/search?q=test` returns matching results with execution time < 50ms.
+  - Integration test verifying `GET /api/search?q=test` returns matching results with execution time < 50ms (measured ~16ms).
   - Integration test verifying `GET /api/conversations/:id/transcript` returns structured turns array with user messages, agent responses, and tool calls.
   - Test verifying truncated fields in `transcript.jsonl` are seamlessly hydrated from `transcript_full.jsonl`.
+  - **Result: VERIFIED** (94 tests passing across 13 suites).
 
 ---
 
