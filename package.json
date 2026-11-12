@@ -4,11 +4,15 @@
   "description": "Antigravity Conversation Manager - Catalog, search, view, and organize agent conversations across all workspaces",
   "private": true,
   "type": "module",
+  "bin": {
+    "antigravity-hub": "bin/antigravity-hub.js"
+  },
   "scripts": {
     "dev": "concurrently -n \"server,client\" -c \"blue,green\" \"npm run dev:server\" \"npm run dev:client\"",
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",
-    "start": "npm --prefix server start",
+    "start": "node bin/antigravity-hub.js",
+    "start:prod": "npm run build && node bin/antigravity-hub.js",
     "build": "npm --prefix client run build",
     "test": "npm --prefix server test",
     "test:coverage": "npm --prefix server run test:coverage"

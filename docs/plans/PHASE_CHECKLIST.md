@@ -10,8 +10,8 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 - [x] **Phase 2: Conversation Cataloging, Organization & Sorting Backend API** *(Completed - 55 tests passing)*
 - [x] **Phase 3: Full-Text Search (FTS5) & Transcript Streaming Engine** *(Completed - 94 tests passing)*
 - [x] **Phase 4: Operations Backend (Read, Delete, Copy ID, Resume CLI, Export)** *(Completed - 129 tests passing across 15 suites)*
-- [ ] **Phase 5: Modern Dashboard Frontend (React + Tailwind UI)**
-- [ ] **Phase 6: Production Packaging, CLI Runner & End-to-End Verification**
+- [x] **Phase 5: Modern Dashboard Frontend (React + Tailwind UI)** *(Completed - Vite React 19 Build Verified)*
+- [x] **Phase 6: Production Packaging, CLI Runner & End-to-End Verification** *(Completed - 156 tests passing across 17 suites)*
 
 ---
 
@@ -177,18 +177,18 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 ### Phase 6: Production Packaging, CLI Runner & End-to-End Verification
 - **Objective**: Package the application into a single executable command and perform end-to-end verification.
 - **Subphases & Deliverables**:
-  - [ ] **6.1 Unified Production Hosting**
+  - [x] **6.1 Unified Production Hosting**
     - Configure Express to serve pre-built Vite assets from `client/dist` when in production mode.
     - Single command `npm start` serves both API and Web UI on a single port.
-  - [ ] **6.2 Standalone CLI Launcher (`bin/antigravity-hub.js`)**
+  - [x] **6.2 Standalone CLI Launcher (`bin/antigravity-hub.js`)**
     - Executable bin script with `#!/usr/bin/env node`.
     - Auto-opens browser to `http://localhost:3001` on startup.
-    - Supports CLI flags: `--port`, `--data-dir`, `--no-open`.
-  - [ ] **6.3 Documentation & Architecture Guide (`README.md`)**
+    - Supports CLI flags: `--port`, `--data-dir`, `--no-open`, `--help`, `--version`.
+  - [x] **6.3 Documentation & Architecture Guide (`README.md`)**
     - Quick start guide, feature overview, environment variables, API documentation.
-  - [ ] **6.4 End-to-End Verification Report**
+  - [x] **6.4 End-to-End Verification Report**
     - Full test suite execution (`npm test`).
     - Verification of all 1,460+ local Antigravity conversations loaded and searched.
 - **Testable / Verifiable Criteria**:
   - Running `npm run build && npm start` launches unified server and serves web dashboard at `http://localhost:3001`.
-  - Zero test regressions; 100% test pass rate across all test suites.
+  - Zero test regressions; 100% test pass rate across all test suites (156 passing tests across 17 suites).
