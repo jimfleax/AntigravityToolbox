@@ -1,0 +1,19 @@
+{
+  "name": "antigravity-conversations",
+  "version": "1.0.0",
+  "description": "Antigravity Conversation Manager - Catalog, search, view, and organize agent conversations across all workspaces",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n \"server,client\" -c \"blue,green\" \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "start": "npm --prefix server start",
+    "build": "npm --prefix client run build",
+    "test": "npm --prefix server test",
+    "test:coverage": "npm --prefix server run test:coverage"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
