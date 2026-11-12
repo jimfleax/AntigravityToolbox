@@ -6,7 +6,7 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 
 ## Progress Overview
 - [x] **Phase 0: Workspace Setup & Architecture Research** *(Completed)*
-- [ ] **Phase 1: Storage Layer & Antigravity Data Discovery**
+- [x] **Phase 1: Storage Layer & Antigravity Data Discovery** *(Completed - 29/29 tests passing)*
 - [ ] **Phase 2: Conversation Cataloging, Organization & Sorting Backend API**
 - [ ] **Phase 3: Full-Text Search (FTS5) & Transcript Streaming Engine**
 - [ ] **Phase 4: Operations Backend (Read, Delete, Copy ID, Resume CLI, Export)**
@@ -30,17 +30,17 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 ### Phase 1: Storage Layer & Antigravity Data Discovery
 - **Objective**: Establish reliable, cross-platform access to Antigravity reserved data paths and create the database abstraction layer.
 - **Subphases & Deliverables**:
-  - [ ] **1.1 Storage Locator (`server/src/config/paths.js`)**
+  - [x] **1.1 Storage Locator (`server/src/config/paths.js`)**
     - Resolves root `~/.gemini` directory dynamically with environment override (`ANTIGRAVITY_DATA_DIR`).
     - Exposes verified paths to `antigravity-cli`, `antigravity` (IDE), `conversation_summaries.db`, `projects.json`, and presence lock directories.
-  - [ ] **1.2 SQLite Connection Manager (`server/src/db/connection.js`)**
+  - [x] **1.2 SQLite Connection Manager (`server/src/db/connection.js`)**
     - High-performance connection pool/handler supporting `better-sqlite3` and Node 22 native `node:sqlite`.
     - Opens `conversation_summaries.db` in safe read-only mode by default; provides explicit write transactions for operations.
     - Handles database locks and WAL files gracefully without blocking running Antigravity processes.
-  - [ ] **1.3 Project & Workspace Resolver (`server/src/services/projectService.js`)**
+  - [x] **1.3 Project & Workspace Resolver (`server/src/services/projectService.js`)**
     - Parses `~/.gemini/projects.json` to map raw workspace directory paths to project names.
     - Normalizes `file:///` URIs, relative paths, and handles missing projects.
-  - [ ] **1.4 Reconciliation Service (`server/src/services/discoveryService.js`)**
+  - [x] **1.4 Reconciliation Service (`server/src/services/discoveryService.js`)**
     - Audits SQLite entries against physical files in `conversations/` and `brain/`.
     - Detects uncataloged / orphaned conversations that exist on disk but not in the SQLite index.
 - **Testable / Verifiable Criteria**:
@@ -49,6 +49,7 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
     2. Path resolver returns valid directory paths that exist on disk.
     3. `projectService` correctly parses sample URIs (e.g. `file:///run/media/.../AntigravityConversations`) into normalized slugs.
     4. Unindexed scanner correctly identifies files on disk and reports count.
+  - **Result: VERIFIED** (29 tests passing across 6 suites).
 
 ---
 

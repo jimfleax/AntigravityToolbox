@@ -1,0 +1,196 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { PATHS, getAntigravityPaths } from '../config/paths.js';
+
+let BetterSqlite3 = null;
+try {
+  const mod = await import('better-sqlite3');
+  BetterSqlite3 = mod.default || mod;
+} catch {
+  // Better-sqlite3 native bindings not installed or failed to compile
+}
+
+let NodeSqlite = null;
+try {
+  const mod = await import('node:sqlite');
+  NodeSqlite = mod.DatabaseSync ? mod : null;
+} catch {
+  // node:sqlite unavailable
+}
+
+/**
+ * Normalizes query parameters for positional or named arguments.
+ */
+function normalizeParams(params) {
+  if (params.length === 1 && Array.isArray(params[0])) {
+    return params[0];
+  }
+  if (params.length === 1 && typeof params[0] === 'object' && params[0] !== null) {
+    return params[0];
+  }
+  return params;
+}
+
+export class SqliteDatabaseWrapper {
+  constructor(rawDb, driverName, isReadOnly) {
+    this._db = rawDb;
+    this._driver = driverName;
+    this._readonly = isReadOnly;
+    this._closed = false;
+  }
+
+  get driver() {
+    return this._driver;
+  }
+
+  get readonly() {
+    return this._readonly;
+  }
+
+  get isOpen() {
+    return !this._closed;
+  }
+
+  all(sql, ...params) {
+    const norm = normalizeParams(params);
+    const stmt = this._db.prepare(sql);
+    return Array.isArray(norm) ? stmt.all(...norm) : stmt.all(norm);
+  }
+
+  get(sql, ...params) {
+    const norm = normalizeParams(params);
+    const stmt = this._db.prepare(sql);
+    return Array.isArray(norm) ? stmt.get(...norm) : stmt.get(norm);
+  }
+
+  run(sql, ...params) {
+    const norm = normalizeParams(params);
+    const stmt = this._db.prepare(sql);
+    return Array.isArray(norm) ? stmt.run(...norm) : stmt.run(norm);
+  }
+
+  exec(sql) {
+    this._db.exec(sql);
+  }
+
+  pragma(pragmaStr) {
+    if (this._driver === 'better-sqlite3') {
+      return this._db.pragma(pragmaStr);
+    } else {
+      return this._db.prepare(`PRAGMA ${pragmaStr}`).all();
+    }
+  }
+
+  transaction(fn) {
+    if (this._driver === 'better-sqlite3') {
+      return this._db.transaction(fn)();
+    } else {
+      this._db.exec('BEGIN IMMEDIATE TRANSACTION;');
+      try {
+        const result = fn();
+        this._db.exec('COMMIT;');
+        return result;
+      } catch (err) {
+        this._db.exec('ROLLBACK;');
+        throw err;
+      }
+    }
+  }
+
+  close() {
+    if (!this._closed && this._db) {
+      this._db.close();
+      this._closed = true;
+    }
+  }
+}
+
+const activeConnections = new Set();
+let cachedSummariesDb = null;
+
+export function createConnection(options = {}) {
+  const {
+    path: dbPath = PATHS.cli.summariesDb,
+    readonly = true,
+    driver = 'auto',
+    busyTimeout = 5000,
+    walMode = true
+  } = options;
+
+  if (readonly && !fs.existsSync(dbPath)) {
+    throw new Error(`Cannot open SQLite database: file does not exist at "${dbPath}"`);
+  }
+
+  let selectedDriver = driver;
+  if (selectedDriver === 'auto') {
+    selectedDriver = BetterSqlite3 ? 'better-sqlite3' : (NodeSqlite ? 'node:sqlite' : null);
+  }
+
+  if (!selectedDriver) {
+    throw new Error('No SQLite driver available. Ensure better-sqlite3 or node:sqlite is accessible.');
+  }
+
+  let rawDb;
+  if (selectedDriver === 'better-sqlite3') {
+    if (!BetterSqlite3) {
+      throw new Error('better-sqlite3 driver requested but not available');
+    }
+    rawDb = new BetterSqlite3(dbPath, {
+      readonly,
+      fileMustExist: readonly
+    });
+    rawDb.pragma(`busy_timeout = ${busyTimeout}`);
+    if (!readonly && walMode) {
+      rawDb.pragma('journal_mode = WAL');
+    }
+  } else if (selectedDriver === 'node:sqlite') {
+    if (!NodeSqlite) {
+      throw new Error('node:sqlite driver requested but not available');
+    }
+    rawDb = new NodeSqlite.DatabaseSync(dbPath, {
+      readOnly: readonly
+    });
+    rawDb.exec(`PRAGMA busy_timeout = ${busyTimeout};`);
+    if (!readonly && walMode) {
+      rawDb.exec('PRAGMA journal_mode = WAL;');
+    }
+  } else {
+    throw new Error(`Unsupported driver: ${selectedDriver}`);
+  }
+
+  const wrapper = new SqliteDatabaseWrapper(rawDb, selectedDriver, readonly);
+  activeConnections.add(wrapper);
+  return wrapper;
+}
+
+export function getSummariesDb(options = {}) {
+  const { refresh = false, rootDir, ...connOptions } = options;
+  if (refresh && cachedSummariesDb) {
+    cachedSummariesDb.close();
+    activeConnections.delete(cachedSummariesDb);
+    cachedSummariesDb = null;
+  }
+
+  if (!cachedSummariesDb || !cachedSummariesDb.isOpen) {
+    const defaultPath = rootDir ? getAntigravityPaths(rootDir).cli.summariesDb : PATHS.cli.summariesDb;
+    cachedSummariesDb = createConnection({
+      path: connOptions.path || defaultPath,
+      readonly: true,
+      ...connOptions
+    });
+  }
+
+  return cachedSummariesDb;
+}
+
+export function closeAllConnections() {
+  for (const conn of activeConnections) {
+    try {
+      conn.close();
+    } catch {
+      // ignore
+    }
+  }
+  activeConnections.clear();
+  cachedSummariesDb = null;
+}
