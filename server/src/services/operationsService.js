@@ -1,0 +1,596 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import {
+  PATHS,
+  getAntigravityPaths,
+  resolveConversationDbPath,
+  resolveBrainDirPath,
+  resolvePresenceLockPath,
+  resolveAnnotationsPath
+} from '../config/paths.js';
+import {
+  resolveWorkspacePath,
+  resolveProjectName,
+  loadProjectsJson
+} from './projectService.js';
+import { getConversationTranscript } from './transcriptService.js';
+import { checkFtsTableExists } from './searchService.js';
+
+/**
+ * Generates the CLI resume command for a conversation ID.
+ * @param {string} conversationId
+ * @returns {string}
+ */
+export function generateResumeCommand(conversationId) {
+  return `agy --conversation ${conversationId}`;
+}
+
+/**
+ * Generates the deep link URI for a conversation ID.
+ * @param {string} conversationId
+ * @returns {string}
+ */
+export function generateDeepLink(conversationId) {
+  return `conversation://${conversationId}`;
+}
+
+/**
+ * Checks if a conversation is presence locked.
+ * @param {string} conversationId
+ * @param {object} options
+ * @returns {boolean}
+ */
+export function isConversationLocked(conversationId, options = {}) {
+  if (options.presenceLocks && typeof options.presenceLocks.has === 'function') {
+    return options.presenceLocks.has(conversationId);
+  }
+  const lockPath = resolvePresenceLockPath(conversationId, options.rootDir);
+  return fs.existsSync(lockPath);
+}
+
+/**
+ * Retrieves full details for a single conversation.
+ * @param {object} db
+ * @param {string} conversationId
+ * @param {object} [options]
+ * @returns {object|null}
+ */
+export function getConversationDetails(db, conversationId, options = {}) {
+  const query = `
+    SELECT 
+      c.conversation_id, c.title, c.preview, c.step_count, c.last_modified_time,
+      c.workspace_uris, c.status, c.project_id, c.agent_name, c.parent_conversation_id,
+      c.nesting_depth, c.killed, c.not_fully_idle, c.last_user_input_time, c.app_data_dir, c.group_id,
+      COALESCE(cc.child_count, 0) as child_count
+    FROM conversation_summaries c
+    LEFT JOIN (
+      SELECT parent_conversation_id, COUNT(*) as child_count 
+      FROM conversation_summaries 
+      WHERE parent_conversation_id != '' 
+      GROUP BY parent_conversation_id
+    ) cc ON c.conversation_id = cc.parent_conversation_id
+    WHERE c.conversation_id = ?
+  `;
+
+  const row = db.prepare(query).get(conversationId);
+  if (!row) {
+    return null;
+  }
+
+  const projectsJsonPath = options.rootDir ? getAntigravityPaths(options.rootDir).projectsJson : PATHS.projectsJson;
+  const projectsJson = loadProjectsJson(projectsJsonPath);
+  const wsPath = resolveWorkspacePath(row.workspace_uris);
+  const projectName = resolveProjectName(wsPath, row.project_id, projectsJson);
+  const hasLock = isConversationLocked(conversationId, options);
+
+  let parsedUris = [];
+  try {
+    parsedUris = JSON.parse(row.workspace_uris || '[]');
+  } catch {
+    parsedUris = [];
+  }
+
+  return {
+    conversation_id: row.conversation_id,
+    title: row.title || row.preview || 'Untitled Conversation',
+    preview: row.preview || '',
+    step_count: row.step_count,
+    last_modified_time: row.last_modified_time,
+    last_user_input_time: row.last_user_input_time,
+    workspace_uris: parsedUris,
+    workspace_path: wsPath,
+    project_name: projectName,
+    project_id: row.project_id,
+    app_data_dir: row.app_data_dir,
+    source: row.app_data_dir === 'antigravity-cli' ? 'cli' : 'ide',
+    status: row.status,
+    killed: Boolean(row.killed),
+    not_fully_idle: Boolean(row.not_fully_idle),
+    nesting_depth: row.nesting_depth,
+    parent_conversation_id: row.parent_conversation_id,
+    child_count: row.child_count,
+    has_presence_lock: hasLock,
+    operations: {
+      resume_command: generateResumeCommand(row.conversation_id),
+      deep_link: generateDeepLink(row.conversation_id),
+      export_urls: {
+        markdown: `/api/conversations/${row.conversation_id}/export?format=markdown`,
+        json: `/api/conversations/${row.conversation_id}/export?format=json`
+      }
+    }
+  };
+}
+
+/**
+ * Parses transcript turns from disk logs.
+ * @param {string} conversationId
+ * @param {object} [options]
+ * @returns {Promise<object>}
+ */
+export async function parseTranscriptTurns(conversationId, options = {}) {
+  return getConversationTranscript(conversationId, { format: 'turns', ...options });
+}
+
+/**
+ * Formats transcript into GitHub Flavored Markdown.
+ * @param {object} metadata
+ * @param {Array<object>} turns
+ * @param {object} [options]
+ * @returns {string}
+ */
+export function formatMarkdownExport(metadata, turns = [], options = {}) {
+  const { includeThinking = true, includeToolCalls = true } = options;
+
+  const header = [
+    `# ${metadata.title || 'Antigravity Conversation'}`,
+    '',
+    `- **Conversation ID:** \`${metadata.conversation_id}\``,
+    `- **Project:** ${metadata.project_name || 'Unknown'}`,
+    `- **Workspace:** \`${metadata.workspace_path || 'Unknown'}\``,
+    `- **Last Modified:** ${metadata.last_modified_time || 'Unknown'}`,
+    `- **Turn Count:** ${metadata.step_count ?? turns.length}`,
+    `- **Resume Command:** \`${metadata.operations?.resume_command || generateResumeCommand(metadata.conversation_id)}\``,
+    '',
+    '---',
+    ''
+  ].join('\n');
+
+  const turnSections = turns.map((turn, idx) => {
+    const turnNum = idx + 1;
+    const roleCapitalized = turn.role ? turn.role.charAt(0).toUpperCase() + turn.role.slice(1) : 'Turn';
+    const timestamp = turn.timestamp || turn.created_at;
+    const title = timestamp
+      ? `### Turn ${turnNum} • ${roleCapitalized} (${timestamp})`
+      : `### Turn ${turnNum} • ${roleCapitalized}`;
+
+    const parts = [title, ''];
+
+    if (turn.role === 'user') {
+      const prompt = (turn.clean_prompt || turn.content || '').trim();
+      parts.push(prompt);
+    } else if (turn.role === 'assistant') {
+      if (includeThinking && turn.thinking) {
+        const thinkingText = Array.isArray(turn.thinking)
+          ? turn.thinking.join('\n\n').trim()
+          : String(turn.thinking).trim();
+
+        if (thinkingText) {
+          parts.push('<details>');
+          parts.push('<summary>Thinking Process</summary>');
+          parts.push('');
+          parts.push(thinkingText);
+          parts.push('');
+          parts.push('</details>');
+          parts.push('');
+        }
+      }
+
+      if (turn.content) {
+        parts.push(turn.content.trim());
+      }
+
+      if (includeToolCalls && turn.tool_calls && turn.tool_calls.length > 0) {
+        parts.push('');
+        parts.push('#### Tool Calls:');
+        for (const tc of turn.tool_calls) {
+          parts.push(`- **\`${tc.name}\`**`);
+          parts.push('  ```json');
+          const jsonStr = JSON.stringify(tc.args || {}, null, 2);
+          const indented = jsonStr.split('\n').map(l => `  ${l}`).join('\n');
+          parts.push(indented);
+          parts.push('  ```');
+        }
+      }
+    } else {
+      if (turn.content) {
+        parts.push(turn.content.trim());
+      }
+    }
+
+    return parts.join('\n');
+  });
+
+  return `${header}${turnSections.join('\n\n---\n\n')}\n`;
+}
+
+/**
+ * Formats transcript into versioned JSON export payload.
+ * @param {object} metadata
+ * @param {Array<object>} turns
+ * @param {object} [options]
+ * @returns {object}
+ */
+export function formatJsonExport(metadata, turns = [], options = {}) {
+  const { includeThinking = true, includeToolCalls = true, exportedAt } = options;
+
+  return {
+    version: '1.0',
+    exported_at: exportedAt || new Date().toISOString(),
+    metadata: {
+      conversation_id: metadata.conversation_id,
+      title: metadata.title || '',
+      preview: metadata.preview || '',
+      step_count: metadata.step_count ?? turns.length,
+      project_name: metadata.project_name || '',
+      project_id: metadata.project_id || '',
+      workspace_path: metadata.workspace_path || '',
+      last_modified_time: metadata.last_modified_time || '',
+      source: metadata.source || 'cli',
+      resume_command: metadata.operations?.resume_command || generateResumeCommand(metadata.conversation_id),
+      deep_link: metadata.operations?.deep_link || generateDeepLink(metadata.conversation_id)
+    },
+    turns: turns.map((t, idx) => {
+      if (t.role === 'user') {
+        return {
+          step_index: t.step_index ?? idx,
+          role: 'user',
+          created_at: t.timestamp || t.created_at || '',
+          content: (t.clean_prompt || t.content || '').trim(),
+          raw_content: t.content || ''
+        };
+      }
+
+      if (t.role === 'assistant') {
+        const turnObj = {
+          step_index: t.step_index ?? idx,
+          role: 'assistant',
+          created_at: t.timestamp || t.created_at || ''
+        };
+
+        if (includeThinking && t.thinking) {
+          const thinkingText = Array.isArray(t.thinking)
+            ? t.thinking.join('\n')
+            : String(t.thinking);
+          if (thinkingText) {
+            turnObj.thinking = thinkingText;
+          }
+        }
+
+        turnObj.content = t.content || '';
+
+        if (includeToolCalls && t.tool_calls && t.tool_calls.length > 0) {
+          turnObj.tool_calls = t.tool_calls.map(tc => ({
+            name: tc.name,
+            args: tc.args
+          }));
+        }
+
+        return turnObj;
+      }
+
+      return {
+        step_index: t.step_index ?? idx,
+        role: t.role || 'system',
+        created_at: t.timestamp || t.created_at || '',
+        content: t.content || ''
+      };
+    })
+  };
+}
+
+/**
+ * Exports a conversation in markdown or json format.
+ * @param {object} db
+ * @param {string} conversationId
+ * @param {string} format
+ * @param {object} [options]
+ * @returns {Promise<string|object>}
+ */
+export async function exportConversation(db, conversationId, format = 'markdown', options = {}) {
+  const normFormat = (format || 'markdown').toLowerCase();
+  if (normFormat !== 'markdown' && normFormat !== 'json') {
+    const error = new Error(`Unsupported export format: "${format}". Allowed formats: markdown, json`);
+    error.code = 'INVALID_EXPORT_FORMAT';
+    error.status = 400;
+    throw error;
+  }
+
+  const metadata = getConversationDetails(db, conversationId, options);
+  if (!metadata) {
+    const error = new Error(`Conversation ${conversationId} not found`);
+    error.code = 'CONVERSATION_NOT_FOUND';
+    error.status = 404;
+    throw error;
+  }
+
+  let transcript;
+  try {
+    transcript = await getConversationTranscript(conversationId, options);
+  } catch (err) {
+    if (err.code === 'TRANSCRIPT_NOT_FOUND' || err.status === 404) {
+      const error = new Error(`Transcript not found for conversation ${conversationId}`);
+      error.code = 'TRANSCRIPT_NOT_FOUND';
+      error.status = 404;
+      throw error;
+    }
+    throw err;
+  }
+
+  const turns = transcript?.turns || [];
+
+  if (normFormat === 'json') {
+    return formatJsonExport(metadata, turns, options);
+  }
+
+  return formatMarkdownExport(metadata, turns, options);
+}
+
+/**
+ * Checks if a table exists in sqlite.
+ */
+function tableExists(db, tableName) {
+  try {
+    const row = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(tableName);
+    return Boolean(row);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Safely cascades deletion of a conversation across SQLite and filesystem.
+ * @param {object} db
+ * @param {string} conversationId
+ * @param {object} [options]
+ * @returns {object}
+ */
+export function deleteConversation(db, conversationId, options = {}) {
+  // 1. Verify conversation existence
+  const existing = db.prepare('SELECT conversation_id FROM conversation_summaries WHERE conversation_id = ?').get(conversationId);
+  if (!existing) {
+    const error = new Error(`Conversation ${conversationId} not found`);
+    error.code = 'CONVERSATION_NOT_FOUND';
+    error.status = 404;
+    throw error;
+  }
+
+  // 2. Presence lock check
+  const locked = isConversationLocked(conversationId, options);
+  if (locked && options.force !== true) {
+    const error = new Error('Conversation is actively running with a presence lock. Pass force: true to delete.');
+    error.code = 'PRESENCE_LOCKED';
+    error.status = 409;
+    throw error;
+  }
+
+  // 3. Atomic SQLite Transaction
+  let summariesDeleted = 0;
+  let ftsDeleted = 0;
+  let parentsDeleted = 0;
+
+  const performDbDeletes = () => {
+    const summariesRes = db.prepare('DELETE FROM conversation_summaries WHERE conversation_id = ?').run(conversationId);
+    summariesDeleted = summariesRes?.changes ?? 1;
+
+    if (tableExists(db, 'conversations_fts')) {
+      const ftsRes = db.prepare('DELETE FROM conversations_fts WHERE conversation_id = ?').run(conversationId);
+      ftsDeleted = ftsRes?.changes ?? 0;
+    }
+
+    if (tableExists(db, 'conversation_parents')) {
+      const parentsRes = db.prepare('DELETE FROM conversation_parents WHERE conversation_id = ? OR parent_id = ?').run(conversationId, conversationId);
+      parentsDeleted = parentsRes?.changes ?? 0;
+    }
+  };
+
+  if (typeof db.transaction === 'function') {
+    const tx = db.transaction(performDbDeletes);
+    if (typeof tx === 'function') {
+      tx();
+    }
+  } else {
+    performDbDeletes();
+  }
+
+  // 4. Filesystem Purge
+  const deletedFiles = [];
+  const deletedDirs = [];
+
+  const candidateDirs = ['antigravity-cli', 'antigravity'];
+
+  for (const appDataDir of candidateDirs) {
+    // 4.1 Conversation SQLite DB file
+    const convDbPath = resolveConversationDbPath(conversationId, appDataDir, options.rootDir);
+    if (fs.existsSync(convDbPath)) {
+      try {
+        fs.rmSync(convDbPath, { force: true });
+        deletedFiles.push(convDbPath);
+      } catch {}
+    }
+
+    // 4.2 Annotations protobuf file
+    const annotPath = resolveAnnotationsPath(conversationId, appDataDir, options.rootDir);
+    if (fs.existsSync(annotPath)) {
+      try {
+        fs.rmSync(annotPath, { force: true });
+        deletedFiles.push(annotPath);
+      } catch {}
+    }
+
+    // 4.3 Brain workspace directory
+    const brainDir = resolveBrainDirPath(conversationId, appDataDir, options.rootDir);
+    if (fs.existsSync(brainDir)) {
+      try {
+        fs.rmSync(brainDir, { recursive: true, force: true });
+        deletedDirs.push(brainDir);
+      } catch {}
+    }
+  }
+
+  // 4.4 Presence Lock file
+  const lockFilePath = resolvePresenceLockPath(conversationId, options.rootDir);
+  if (fs.existsSync(lockFilePath)) {
+    try {
+      fs.rmSync(lockFilePath, { force: true });
+      deletedFiles.push(lockFilePath);
+    } catch {}
+  }
+
+  // If in-memory presenceLocks Set was provided, remove ID
+  if (options.presenceLocks && typeof options.presenceLocks.delete === 'function') {
+    options.presenceLocks.delete(conversationId);
+  }
+
+  return {
+    success: true,
+    conversation_id: conversationId,
+    deleted: {
+      database: {
+        conversation_summaries: summariesDeleted,
+        conversations_fts: ftsDeleted,
+        conversation_parents: parentsDeleted
+      },
+      files: deletedFiles,
+      directories: deletedDirs
+    }
+  };
+}
+
+/**
+ * Finds available terminal emulator binary in PATH on Linux.
+ */
+function findLinuxTerminal() {
+  const candidates = ['ptyxis', 'gnome-terminal', 'x-terminal-emulator', 'konsole', 'kitty', 'alacritty', 'xterm'];
+  const pathEnv = process.env.PATH || '';
+  const pathDirs = pathEnv.split(path.delimiter).filter(Boolean);
+
+  for (const bin of candidates) {
+    for (const dir of pathDirs) {
+      const fullPath = path.join(dir, bin);
+      try {
+        if (fs.existsSync(fullPath)) {
+          return bin;
+        }
+      } catch {}
+    }
+  }
+  return null;
+}
+
+/**
+ * Launches or generates terminal session resume instruction.
+ * @param {string} conversationId
+ * @param {object} [options]
+ * @returns {object}
+ */
+export function launchTerminalSession(conversationId, options = {}) {
+  const command = generateResumeCommand(conversationId);
+  const uri = generateDeepLink(conversationId);
+
+  const {
+    terminalCommand,
+    spawnFn = spawn,
+    workspacePath,
+    detectTerminal = true
+  } = options;
+
+  if (detectTerminal === false) {
+    return {
+      success: true,
+      conversation_id: conversationId,
+      command,
+      uri,
+      spawned: false,
+      message: 'Terminal emulator not detected'
+    };
+  }
+
+  let termBin = null;
+  let termArgs = [];
+
+  if (terminalCommand) {
+    const parts = terminalCommand.trim().split(/\s+/);
+    termBin = parts[0];
+    termArgs = parts.slice(1);
+    if (termArgs.length === 0 || termArgs[termArgs.length - 1] === '--') {
+      termArgs.push('agy', '--conversation', conversationId);
+    }
+  } else if (process.env.TERMINAL) {
+    termBin = process.env.TERMINAL;
+    termArgs = ['-e', command];
+  } else if (process.platform === 'darwin') {
+    termBin = 'open';
+    termArgs = ['-a', 'Terminal'];
+  } else if (process.platform === 'win32') {
+    termBin = 'cmd.exe';
+    termArgs = ['/c', 'start', 'cmd.exe', '/k', command];
+  } else {
+    // Linux
+    const detected = findLinuxTerminal();
+    if (detected) {
+      termBin = detected;
+      termArgs = detected === 'ptyxis'
+        ? ['--', 'agy', '--conversation', conversationId]
+        : ['-e', command];
+    }
+  }
+
+  if (!termBin) {
+    return {
+      success: true,
+      conversation_id: conversationId,
+      command,
+      uri,
+      spawned: false,
+      message: 'Terminal emulator not detected'
+    };
+  }
+
+  try {
+    const child = spawnFn(termBin, termArgs, {
+      detached: true,
+      stdio: 'ignore',
+      cwd: workspacePath || process.cwd()
+    });
+
+    if (child && child.on) {
+      child.on('error', () => {
+        // Prevent unhandled error event from crashing process
+      });
+    }
+
+    if (child && child.unref) {
+      child.unref();
+    }
+
+    return {
+      success: true,
+      conversation_id: conversationId,
+      command,
+      uri,
+      spawned: true,
+      pid: child?.pid || null,
+      terminal: termBin
+    };
+  } catch (err) {
+    return {
+      success: true,
+      conversation_id: conversationId,
+      command,
+      uri,
+      spawned: false,
+      message: err.message
+    };
+  }
+}

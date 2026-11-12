@@ -57,6 +57,12 @@ export function resolvePresenceLockPath(conversationId, rootDir) {
   return path.join(paths.cli.presenceDir, `${conversationId}.lock`);
 }
 
+export function resolveAnnotationsPath(conversationId, appDataDir = 'antigravity-cli', rootDir) {
+  const paths = getAntigravityPaths(rootDir);
+  const targetDir = appDataDir === 'antigravity' ? paths.ide.annotationsDir : paths.cli.annotationsDir;
+  return path.join(targetDir, `${conversationId}.pbtxt`);
+}
+
 export function verifyPaths(paths = PATHS) {
   const rootExists = fs.existsSync(paths.geminiRoot);
   const summariesDbExists = fs.existsSync(paths.cli.summariesDb);

@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import {
   createConnection,
   getSummariesDb,
+  getWritableDb,
+  executeWriteTransaction,
   closeAllConnections,
   SqliteDatabaseWrapper
 } from '../src/db/connection.js';
@@ -95,5 +97,37 @@ describe('SQLite Connection Manager (server/src/db/connection.js)', () => {
       const row = db.get('SELECT count(*) as count FROM conversation_summaries');
       expect(row.count).toBeGreaterThan(0);
     }
+  });
+
+  it('should create writable connection with getWritableDb() and permit writes', () => {
+    const writableDb = getWritableDb({ path: tempDbPath });
+    expect(writableDb.readonly).toBe(false);
+    writableDb.run('INSERT INTO test_items VALUES (?, ?, ?)', 'item-writable', 99, 'Writable Item');
+
+    const row = writableDb.get('SELECT * FROM test_items WHERE id = ?', 'item-writable');
+    expect(row).toBeDefined();
+    expect(row.value).toBe(99);
+  });
+
+  it('should safely execute write transactions using executeWriteTransaction()', () => {
+    const writableDb = getWritableDb({ path: tempDbPath });
+    executeWriteTransaction(() => {
+      writableDb.run('INSERT INTO test_items VALUES (?, ?, ?)', 'item-tx-1', 101, 'TX 1');
+      writableDb.run('INSERT INTO test_items VALUES (?, ?, ?)', 'item-tx-2', 102, 'TX 2');
+    }, { db: writableDb });
+
+    const rows = writableDb.all('SELECT * FROM test_items WHERE id LIKE ?', 'item-tx-%');
+    expect(rows).toHaveLength(2);
+
+    // Rollback on error
+    expect(() => {
+      executeWriteTransaction(() => {
+        writableDb.run('INSERT INTO test_items VALUES (?, ?, ?)', 'item-tx-3', 103, 'TX 3');
+        throw new Error('Transaction abort');
+      }, { db: writableDb });
+    }).toThrow('Transaction abort');
+
+    const aborted = writableDb.get('SELECT * FROM test_items WHERE id = ?', 'item-tx-3');
+    expect(aborted).toBeUndefined();
   });
 });

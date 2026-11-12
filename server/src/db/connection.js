@@ -133,6 +133,7 @@ export class SqliteDatabaseWrapper {
 
 const activeConnections = new Set();
 let cachedSummariesDb = null;
+let cachedWritableDb = null;
 let injectedDbInstance = null;
 
 export function createConnection(options = {}) {
@@ -221,6 +222,37 @@ export function getDb(dbPath = PATHS.cli.summariesDb, options = {}) {
   return getSummariesDb({ path: dbPath, ...options });
 }
 
+export function getWritableDb(options = {}) {
+  if (injectedDbInstance) {
+    return injectedDbInstance;
+  }
+
+  const { refresh = false, rootDir, ...connOptions } = options;
+  if (refresh && cachedWritableDb) {
+    cachedWritableDb.close();
+    activeConnections.delete(cachedWritableDb);
+    cachedWritableDb = null;
+  }
+
+  if (!cachedWritableDb || !cachedWritableDb.isOpen) {
+    const defaultPath = rootDir ? getAntigravityPaths(rootDir).cli.summariesDb : PATHS.cli.summariesDb;
+    cachedWritableDb = createConnection({
+      path: connOptions.path || defaultPath,
+      readonly: false,
+      walMode: true,
+      busyTimeout: 5000,
+      ...connOptions
+    });
+  }
+
+  return cachedWritableDb;
+}
+
+export function executeWriteTransaction(callback, options = {}) {
+  const db = options.db || getWritableDb(options);
+  return db.transaction(callback);
+}
+
 export function setDb(db) {
   injectedDbInstance = db;
 }
@@ -238,6 +270,12 @@ export function closeDb() {
     } catch {}
     cachedSummariesDb = null;
   }
+  if (cachedWritableDb) {
+    try {
+      cachedWritableDb.close();
+    } catch {}
+    cachedWritableDb = null;
+  }
 }
 
 export function closeAllConnections() {
@@ -251,5 +289,6 @@ export function closeAllConnections() {
   }
   activeConnections.clear();
   cachedSummariesDb = null;
+  cachedWritableDb = null;
   injectedDbInstance = null;
 }

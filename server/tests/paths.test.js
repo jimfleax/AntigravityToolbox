@@ -9,6 +9,7 @@ import {
   resolveBrainDirPath,
   resolveTranscriptPath,
   resolvePresenceLockPath,
+  resolveAnnotationsPath,
   verifyPaths
 } from '../src/config/paths.js';
 
@@ -85,6 +86,12 @@ describe('Paths Configuration (server/src/config/paths.js)', () => {
 
     const lockPath = resolvePresenceLockPath(id);
     expect(lockPath).toMatch(new RegExp(`presence[\\/\\\\]${id}\\.lock$`));
+
+    const annotPathCli = resolveAnnotationsPath(id, 'antigravity-cli');
+    expect(annotPathCli).toMatch(new RegExp(`antigravity-cli[\\/\\\\]annotations[\\/\\\\]${id}\\.pbtxt$`));
+
+    const annotPathIde = resolveAnnotationsPath(id, 'antigravity');
+    expect(annotPathIde).toMatch(new RegExp(`antigravity[\\/\\\\]annotations[\\/\\\\]${id}\\.pbtxt$`));
   });
 
   it('should audit path verification accurately', () => {

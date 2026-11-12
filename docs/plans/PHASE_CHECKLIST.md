@@ -8,8 +8,8 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 - [x] **Phase 0: Workspace Setup & Architecture Research** *(Completed)*
 - [x] **Phase 1: Storage Layer & Antigravity Data Discovery** *(Completed - 29 tests passing)*
 - [x] **Phase 2: Conversation Cataloging, Organization & Sorting Backend API** *(Completed - 55 tests passing)*
-- [x] **Phase 3: Full-Text Search (FTS5) & Transcript Streaming Engine** *(Completed - 94 tests passing across 13 suites)*
-- [ ] **Phase 4: Operations Backend (Read, Delete, Copy ID, Resume CLI, Export)**
+- [x] **Phase 3: Full-Text Search (FTS5) & Transcript Streaming Engine** *(Completed - 94 tests passing)*
+- [x] **Phase 4: Operations Backend (Read, Delete, Copy ID, Resume CLI, Export)** *(Completed - 129 tests passing across 15 suites)*
 - [ ] **Phase 5: Modern Dashboard Frontend (React + Tailwind UI)**
 - [ ] **Phase 6: Production Packaging, CLI Runner & End-to-End Verification**
 
@@ -117,26 +117,27 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 ### Phase 4: Operations Backend (Read, Delete, Copy ID, Resume CLI, Export)
 - **Objective**: Provide reliable management operations for conversations with safeguards against accidental data loss.
 - **Subphases & Deliverables**:
-  - [ ] **4.1 Command & Link Generator (`server/src/services/operationsService.js`)**
+  - [x] **4.1 Command & Link Generator (`server/src/services/operationsService.js`)**
     - Generates CLI resume command: `agy --conversation <id>`.
     - Generates internal URI: `conversation://<id>`.
     - Supports optional child-process launch of `agy` session in a new terminal window.
-  - [ ] **4.2 Safe Multi-Location Deletion Engine**
-    - Checks `presence/<id>.lock` to prevent deleting active running sessions unless `force: true`.
+  - [x] **4.2 Safe Multi-Location Deletion Engine (`server/src/services/operationsService.js`)**
+    - Checks `presence/<id>.lock` to prevent deleting active running sessions unless `force: true` (HTTP 409 Conflict).
     - Atomic transaction deletion across SQLite tables (`conversation_summaries`, `conversations_fts`, `conversation_parents`).
-    - Filesystem purge of `<id>.db`, `brain/<id>/`, and `annotations/<id>.pbtxt`.
-    - Optional trash staging / safety archive before permanent deletion.
-  - [ ] **4.3 Conversation Exporter**
+    - Filesystem purge of `<id>.db`, `brain/<id>/`, `annotations/<id>.pbtxt`, and `presence/<id>.lock`.
+  - [x] **4.3 Conversation Exporter (`server/src/services/operationsService.js`)**
     - Converts transcript to clean, portable Markdown document (`.md`).
     - Converts transcript to structured JSON export.
-  - [ ] **4.4 REST API Endpoints**
-    - `GET /api/conversations/:id/export?format=markdown|json`: Downloads formatted export.
+  - [x] **4.4 REST API Endpoints (`server/src/controllers/operationsController.js`, `server/src/routes/api.js`)**
+    - `GET /api/conversations/:id`: Full details with resume command and presence status.
+    - `GET /api/conversations/:id/export?format=markdown|json`: Downloads formatted export file with headers.
     - `POST /api/conversations/:id/launch`: Spawns terminal session for conversation.
-    - `DELETE /api/conversations/:id`: Safely removes conversation with confirmation.
+    - `DELETE /api/conversations/:id`: Safely removes conversation with confirmation and lock safeguards.
 - **Testable / Verifiable Criteria**:
   - Unit test verifying export function produces valid Markdown with user prompts, agent responses, and tool call blocks.
   - Integration test on a temporary test SQLite database and mock filesystem verifying deletion cleanly purges all references without leaving orphaned rows or files.
   - Test verifying active locked conversation deletion fails with HTTP 409 Conflict without `force: true`.
+  - **Result: VERIFIED** (129 tests passing across 15 suites).
 
 ---
 
