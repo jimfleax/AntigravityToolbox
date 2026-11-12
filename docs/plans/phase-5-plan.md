@@ -1,247 +1,127 @@
 # Phase 5: Antigravity Modern Dashboard Frontend Implementation Plan
 
 ## Goal Description
-Build a sleek, high-performance, fluidly animated web dashboard matching the official **Google Antigravity** visual design language (`#121317` surface, subtle glows, glassmorphism, Google Sans Flex / Inter typography, and micro-interactions). The dashboard will consume the Phase 1–4 backend APIs to provide cross-project conversation discovery, instant search, dynamic greeting, recent chat collapses, detailed transcript inspection with tool execution cards and thinking traces, and quick session operations (Copy ID, Copy CLI Resume, Export, Delete).
+Build a sleek, high-performance, fluidly animated web dashboard matching the official **Google Antigravity** visual design language (`#121317` surface, subtle glows, glassmorphism, Google Sans Flex / Inter typography, and micro-interactions). The dashboard consumes Phase 1–4 backend APIs to provide cross-project conversation discovery, instant search, dynamic greeting, recent chat collapses, detailed transcript inspection with tool execution cards and thinking traces, and quick session operations (Copy ID, Copy CLI Resume, Export, Delete, Launch).
 
 ---
 
-## User Review Required
-> [!IMPORTANT]
-> - **Theme & Color Palette**: Built around official Antigravity dark tokens: `#121317` (canvas base), `#1a1c23` (elevated cards), `#222530` (active/hover surfaces), `#2e3343` (borders), `#3b82f6` / `#6366f1` (accent glow), and `#10b981` (active presence pulse).
-> - **Component Primitives**: Radix UI primitives (`@radix-ui/react-accordion`, `@radix-ui/react-dialog`, `@radix-ui/react-dropdown-menu`, `@radix-ui/react-tooltip`, `@radix-ui/react-tabs`) styled with Tailwind CSS v4 and `class-variance-authority` (shadcn-compatible architecture).
-> - **State & Animation**: `framer-motion` for spring transitions and collapsible animations; `@tanstack/react-query` for cached state management, background refetching, and progressive chunk loading; `react-router-dom` for client routing.
+## Architecture & Visual Standards
+
+### Design System Tokens
+- **Canvas Base**: `#121317` (Antigravity dark backdrop)
+- **Elevated Card**: `#1a1c23` (surface) with `rgba(255, 255, 255, 0.08)` / `#2e3343` border
+- **Hover Surface**: `#222530`
+- **Active / Accent**: Google Blue `#3b82f6` & Gemini Gradient (`#3b82f6` -> `#8b5cf6` -> `#ec4899`)
+- **Presence Active**: Emerald green `#10b981` (pulsing dot)
+- **Warning**: Amber `#f59e0b`
+- **Destructive**: Red `#ef4444`
+- **Typography**: Google Sans Flex, Inter, Roboto; Monospace: JetBrains Mono / monospace
+
+### Component Library Stack
+- **Radix UI Primitives**: Accordion, Dialog, Dropdown Menu, Tooltip, Tabs, Slot
+- **Styling**: Tailwind CSS v4, `clsx`, `tailwind-merge`, `class-variance-authority` (shadcn pattern)
+- **Animation**: `framer-motion` (spring layout, fade-in, collapse toggles)
+- **Data Fetching & State**: `@tanstack/react-query` v5
+- **Routing**: `react-router-dom` v7
+- **Markdown & Code**: `react-markdown`, `remark-gfm`, `prismjs`
+- **Icons**: `lucide-react`
 
 ---
 
-## Wireframes & Layout Architecture
+## Implementation Steps Breakdown
 
-### 1. Global Shell Wireframe
-```
-+---------------------------------------------------------------------------------------------------------+
-| [A] ANTIGRAVITY CONVERSATIONS           [Search chats... ⌘K]                 [Active Locks: 515 ●] [v1.0] |
-+-----------+---------------------------------------------------------------------------------------------+
-|  NAV      | MAIN CONTENT VIEWPORT (Routed via React Router)                                             |
-|           |                                                                                             |
-| [Home]    |                                                                                             |
-| [Convs]   |                                                                                             |
-|           |                                                                                             |
-| ---       |                                                                                             |
-| [Sync] ⏳ |                                                                                             |
-| [Settings]|                                                                                             |
-|           |                                                                                             |
-|           |                                                                                             |
-| [Status]  |                                                                                             |
-| Connected |                                                                                             |
-+-----------+---------------------------------------------------------------------------------------------+
-```
+### Step 1: Base Configuration & Utilities
+- `client/index.html`: Preconnect Google Sans & JetBrains Mono, set Antigravity favicon (`/antigravity-icon.png`) and title.
+- `client/src/index.css`: Configure Antigravity CSS variables, custom dark scrollbar, typography defaults.
+- `client/src/lib/utils.js`: `cn()` utility combining `clsx` and `tailwind-merge`.
+- `client/src/lib/formatters.js`:
+  - `getDynamicGreeting()`: "Good morning", "Good afternoon", "Good evening".
+  - `formatRelativeTime(date)`: "10 mins ago", "2 hours ago", "Yesterday".
+  - `formatDate(date)`: "Nov 12, 2026, 6:35 PM".
+  - `formatDuration(ms)`: "4m 12s".
 
----
+### Step 2: API Client Layer (`client/src/api/`)
+- `client.js`: Generic fetch wrapper with JSON serialization, query parameter formatting, and custom `ApiError`.
+- `conversations.js`: `fetchConversations(params)`, `fetchStats()`, `fetchConversation(id)`, `fetchTree(id)`.
+- `projects.js`: `fetchProjects()`.
+- `search.js`: `searchConversations(query)`.
+- `transcript.js`: `fetchTranscript(id, { limit, offset, format })`, `fetchArtifacts(id)`.
+- `operations.js`: `launchConversation(id)`, `deleteConversation(id, force)`, `getExportUrl(id, format)`.
 
-### 2. Home Dashboard (`/`) Wireframe
-```
-+---------------------------------------------------------------------------------------------------------+
-| Good morning, Developer! 👋                                                        Fri, Nov 13, 02:11 AM |
-| Here is your Antigravity agent activity across all workspaces.                                          |
-+---------------------------------------------------------------------------------------------------------+
-| [ STATS BANNER ]                                                                                        |
-| +--------------------+ +--------------------+ +--------------------+ +--------------------------------+ |
-| | 1,462 Total Chats  | | 515 Active Locks ● | | 24,180 Turn Steps  | | 43 Active Projects           | |
-| | CLI: 1247 | IDE:215| | Running Sessions   | | Across All Agents  | | Auto-mapped from projects    | |
-| +--------------------+ +--------------------+ +--------------------+ +--------------------------------+ |
-+---------------------------------------------------------------------------------------------------------+
-| [ HERO QUICK SEARCH ]                                                                                   |
-| [ 🔍 Search 1,462 conversations by keyword, code, or project slug...                       [ Search ] ] |
-+---------------------------------------------------------------------------------------------------------+
-| RECENT ACTIVITY (Last 7 Days)                                                          [ View All (42) ] |
-| +-----------------------------------------------------------------------------------------------------+ |
-| | ⚡ Fixing Backend Test Suite Failures                                                    10 mins ago | |
-| |    MetaSkills • 179 turns • CLI [agy] • Active Lock ●                                               | |
-| |    "Executed Jest test suites for Express/Mongoose backend, diagnosed auth failures..."              | |
-| |    [ Copy ID ] [ Copy agy Resume ] [ Open Transcript → ]                                           | |
-| +-----------------------------------------------------------------------------------------------------+ |
-| | ⚡ Initialize Antigravity Conversation Manager                                            1 hour ago | |
-| |    AntigravityConversations • 42 turns • CLI [agy]                                                  | |
-| |    "Set up the project and plan the implementation of the logic and backend..."                       | |
-| |    [ Copy ID ] [ Copy agy Resume ] [ Open Transcript → ]                                           | |
-| +-----------------------------------------------------------------------------------------------------+ |
-| | ⚡ Check Current Git Branch                                                               2 days ago | |
-| |    businessorbitcommunity • 15 turns • IDE [Antigravity]                                            | |
-| +-----------------------------------------------------------------------------------------------------+ |
-| ... (Showing 3 of 18 chats from this week)                                                              |
-| [ ▼ View 15 More Recent Chats ]                                                                         |
-+---------------------------------------------------------------------------------------------------------+
-```
+### Step 3: UI Primitives (`client/src/components/ui/`)
+- `button.jsx`: Radix Slot + CVA (default, secondary, outline, ghost, destructive, link, sizes).
+- `input.jsx`: Dark theme input with focus ring.
+- `badge.jsx`: Variant badges (default, secondary, outline, success, warning, destructive, purple).
+- `card.jsx`: Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter.
+- `dialog.jsx`: Radix Dialog primitives styled for dark glassmorphism.
+- `dropdown-menu.jsx`: Radix Dropdown primitives with keyboard navigation.
+- `tooltip.jsx`: Radix Tooltip with fast hover delays.
+- `tabs.jsx`: Radix Tabs with indicator animations.
+- `accordion.jsx`: Radix Accordion with smooth height transitions.
+- `skeleton.jsx`: Shimmer placeholder for progressive loading.
+- `toast.jsx`: Toast state container and trigger for quick action feedback.
 
----
+### Step 4: Layout & Navigation (`client/src/components/layout/`)
+- `Sidebar.jsx`:
+  - Official Antigravity logo & title.
+  - Nav links: `Home` (`/`), `Conversations` (`/conversations`), `Sync [Upcoming]` (`/sync`), `Settings [Upcoming]` (`/settings`).
+  - Active route highlighting.
+  - Active lock presence count chip.
+- `Header.jsx`:
+  - Search trigger bar (`Cmd+K` keyboard shortcut).
+  - Quick stats chip (active running sessions).
+- `AppLayout.jsx`: Combines Sidebar, Header, and `<Outlet />`.
 
-### 3. Conversations Explorer (`/conversations`) Wireframe
-```
-+---------------------------------------------------------------------------------------------------------+
-| Conversations Explorer                                                  1,462 total sessions cataloged   |
-+---------------------------------------------------------------------------------------------------------+
-| [ STICKY FILTER TOOLBAR ]                                                                               |
-| [ 🔍 Search titles & transcripts... ] [ Project: All Projects ▾ ] [ Source: (All) (CLI) (IDE) ]         |
-| [ Status: All ▾ ] [ Sort: Last Active ▾ ] [ Order: Desc ▾ ] [ Nesting: (All) (Root Only) (Subagents) ]  |
-+---------------------------------------------------------------------------------------------------------+
-| CONVERSATION CARDS FEED                                                                                 |
-|                                                                                                         |
-| +-----------------------------------------------------------------------------------------------------+ |
-| | ⚡ Fixing Backend Test Suite Failures                       [MetaSkills] [179 Turns] [CLI] [● Active]| |
-| |    Workspace: /run/media/jimfleax/DEV/Projects/MetaSkills                         2026-11-12 18:35  | |
-| |    Preview: Executing Jest test suites for Express/Mongoose backend, diagnosed auth failures...       | |
-| |    -----------------------------------------------------------------------------------------------  | |
-| |    Subagents: 3 children spawned (Verifier, Tester, Debugger)                                       | |
-| |    Actions: [ 📋 Copy ID ] [ ⚡ agy --conversation ] [ 🗑️ Delete ]                 [ View Transcript → ]| |
-| +-----------------------------------------------------------------------------------------------------+ |
-|                                                                                                         |
-| +-----------------------------------------------------------------------------------------------------+ |
-| | ⚡ Initialize Antigravity Conversation Manager              [AntigravityConversations] [42 Turns]   | |
-| |    Workspace: /run/media/jimfleax/DEV/Projects/AntigravityConversations           2026-11-12 19:40  | |
-| |    Preview: Initialize a project in this directory. This project is a nodejs project...             | |
-| |    Actions: [ 📋 Copy ID ] [ ⚡ agy --conversation ] [ 🗑️ Delete ]                 [ View Transcript → ]| |
-| +-----------------------------------------------------------------------------------------------------+ |
-|                                                                                                         |
-| [ Pagination: Page 1 of 74  ( « Prev ) [1] [2] [3] ... [74] ( Next » ) ]                                |
-+---------------------------------------------------------------------------------------------------------+
-```
+### Step 5: Feature Pages
+1. **HomePage (`/`)**:
+   - Dynamic greeting header ("Good morning, Developer! 👋") + current date.
+   - 4 Mission Control KPI Cards: Total Conversations, Active Running Locks, Step Turns, Active Projects.
+   - Hero Quick Search bar leading directly into results.
+   - Recent Activity Feed (modified within last 7 days):
+     - Displays max 5 items in initial view.
+     - "View X more recent chats" spring toggle button using `framer-motion` to expand/collapse.
+     - Action buttons: Copy ID, Copy CLI Resume (`agy --conversation <id>`), View Transcript.
+2. **ConversationsPage (`/conversations`)**:
+   - Sticky Filter Bar:
+     - Text search input (debounced).
+     - Project filter select (from `fetchProjects`).
+     - Source pills (`All`, `CLI`, `IDE`).
+     - Status select (`All`, `Completed`, `Active`, `Aborted`).
+     - Nesting toggle (`All`, `Root`, `Subagents`).
+     - Sort By (`Last Active`, `Turn Count`, `First Prompt Time`, `Title`) and Sort Order.
+   - Conversation Card Feed:
+     - Title, project badge, turn count, source badge, active lock green pulse.
+     - First prompt preview snippet.
+     - Subagents indicator if children present.
+     - Actions: Copy ID, Copy CLI resume, Launch in CLI, Delete (triggers modal), View Transcript.
+   - Pagination footer with page buttons and total counts.
+3. **TranscriptPage (`/conversations/:id`)**:
+   - Header: Back button (`← Back to Conversations`), title, project, timestamps, active presence indicator.
+   - Action Bar: Copy ID, Copy CLI Resume, Open in CLI, Export dropdown (MD / JSON), Artifacts button, Delete.
+   - Main Turn-by-Turn Stream:
+     - User request bubble.
+     - Thinking process accordion (collapsible with brain icon).
+     - Tool call cards (tool name, status, input params, output toggle).
+     - Assistant response rendered with `react-markdown` + `prismjs` syntax highlighting + Copy Code button.
+   - Right-side Inspector Drawer (Tabs):
+     - Artifacts Tab: Plans, markdown files, scratch files with quick preview modal.
+     - Subagent Tree Tab: Child subagents with direct navigation.
+   - Floating Navigation: Jump to Turn dropdown, top/bottom jump buttons.
+4. **Modals & Overlays**:
+   - `SearchModal.jsx`: Cmd+K modal with instant search and snippet `<mark>` highlights.
+   - `DeleteModal.jsx`: Delete confirmation dialog with 409 conflict detection and Force Delete option.
+   - `ArtifactPreviewModal.jsx`: Modal for viewing artifact markdown/code.
+5. **Placeholder Pages**:
+   - `SyncPage.jsx`: Future cloud & peer-to-peer sync preview.
+   - `SettingsPage.jsx`: System settings and CLI path configuration.
 
----
+### Step 6: App Entry & Routes
+- `client/src/App.jsx`:
+  - `QueryClientProvider` with sensible cache and retry defaults.
+  - `BrowserRouter` with route tree: `/`, `/conversations`, `/conversations/:id`, `/sync`, `/settings`.
 
-### 4. Transcript Viewer (`/conversations/:id`) Wireframe
-```
-+---------------------------------------------------------------------------------------------------------+
-| [ ← Back to Conversations ]   Fixing Backend Test Suite Failures                   [● Active Presence]  |
-| Project: MetaSkills • 179 Turns • CLI • Last active: 2026-11-12 18:35:44                                |
-| Actions: [ 📋 Copy ID ] [ ⚡ agy Resume ] [ 💾 Export ▾ (MD/JSON) ] [ 📁 Artifacts (3) ] [ 🗑️ Delete ]  |
-+------------------------------------------------------------------------------------+--------------------+
-| TRANSCRIPT STREAM                                                                  | RIGHT DRAWER       |
-|                                                                                    | (Tabs: Artifacts / |
-| [TURN 1: USER REQUEST]                                              18:00:10       |  Subagent Tree)    |
-| +--------------------------------------------------------------------------------+ |                    |
-| | Run backend test suite with coverage and fix all failing controller tests.     | | [ Artifacts (3) ]  |
-| +--------------------------------------------------------------------------------+ | • PLAN.md          |
-|                                                                                    | • auth-fix.js      |
-| [TURN 2: ASSISTANT RESPONSE]                                        18:00:15       | • test-report.md   |
-| +--------------------------------------------------------------------------------+ |                    |
-| | 🧠 Thinking Process (4.2s)                                              [ ▼ ]  | | [ Subagents (2) ]  |
-| |    +-------------------------------------------------------------------------+ | | └─ conv-test-1    |
-| |    | Checking backend test configuration in package.json...                  | | |    └─ conv-fix-2   |
-| |    | Found 3 failing tests in auth.controller.test.js.                       | | |                    |
-| |    +-------------------------------------------------------------------------+ | | Quick Actions:   |
-| |                                                                                | | [ Terminal Launch]|
-| | I ran the backend test suite and identified 3 failing controller test cases.   | | [ Raw JSONL ]    |
-| | Here is the root cause diagnosis:                                              | |                    |
-| |                                                                                | |                    |
-| | 🔧 Tool Executed: run_command                                           [ ▼ ]  | |                    |
-| |    Command: `npm test --prefix backend`                                        | |                    |
-| |    Output:  `FAIL src/controllers/auth.test.js > token expiry test failed`     | |                    |
-| |                                                                                | |                    |
-| | ```javascript                                                                  | |                    |
-| | // Fixed token validation logic                                                | |                    |
-| | const isValid = token && token.exp > Date.now() / 1000;                        | |                    |
-| | ```                                                                            | |                    |
-| +--------------------------------------------------------------------------------+ |                    |
-+------------------------------------------------------------------------------------+--------------------+
-```
-
----
-
-## Proposed Changes & File Architecture
-
-### 1. Dependencies to Install (`client/`)
-```bash
-cd client && npm install \
-  react-router-dom@^7.2.0 \
-  @tanstack/react-query@^5.66.0 \
-  framer-motion@^12.4.2 \
-  @radix-ui/react-accordion@^1.2.3 \
-  @radix-ui/react-dialog@^1.1.6 \
-  @radix-ui/react-dropdown-menu@^2.1.6 \
-  @radix-ui/react-tooltip@^1.1.8 \
-  @radix-ui/react-tabs@^1.1.3 \
-  @radix-ui/react-slot@^1.1.2 \
-  class-variance-authority@^0.7.1 \
-  clsx@^2.1.1 \
-  tailwind-merge@^3.0.1 \
-  prismjs@^1.29.0 \
-  canvas-confetti@^1.9.4
-```
-
-### 2. Frontend Source Files Structure
-```
-client/src/
-├── index.css                     # Tailwind v4 import + Antigravity design tokens
-├── main.jsx                      # App root with QueryClientProvider & BrowserRouter
-├── App.jsx                       # Main shell layout (Sidebar + Header + Outlet)
-├── lib/
-│   ├── utils.js                  # cn() helper for Tailwind merge & clsx
-│   └── formatters.js             # Date formatters, time greetings, slug helpers
-├── api/
-│   ├── client.js                 # Unified fetch wrapper with error handling
-│   ├── conversations.js          # listConversations, getStats, getTree, getDetails
-│   ├── search.js                 # searchConversations FTS query
-│   ├── transcript.js             # getTranscript, getArtifacts
-│   └── operations.js             # launchTerminal, deleteConversation, exportConversation
-├── components/
-│   ├── ui/                       # Radix UI + Shadcn primitives
-│   │   ├── button.jsx
-│   │   ├── badge.jsx
-│   │   ├── input.jsx
-│   │   ├── card.jsx
-│   │   ├── dialog.jsx
-│   │   ├── dropdown-menu.jsx
-│   │   ├── tooltip.jsx
-│   │   ├── accordion.jsx
-│   │   └── tabs.jsx
-│   ├── layout/
-│   │   ├── Sidebar.jsx           # Animated left navigation panel with Antigravity logo
-│   │   └── Header.jsx            # Top navbar with search trigger & presence status
-│   ├── home/
-│   │   ├── GreetingBanner.jsx    # Dynamic Good morning/afternoon/evening
-│   │   ├── StatsGrid.jsx         # Mission Control metrics cards
-│   │   └── RecentChatsList.jsx   # Collapsible 7-day recent chats (max 5 with 'View more')
-│   ├── conversations/
-│   │   ├── FilterBar.jsx         # Search, Project, Source, Status, Sort toolbar
-│   │   ├── ConversationCard.jsx  # Animated card with turn badge, lock pulse, actions
-│   │   └── DeleteDialog.jsx      # Confirmation modal with presence lock warnings
-│   └── transcript/
-│       ├── TranscriptHeader.jsx  # Back button, dynamic title, actions bar
-│       ├── TurnCard.jsx          # User / Assistant message turn bubble
-│       ├── ThinkingAccordion.jsx # Collapsible chain-of-thought accordion
-│       ├── ToolExecutionCard.jsx # Tool invocation & terminal output inspector
-│       ├── CodeBlock.jsx         # PrismJS syntax highlighting + copy button
-│       ├── FloatingTurnNav.jsx   # Floating nav bar with scroll to top/bottom & Jump-to-Turn dropdown
-│       └── ArtifactsDrawer.jsx   # Right-side drawer for Artifacts & Subagent Tree
-└── pages/
-    ├── HomePage.jsx              # Route: /
-    ├── ConversationsPage.jsx     # Route: /conversations
-    ├── TranscriptPage.jsx        # Route: /conversations/:id
-    ├── SyncPage.jsx              # Route: /sync (Upcoming teaser)
-    └── SettingsPage.jsx          # Route: /settings (Upcoming preferences)
-```
-
----
-
-## Verification Plan
-
-### Automated Verification
-1. `npm --prefix client run build`:
-   - Verifies TypeScript/JSX syntax, asset imports, and Tailwind compilation.
-2. `npm test --prefix server`:
-   - Verifies full backward compatibility across all 94+ backend tests.
-
-### Manual Verification
-1. **Home Page**:
-   - Verify greeting changes accurately based on clock (`Good morning` / `Good afternoon` / `Good evening`).
-   - Verify Stats cards reflect live counts (1,462 total, 515 active locks).
-   - Verify Recent Chats only displays items from past 7 days, defaulting to 5 items with smooth spring expansion on clicking "View more".
-2. **Conversations Page**:
-   - Search input dynamically filters list with debounced queries.
-   - Filter pills (All, CLI, IDE) and project selector update feed instantly.
-   - Click "Copy ID" shows visual tooltip / toast feedback.
-3. **Transcript Page**:
-   - Click any conversation navigates to `/conversations/:id`.
-   - Back button returns to `/conversations` preserving scroll position.
-   - Assistant "Thinking" accordions expand/collapse smoothly.
-   - Tool calls show executed command and terminal output.
-   - Artifacts drawer previews markdown files.
+### Step 7: Verification & Contract Tests
+- `server/tests/frontendApiContract.test.js`: Comprehensive contract test covering all 11 endpoints used by the frontend.
+- `server/scripts/verify-frontend-contract.js`: AST/codebase scanner verifying all endpoints are wired into frontend components.
+- Run `npm run build --prefix client` verifying clean production bundle.
+- Run `npm test --prefix server` verifying all 129+ tests stay green.
