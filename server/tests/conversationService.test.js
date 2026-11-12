@@ -1,0 +1,73 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { createTestDb } from './helpers/testDb.js';
+import {
+  listConversations,
+  getConversationStats,
+  getConversationTree
+} from '../src/services/conversationService.js';
+
+describe('Conversation Service', () => {
+  let db;
+  const mockPresenceLocks = new Set(['conv-root-1']);
+
+  beforeEach(() => {
+    db = createTestDb();
+  });
+
+  it('lists conversations with pagination metadata', () => {
+    const result = listConversations(db, {}, { page: 1, pageSize: 2 }, mockPresenceLocks);
+    expect(result.data.length).toBe(2);
+    expect(result.pagination.total).toBe(4);
+    expect(result.pagination.totalPages).toBe(2);
+    expect(result.pagination.hasMore).toBe(true);
+  });
+
+  it('decorates presence lock status', () => {
+    const result = listConversations(db, {}, { page: 1, pageSize: 10 }, mockPresenceLocks);
+    const root1 = result.data.find(c => c.conversation_id === 'conv-root-1');
+    expect(root1.has_presence_lock).toBe(true);
+    const root2 = result.data.find(c => c.conversation_id === 'conv-root-2');
+    expect(root2.has_presence_lock).toBe(false);
+  });
+
+  it('filters by source', () => {
+    const ideResult = listConversations(db, { source: 'ide' }, {}, mockPresenceLocks);
+    expect(ideResult.data.length).toBe(1);
+    expect(ideResult.data[0].conversation_id).toBe('conv-root-2');
+  });
+
+  it('filters by status', () => {
+    const killedResult = listConversations(db, { status: 'killed' }, {}, mockPresenceLocks);
+    expect(killedResult.data.length).toBe(1);
+    expect(killedResult.data[0].conversation_id).toBe('conv-root-3');
+  });
+
+  it('filters by nesting (root vs subagents)', () => {
+    const roots = listConversations(db, { nesting: 'root' }, {}, mockPresenceLocks);
+    expect(roots.data.every(c => c.nesting_depth === 0)).toBe(true);
+    const subagents = listConversations(db, { nesting: 'subagents' }, {}, mockPresenceLocks);
+    expect(subagents.data.every(c => c.nesting_depth > 0)).toBe(true);
+  });
+
+  it('sorts by step_count descending', () => {
+    const result = listConversations(db, {}, { sort: 'step_count', order: 'desc' }, mockPresenceLocks);
+    expect(result.data[0].step_count).toBeGreaterThanOrEqual(result.data[1].step_count);
+  });
+
+  it('computes stats accurately', () => {
+    const stats = getConversationStats(db, mockPresenceLocks);
+    expect(stats.total_conversations).toBe(4);
+    expect(stats.active_presence_count).toBe(1);
+    expect(stats.source_distribution.cli).toBe(3);
+    expect(stats.source_distribution.ide).toBe(1);
+    expect(stats.status_distribution.killed).toBe(1);
+  });
+
+  it('builds recursive subagent hierarchy tree', () => {
+    const tree = getConversationTree(db, 'conv-root-1');
+    expect(tree).toBeDefined();
+    expect(tree.conversation_id).toBe('conv-root-1');
+    expect(tree.children.length).toBe(1);
+    expect(tree.children[0].conversation_id).toBe('conv-child-1a');
+  });
+});

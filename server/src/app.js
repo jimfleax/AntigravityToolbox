@@ -1,13 +1,23 @@
 import express from 'express';
 import cors from 'cors';
 import morgan from 'morgan';
+import apiRouter from './routes/api.js';
 
-export function createApp() {
+export function createApp(dependencies = {}) {
   const app = express();
+
+  if (dependencies.db) {
+    app.locals.db = dependencies.db;
+  }
+  if (dependencies.presenceLocks) {
+    app.locals.presenceLocks = dependencies.presenceLocks;
+  }
 
   app.use(cors());
   app.use(express.json());
-  app.use(morgan('dev'));
+  if (process.env.NODE_ENV !== 'test') {
+    app.use(morgan('dev'));
+  }
 
   app.get('/api/health', (req, res) => {
     res.json({
@@ -16,6 +26,9 @@ export function createApp() {
       service: 'antigravity-conversations-server'
     });
   });
+
+  // Mount API router
+  app.use('/api', apiRouter);
 
   // Global Error Handler
   app.use((err, req, res, next) => {

@@ -51,6 +51,32 @@ export class SqliteDatabaseWrapper {
     return !this._closed;
   }
 
+  get raw() {
+    return this._db;
+  }
+
+  prepare(sql) {
+    const stmt = this._db.prepare(sql);
+    if (this._driver === 'better-sqlite3') {
+      return stmt;
+    }
+    // node:sqlite compatibility wrapper for stmt.all / stmt.get / stmt.run
+    return {
+      all: (...args) => {
+        const norm = normalizeParams(args);
+        return Array.isArray(norm) ? stmt.all(...norm) : stmt.all(norm);
+      },
+      get: (...args) => {
+        const norm = normalizeParams(args);
+        return Array.isArray(norm) ? stmt.get(...norm) : stmt.get(norm);
+      },
+      run: (...args) => {
+        const norm = normalizeParams(args);
+        return Array.isArray(norm) ? stmt.run(...norm) : stmt.run(norm);
+      }
+    };
+  }
+
   all(sql, ...params) {
     const norm = normalizeParams(params);
     const stmt = this._db.prepare(sql);
@@ -107,6 +133,7 @@ export class SqliteDatabaseWrapper {
 
 const activeConnections = new Set();
 let cachedSummariesDb = null;
+let injectedDbInstance = null;
 
 export function createConnection(options = {}) {
   const {
@@ -164,6 +191,10 @@ export function createConnection(options = {}) {
 }
 
 export function getSummariesDb(options = {}) {
+  if (injectedDbInstance) {
+    return injectedDbInstance;
+  }
+
   const { refresh = false, rootDir, ...connOptions } = options;
   if (refresh && cachedSummariesDb) {
     cachedSummariesDb.close();
@@ -183,7 +214,34 @@ export function getSummariesDb(options = {}) {
   return cachedSummariesDb;
 }
 
+export function getDb(dbPath = PATHS.cli.summariesDb, options = {}) {
+  if (injectedDbInstance) {
+    return injectedDbInstance;
+  }
+  return getSummariesDb({ path: dbPath, ...options });
+}
+
+export function setDb(db) {
+  injectedDbInstance = db;
+}
+
+export function closeDb() {
+  if (injectedDbInstance && injectedDbInstance.close) {
+    try {
+      injectedDbInstance.close();
+    } catch {}
+  }
+  injectedDbInstance = null;
+  if (cachedSummariesDb) {
+    try {
+      cachedSummariesDb.close();
+    } catch {}
+    cachedSummariesDb = null;
+  }
+}
+
 export function closeAllConnections() {
+  closeDb();
   for (const conn of activeConnections) {
     try {
       conn.close();
@@ -193,4 +251,5 @@ export function closeAllConnections() {
   }
   activeConnections.clear();
   cachedSummariesDb = null;
+  injectedDbInstance = null;
 }

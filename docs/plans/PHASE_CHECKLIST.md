@@ -6,8 +6,8 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 
 ## Progress Overview
 - [x] **Phase 0: Workspace Setup & Architecture Research** *(Completed)*
-- [x] **Phase 1: Storage Layer & Antigravity Data Discovery** *(Completed - 29/29 tests passing)*
-- [ ] **Phase 2: Conversation Cataloging, Organization & Sorting Backend API**
+- [x] **Phase 1: Storage Layer & Antigravity Data Discovery** *(Completed - 29 tests passing)*
+- [x] **Phase 2: Conversation Cataloging, Organization & Sorting Backend API** *(Completed - 55 tests passing across 10 suites)*
 - [ ] **Phase 3: Full-Text Search (FTS5) & Transcript Streaming Engine**
 - [ ] **Phase 4: Operations Backend (Read, Delete, Copy ID, Resume CLI, Export)**
 - [ ] **Phase 5: Modern Dashboard Frontend (React + Tailwind UI)**
@@ -56,7 +56,7 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 ### Phase 2: Conversation Cataloging, Organization & Sorting Backend API
 - **Objective**: Implement the backend business logic and REST endpoints for fetching, categorizing, sorting, and paginating all conversations.
 - **Subphases & Deliverables**:
-  - [ ] **2.1 Query Builder & Repository (`server/src/services/conversationService.js`)**
+  - [x] **2.1 Query Builder & Repository (`server/src/services/conversationService.js`)**
     - Multi-criteria filtering:
       - By Project (`project_id` or workspace URI)
       - By App Source (`antigravity-cli` vs `antigravity`)
@@ -69,17 +69,20 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
       - `last_user_input_time` (DESC / ASC)
       - `title` (A-Z / Z-A)
     - Offset and cursor-based pagination.
-  - [ ] **2.2 Hierarchy & Subagent Tree Resolver**
-    - Uses `conversation_parents` and `parent_conversation_id` to assemble parent-child conversation trees.
-  - [ ] **2.3 REST API Endpoints (`server/src/controllers/conversationController.js`, `server/src/routes/api.js`)**
+  - [x] **2.2 Hierarchy & Subagent Tree Resolver (`server/src/services/conversationService.js`)**
+    - Uses `conversation_parents` and `parent_conversation_id` to assemble recursive parent-child conversation trees.
+  - [x] **2.3 REST API Endpoints (`server/src/controllers/conversationController.js`, `server/src/routes/api.js`)**
     - `GET /api/conversations`: Returns paginated conversations with active filters and sort orders.
     - `GET /api/conversations/stats`: Summary counts (total sessions, total turns, project counts, source distribution).
+    - `GET /api/conversations/:id/tree`: Returns subagent hierarchy tree for conversation.
     - `GET /api/projects`: List of unique projects with conversation counts.
 - **Testable / Verifiable Criteria**:
-  - Integration test verifying `GET /api/conversations` returns HTTP 200 with schema `{ data: [...], pagination: { total, page, pageSize, totalPages } }`.
+  - Integration test verifying `GET /api/conversations` returns HTTP 200 with schema `{ data: [...], pagination: { total, page, pageSize, totalPages, hasMore } }`.
   - Integration test verifying `?sort=step_count&order=desc` orders returned items monotonically descending.
-  - Integration test verifying filtering by `?source=antigravity` returns only IDE conversations.
+  - Integration test verifying filtering by `?source=ide` returns only IDE conversations (`?source=cli` returns CLI).
   - Integration test verifying `GET /api/projects` returns list of projects matching `projects.json`.
+  - Integration test verifying live querying against user's actual 1,462 Antigravity sessions returns in sub-100ms.
+  - **Result: VERIFIED** (55 tests passing across 10 suites).
 
 ---
 

@@ -23,6 +23,13 @@ export function loadProjectsMap(filePath = PATHS.projectsJson) {
 }
 
 /**
+ * Returns raw projects.json object format ({ projects: { ... } }).
+ */
+export function loadProjectsJson(projectsJsonPath = PATHS.projectsJson) {
+  return { projects: loadProjectsMap(projectsJsonPath) };
+}
+
+/**
  * Normalizes a file:/// URI or directory string into a clean absolute path.
  * @param {string} uri
  * @returns {string}
@@ -49,6 +56,17 @@ export function normalizeWorkspaceUri(uri) {
     return normalized.slice(0, -1);
   }
   return normalized;
+}
+
+/**
+ * Extracts first normalized absolute path from a workspace_uris JSON string or array.
+ * @param {string|Array} workspaceUrisRaw
+ * @returns {string|null}
+ */
+export function resolveWorkspacePath(workspaceUrisRaw) {
+  if (!workspaceUrisRaw) return null;
+  const paths = parseWorkspaceUris(workspaceUrisRaw);
+  return paths.length > 0 ? paths[0] : null;
 }
 
 /**
@@ -91,6 +109,30 @@ function slugify(name) {
     .replace(/[^a-z0-9_-]/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
+}
+
+/**
+ * Resolves project display name from workspace path and project ID.
+ */
+export function resolveProjectName(workspacePath, projectId, projectsJson = {}) {
+  const map = projectsJson.projects || (typeof projectsJson === 'object' && !projectsJson.projects ? projectsJson : {});
+  if (workspacePath) {
+    if (map[workspacePath]) return map[workspacePath];
+    for (const [configuredPath, slug] of Object.entries(map)) {
+      const relative = path.relative(configuredPath, workspacePath);
+      if (!relative.startsWith('..') && !path.isAbsolute(relative)) {
+        return slug;
+      }
+    }
+    const base = path.basename(workspacePath);
+    if (base && !base.startsWith('subagent-') && !base.includes('.system_generated')) {
+      return base;
+    }
+  }
+  if (projectId && projectId !== 'default-cli-project') {
+    return projectId;
+  }
+  return 'default';
 }
 
 /**
@@ -153,6 +195,63 @@ export function resolveProject(workspaceUrisInput, options = {}) {
     allPaths,
     isConfigured: false
   };
+}
+
+/**
+ * Aggregates conversation counts and activity per project.
+ * @param {object} db - SQLite database wrapper or Database instance
+ * @param {object} [projectsJson]
+ * @returns {Array<object>}
+ */
+export function getProjectsList(db, projectsJson = null) {
+  const json = projectsJson || loadProjectsJson();
+  const rows = db.prepare(`
+    SELECT conversation_id, parent_conversation_id, workspace_uris, project_id, nesting_depth, last_modified_time
+    FROM conversation_summaries
+  `).all();
+
+  // Step 1: index root workspaces to resolve subagent worktree paths to main project
+  const rootWorkspaces = new Map();
+  for (const r of rows) {
+    if (r.nesting_depth === 0) {
+      const ws = resolveWorkspacePath(r.workspace_uris);
+      if (ws) rootWorkspaces.set(r.conversation_id, ws);
+    }
+  }
+
+  // Step 2: aggregate projects
+  const projectMap = new Map();
+  for (const r of rows) {
+    let ws = resolveWorkspacePath(r.workspace_uris);
+    if ((!ws || ws.includes('/worktrees/') || ws.includes('/brain/')) && r.parent_conversation_id) {
+      const parentWs = rootWorkspaces.get(r.parent_conversation_id);
+      if (parentWs) ws = parentWs;
+    }
+
+    const name = resolveProjectName(ws, r.project_id, json);
+
+    if (!projectMap.has(name)) {
+      projectMap.set(name, {
+        name,
+        conversation_count: 0,
+        root_count: 0,
+        subagent_count: 0,
+        workspace_path: ws || null,
+        last_activity: r.last_modified_time
+      });
+    }
+
+    const item = projectMap.get(name);
+    item.conversation_count += 1;
+    if (r.nesting_depth === 0) item.root_count += 1;
+    else item.subagent_count += 1;
+
+    if (r.last_modified_time > item.last_activity) {
+      item.last_activity = r.last_modified_time;
+    }
+  }
+
+  return Array.from(projectMap.values()).sort((a, b) => b.conversation_count - a.conversation_count);
 }
 
 /**
