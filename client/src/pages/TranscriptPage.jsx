@@ -171,7 +171,7 @@ export function TranscriptPage() {
   // Fetch full transcript
   const { data: transcriptData, isLoading: transcriptLoading } = useQuery({
     queryKey: ['transcript', id],
-    queryFn: () => fetchTranscript(id, { format: 'condensed', limit: 100 }),
+    queryFn: () => fetchTranscript(id, { format: 'turns', limit: 100 }),
     refetchInterval: 5000
   });
 
@@ -271,21 +271,11 @@ export function TranscriptPage() {
           <div className="flex items-center gap-2 flex-wrap">
             {/* Presence lock indicator */}
             {isLocked && (
-              <span className="flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full bg-[#e6f4ea] text-[#137333] border border-[#ceead6]">
-                <span className="h-2 w-2 rounded-full bg-[#34a853] animate-ping"></span>
+              <span className="flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-md bg-[#e6f4ea] text-[#137333] border border-[#ceead6]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#34a853]"></span>
                 <span>Active Presence</span>
               </span>
             )}
-
-            {/* Project Pill */}
-            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-[#f1f3f4] text-slate-700 border border-[#dadce0]">
-              {conversation.project_name || 'Global Workspace'}
-            </span>
-
-            {/* Turns Pill */}
-            <span className="text-xs font-mono font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-              {turns.length} {turns.length === 1 ? 'Turn' : 'Turns'}
-            </span>
           </div>
         </div>
 
@@ -294,15 +284,25 @@ export function TranscriptPage() {
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">
             {conversation.title || 'Untitled Conversation'}
           </h1>
-          <div className="flex items-center gap-4 text-xs text-slate-600 font-mono font-medium mt-1.5 flex-wrap">
-            <span>UUID: {id}</span>
+          <div className="flex items-center gap-3 text-xs text-slate-500 font-medium mt-1.5 flex-wrap">
+            <span className="text-slate-700 font-semibold">{conversation.project_name || 'Global Workspace'}</span>
+            <span>•</span>
+            <span>{turns.length} {turns.length === 1 ? 'turn' : 'turns'}</span>
+            <span>•</span>
+            <span className="font-mono">UUID: {id}</span>
             {conversation.last_modified_time && (
-              <span>Last Active: {formatDate(conversation.last_modified_time)}</span>
+              <>
+                <span>•</span>
+                <span>Last Active: {formatDate(conversation.last_modified_time)}</span>
+              </>
             )}
             {conversation.workspace_path && (
-              <span className="truncate max-w-xs" title={conversation.workspace_path}>
-                Workspace: {conversation.workspace_path}
-              </span>
+              <>
+                <span>•</span>
+                <span className="truncate max-w-xs font-mono" title={conversation.workspace_path}>
+                  {conversation.workspace_path}
+                </span>
+              </>
             )}
           </div>
         </div>
@@ -412,7 +412,7 @@ export function TranscriptPage() {
                 <div
                   key={turnNum}
                   id={`turn-${turnNum}`}
-                  className="rounded-xl border border-[#dadce0] bg-white shadow-sm overflow-hidden transition-all scroll-mt-20"
+                  className="rounded-xl border border-[#dadce0] bg-white shadow-sm overflow-hidden transition-all scroll-mt-4"
                 >
                   {/* Turn Header */}
                   <div className="flex items-center justify-between px-5 py-2.5 bg-[#f8f9fa] border-b border-[#dadce0] text-xs">
@@ -454,7 +454,7 @@ export function TranscriptPage() {
                         <AccordionItem value="thinking" className="border border-[#fde68a] rounded-lg bg-[#fffbeb] px-4 overflow-hidden">
                           <AccordionTrigger className="py-2.5 text-xs text-[#b45309] hover:text-[#92400e] font-medium">
                             <div className="flex items-center gap-2">
-                              <Brain className="h-4 w-4 text-[#d97706] animate-pulse" />
+                              <Brain className="h-4 w-4 text-[#d97706]" />
                               <span>Internal Reasoning & Chain of Thought</span>
                             </div>
                           </AccordionTrigger>
@@ -553,7 +553,7 @@ export function TranscriptPage() {
 
         {/* Right Drawer: Artifacts & Subagent Tree */}
         {drawerOpen && (
-          <div className="lg:col-span-4 sticky top-20 space-y-4">
+          <div className="lg:col-span-4 sticky top-4 space-y-4">
             <Card className="p-4 bg-white border border-[#dadce0] shadow-sm">
               <Tabs defaultValue="artifacts" className="w-full">
                 <TabsList className="w-full grid grid-cols-2">

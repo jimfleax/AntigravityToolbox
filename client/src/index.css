@@ -179,11 +179,15 @@
 }
 
 .animated-gradient-text .text-content {
-  background-size: 300% 100%;
+  background-size: 100% 100%;
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
+}
+
+.animated-gradient-text .text-content.is-animated {
+  background-size: 200% auto;
   animation: gradient-animation 6s linear infinite;
 }
 

@@ -31,7 +31,7 @@ const REQUIRED_ENDPOINTS = [
     method: 'GET',
     apiFile: 'api/conversations.js',
     apiFunction: 'fetchStats',
-    uiUsages: ['components/layout/Sidebar.jsx', 'components/layout/Header.jsx', 'pages/HomePage.jsx']
+    uiUsages: ['components/layout/Sidebar.jsx', 'pages/HomePage.jsx']
   },
   {
     name: 'Conversation Tree',

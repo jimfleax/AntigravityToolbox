@@ -14,13 +14,17 @@ import { cn } from '../../lib/utils.js';
 export function GradientText({
   children,
   className = '',
-  colors = ['#4285F4', '#EA4335', '#FBBC05', '#34A853', '#4285F4'],
+  colors = ['#4285F4 0%', '#EA4335 33%', '#FBBC05 66%', '#34A853 100%'],
+  animate = false,
   animationSpeed = 6,
   showBorder = false
 }) {
   const gradientStyle = {
     backgroundImage: `linear-gradient(to right, ${colors.join(', ')})`,
-    animationDuration: `${animationSpeed}s`
+    backgroundSize: animate ? '200% auto' : '100% 100%',
+    WebkitBackgroundClip: 'text',
+    WebkitTextFillColor: 'transparent',
+    ...(animate ? { animationDuration: `${animationSpeed}s` } : { animation: 'none' })
   };
 
   return (
@@ -31,7 +35,10 @@ export function GradientText({
           style={gradientStyle}
         />
       )}
-      <span className="text-content font-extrabold px-1 tracking-wide" style={gradientStyle}>
+      <span
+        className={cn('text-content font-extrabold px-1 tracking-wide', animate && 'is-animated')}
+        style={gradientStyle}
+      >
         {children}
       </span>
     </span>

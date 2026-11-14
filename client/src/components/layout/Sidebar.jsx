@@ -6,11 +6,11 @@ import {
   MessageSquare,
   RefreshCw,
   Settings,
-  Radio
+  Search
 } from 'lucide-react';
 import { cn } from '../../lib/utils.js';
 
-export function Sidebar() {
+export function Sidebar({ onOpenSearch }) {
   const { data: stats } = useQuery({
     queryKey: ['stats'],
     queryFn: fetchStats,
@@ -57,20 +57,14 @@ export function Sidebar() {
             className="h-8 w-8 object-contain rounded-md"
           />
           {activeLocks > 0 && (
-            <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#34a853]"></span>
-            </span>
+            <span className="absolute -top-1 -right-1 inline-flex rounded-full h-2.5 w-2.5 bg-[#34a853]"></span>
           )}
         </div>
         <div>
           <div className="flex items-center gap-1.5">
             <span className="font-semibold text-sm tracking-tight text-slate-900">Antigravity</span>
-            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-blue-50 text-[#1a73e8] font-bold border border-blue-200">
-              HUB
-            </span>
           </div>
-          <p className="text-[11px] text-slate-600 font-normal">Session Intelligence</p>
+          <p className="text-[11px] text-slate-600 font-normal">Session Manager</p>
         </div>
       </div>
 
@@ -79,6 +73,22 @@ export function Sidebar() {
         <div className="px-3 pb-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
           Navigation
         </div>
+
+        {onOpenSearch && (
+          <button
+            onClick={onOpenSearch}
+            className="w-full flex items-center justify-between px-3 py-2 mb-1 rounded-lg text-sm font-medium transition-all text-slate-700 hover:text-slate-900 hover:bg-[#f1f3f4] group cursor-pointer"
+          >
+            <div className="flex items-center gap-3">
+              <Search className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-[#1a73e8] transition-transform group-hover:scale-105" />
+              <span>Search</span>
+            </div>
+            <kbd className="inline-flex items-center gap-1 rounded border border-[#dadce0] bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-600 shadow-xs">
+              ⌘K
+            </kbd>
+          </button>
+        )}
+
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -116,26 +126,9 @@ export function Sidebar() {
         })}
       </div>
 
-      {/* Active Presence Banner */}
-      {activeLocks > 0 && (
-        <div className="mx-3 mb-3 p-3 rounded-lg border border-[#ceead6] bg-[#e6f4ea] text-[#137333]">
-          <div className="flex items-center gap-2 text-xs font-semibold">
-            <Radio className="h-3.5 w-3.5 animate-pulse text-[#34a853]" />
-            <span>Active Sessions</span>
-          </div>
-          <p className="text-[11px] text-[#137333] font-medium mt-1">
-            {activeLocks} session{activeLocks > 1 ? 's' : ''} currently held by IDE/CLI lock.
-          </p>
-        </div>
-      )}
-
       {/* Footer System Info */}
-      <div className="p-4 border-t border-[#dadce0] flex items-center justify-between text-xs text-slate-600">
-        <span className="font-mono text-[11px] font-medium">agy-cli v1.0.0</span>
-        <span className="flex items-center gap-1.5 text-[11px] text-slate-700 font-medium">
-          <span className="h-2 w-2 rounded-full bg-[#34a853] inline-block"></span>
-          Connected
-        </span>
+      <div className="p-4 border-t border-[#dadce0] flex items-center justify-between text-xs text-slate-500">
+        <span className="text-[14px] font-medium"><b>Antigravity Conversations</b> v1</span>
       </div>
     </aside>
   );

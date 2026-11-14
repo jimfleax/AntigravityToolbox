@@ -1,5 +1,4 @@
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/card.jsx';
-import { Badge } from '../components/ui/badge.jsx';
 import { Input } from '../components/ui/input.jsx';
 import { Terminal, Database } from 'lucide-react';
 
@@ -7,10 +6,7 @@ export function SettingsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
       <div>
-        <div className="flex items-center gap-2 mb-1">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">System Settings</h1>
-          <Badge variant="secondary" className="text-xs">Configuration</Badge>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 mb-1">System Settings</h1>
         <p className="text-xs text-slate-600 mt-1">
           Configure CLI discovery roots, database paths, and external terminal emulators
         </p>

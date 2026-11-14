@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { fetchStats, fetchConversations } from '../api/conversations.js';
 import { formatDate, formatRelativeTime, getDynamicGreeting } from '../lib/formatters.js';
-import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx';
+import { Card } from '../components/ui/card.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
 import { GradientText } from '../components/ui/GradientText.jsx';
@@ -21,7 +21,6 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
-  Clock,
   Trash2
 } from 'lucide-react';
 
@@ -104,18 +103,14 @@ export function HomePage() {
         <div className="flex-1 min-w-0 pr-4 sm:pr-8">
           <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-wide leading-tight py-1">
             <GradientText
-              colors={['#4285F4', '#EA4335', '#FBBC05', '#34A853', '#4285F4']}
-              animationSpeed={6}
+              colors={['#4285F4 0%', '#EA4335 33%', '#FBBC05 66%', '#34A853 100%']}
               className="font-extrabold tracking-wide"
             >
               {greeting}!
             </GradientText>
           </h1>
-          <p className="text-xs md:text-sm text-slate-600 mt-3 flex items-center gap-2">
-            <Clock className="h-4 w-4 text-slate-500" />
-            <span>{todayFormatted}</span>
-            <span className="text-slate-400">•</span>
-            <span>Antigravity Dashboard Mission Control</span>
+          <p className="text-sm md:text-base text-slate-600 mt-3 flex items-center gap-2">
+            <b>{todayFormatted}</b>
           </p>
         </div>
 
@@ -132,82 +127,113 @@ export function HomePage() {
       {/* 4 Mission Control KPI Cards with Google Official Theme Shades */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* 1. Total Sessions (Google Blue: #4285F4) */}
-        <Card className="border border-[#dadce0] border-t-4 border-t-[#4285F4] bg-white hover:shadow-md hover:border-slate-300 transition-all">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Total Sessions</CardTitle>
-            <div className="p-2 rounded-lg bg-[#E8F0FE] text-[#1A73E8] border border-[#D2E3FC]">
-              <MessageSquare className="h-4 w-4" />
+        <Card className="border border-[#dadce0] border-t-[5px] border-t-[#4285F4] bg-gradient-to-b from-[#4285F4]/[0.03] via-white to-white hover:shadow-md hover:border-slate-300 transition-all">
+          <div className="p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">
+                  Total Sessions
+                </span>
+                {statsLoading ? (
+                  <Skeleton className="h-9 sm:h-10 w-24 rounded-md mt-1.5" />
+                ) : (
+                  <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono tracking-tight leading-none mt-1.5">
+                    {totalSessions.toLocaleString()}
+                  </div>
+                )}
+              </div>
+              <div className="w-12 h-12 rounded-xl bg-[#D2E3FC] text-[#1A73E8] border border-[#AECBFA] flex items-center justify-center shadow-xs shrink-0">
+                <MessageSquare className="h-6 w-6" />
+              </div>
             </div>
-          </CardHeader>
-          <CardContent>
-            {statsLoading ? (
-              <Skeleton className="h-8 w-20" />
-            ) : (
-              <div className="text-2xl font-bold text-slate-900 font-mono">{totalSessions.toLocaleString()}</div>
-            )}
-            <p className="text-[11px] text-slate-600 font-medium mt-1">Cross-workspace conversations</p>
-          </CardContent>
+            <p className="text-[11px] text-slate-500 font-medium mt-2.5 leading-tight truncate">
+              Cross-workspace conversations
+            </p>
+          </div>
         </Card>
 
         {/* 2. Active Locks (Google Red: #EA4335) */}
-        <Card className="border border-[#dadce0] border-t-4 border-t-[#EA4335] bg-white hover:shadow-md hover:border-slate-300 transition-all">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Active Locks</CardTitle>
-            <div className="p-2 rounded-lg bg-[#FCE8E6] text-[#EA4335] border border-[#FAD2CF]">
-              <Radio className="h-4 w-4 animate-pulse" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            {statsLoading ? (
-              <Skeleton className="h-8 w-16" />
-            ) : (
-              <div className="text-2xl font-bold text-slate-900 font-mono flex items-center gap-2">
-                <span>{activeLocks}</span>
-                {activeLocks > 0 && (
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#EA4335] animate-ping"></span>
+        <Card className="border border-[#dadce0] border-t-[5px] border-t-[#EA4335] bg-gradient-to-b from-[#EA4335]/[0.03] via-white to-white hover:shadow-md hover:border-slate-300 transition-all">
+          <div className="p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">
+                  Active Locks
+                </span>
+                {statsLoading ? (
+                  <Skeleton className="h-9 sm:h-10 w-20 rounded-md mt-1.5" />
+                ) : (
+                  <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono tracking-tight leading-none mt-1.5 flex items-center gap-2.5">
+                    <span>{activeLocks}</span>
+                    {activeLocks > 0 && (
+                      <span className="relative flex h-3 w-3">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#EA4335] opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-3 w-3 bg-[#EA4335]"></span>
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
-            <p className="text-[11px] text-slate-600 font-medium mt-1">
+              <div className="w-12 h-12 rounded-xl bg-[#FAD2CF] text-[#EA4335] border border-[#F6AEA9] flex items-center justify-center shadow-xs shrink-0">
+                <Radio className="h-6 w-6 animate-pulse" />
+              </div>
+            </div>
+            <p className="text-[11px] text-slate-500 font-medium mt-2.5 leading-tight truncate">
               {activeLocks > 0 ? 'Live IDE/CLI processes running' : 'All sessions idle'}
             </p>
-          </CardContent>
+          </div>
         </Card>
 
         {/* 3. Step Turns (Google Yellow: #FBBC05) */}
-        <Card className="border border-[#dadce0] border-t-4 border-t-[#FBBC05] bg-white hover:shadow-md hover:border-slate-300 transition-all">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Turn Steps</CardTitle>
-            <div className="p-2 rounded-lg bg-[#FEF7E0] text-[#B06000] border border-[#FEEFC3]">
-              <Layers className="h-4 w-4" />
+        <Card className="border border-[#dadce0] border-t-[5px] border-t-[#FBBC05] bg-gradient-to-b from-[#FBBC05]/[0.03] via-white to-white hover:shadow-md hover:border-slate-300 transition-all">
+          <div className="p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">
+                  Turn Steps
+                </span>
+                {statsLoading ? (
+                  <Skeleton className="h-9 sm:h-10 w-24 rounded-md mt-1.5" />
+                ) : (
+                  <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono tracking-tight leading-none mt-1.5">
+                    {totalTurns.toLocaleString()}
+                  </div>
+                )}
+              </div>
+              <div className="w-12 h-12 rounded-xl bg-[#FEEFC3] text-[#B06000] border border-[#FDD663] flex items-center justify-center shadow-xs shrink-0">
+                <Layers className="h-6 w-6" />
+              </div>
             </div>
-          </CardHeader>
-          <CardContent>
-            {statsLoading ? (
-              <Skeleton className="h-8 w-24" />
-            ) : (
-              <div className="text-2xl font-bold text-slate-900 font-mono">{totalTurns.toLocaleString()}</div>
-            )}
-            <p className="text-[11px] text-slate-600 font-medium mt-1">Indexed interaction turns</p>
-          </CardContent>
+            <p className="text-[11px] text-slate-500 font-medium mt-2.5 leading-tight truncate">
+              Indexed interaction turns
+            </p>
+          </div>
         </Card>
 
         {/* 4. Workspaces (Google Green: #34A853) */}
-        <Card className="border border-[#dadce0] border-t-4 border-t-[#34A853] bg-white hover:shadow-md hover:border-slate-300 transition-all">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Workspaces</CardTitle>
-            <div className="p-2 rounded-lg bg-[#E6F4EA] text-[#34A853] border border-[#CEEAD6]">
-              <FolderGit2 className="h-4 w-4" />
+        <Card className="border border-[#dadce0] border-t-[5px] border-t-[#34A853] bg-gradient-to-b from-[#34A853]/[0.03] via-white to-white hover:shadow-md hover:border-slate-300 transition-all">
+          <div className="p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">
+                  Workspaces
+                </span>
+                {statsLoading ? (
+                  <Skeleton className="h-9 sm:h-10 w-20 rounded-md mt-1.5" />
+                ) : (
+                  <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono tracking-tight leading-none mt-1.5">
+                    {totalProjects}
+                  </div>
+                )}
+              </div>
+              <div className="w-12 h-12 rounded-xl bg-[#CEEAD6] text-[#137333] border border-[#A8DAB5] flex items-center justify-center shadow-xs shrink-0">
+                <FolderGit2 className="h-6 w-6" />
+              </div>
             </div>
-          </CardHeader>
-          <CardContent>
-            {statsLoading ? (
-              <Skeleton className="h-8 w-16" />
-            ) : (
-              <div className="text-2xl font-bold text-slate-900 font-mono">{totalProjects}</div>
-            )}
-            <p className="text-[11px] text-slate-600 font-medium mt-1">Discovered local projects</p>
-          </CardContent>
+            <p className="text-[11px] text-slate-500 font-medium mt-2.5 leading-tight truncate">
+              Discovered local projects
+            </p>
+          </div>
         </Card>
       </div>
 
@@ -237,8 +263,8 @@ export function HomePage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h2 className="text-base font-semibold text-slate-900">Recent Activity</h2>
-            <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-[#f1f3f4] text-slate-700 border border-[#dadce0]">
-              Past 7 Days
+            <span className="text-xs font-mono font-medium text-slate-500">
+              Past 7 days
             </span>
           </div>
 
@@ -298,23 +324,20 @@ export function HomePage() {
                             </h3>
 
                             {isLocked && (
-                              <span className="flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#e6f4ea] text-[#137333] border border-[#ceead6]">
-                                <span className="h-1.5 w-1.5 rounded-full bg-[#34a853] animate-ping inline-block"></span>
+                              <span className="flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#e6f4ea] text-[#137333] border border-[#ceead6]">
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#34a853] inline-block"></span>
                                 Active
                               </span>
                             )}
+                          </div>
 
-                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#f1f3f4] text-slate-700 border border-[#dadce0]">
-                              {projectName}
-                            </span>
-
-                            <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                              {stepCount} {stepCount === 1 ? 'turn' : 'turns'}
-                            </span>
-
-                            <span className="text-[10px] uppercase font-mono font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                              {conv.source === 'ide' ? 'IDE' : 'CLI'}
-                            </span>
+                          {/* Metadata row */}
+                          <div className="flex items-center gap-2 text-xs text-slate-500 mt-1 flex-wrap font-medium">
+                            <span className="text-slate-700 font-medium">{projectName}</span>
+                            <span>•</span>
+                            <span>{stepCount} {stepCount === 1 ? 'turn' : 'turns'}</span>
+                            <span>•</span>
+                            <span className="uppercase">{conv.source === 'ide' ? 'IDE' : 'CLI'}</span>
                           </div>
 
                           {/* Preview Prompt Snippet */}

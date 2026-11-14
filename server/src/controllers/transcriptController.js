@@ -9,7 +9,11 @@ const ALLOWED_CATEGORIES = new Set(['all', 'plan', 'code', 'scratch', 'image', '
 export async function getTranscript(req, res, next) {
   try {
     const { id } = req.params;
-    const { format = 'turns', limit, offset = 0 } = req.query;
+    let { format = 'turns', limit, offset = 0 } = req.query;
+
+    if (format === 'condensed') {
+      format = 'turns';
+    }
 
     if (format !== 'turns' && format !== 'raw') {
       return res.status(400).json({

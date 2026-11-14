@@ -10,7 +10,15 @@ import { Button } from '../components/ui/button.jsx';
 import { Input } from '../components/ui/input.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
 import { useToast } from '../components/ui/toast.jsx';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem
+} from '../components/ui/select.jsx';
 import { DeleteModal } from '../components/modals/DeleteModal.jsx';
+import { PaginationControls } from '../components/ui/pagination.jsx';
 import {
   Search,
   MessageSquare,
@@ -19,8 +27,6 @@ import {
   Copy,
   Play,
   ArrowRight,
-  ChevronLeft,
-  ChevronRight,
   GitBranch,
   X
 } from 'lucide-react';
@@ -150,8 +156,8 @@ export function ConversationsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
             <span>Conversations</span>
-            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-[#f1f3f4] border border-[#dadce0] text-slate-700">
-              {pagination.total} total
+            <span className="text-sm font-normal text-slate-500">
+              ({pagination.total} total)
             </span>
           </h1>
           <p className="text-xs text-slate-600 mt-1">
@@ -173,7 +179,7 @@ export function ConversationsPage() {
       </div>
 
       {/* Sticky Filter Toolbar */}
-      <div className="sticky top-16 z-20 rounded-xl border border-[#dadce0] bg-white/95 backdrop-blur-md p-4 shadow-sm space-y-3">
+      <div className="sticky top-0 z-20 rounded-xl border border-[#dadce0] bg-white/95 backdrop-blur-md p-4 shadow-sm space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
           {/* Search Input */}
           <div className="md:col-span-5 relative">
@@ -197,41 +203,57 @@ export function ConversationsPage() {
 
           {/* Project Filter */}
           <div className="md:col-span-3">
-            <select
+            <Select
               value={project}
-              onChange={(e) => setFilter('project', e.target.value)}
-              className="w-full h-9 rounded-lg border border-[#dadce0] bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/30 focus:border-[#1a73e8]"
+              onValueChange={(val) => setFilter('project', val)}
             >
-              <option value="">All Projects</option>
-              {projectList.map((p) => (
-                <option key={p.project_id || p.name} value={p.name}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="All Projects" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">All Projects</SelectItem>
+                {projectList.map((p) => (
+                  <SelectItem key={p.project_id || p.name} value={p.name}>
+                    {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Sort By & Order */}
           <div className="md:col-span-4 flex items-center gap-2">
-            <select
-              value={sort}
-              onChange={(e) => setFilter('sort', e.target.value)}
-              className="w-full h-9 rounded-lg border border-[#dadce0] bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/30 focus:border-[#1a73e8]"
-            >
-              <option value="last_modified_time">Last Active</option>
-              <option value="step_count">Turn Count</option>
-              <option value="last_user_input_time">User Input Time</option>
-              <option value="title">Title</option>
-            </select>
+            <div className="flex-1">
+              <Select
+                value={sort}
+                onValueChange={(val) => setFilter('sort', val)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Sort By" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="last_modified_time">Last Active</SelectItem>
+                  <SelectItem value="step_count">Turn Count</SelectItem>
+                  <SelectItem value="last_user_input_time">User Input Time</SelectItem>
+                  <SelectItem value="title">Title</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-            <select
-              value={order}
-              onChange={(e) => setFilter('order', e.target.value)}
-              className="w-24 h-9 rounded-lg border border-[#dadce0] bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/30 focus:border-[#1a73e8]"
-            >
-              <option value="desc">Desc</option>
-              <option value="asc">Asc</option>
-            </select>
+            <div className="w-24 shrink-0">
+              <Select
+                value={order}
+                onValueChange={(val) => setFilter('order', val)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Order" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="desc">Desc</SelectItem>
+                  <SelectItem value="asc">Asc</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
 
@@ -280,15 +302,21 @@ export function ConversationsPage() {
           {/* Status Select */}
           <div className="flex items-center gap-2">
             <span className="text-slate-600 font-medium text-[11px]">Status:</span>
-            <select
-              value={status}
-              onChange={(e) => setFilter('status', e.target.value)}
-              className="h-7.5 rounded-md border border-[#dadce0] bg-white px-2 text-xs text-slate-800 focus:outline-none"
-            >
-              <option value="">All Statuses</option>
-              <option value="active">Active Sessions</option>
-              <option value="completed">Completed</option>
-            </select>
+            <div className="w-36">
+              <Select
+                value={status}
+                onValueChange={(val) => setFilter('status', val)}
+              >
+                <SelectTrigger className="h-8">
+                  <SelectValue placeholder="All Statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">All Statuses</SelectItem>
+                  <SelectItem value="active">Active Sessions</SelectItem>
+                  <SelectItem value="completed">Completed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
       </div>
@@ -342,33 +370,21 @@ export function ConversationsPage() {
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    {/* Header Chips */}
-                    <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                    {/* Header with Title and Relevant Status Badges */}
+                    <div className="flex items-center gap-2 flex-wrap mb-1">
                       <h2 className="text-base font-semibold text-slate-900 group-hover:text-[#1a73e8] transition-colors truncate">
                         {conv.title || 'Untitled Session'}
                       </h2>
 
                       {isLocked && (
-                        <span className="flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#e6f4ea] text-[#137333] border border-[#ceead6]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#34a853] animate-ping inline-block"></span>
+                        <span className="flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#e6f4ea] text-[#137333] border border-[#ceead6]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#34a853] inline-block"></span>
                           Active Lock
                         </span>
                       )}
 
-                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#f1f3f4] text-slate-700 border border-[#dadce0]">
-                        {projectName}
-                      </span>
-
-                      <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                        {stepCount} {stepCount === 1 ? 'turn' : 'turns'}
-                      </span>
-
-                      <span className="text-[10px] uppercase font-mono font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                        {conv.source === 'ide' ? 'IDE' : 'CLI'}
-                      </span>
-
                       {conv.parent_id && (
-                        <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
+                        <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
                           <GitBranch className="h-3 w-3" />
                           Subagent
                         </span>
@@ -382,15 +398,25 @@ export function ConversationsPage() {
                       </p>
                     )}
 
-                    {/* Metadata & Subagent Indicator */}
-                    <div className="flex items-center gap-4 text-xs text-slate-600 mt-2 flex-wrap font-mono font-medium">
-                      <span>ID: {conv.conversation_id.slice(0, 8)}...</span>
-                      <span>Modified: {timeAgo}</span>
+                    {/* Clean Metadata Row */}
+                    <div className="flex items-center gap-3 text-xs text-slate-500 mt-2 flex-wrap font-medium">
+                      <span className="text-slate-700 font-medium">{projectName}</span>
+                      <span>•</span>
+                      <span>{stepCount} {stepCount === 1 ? 'turn' : 'turns'}</span>
+                      <span>•</span>
+                      <span className="uppercase">{conv.source === 'ide' ? 'IDE' : 'CLI'}</span>
+                      <span>•</span>
+                      <span className="font-mono">ID: {conv.conversation_id.slice(0, 8)}...</span>
+                      <span>•</span>
+                      <span>{timeAgo}</span>
                       {hasSubagents && (
-                        <span className="text-purple-700 flex items-center gap-1 font-sans font-semibold">
-                          <GitBranch className="h-3.5 w-3.5" />
-                          {conv.subagent_count} {conv.subagent_count === 1 ? 'subagent' : 'subagents'}
-                        </span>
+                        <>
+                          <span>•</span>
+                          <span className="text-purple-700 flex items-center gap-1 font-semibold">
+                            <GitBranch className="h-3.5 w-3.5" />
+                            {conv.subagent_count} {conv.subagent_count === 1 ? 'subagent' : 'subagents'}
+                          </span>
+                        </>
                       )}
                     </div>
                   </div>
@@ -467,42 +493,16 @@ export function ConversationsPage() {
         </div>
       )}
 
-      {/* Pagination Footer */}
-      {pagination.totalPages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-[#dadce0]">
-          <div className="text-xs text-slate-600 font-mono font-medium">
-            Showing {(pagination.page - 1) * pagination.pageSize + 1}–
-            {Math.min(pagination.page * pagination.pageSize, pagination.total)} of {pagination.total} conversations
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={pagination.page <= 1}
-              onClick={() => setFilter('page', String(pagination.page - 1))}
-              className="h-8 px-2.5 text-xs gap-1 font-medium"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              <span>Prev</span>
-            </Button>
-
-            <span className="text-xs font-mono font-medium px-3 py-1 bg-white rounded-md border border-[#dadce0] text-slate-800">
-              Page {pagination.page} / {pagination.totalPages}
-            </span>
-
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={pagination.page >= pagination.totalPages}
-              onClick={() => setFilter('page', String(pagination.page + 1))}
-              className="h-8 px-2.5 text-xs gap-1 font-medium"
-            >
-              <span>Next</span>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
+      {/* Sleek Redesigned Pagination Controls */}
+      {pagination.total > 0 && (
+        <PaginationControls
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          pageSize={pagination.pageSize}
+          onPageChange={(p) => setFilter('page', String(p))}
+          onPageSizeChange={(size) => setFilter('pageSize', String(size))}
+        />
       )}
 
       {/* Delete Confirmation Modal */}
