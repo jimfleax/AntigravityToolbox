@@ -17,8 +17,6 @@ export function Sidebar({ onOpenSearch }) {
     refetchInterval: 5000
   });
 
-  const activeLocks = stats?.active_presence_count || 0;
-
   const navItems = [
     {
       to: '/',
@@ -56,9 +54,6 @@ export function Sidebar({ onOpenSearch }) {
             alt="Antigravity Logo"
             className="h-8 w-8 object-contain rounded-md"
           />
-          {activeLocks > 0 && (
-            <span className="absolute -top-1 -right-1 inline-flex rounded-full h-2.5 w-2.5 bg-[#34a853]"></span>
-          )}
         </div>
         <div>
           <div className="flex items-center gap-1.5">

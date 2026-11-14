@@ -10,6 +10,7 @@ import { Button } from '../components/ui/button.jsx';
 import { Input } from '../components/ui/input.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
 import { useToast } from '../components/ui/toast.jsx';
+import { cn } from '../lib/utils.js';
 import {
   Select,
   SelectTrigger,
@@ -28,7 +29,12 @@ import {
   Play,
   ArrowRight,
   GitBranch,
-  X
+  X,
+  FolderGit2,
+  Laptop,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  RotateCcw
 } from 'lucide-react';
 
 export function ConversationsPage() {
@@ -147,7 +153,15 @@ export function ConversationsPage() {
     }
   };
 
-  const hasActiveFilters = Boolean(search || project || source || status || nesting);
+  const hasActiveFilters = Boolean(
+    search ||
+    project ||
+    source ||
+    status ||
+    nesting ||
+    order === 'asc' ||
+    (sort && sort !== 'last_modified_time')
+  );
 
   return (
     <div className="space-y-6 pb-12">
@@ -164,71 +178,66 @@ export function ConversationsPage() {
             Browse, search, and manage cross-workspace agent conversations
           </p>
         </div>
-
-        {hasActiveFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={clearAllFilters}
-            className="text-xs text-slate-700 hover:text-slate-900 gap-1 self-start sm:self-auto font-medium"
-          >
-            <X className="h-3.5 w-3.5" />
-            <span>Clear filters</span>
-          </Button>
-        )}
       </div>
 
       {/* Sticky Filter Toolbar */}
-      <div className="sticky top-0 z-20 rounded-xl border border-[#dadce0] bg-white/95 backdrop-blur-md p-4 shadow-sm space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+      <div className="sticky top-0 z-20 rounded-xl border border-[#dadce0] bg-white/95 backdrop-blur-md p-3.5 sm:p-4 shadow-sm space-y-3">
+        {/* Row 1: Search Bar, Project Filter, Unified Sort & Direction Arrow Toggle */}
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           {/* Search Input */}
-          <div className="md:col-span-5 relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <Input
               type="text"
-              placeholder="Search by title, preview, or prompt..."
+              placeholder="Search by title, prompt, or turn contents..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-9 h-9 text-xs bg-white border-[#dadce0] text-slate-900 placeholder:text-slate-500"
+              className="pl-9 pr-8 h-9 text-xs bg-white border-[#dadce0] text-slate-900 placeholder:text-slate-400 rounded-lg shadow-xs focus:border-[#1a73e8]"
             />
             {searchInput && (
               <button
-                onClick={() => setSearchInput('')}
-                className="absolute right-3 top-2.5 text-slate-500 hover:text-slate-700 cursor-pointer"
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setFilter('search', '');
+                }}
+                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer p-0.5"
+                title="Clear search"
               >
-                <X className="h-4 w-4" />
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
 
-          {/* Project Filter */}
-          <div className="md:col-span-3">
-            <Select
-              value={project}
-              onValueChange={(val) => setFilter('project', val)}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="All Projects" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="">All Projects</SelectItem>
-                {projectList.map((p) => (
-                  <SelectItem key={p.project_id || p.name} value={p.name}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Sort By & Order */}
-          <div className="md:col-span-4 flex items-center gap-2">
-            <div className="flex-1">
+          <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
+            {/* Project Filter */}
+            <div className="w-full sm:w-44 md:w-48 lg:w-52">
               <Select
-                value={sort}
-                onValueChange={(val) => setFilter('sort', val)}
+                value={project}
+                onValueChange={(val) => setFilter('project', val)}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger className="h-9 text-xs bg-white border-[#dadce0] rounded-lg shadow-xs hover:border-slate-300">
+                  <div className="flex items-center gap-1.5 truncate">
+                    <FolderGit2 className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                    <SelectValue placeholder="All Projects" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">All Projects</SelectItem>
+                  {projectList.map((p) => (
+                    <SelectItem key={p.project_id || p.name} value={p.name}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Sleek Sort Field & Arrow Direction Toggle */}
+            <div className="flex items-center rounded-lg border border-[#dadce0] bg-white shadow-xs divide-x divide-[#dadce0] h-9 shrink-0">
+              <Select value={sort} onValueChange={(val) => setFilter('sort', val)}>
+                <SelectTrigger className="border-0 shadow-none h-full px-3 text-xs bg-transparent hover:bg-[#f8f9fa] rounded-none rounded-l-lg focus:ring-0 w-36 sm:w-40">
+                  <span className="text-slate-500 mr-1.5 hidden sm:inline">Sort:</span>
                   <SelectValue placeholder="Sort By" />
                 </SelectTrigger>
                 <SelectContent>
@@ -238,87 +247,254 @@ export function ConversationsPage() {
                   <SelectItem value="title">Title</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
 
-            <div className="w-24 shrink-0">
-              <Select
-                value={order}
-                onValueChange={(val) => setFilter('order', val)}
+              <button
+                type="button"
+                onClick={() => setFilter('order', order === 'desc' ? 'asc' : 'desc')}
+                title={
+                  order === 'desc'
+                    ? 'Sort: Descending (newest/highest first). Click for Ascending'
+                    : 'Sort: Ascending (oldest/lowest first). Click for Descending'
+                }
+                className={cn(
+                  'h-full px-2.5 flex items-center justify-center transition-colors cursor-pointer rounded-r-lg group',
+                  order === 'asc'
+                    ? 'bg-[#e8f0fe] text-[#1a73e8]'
+                    : 'text-slate-600 hover:bg-[#f1f3f4] hover:text-[#1a73e8]'
+                )}
+                aria-label={`Toggle sort order, currently ${order === 'desc' ? 'descending' : 'ascending'}`}
               >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Order" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="desc">Desc</SelectItem>
-                  <SelectItem value="asc">Asc</SelectItem>
-                </SelectContent>
-              </Select>
+                {order === 'desc' ? (
+                  <ArrowDownWideNarrow className="h-4 w-4 transition-transform group-hover:scale-110" />
+                ) : (
+                  <ArrowUpNarrowWide className="h-4 w-4 transition-transform group-hover:scale-110" />
+                )}
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Second Filter Row: Source pills, Status select, Nesting pills */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-[#dadce0]/70 text-xs">
-          {/* Source Pills */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-[11px] mr-1">Source:</span>
-            {['', 'cli', 'ide'].map((s) => (
-              <button
-                key={s || 'all'}
-                onClick={() => setFilter('source', s)}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                  source === s
-                    ? 'bg-[#1a73e8] text-white shadow-xs'
-                    : 'bg-[#f1f3f4] text-slate-700 hover:bg-[#e8eaed] hover:text-slate-900 border border-[#dadce0]'
-                }`}
-              >
-                {s === '' ? 'All' : s.toUpperCase()}
-              </button>
-            ))}
-          </div>
+        {/* Row 2: Status, Source, Type Segmented Groups */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#dadce0]/60">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs">
+            {/* Status Segmented Control */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium text-[11px]">Status:</span>
+              <div className="inline-flex p-0.5 rounded-lg bg-[#f1f3f4] border border-[#dadce0]/70">
+                {[
+                  { id: '', label: 'All' },
+                  { id: 'active', label: 'Active', hasDot: true },
+                  { id: 'completed', label: 'Completed' }
+                ].map((item) => {
+                  const isActive = status === item.id;
+                  return (
+                    <button
+                      key={item.id || 'all'}
+                      type="button"
+                      onClick={() => setFilter('status', item.id)}
+                      className={cn(
+                        'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
+                        isActive
+                          ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                      )}
+                    >
+                      {item.hasDot && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#34a853] inline-block" />
+                      )}
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-          {/* Nesting Pills */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-600 font-medium text-[11px] mr-1">Nesting:</span>
-            {[
-              { id: '', label: 'All' },
-              { id: 'root', label: 'Root Only' },
-              { id: 'subagent', label: 'Subagents' }
-            ].map((n) => (
-              <button
-                key={n.id || 'all'}
-                onClick={() => setFilter('nesting', n.id)}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
-                  nesting === n.id
-                    ? 'bg-[#1a73e8] text-white shadow-xs'
-                    : 'bg-[#f1f3f4] text-slate-700 hover:bg-[#e8eaed] hover:text-slate-900 border border-[#dadce0]'
-                }`}
-              >
-                {n.label}
-              </button>
-            ))}
-          </div>
+            {/* Source Segmented Control */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium text-[11px]">Source:</span>
+              <div className="inline-flex p-0.5 rounded-lg bg-[#f1f3f4] border border-[#dadce0]/70">
+                {[
+                  { id: '', label: 'All' },
+                  { id: 'cli', label: 'CLI', icon: Terminal },
+                  { id: 'ide', label: 'IDE', icon: Laptop }
+                ].map((item) => {
+                  const isActive = source === item.id;
+                  const IconComp = item.icon;
+                  return (
+                    <button
+                      key={item.id || 'all'}
+                      type="button"
+                      onClick={() => setFilter('source', item.id)}
+                      className={cn(
+                        'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
+                        isActive
+                          ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                      )}
+                    >
+                      {IconComp && <IconComp className="h-3 w-3 text-slate-500" />}
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-          {/* Status Select */}
-          <div className="flex items-center gap-2">
-            <span className="text-slate-600 font-medium text-[11px]">Status:</span>
-            <div className="w-36">
-              <Select
-                value={status}
-                onValueChange={(val) => setFilter('status', val)}
-              >
-                <SelectTrigger className="h-8">
-                  <SelectValue placeholder="All Statuses" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">All Statuses</SelectItem>
-                  <SelectItem value="active">Active Sessions</SelectItem>
-                  <SelectItem value="completed">Completed</SelectItem>
-                </SelectContent>
-              </Select>
+            {/* Nesting / Type Segmented Control */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium text-[11px]">Type:</span>
+              <div className="inline-flex p-0.5 rounded-lg bg-[#f1f3f4] border border-[#dadce0]/70">
+                {[
+                  { id: '', label: 'All' },
+                  { id: 'root', label: 'Root Sessions' },
+                  { id: 'subagent', label: 'Subagents', icon: GitBranch }
+                ].map((item) => {
+                  const isActive = nesting === item.id;
+                  const IconComp = item.icon;
+                  return (
+                    <button
+                      key={item.id || 'all'}
+                      type="button"
+                      onClick={() => setFilter('nesting', item.id)}
+                      className={cn(
+                        'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
+                        isActive
+                          ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                      )}
+                    >
+                      {IconComp && <IconComp className="h-3 w-3 text-purple-600" />}
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
+
+          {/* Reset All Filters Button */}
+          {hasActiveFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={clearAllFilters}
+              className="h-7 px-2 text-[11px] text-slate-600 hover:text-[#d93025] hover:bg-red-50 gap-1 font-medium transition-colors cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Reset all</span>
+            </Button>
+          )}
         </div>
+
+        {/* Row 3: Active Filters Summary Chips */}
+        {hasActiveFilters && (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#dadce0]/60">
+            <span className="text-[11px] text-slate-500 font-medium mr-0.5">Active filters:</span>
+
+            {search && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] text-xs font-medium">
+                <span>Search: "{search}"</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput('');
+                    setFilter('search', '');
+                  }}
+                  className="hover:text-[#1557b0] cursor-pointer p-0.5"
+                  title="Remove search filter"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {project && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] text-xs font-medium">
+                <span>Project: {project}</span>
+                <button
+                  type="button"
+                  onClick={() => setFilter('project', '')}
+                  className="hover:text-[#1557b0] cursor-pointer p-0.5"
+                  title="Remove project filter"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {status && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] text-xs font-medium">
+                <span>Status: {status === 'active' ? 'Active' : 'Completed'}</span>
+                <button
+                  type="button"
+                  onClick={() => setFilter('status', '')}
+                  className="hover:text-[#1557b0] cursor-pointer p-0.5"
+                  title="Remove status filter"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {source && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] text-xs font-medium">
+                <span>Source: {source.toUpperCase()}</span>
+                <button
+                  type="button"
+                  onClick={() => setFilter('source', '')}
+                  className="hover:text-[#1557b0] cursor-pointer p-0.5"
+                  title="Remove source filter"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {nesting && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] text-xs font-medium">
+                <span>Type: {nesting === 'root' ? 'Root Only' : 'Subagents'}</span>
+                <button
+                  type="button"
+                  onClick={() => setFilter('nesting', '')}
+                  className="hover:text-[#1557b0] cursor-pointer p-0.5"
+                  title="Remove type filter"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {order === 'asc' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-xs font-medium">
+                <span>Order: Ascending</span>
+                <button
+                  type="button"
+                  onClick={() => setFilter('order', 'desc')}
+                  className="hover:text-amber-900 cursor-pointer p-0.5"
+                  title="Reset to default descending order"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {sort !== 'last_modified_time' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium">
+                <span>
+                  Sorted: {sort === 'step_count' ? 'Turn Count' : sort === 'title' ? 'Title' : 'User Input Time'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setFilter('sort', 'last_modified_time')}
+                  className="hover:text-slate-900 cursor-pointer p-0.5"
+                  title="Reset to default sort (Last Active)"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Conversations Feed */}
@@ -348,8 +524,14 @@ export function ConversationsPage() {
               : 'No Antigravity conversations cataloged in database.'}
           </p>
           {hasActiveFilters && (
-            <Button variant="outline" size="sm" onClick={clearAllFilters} className="mt-4 text-xs font-medium">
-              Clear All Filters
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={clearAllFilters}
+              className="mt-4 text-xs font-medium gap-1.5"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
+              <span>Clear All Filters</span>
             </Button>
           )}
         </Card>

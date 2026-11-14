@@ -14,17 +14,29 @@ import { cn } from '../../lib/utils.js';
 export function GradientText({
   children,
   className = '',
-  colors = ['#4285F4 0%', '#EA4335 33%', '#FBBC05 66%', '#34A853 100%'],
-  animate = false,
+  colors = ['#4285F4', '#EA4335', '#FBBC05', '#34A853', '#4285F4'],
+  animate = true,
   animationSpeed = 6,
   showBorder = false
 }) {
+  const effectiveColors =
+    animate && colors.length > 1 && colors[0] !== colors[colors.length - 1]
+      ? [...colors, colors[0]]
+      : colors;
+
   const gradientStyle = {
-    backgroundImage: `linear-gradient(to right, ${colors.join(', ')})`,
-    backgroundSize: animate ? '200% auto' : '100% 100%',
+    backgroundImage: `linear-gradient(to right, ${effectiveColors.join(', ')})`,
+    backgroundSize: animate ? '300% 100%' : '100% 100%',
     WebkitBackgroundClip: 'text',
+    backgroundClip: 'text',
     WebkitTextFillColor: 'transparent',
-    ...(animate ? { animationDuration: `${animationSpeed}s` } : { animation: 'none' })
+    color: 'transparent',
+    ...(animate
+      ? {
+          animation: `gradient-animation ${animationSpeed}s ease infinite`,
+          animationDuration: `${animationSpeed}s`
+        }
+      : { animation: 'none' })
   };
 
   return (

@@ -103,7 +103,9 @@ export function HomePage() {
         <div className="flex-1 min-w-0 pr-4 sm:pr-8">
           <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-wide leading-tight py-1">
             <GradientText
-              colors={['#4285F4 0%', '#EA4335 33%', '#FBBC05 66%', '#34A853 100%']}
+              colors={['#4285F4', '#EA4335', '#FBBC05', '#34A853', '#4285F4']}
+              animate={true}
+              animationSpeed={6}
               className="font-extrabold tracking-wide"
             >
               {greeting}!
