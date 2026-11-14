@@ -113,10 +113,10 @@ export function HomePage() {
               <span className="inline-block animate-wave origin-bottom-right text-3xl md:text-4xl">👋</span>
             </h1>
           </div>
-          <p className="text-xs md:text-sm text-slate-500 mt-2 flex items-center gap-2">
-            <Clock className="h-4 w-4 text-slate-400" />
+          <p className="text-xs md:text-sm text-slate-600 mt-2 flex items-center gap-2">
+            <Clock className="h-4 w-4 text-slate-500" />
             <span>{todayFormatted}</span>
-            <span className="text-slate-300">•</span>
+            <span className="text-slate-400">•</span>
             <span>Antigravity Dashboard Mission Control</span>
           </p>
         </div>
@@ -136,7 +136,7 @@ export function HomePage() {
         {/* 1. Total Sessions (Google Blue: #4285F4) */}
         <Card className="border border-[#dadce0] border-t-4 border-t-[#4285F4] bg-white hover:shadow-md hover:border-slate-300 transition-all">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Sessions</CardTitle>
+            <CardTitle className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Total Sessions</CardTitle>
             <div className="p-2 rounded-lg bg-[#E8F0FE] text-[#1A73E8] border border-[#D2E3FC]">
               <MessageSquare className="h-4 w-4" />
             </div>
@@ -147,14 +147,14 @@ export function HomePage() {
             ) : (
               <div className="text-2xl font-bold text-slate-900 font-mono">{totalSessions.toLocaleString()}</div>
             )}
-            <p className="text-[11px] text-slate-500 mt-1">Cross-workspace conversations</p>
+            <p className="text-[11px] text-slate-600 font-medium mt-1">Cross-workspace conversations</p>
           </CardContent>
         </Card>
 
         {/* 2. Active Locks (Google Red: #EA4335) */}
         <Card className="border border-[#dadce0] border-t-4 border-t-[#EA4335] bg-white hover:shadow-md hover:border-slate-300 transition-all">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Locks</CardTitle>
+            <CardTitle className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Active Locks</CardTitle>
             <div className="p-2 rounded-lg bg-[#FCE8E6] text-[#EA4335] border border-[#FAD2CF]">
               <Radio className="h-4 w-4 animate-pulse" />
             </div>
@@ -170,7 +170,7 @@ export function HomePage() {
                 )}
               </div>
             )}
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p className="text-[11px] text-slate-600 font-medium mt-1">
               {activeLocks > 0 ? 'Live IDE/CLI processes running' : 'All sessions idle'}
             </p>
           </CardContent>
@@ -179,7 +179,7 @@ export function HomePage() {
         {/* 3. Step Turns (Google Yellow: #FBBC05) */}
         <Card className="border border-[#dadce0] border-t-4 border-t-[#FBBC05] bg-white hover:shadow-md hover:border-slate-300 transition-all">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Turn Steps</CardTitle>
+            <CardTitle className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Turn Steps</CardTitle>
             <div className="p-2 rounded-lg bg-[#FEF7E0] text-[#B06000] border border-[#FEEFC3]">
               <Layers className="h-4 w-4" />
             </div>
@@ -190,14 +190,14 @@ export function HomePage() {
             ) : (
               <div className="text-2xl font-bold text-slate-900 font-mono">{totalTurns.toLocaleString()}</div>
             )}
-            <p className="text-[11px] text-slate-500 mt-1">Indexed interaction turns</p>
+            <p className="text-[11px] text-slate-600 font-medium mt-1">Indexed interaction turns</p>
           </CardContent>
         </Card>
 
         {/* 4. Workspaces (Google Green: #34A853) */}
         <Card className="border border-[#dadce0] border-t-4 border-t-[#34A853] bg-white hover:shadow-md hover:border-slate-300 transition-all">
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Workspaces</CardTitle>
+            <CardTitle className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Workspaces</CardTitle>
             <div className="p-2 rounded-lg bg-[#E6F4EA] text-[#34A853] border border-[#CEEAD6]">
               <FolderGit2 className="h-4 w-4" />
             </div>
@@ -208,7 +208,7 @@ export function HomePage() {
             ) : (
               <div className="text-2xl font-bold text-slate-900 font-mono">{totalProjects}</div>
             )}
-            <p className="text-[11px] text-slate-500 mt-1">Discovered local projects</p>
+            <p className="text-[11px] text-slate-600 font-medium mt-1">Discovered local projects</p>
           </CardContent>
         </Card>
       </div>
@@ -216,13 +216,13 @@ export function HomePage() {
       {/* Hero Search Bar */}
       <form onSubmit={handleHeroSubmit} className="relative">
         <div className="relative flex items-center">
-          <Search className="absolute left-4 h-5 w-5 text-slate-400" />
+          <Search className="absolute left-4 h-5 w-5 text-slate-500" />
           <input
             type="text"
             placeholder="Search recent conversations by topic, prompt, or keywords..."
             value={heroSearch}
             onChange={(e) => setHeroSearch(e.target.value)}
-            className="w-full h-13 pl-12 pr-28 rounded-xl border border-[#dadce0] bg-white text-sm text-slate-900 placeholder:text-slate-400 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/30 focus:border-[#1a73e8] transition-all"
+            className="w-full h-13 pl-12 pr-28 rounded-xl border border-[#dadce0] bg-white text-sm text-slate-900 placeholder:text-slate-500 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/30 focus:border-[#1a73e8] transition-all"
           />
           <Button
             type="submit"
@@ -239,7 +239,7 @@ export function HomePage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h2 className="text-base font-semibold text-slate-900">Recent Activity</h2>
-            <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-[#f1f3f4] text-slate-600 border border-[#dadce0]">
+            <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-[#f1f3f4] text-slate-700 border border-[#dadce0]">
               Past 7 Days
             </span>
           </div>
@@ -264,9 +264,9 @@ export function HomePage() {
           </div>
         ) : displayedChats.length === 0 ? (
           <Card className="p-8 text-center bg-white border border-[#dadce0]">
-            <MessageSquare className="h-10 w-10 text-slate-300 mx-auto mb-2" />
+            <MessageSquare className="h-10 w-10 text-slate-400 mx-auto mb-2" />
             <h3 className="text-sm font-semibold text-slate-800">No Recent Conversations</h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+            <p className="text-xs text-slate-600 mt-1 max-w-sm mx-auto">
               No conversations have been recorded or modified in the last 7 days.
             </p>
           </Card>
@@ -310,18 +310,18 @@ export function HomePage() {
                               {projectName}
                             </span>
 
-                            <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                            <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
                               {stepCount} {stepCount === 1 ? 'turn' : 'turns'}
                             </span>
 
-                            <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                            <span className="text-[10px] uppercase font-mono font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                               {conv.source === 'ide' ? 'IDE' : 'CLI'}
                             </span>
                           </div>
 
                           {/* Preview Prompt Snippet */}
                           {conv.first_user_prompt && (
-                            <p className="text-xs text-slate-600 line-clamp-1 mt-1.5 italic">
+                            <p className="text-xs text-slate-700 line-clamp-1 mt-1.5 italic">
                               "{conv.first_user_prompt}"
                             </p>
                           )}
@@ -329,7 +329,7 @@ export function HomePage() {
 
                         {/* Relative Timestamp & Actions */}
                         <div className="flex items-center gap-2 shrink-0 sm:self-center">
-                          <span className="text-xs text-slate-400 font-mono mr-1">{timeAgo}</span>
+                          <span className="text-xs text-slate-500 font-mono font-medium mr-1">{timeAgo}</span>
 
                           {/* Quick copy ID */}
                           <Button
@@ -337,7 +337,7 @@ export function HomePage() {
                             size="icon"
                             onClick={(e) => handleCopyId(conv.conversation_id, e)}
                             title="Copy Conversation ID"
-                            className="h-8 w-8 text-slate-400 hover:text-slate-800"
+                            className="h-8 w-8 text-slate-500 hover:text-slate-900"
                           >
                             <Copy className="h-3.5 w-3.5" />
                           </Button>
@@ -348,7 +348,7 @@ export function HomePage() {
                             size="icon"
                             onClick={(e) => handleCopyResume(conv.conversation_id, e)}
                             title="Copy CLI Resume Command (agy --conversation)"
-                            className="h-8 w-8 text-slate-400 hover:text-[#1a73e8]"
+                            className="h-8 w-8 text-slate-500 hover:text-[#1a73e8]"
                           >
                             <Terminal className="h-3.5 w-3.5" />
                           </Button>
@@ -362,7 +362,7 @@ export function HomePage() {
                               setDeleteTarget(conv);
                             }}
                             title="Delete Conversation"
-                            className="h-8 w-8 text-slate-400 hover:text-[#d93025]"
+                            className="h-8 w-8 text-slate-500 hover:text-[#d93025]"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -375,7 +375,7 @@ export function HomePage() {
                               e.stopPropagation();
                               navigate(`/conversations/${conv.conversation_id}`);
                             }}
-                            className="text-xs gap-1 h-8 px-2.5"
+                            className="text-xs gap-1 h-8 px-2.5 font-medium"
                           >
                             <span>Open</span>
                             <ArrowRight className="h-3 w-3" />
@@ -394,7 +394,7 @@ export function HomePage() {
                 <Button
                   variant="outline"
                   onClick={() => setShowAllRecent((prev) => !prev)}
-                  className="gap-2 text-xs text-slate-600 hover:text-slate-900 border-[#dadce0] hover:bg-[#f1f3f4]"
+                  className="gap-2 text-xs text-slate-700 hover:text-slate-900 border-[#dadce0] hover:bg-[#f1f3f4] font-medium"
                 >
                   {showAllRecent ? (
                     <>

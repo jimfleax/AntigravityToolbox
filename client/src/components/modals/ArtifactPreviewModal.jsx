@@ -44,7 +44,7 @@ export function ArtifactPreviewModal({ isOpen, onClose, artifact }) {
               <DialogTitle className="text-base font-semibold text-slate-900">
                 {artifact.name || 'Artifact Preview'}
               </DialogTitle>
-              <DialogDescription className="font-mono text-[11px] text-slate-500 mt-0.5">
+              <DialogDescription className="font-mono text-[11px] text-slate-600 mt-0.5">
                 {artifact.path || 'Workspace artifact'}
               </DialogDescription>
             </div>

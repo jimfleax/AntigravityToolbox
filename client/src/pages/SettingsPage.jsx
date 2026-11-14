@@ -11,7 +11,7 @@ export function SettingsPage() {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">System Settings</h1>
           <Badge variant="secondary" className="text-xs">Configuration</Badge>
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-600 mt-1">
           Configure CLI discovery roots, database paths, and external terminal emulators
         </p>
       </div>
@@ -23,7 +23,7 @@ export function SettingsPage() {
               <Database className="h-4 w-4 text-[#1a73e8]" />
               <CardTitle className="text-sm text-slate-900">Storage & SQLite Database</CardTitle>
             </div>
-            <CardDescription className="text-xs text-slate-500">
+            <CardDescription className="text-xs text-slate-600">
               Antigravity database location and full-text search index state.
             </CardDescription>
           </CardHeader>
@@ -35,7 +35,7 @@ export function SettingsPage() {
               <Input
                 readOnly
                 value="~/.gemini/antigravity-cli"
-                className="font-mono text-xs bg-[#f8f9fa] border-[#dadce0] text-slate-600"
+                className="font-mono text-xs bg-[#f8f9fa] border-[#dadce0] text-slate-800 font-medium"
               />
             </div>
             <div>
@@ -45,7 +45,7 @@ export function SettingsPage() {
               <Input
                 readOnly
                 value="~/.gemini/antigravity-cli/conversations.db"
-                className="font-mono text-xs bg-[#f8f9fa] border-[#dadce0] text-slate-600"
+                className="font-mono text-xs bg-[#f8f9fa] border-[#dadce0] text-slate-800 font-medium"
               />
             </div>
           </CardContent>
@@ -57,7 +57,7 @@ export function SettingsPage() {
               <Terminal className="h-4 w-4 text-[#137333]" />
               <CardTitle className="text-sm text-slate-900">Terminal & CLI Integration</CardTitle>
             </div>
-            <CardDescription className="text-xs text-slate-500">
+            <CardDescription className="text-xs text-slate-600">
               Settings for launching terminal sessions when clicking "Resume in Terminal".
             </CardDescription>
           </CardHeader>
@@ -69,7 +69,7 @@ export function SettingsPage() {
               <Input
                 readOnly
                 value="agy --conversation <id>"
-                className="font-mono text-xs bg-[#f8f9fa] border-[#dadce0] text-slate-600"
+                className="font-mono text-xs bg-[#f8f9fa] border-[#dadce0] text-slate-800 font-medium"
               />
             </div>
           </CardContent>

@@ -34,7 +34,7 @@ CardTitle.displayName = 'CardTitle';
 export const CardDescription = React.forwardRef(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn('text-xs text-slate-500', className)}
+    className={cn('text-xs text-slate-600', className)}
     {...props}
   />
 ));

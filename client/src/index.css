@@ -207,12 +207,12 @@ pre[class*="language-"] {
 .token.prolog,
 .token.doctype,
 .token.cdata {
-  color: #6a737d;
+  color: #57606a;
   font-style: italic;
 }
 
 .token.punctuation {
-  color: #586069;
+  color: #4b5563;
 }
 
 .token.property,
@@ -222,7 +222,7 @@ pre[class*="language-"] {
 .token.constant,
 .token.symbol,
 .token.deleted {
-  color: #d73a49;
+  color: #cf222e;
 }
 
 .token.selector,
@@ -231,7 +231,7 @@ pre[class*="language-"] {
 .token.char,
 .token.builtin,
 .token.inserted {
-  color: #22863a;
+  color: #1a7f37;
 }
 
 .token.operator,
@@ -239,23 +239,23 @@ pre[class*="language-"] {
 .token.url,
 .language-css .token.string,
 .style .token.string {
-  color: #005cc5;
+  color: #0969da;
 }
 
 .token.atrule,
 .token.attr-value,
 .token.keyword {
-  color: #d73a49;
+  color: #cf222e;
   font-weight: 600;
 }
 
 .token.function,
 .token.class-name {
-  color: #6f42c1;
+  color: #8250df;
 }
 
 .token.regex,
 .token.important,
 .token.variable {
-  color: #e36209;
+  color: #b34100;
 }

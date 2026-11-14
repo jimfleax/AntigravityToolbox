@@ -58,14 +58,14 @@ export function DeleteModal({ isOpen, onClose, conversation, onSuccess }) {
             </div>
             <DialogTitle className="text-slate-900">Delete Conversation</DialogTitle>
           </div>
-          <DialogDescription className="text-slate-500">
+          <DialogDescription className="text-slate-600">
             Are you sure you want to permanently delete this conversation and its local files?
           </DialogDescription>
         </DialogHeader>
 
         <div className="rounded-lg border border-[#dadce0] bg-[#f8f9fa] p-3 text-sm my-2">
           <p className="font-semibold text-slate-900 truncate">{conversation.title || 'Untitled conversation'}</p>
-          <p className="font-mono text-xs text-slate-500 mt-1 truncate">{conversation.conversation_id}</p>
+          <p className="font-mono text-xs text-slate-600 mt-1 truncate">{conversation.conversation_id}</p>
         </div>
 
         {/* 409 Presence Lock Warning */}

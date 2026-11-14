@@ -150,11 +150,11 @@ export function ConversationsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
             <span>Conversations</span>
-            <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-[#f1f3f4] border border-[#dadce0] text-slate-600">
+            <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-full bg-[#f1f3f4] border border-[#dadce0] text-slate-700">
               {pagination.total} total
             </span>
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-600 mt-1">
             Browse, search, and manage cross-workspace agent conversations
           </p>
         </div>
@@ -164,7 +164,7 @@ export function ConversationsPage() {
             variant="ghost"
             size="sm"
             onClick={clearAllFilters}
-            className="text-xs text-slate-600 hover:text-slate-900 gap-1 self-start sm:self-auto"
+            className="text-xs text-slate-700 hover:text-slate-900 gap-1 self-start sm:self-auto font-medium"
           >
             <X className="h-3.5 w-3.5" />
             <span>Clear filters</span>
@@ -177,18 +177,18 @@ export function ConversationsPage() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
           {/* Search Input */}
           <div className="md:col-span-5 relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
             <Input
               type="text"
               placeholder="Search by title, preview, or prompt..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-9 h-9 text-xs bg-white border-[#dadce0] text-slate-900"
+              className="pl-9 h-9 text-xs bg-white border-[#dadce0] text-slate-900 placeholder:text-slate-500"
             />
             {searchInput && (
               <button
                 onClick={() => setSearchInput('')}
-                className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+                className="absolute right-3 top-2.5 text-slate-500 hover:text-slate-700 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -239,7 +239,7 @@ export function ConversationsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-[#dadce0]/70 text-xs">
           {/* Source Pills */}
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 text-[11px] mr-1">Source:</span>
+            <span className="text-slate-600 font-medium text-[11px] mr-1">Source:</span>
             {['', 'cli', 'ide'].map((s) => (
               <button
                 key={s || 'all'}
@@ -247,7 +247,7 @@ export function ConversationsPage() {
                 className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                   source === s
                     ? 'bg-[#1a73e8] text-white shadow-xs'
-                    : 'bg-[#f1f3f4] text-slate-600 hover:bg-[#e8eaed] hover:text-slate-900 border border-[#dadce0]'
+                    : 'bg-[#f1f3f4] text-slate-700 hover:bg-[#e8eaed] hover:text-slate-900 border border-[#dadce0]'
                 }`}
               >
                 {s === '' ? 'All' : s.toUpperCase()}
@@ -257,7 +257,7 @@ export function ConversationsPage() {
 
           {/* Nesting Pills */}
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 text-[11px] mr-1">Nesting:</span>
+            <span className="text-slate-600 font-medium text-[11px] mr-1">Nesting:</span>
             {[
               { id: '', label: 'All' },
               { id: 'root', label: 'Root Only' },
@@ -269,7 +269,7 @@ export function ConversationsPage() {
                 className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                   nesting === n.id
                     ? 'bg-[#1a73e8] text-white shadow-xs'
-                    : 'bg-[#f1f3f4] text-slate-600 hover:bg-[#e8eaed] hover:text-slate-900 border border-[#dadce0]'
+                    : 'bg-[#f1f3f4] text-slate-700 hover:bg-[#e8eaed] hover:text-slate-900 border border-[#dadce0]'
                 }`}
               >
                 {n.label}
@@ -279,7 +279,7 @@ export function ConversationsPage() {
 
           {/* Status Select */}
           <div className="flex items-center gap-2">
-            <span className="text-slate-500 text-[11px]">Status:</span>
+            <span className="text-slate-600 font-medium text-[11px]">Status:</span>
             <select
               value={status}
               onChange={(e) => setFilter('status', e.target.value)}
@@ -312,15 +312,15 @@ export function ConversationsPage() {
         </div>
       ) : conversations.length === 0 ? (
         <Card className="p-12 text-center bg-white border border-[#dadce0]">
-          <MessageSquare className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+          <MessageSquare className="h-10 w-10 text-slate-400 mx-auto mb-3" />
           <h3 className="text-base font-semibold text-slate-800">No Conversations Found</h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+          <p className="text-xs text-slate-600 mt-1 max-w-sm mx-auto">
             {hasActiveFilters
               ? 'No conversations match the currently applied filters. Try adjusting or clearing search terms.'
               : 'No Antigravity conversations cataloged in database.'}
           </p>
           {hasActiveFilters && (
-            <Button variant="outline" size="sm" onClick={clearAllFilters} className="mt-4 text-xs">
+            <Button variant="outline" size="sm" onClick={clearAllFilters} className="mt-4 text-xs font-medium">
               Clear All Filters
             </Button>
           )}
@@ -359,16 +359,16 @@ export function ConversationsPage() {
                         {projectName}
                       </span>
 
-                      <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                      <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
                         {stepCount} {stepCount === 1 ? 'turn' : 'turns'}
                       </span>
 
-                      <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                      <span className="text-[10px] uppercase font-mono font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                         {conv.source === 'ide' ? 'IDE' : 'CLI'}
                       </span>
 
                       {conv.parent_id && (
-                        <span className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
+                        <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
                           <GitBranch className="h-3 w-3" />
                           Subagent
                         </span>
@@ -377,17 +377,17 @@ export function ConversationsPage() {
 
                     {/* First user prompt preview */}
                     {conv.first_user_prompt && (
-                      <p className="text-xs text-slate-600 line-clamp-2 my-2 italic bg-[#f8f9fa] p-2.5 rounded-lg border border-[#dadce0]">
+                      <p className="text-xs text-slate-700 line-clamp-2 my-2 italic bg-[#f8f9fa] p-2.5 rounded-lg border border-[#dadce0]">
                         "{conv.first_user_prompt}"
                       </p>
                     )}
 
                     {/* Metadata & Subagent Indicator */}
-                    <div className="flex items-center gap-4 text-xs text-slate-500 mt-2 flex-wrap font-mono">
+                    <div className="flex items-center gap-4 text-xs text-slate-600 mt-2 flex-wrap font-mono font-medium">
                       <span>ID: {conv.conversation_id.slice(0, 8)}...</span>
                       <span>Modified: {timeAgo}</span>
                       {hasSubagents && (
-                        <span className="text-purple-700 flex items-center gap-1 font-sans">
+                        <span className="text-purple-700 flex items-center gap-1 font-sans font-semibold">
                           <GitBranch className="h-3.5 w-3.5" />
                           {conv.subagent_count} {conv.subagent_count === 1 ? 'subagent' : 'subagents'}
                         </span>
@@ -404,7 +404,7 @@ export function ConversationsPage() {
                         size="icon"
                         onClick={(e) => handleCopyId(conv.conversation_id, e)}
                         title="Copy Conversation ID"
-                        className="h-8 w-8 text-slate-400 hover:text-slate-800"
+                        className="h-8 w-8 text-slate-500 hover:text-slate-900"
                       >
                         <Copy className="h-3.5 w-3.5" />
                       </Button>
@@ -415,7 +415,7 @@ export function ConversationsPage() {
                         size="icon"
                         onClick={(e) => handleCopyResume(conv.conversation_id, e)}
                         title="Copy Resume Command"
-                        className="h-8 w-8 text-slate-400 hover:text-[#1a73e8]"
+                        className="h-8 w-8 text-slate-500 hover:text-[#1a73e8]"
                       >
                         <Terminal className="h-3.5 w-3.5" />
                       </Button>
@@ -427,7 +427,7 @@ export function ConversationsPage() {
                         onClick={(e) => handleLaunchTerminal(conv.conversation_id, e)}
                         title="Launch in Terminal"
                         disabled={launchingId === conv.conversation_id}
-                        className="h-8 w-8 text-slate-400 hover:text-[#137333]"
+                        className="h-8 w-8 text-slate-500 hover:text-[#137333]"
                       >
                         <Play className="h-3.5 w-3.5" />
                       </Button>
@@ -441,7 +441,7 @@ export function ConversationsPage() {
                           setDeleteTarget(conv);
                         }}
                         title="Delete Session"
-                        className="h-8 w-8 text-slate-400 hover:text-[#d93025]"
+                        className="h-8 w-8 text-slate-500 hover:text-[#d93025]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
@@ -454,7 +454,7 @@ export function ConversationsPage() {
                         e.stopPropagation();
                         navigate(`/conversations/${conv.conversation_id}`);
                       }}
-                      className="text-xs gap-1 h-8 px-3"
+                      className="text-xs gap-1 h-8 px-3 font-medium"
                     >
                       <span>View Transcript</span>
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -470,7 +470,7 @@ export function ConversationsPage() {
       {/* Pagination Footer */}
       {pagination.totalPages > 1 && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-[#dadce0]">
-          <div className="text-xs text-slate-500 font-mono">
+          <div className="text-xs text-slate-600 font-mono font-medium">
             Showing {(pagination.page - 1) * pagination.pageSize + 1}–
             {Math.min(pagination.page * pagination.pageSize, pagination.total)} of {pagination.total} conversations
           </div>
@@ -481,13 +481,13 @@ export function ConversationsPage() {
               size="sm"
               disabled={pagination.page <= 1}
               onClick={() => setFilter('page', String(pagination.page - 1))}
-              className="h-8 px-2.5 text-xs gap-1"
+              className="h-8 px-2.5 text-xs gap-1 font-medium"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               <span>Prev</span>
             </Button>
 
-            <span className="text-xs font-mono px-3 py-1 bg-white rounded-md border border-[#dadce0] text-slate-700">
+            <span className="text-xs font-mono font-medium px-3 py-1 bg-white rounded-md border border-[#dadce0] text-slate-800">
               Page {pagination.page} / {pagination.totalPages}
             </span>
 
@@ -496,7 +496,7 @@ export function ConversationsPage() {
               size="sm"
               disabled={pagination.page >= pagination.totalPages}
               onClick={() => setFilter('page', String(pagination.page + 1))}
-              className="h-8 px-2.5 text-xs gap-1"
+              className="h-8 px-2.5 text-xs gap-1 font-medium"
             >
               <span>Next</span>
               <ChevronRight className="h-3.5 w-3.5" />

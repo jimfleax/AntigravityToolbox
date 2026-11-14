@@ -17,11 +17,11 @@ export function Header({ onOpenSearch }) {
       {/* Quick Search Bar Trigger */}
       <button
         onClick={onOpenSearch}
-        className="flex items-center gap-3 px-3.5 py-1.5 rounded-lg border border-[#dadce0] bg-[#f1f3f4] hover:bg-[#e8eaed] hover:border-slate-300 transition-all text-slate-500 hover:text-slate-800 text-xs w-full max-w-md cursor-pointer group shadow-inner"
+        className="flex items-center gap-3 px-3.5 py-1.5 rounded-lg border border-[#dadce0] bg-[#f1f3f4] hover:bg-[#e8eaed] hover:border-slate-300 transition-all text-slate-600 hover:text-slate-900 text-xs w-full max-w-md cursor-pointer group shadow-inner"
       >
-        <Search className="h-4 w-4 text-slate-400 group-hover:text-[#1a73e8] transition-colors" />
-        <span className="flex-1 text-left">Search conversations, code, turns...</span>
-        <kbd className="inline-flex items-center gap-1 rounded border border-[#dadce0] bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500 shadow-xs">
+        <Search className="h-4 w-4 text-slate-500 group-hover:text-[#1a73e8] transition-colors" />
+        <span className="flex-1 text-left font-medium">Search conversations, code, turns...</span>
+        <kbd className="inline-flex items-center gap-1 rounded border border-[#dadce0] bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-600 shadow-xs">
           ⌘K
         </kbd>
       </button>
@@ -38,7 +38,7 @@ export function Header({ onOpenSearch }) {
           </div>
         )}
 
-        <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500 border-l border-[#dadce0] pl-4 font-mono">
+        <div className="hidden sm:flex items-center gap-2 text-xs text-slate-600 border-l border-[#dadce0] pl-4 font-mono font-medium">
           <span>{totalTurns.toLocaleString()} turns indexed</span>
         </div>
       </div>

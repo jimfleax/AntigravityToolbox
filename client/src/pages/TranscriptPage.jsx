@@ -101,11 +101,11 @@ function CodeBlock({ inline, className, children, ...props }) {
 
   return (
     <div className="relative my-3 rounded-lg border border-[#dadce0] bg-[#f8f9fa] overflow-hidden group shadow-xs">
-      <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#f1f3f4] border-b border-[#dadce0] text-xs font-mono text-slate-600">
-        <span className="font-semibold">{lang || 'text'}</span>
+      <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#f1f3f4] border-b border-[#dadce0] text-xs font-mono text-slate-700 font-semibold">
+        <span>{lang || 'text'}</span>
         <button
           onClick={handleCopy}
-          className="flex items-center gap-1.5 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer text-[11px]"
+          className="flex items-center gap-1.5 text-slate-600 hover:text-slate-900 transition-colors cursor-pointer text-[11px] font-medium"
         >
           {copied ? <Check className="h-3 w-3 text-[#137333]" /> : <Copy className="h-3 w-3" />}
           <span>{copied ? 'Copied' : 'Copy code'}</span>
@@ -283,7 +283,7 @@ export function TranscriptPage() {
             </span>
 
             {/* Turns Pill */}
-            <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+            <span className="text-xs font-mono font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
               {turns.length} {turns.length === 1 ? 'Turn' : 'Turns'}
             </span>
           </div>
@@ -294,7 +294,7 @@ export function TranscriptPage() {
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">
             {conversation.title || 'Untitled Conversation'}
           </h1>
-          <div className="flex items-center gap-4 text-xs text-slate-500 font-mono mt-1.5 flex-wrap">
+          <div className="flex items-center gap-4 text-xs text-slate-600 font-mono font-medium mt-1.5 flex-wrap">
             <span>UUID: {id}</span>
             {conversation.last_modified_time && (
               <span>Last Active: {formatDate(conversation.last_modified_time)}</span>
@@ -311,8 +311,8 @@ export function TranscriptPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#dadce0]">
           <div className="flex items-center gap-2 flex-wrap">
             {/* Copy ID */}
-            <Button variant="outline" size="sm" onClick={handleCopyId} className="h-8 text-xs gap-1.5">
-              <Copy className="h-3.5 w-3.5 text-slate-500" />
+            <Button variant="outline" size="sm" onClick={handleCopyId} className="h-8 text-xs gap-1.5 font-medium">
+              <Copy className="h-3.5 w-3.5 text-slate-600" />
               <span>Copy ID</span>
             </Button>
 
@@ -395,9 +395,9 @@ export function TranscriptPage() {
             </div>
           ) : turns.length === 0 ? (
             <Card className="p-12 text-center bg-white border border-[#dadce0]">
-              <Sparkles className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+              <Sparkles className="h-10 w-10 text-slate-400 mx-auto mb-3" />
               <h3 className="text-base font-semibold text-slate-800">No Turns Recorded</h3>
-              <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+              <p className="text-xs text-slate-600 mt-1 max-w-sm mx-auto">
                 This conversation log appears empty or has not flushed steps to transcript.jsonl yet.
               </p>
             </Card>
@@ -421,13 +421,13 @@ export function TranscriptPage() {
                         Turn #{turnNum}
                       </span>
                       {turn.timestamp && (
-                        <span className="text-slate-400 font-mono text-[11px]">
+                        <span className="text-slate-500 font-mono text-[11px] font-medium">
                           • {formatDate(turn.timestamp)}
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 font-mono text-[11px] text-slate-500">
+                    <div className="flex items-center gap-2 font-mono text-[11px] text-slate-600 font-medium">
                       {toolCalls.length > 0 && (
                         <span className="text-blue-600 font-medium">
                           {toolCalls.length} {toolCalls.length === 1 ? 'tool call' : 'tool calls'}
@@ -468,7 +468,7 @@ export function TranscriptPage() {
                     {/* Tool Calls Execution Cards */}
                     {toolCalls.length > 0 && (
                       <div className="space-y-2 pt-1">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 uppercase tracking-wider">
                           <Wrench className="h-3.5 w-3.5 text-blue-600" />
                           <span>Tool Executions ({toolCalls.length})</span>
                         </div>
@@ -484,14 +484,14 @@ export function TranscriptPage() {
                                   <span>⚙️</span>
                                   <span>{tc.tool_name || 'unknown_tool'}</span>
                                 </span>
-                                <span className="text-[10px] uppercase px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
+                                <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
                                   {tc.status || 'executed'}
                                 </span>
                               </div>
 
                               {tc.arguments && (
                                 <div className="mt-1">
-                                  <span className="text-[10px] text-slate-500 uppercase font-sans">Input Arguments:</span>
+                                  <span className="text-[10px] text-slate-600 uppercase font-semibold font-sans">Input Arguments:</span>
                                   <pre className="mt-0.5 p-2 rounded bg-white border border-[#dadce0] text-[11px] overflow-x-auto text-slate-700">
                                     {typeof tc.arguments === 'string'
                                       ? tc.arguments
@@ -502,7 +502,7 @@ export function TranscriptPage() {
 
                               {tc.output && (
                                 <div className="mt-2">
-                                  <span className="text-[10px] text-slate-500 uppercase font-sans">Output Result:</span>
+                                  <span className="text-[10px] text-slate-600 uppercase font-semibold font-sans">Output Result:</span>
                                   <pre className="mt-0.5 p-2 rounded bg-white border border-[#dadce0] text-[11px] overflow-x-auto text-slate-700 max-h-48">
                                     {typeof tc.output === 'string'
                                       ? tc.output
@@ -534,7 +534,7 @@ export function TranscriptPage() {
                             ul: ({ children }) => <ul className="list-disc pl-5 my-2 space-y-1">{children}</ul>,
                             ol: ({ children }) => <ol className="list-decimal pl-5 my-2 space-y-1">{children}</ol>,
                             blockquote: ({ children }) => (
-                              <blockquote className="border-l-4 border-[#1a73e8] pl-3 italic text-slate-600 my-2">
+                              <blockquote className="border-l-4 border-[#1a73e8] pl-3 italic text-slate-700 my-2">
                                 {children}
                               </blockquote>
                             )
@@ -557,11 +557,11 @@ export function TranscriptPage() {
             <Card className="p-4 bg-white border border-[#dadce0] shadow-sm">
               <Tabs defaultValue="artifacts" className="w-full">
                 <TabsList className="w-full grid grid-cols-2">
-                  <TabsTrigger value="artifacts" className="text-xs gap-1.5">
+                  <TabsTrigger value="artifacts" className="text-xs gap-1.5 font-medium">
                     <FileText className="h-3.5 w-3.5" />
                     <span>Artifacts ({artifacts.length})</span>
                   </TabsTrigger>
-                  <TabsTrigger value="subagents" className="text-xs gap-1.5">
+                  <TabsTrigger value="subagents" className="text-xs gap-1.5 font-medium">
                     <GitBranch className="h-3.5 w-3.5" />
                     <span>Subagent Tree</span>
                   </TabsTrigger>
@@ -570,7 +570,7 @@ export function TranscriptPage() {
                 {/* Artifacts Tab Content */}
                 <TabsContent value="artifacts" className="mt-3 space-y-2">
                   {artifacts.length === 0 ? (
-                    <div className="p-6 text-center text-xs text-slate-500">
+                    <div className="p-6 text-center text-xs text-slate-600 font-medium">
                       No artifacts or plans generated in brain directory.
                     </div>
                   ) : (
@@ -585,11 +585,11 @@ export function TranscriptPage() {
                             <p className="font-semibold text-slate-800 group-hover:text-[#1a73e8] transition-colors truncate">
                               {art.name}
                             </p>
-                            <span className="text-[10px] text-slate-400 font-mono">
+                            <span className="text-[10px] text-slate-500 font-mono font-medium">
                               {art.category || 'file'} • {art.size ? `${Math.round(art.size / 1024)} KB` : 'file'}
                             </span>
                           </div>
-                          <ExternalLink className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-800 shrink-0" />
+                          <ExternalLink className="h-3.5 w-3.5 text-slate-500 group-hover:text-slate-900 shrink-0" />
                         </div>
                       ))}
                     </div>
@@ -599,7 +599,7 @@ export function TranscriptPage() {
                 {/* Subagents Tree Tab Content */}
                 <TabsContent value="subagents" className="mt-3">
                   {!tree ? (
-                    <div className="p-6 text-center text-xs text-slate-500">
+                    <div className="p-6 text-center text-xs text-slate-600 font-medium">
                       No parent-child subagent delegations recorded.
                     </div>
                   ) : (
@@ -619,7 +619,7 @@ export function TranscriptPage() {
         {turns.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-8 px-3 rounded-full text-xs font-mono gap-1 text-slate-700 hover:text-slate-900">
+              <Button variant="ghost" size="sm" className="h-8 px-3 rounded-full text-xs font-mono gap-1 text-slate-700 hover:text-slate-900 font-medium">
                 <span>Jump</span>
                 <ChevronUp className="h-3 w-3" />
               </Button>
@@ -639,7 +639,7 @@ export function TranscriptPage() {
           size="icon"
           onClick={scrollToTop}
           title="Scroll to Top"
-          className="h-8 w-8 rounded-full text-slate-500 hover:text-slate-900"
+          className="h-8 w-8 rounded-full text-slate-600 hover:text-slate-900"
         >
           <ArrowUp className="h-4 w-4" />
         </Button>
@@ -649,7 +649,7 @@ export function TranscriptPage() {
           size="icon"
           onClick={scrollToBottom}
           title="Scroll to Bottom"
-          className="h-8 w-8 rounded-full text-slate-500 hover:text-slate-900"
+          className="h-8 w-8 rounded-full text-slate-600 hover:text-slate-900"
         >
           <ArrowDown className="h-4 w-4" />
         </Button>

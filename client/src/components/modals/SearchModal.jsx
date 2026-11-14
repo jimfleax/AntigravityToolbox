@@ -60,17 +60,17 @@ export function SearchModal({ isOpen, onClose }) {
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl p-0 overflow-hidden bg-white border-[#dadce0] shadow-2xl">
         <div className="flex items-center border-b border-[#dadce0] px-4 py-3 gap-3 bg-[#f8f9fa]">
-          <Search className="h-5 w-5 text-slate-400 shrink-0" />
+          <Search className="h-5 w-5 text-slate-500 shrink-0" />
           <input
             type="text"
             placeholder="Search all conversations, turns, and code (FTS5)..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+            className="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none"
             autoFocus
           />
           {loading && <Loader2 className="h-4 w-4 animate-spin text-[#1a73e8] shrink-0" />}
-          <kbd className="hidden sm:inline-flex h-5 items-center gap-1 rounded border border-[#dadce0] bg-white px-1.5 font-mono text-[10px] font-medium text-slate-500 shadow-xs">
+          <kbd className="hidden sm:inline-flex h-5 items-center gap-1 rounded border border-[#dadce0] bg-white px-1.5 font-mono text-[10px] font-medium text-slate-600 shadow-xs">
             ESC
           </kbd>
         </div>
@@ -78,16 +78,16 @@ export function SearchModal({ isOpen, onClose }) {
         {/* Results Stream */}
         <div className="max-h-[60vh] overflow-y-auto divide-y divide-[#dadce0] p-1">
           {query.trim() === '' ? (
-            <div className="p-8 text-center text-xs text-slate-400">
+            <div className="p-8 text-center text-xs text-slate-600 font-medium">
               Type keywords or phrases to search indexed conversations across all workspaces.
             </div>
           ) : loading && results.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+            <div className="p-8 text-center text-xs text-slate-600 flex items-center justify-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin text-[#1a73e8]" />
               <span>Searching SQLite FTS5 index...</span>
             </div>
           ) : searched && results.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">
+            <div className="p-8 text-center text-xs text-slate-600">
               No matching conversations or code snippets found for "{query}".
             </div>
           ) : (
@@ -103,7 +103,7 @@ export function SearchModal({ isOpen, onClose }) {
                     <span className="truncate">{hit.title || 'Untitled Conversation'}</span>
                   </div>
 
-                  <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                  <span className="text-[10px] font-mono text-slate-500 shrink-0 font-medium">
                     {hit.last_modified_time ? formatRelativeTime(hit.last_modified_time) : ''}
                   </span>
                 </div>
@@ -111,18 +111,18 @@ export function SearchModal({ isOpen, onClose }) {
                 {/* Match snippet with <mark> highlighting */}
                 {hit.snippet ? (
                   <div
-                    className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed [&>mark]:bg-amber-100 [&>mark]:text-amber-900 [&>mark]:px-1 [&>mark]:rounded font-mono"
+                    className="text-[11px] text-slate-700 line-clamp-2 leading-relaxed [&>mark]:bg-amber-100 [&>mark]:text-amber-900 [&>mark]:px-1 [&>mark]:rounded font-mono"
                     dangerouslySetInnerHTML={{ __html: hit.snippet }}
                   />
                 ) : (
                   hit.first_user_prompt && (
-                    <p className="text-[11px] text-slate-500 line-clamp-1 italic">
+                    <p className="text-[11px] text-slate-600 line-clamp-1 italic">
                       "{hit.first_user_prompt}"
                     </p>
                   )
                 )}
 
-                <div className="flex items-center gap-3 text-[10px] text-slate-400 font-mono">
+                <div className="flex items-center gap-3 text-[10px] text-slate-500 font-mono font-medium">
                   <span>Project: {hit.project_name || 'Global'}</span>
                   <span>ID: {hit.conversation_id.slice(0, 8)}...</span>
                   {hit.source && <span>Modality: {hit.source.toUpperCase()}</span>}
