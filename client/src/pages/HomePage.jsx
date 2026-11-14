@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { fetchStats, fetchConversations } from '../api/conversations.js';
-import { formatDate, formatRelativeTime } from '../lib/formatters.js';
+import { formatDate, formatRelativeTime, getDynamicGreeting } from '../lib/formatters.js';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
@@ -44,6 +44,7 @@ export function HomePage() {
     refetchInterval: 5000
   });
 
+  const greeting = getDynamicGreeting();
   const todayFormatted = formatDate(new Date());
 
   // Filter conversations from the last 7 days (or fallback to recent 10 if all are older)
@@ -99,21 +100,18 @@ export function HomePage() {
   return (
     <div className="space-y-8 pb-12">
       {/* Top Greeting & Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight flex items-center gap-3">
-              <GradientText
-                colors={['#4285F4', '#EA4335', '#FBBC05', '#34A853', '#4285F4']}
-                animationSpeed={6}
-                className="font-extrabold"
-              >
-                Good evening!
-              </GradientText>
-              <span className="inline-block animate-wave origin-bottom-right text-3xl md:text-4xl">👋</span>
-            </h1>
-          </div>
-          <p className="text-xs md:text-sm text-slate-600 mt-2 flex items-center gap-2">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-2">
+        <div className="flex-1 min-w-0 pr-4 sm:pr-8">
+          <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-wide leading-tight py-1">
+            <GradientText
+              colors={['#4285F4', '#EA4335', '#FBBC05', '#34A853', '#4285F4']}
+              animationSpeed={6}
+              className="font-extrabold tracking-wide"
+            >
+              {greeting}!
+            </GradientText>
+          </h1>
+          <p className="text-xs md:text-sm text-slate-600 mt-3 flex items-center gap-2">
             <Clock className="h-4 w-4 text-slate-500" />
             <span>{todayFormatted}</span>
             <span className="text-slate-400">•</span>
@@ -124,7 +122,7 @@ export function HomePage() {
         <Button
           onClick={() => navigate('/conversations')}
           variant="secondary"
-          className="self-start md:self-auto gap-2 text-xs shadow-xs"
+          className="self-start md:self-auto gap-2 text-xs shadow-xs shrink-0"
         >
           <MessageSquare className="h-4 w-4 text-[#1a73e8]" />
           <span>Browse All Sessions</span>

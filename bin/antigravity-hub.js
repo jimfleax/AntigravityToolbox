@@ -52,7 +52,7 @@ async function main() {
     const url = `http://localhost:${cliOptions.port}`;
     console.log('');
     console.log('  ┌─────────────────────────────────────────────────────────────┐');
-    console.log(`  │   ✨ Antigravity Conversations Hub v${getPackageVersion().padEnd(23)}│`);
+    console.log(`  │   Antigravity Conversations Hub v${getPackageVersion().padEnd(26)}│`);
     console.log('  ├─────────────────────────────────────────────────────────────┤');
     console.log(`  │   Dashboard:     ${url.padEnd(41)}│`);
     console.log(`  │   API Health:    ${(url + '/api/health').padEnd(41)}│`);
@@ -62,7 +62,7 @@ async function main() {
     console.log('');
 
     if (!pathStatus.summariesDbExists) {
-      console.warn(`  ⚠️  Warning: conversation_summaries.db not found at ${paths.cli.summariesDb}`);
+      console.warn(`  [Warning] conversation_summaries.db not found at ${paths.cli.summariesDb}`);
       console.warn('      Ensure Antigravity has run at least once or set --data-dir.');
       console.log('');
     }

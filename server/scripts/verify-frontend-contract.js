@@ -147,7 +147,7 @@ function runVerification() {
       continue;
     }
 
-    console.log(`✓ [${item.method.padEnd(6)}] ${item.endpoint.padEnd(34)} -> ${item.apiFunction} (wired)`);
+    console.log(`[PASS] [${item.method.padEnd(6)}] ${item.endpoint.padEnd(34)} -> ${item.apiFunction} (wired)`);
     passedCount++;
   }
 
@@ -157,7 +157,7 @@ function runVerification() {
   if (failures.length > 0) {
     console.error('\nFAILURES ENCOUNTERED:');
     for (const f of failures) {
-      console.error(`  ✗ ${f}`);
+      console.error(`  [FAIL] ${f}`);
     }
     process.exit(1);
   } else {

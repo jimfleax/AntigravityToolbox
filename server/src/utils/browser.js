@@ -27,13 +27,13 @@ export async function openBrowser(url) {
     try {
       const child = spawn(command, args, { stdio: 'ignore', detached: true });
       child.on('error', () => {
-        console.log(`ℹ️  Could not open browser automatically. Access at: ${url}`);
+        console.log(`Could not open browser automatically. Access at: ${url}`);
         resolve(false);
       });
       child.unref();
       resolve(true);
     } catch {
-      console.log(`ℹ️  Could not open browser automatically. Access at: ${url}`);
+      console.log(`Could not open browser automatically. Access at: ${url}`);
       resolve(false);
     }
   });

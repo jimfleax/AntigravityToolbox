@@ -24,14 +24,14 @@ export function GradientText({
   };
 
   return (
-    <span className={cn('animated-gradient-text inline-flex items-center', className)}>
+    <span className={cn('animated-gradient-text inline-flex items-center px-2 py-0.5', className)}>
       {showBorder && (
         <span
           className="absolute inset-0 rounded-lg p-[1px] -z-10 opacity-70"
           style={gradientStyle}
         />
       )}
-      <span className="text-content font-extrabold" style={gradientStyle}>
+      <span className="text-content font-extrabold px-1 tracking-wide" style={gradientStyle}>
         {children}
       </span>
     </span>

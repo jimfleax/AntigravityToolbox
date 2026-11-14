@@ -74,7 +74,7 @@ Build a sleek, high-performance, fluidly animated web dashboard matching the off
 
 ### Step 5: Feature Pages
 1. **HomePage (`/`)**:
-   - Dynamic greeting header ("Good morning, Developer! 👋") + current date.
+   - Dynamic greeting header ("Good morning, Developer!") + current date.
    - 4 Mission Control KPI Cards: Total Conversations, Active Running Locks, Step Turns, Active Projects.
    - Hero Quick Search bar leading directly into results.
    - Recent Activity Feed (modified within last 7 days):

@@ -481,7 +481,7 @@ export function TranscriptPage() {
                             >
                               <div className="flex items-center justify-between font-semibold text-slate-800 mb-1.5">
                                 <span className="text-[#1a73e8] flex items-center gap-1.5">
-                                  <span>⚙️</span>
+                                  <Wrench className="h-3.5 w-3.5 text-[#1a73e8] shrink-0" />
                                   <span>{tc.tool_name || 'unknown_tool'}</span>
                                 </span>
                                 <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
