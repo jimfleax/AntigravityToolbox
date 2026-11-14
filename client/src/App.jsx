@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppLayout } from './components/layout/AppLayout.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { ConversationsPage } from './pages/ConversationsPage.jsx';
+import { ArtifactsPage } from './pages/ArtifactsPage.jsx';
 import { TranscriptPage } from './pages/TranscriptPage.jsx';
 import { SyncPage } from './pages/SyncPage.jsx';
 import { SettingsPage } from './pages/SettingsPage.jsx';
@@ -26,6 +27,7 @@ export function App() {
           <Route path="/" element={<AppLayout />}>
             <Route index element={<HomePage />} />
             <Route path="conversations" element={<ConversationsPage />} />
+            <Route path="artifacts" element={<ArtifactsPage />} />
             <Route path="conversations/:id" element={<TranscriptPage />} />
             <Route path="sync" element={<SyncPage />} />
             <Route path="settings" element={<SettingsPage />} />

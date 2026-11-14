@@ -3,8 +3,12 @@ import { createTestDb } from './helpers/testDb.js';
 import {
   listConversations,
   getConversationStats,
-  getConversationTree
+  getConversationTree,
+  getPresenceLocks
 } from '../src/services/conversationService.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
 
 describe('Conversation Service', () => {
   let db;
@@ -69,5 +73,23 @@ describe('Conversation Service', () => {
     expect(tree.conversation_id).toBe('conv-root-1');
     expect(tree.children.length).toBe(1);
     expect(tree.children[0].conversation_id).toBe('conv-child-1a');
+  });
+
+  it('filters out stale unheld presence locks using kernel awareness', () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-conv-lock-'));
+    const activeLock = path.join(tempDir, 'active-conv.lock');
+    const staleLock = path.join(tempDir, 'stale-conv.lock');
+    fs.writeFileSync(activeLock, '');
+    fs.writeFileSync(staleLock, '');
+
+    const activeStat = fs.statSync(activeLock);
+    const heldInodes = new Set([activeStat.ino]);
+
+    const locks = getPresenceLocks(tempDir, { heldInodes });
+    expect(locks.has('active-conv')).toBe(true);
+    expect(locks.has('stale-conv')).toBe(false);
+    expect(locks.size).toBe(1);
+
+    fs.rmSync(tempDir, { recursive: true, force: true });
   });
 });

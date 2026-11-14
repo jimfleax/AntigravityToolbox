@@ -83,7 +83,8 @@ export function getArtifacts(req, res, next) {
 
     const options = {
       category,
-      rootDir: req.app.locals.rootDir
+      rootDir: req.app.locals.rootDir,
+      db: req.app.locals.db
     };
 
     const artifacts = getConversationArtifacts(id, options);

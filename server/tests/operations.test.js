@@ -11,7 +11,8 @@ import {
   formatJsonExport,
   exportConversation,
   deleteConversation,
-  launchTerminalSession
+  launchTerminalSession,
+  isConversationLocked
 } from '../src/services/operationsService.js';
 
 describe('Operations Service (server/src/services/operationsService.js)', () => {
@@ -229,6 +230,32 @@ describe('Operations Service (server/src/services/operationsService.js)', () => 
         expect(err.code).toBe('PRESENCE_LOCKED');
         expect(err.status).toBe(409);
       }
+    });
+
+    it('permits deletion without force if lock file exists but is stale (not held)', () => {
+      const lockPath = path.join(tempDir, 'antigravity-cli', 'presence', 'conv-root-1.lock');
+      fs.mkdirSync(path.dirname(lockPath), { recursive: true });
+      fs.writeFileSync(lockPath, '');
+
+      // heldInodes does NOT include the lock file's inode -> stale lock
+      const heldInodes = new Set([888888]);
+
+      expect(isConversationLocked('conv-root-1', {
+        rootDir: tempDir,
+        verifyLive: true,
+        heldInodes
+      })).toBe(false);
+
+      const result = deleteConversation(db, 'conv-root-1', {
+        rootDir: tempDir,
+        verifyLive: true,
+        heldInodes,
+        force: false
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.conversation_id).toBe('conv-root-1');
+      expect(fs.existsSync(lockPath)).toBe(false);
     });
 
     it('throws 409 PRESENCE_LOCKED if presenceLocks Set has ID and force is false', () => {

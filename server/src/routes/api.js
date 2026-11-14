@@ -8,16 +8,30 @@ import {
 import { searchConversations } from '../controllers/searchController.js';
 import { getTranscript, getArtifacts } from '../controllers/transcriptController.js';
 import {
+  listArtifacts,
+  getArtifactContent,
+  getArtifactRaw
+} from '../controllers/artifactController.js';
+import {
   getConversation,
   exportConversation,
   launchConversation,
-  deleteConversation
+  deleteConversation,
+  prunePresenceLocks
 } from '../controllers/operationsController.js';
 
 const router = Router();
 
 // Full-text search
 router.get('/search', searchConversations);
+
+// Presence lock pruning maintenance
+router.post('/presence/prune', prunePresenceLocks);
+
+// Global Artifacts catalog and content reader
+router.get('/artifacts', listArtifacts);
+router.get('/artifacts/content', getArtifactContent);
+router.get('/artifacts/raw', getArtifactRaw);
 
 // Stats route MUST come before param route :id
 router.get('/conversations/stats', getConversationStats);

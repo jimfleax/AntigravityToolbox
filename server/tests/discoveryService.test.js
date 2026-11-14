@@ -101,4 +101,24 @@ describe('Discovery & Storage Reconciliation Service (server/src/services/discov
     const orphans = await getOrphanedConversations({ rootDir: tempRoot, dbInstance: testDb });
     expect(orphans).toHaveLength(2);
   });
+
+  it('should audit and distinguish active vs stale presence locks', async () => {
+    const staleLock = path.join(paths.cli.presenceDir, 'conv-stale-1.lock');
+    fs.writeFileSync(staleLock, '');
+
+    const syncedLockStat = fs.statSync(path.join(paths.cli.presenceDir, 'conv-synced-1.lock'));
+    const heldInodes = new Set([syncedLockStat.ino]);
+
+    const audit = await auditConversations({
+      rootDir: tempRoot,
+      dbInstance: testDb,
+      verifyLive: true,
+      heldInodes
+    });
+
+    expect(audit.summary.activeLocksCount).toBe(1);
+    expect(audit.summary.staleLocksCount).toBe(1);
+    expect(audit.activeLocks).toEqual(['conv-synced-1']);
+    expect(audit.staleLocks).toEqual(['conv-stale-1']);
+  });
 });

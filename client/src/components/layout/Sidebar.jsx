@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   MessageSquare,
+  Layers,
   RefreshCw,
   Settings,
   Search
@@ -20,6 +21,12 @@ export function Sidebar({ onOpenSearch }) {
       to: '/conversations',
       label: 'Conversations',
       icon: MessageSquare,
+      badge: null
+    },
+    {
+      to: '/artifacts',
+      label: 'Artifacts',
+      icon: Layers,
       badge: null
     },
     {
@@ -49,9 +56,9 @@ export function Sidebar({ onOpenSearch }) {
         </div>
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-sm tracking-tight text-text-main">Antigravity</span>
+            <span className="font-semibold text-sm tracking-tight text-text-main">Antigravity Conversations</span>
           </div>
-          <p className="text-[11px] text-text-muted font-normal">Session Manager</p>
+          <p className="text-[11px] text-text-muted font-normal">v1</p>
         </div>
       </div>
 

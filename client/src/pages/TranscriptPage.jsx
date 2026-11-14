@@ -24,6 +24,7 @@ import {
   getExportUrl
 } from '../api/operations.js';
 import { formatDate } from '../lib/formatters.js';
+import { groupTurnsIntoExchanges } from '../utils/transcriptGrouping.js';
 
 import { Card } from '../components/ui/card.jsx';
 import { Button } from '../components/ui/button.jsx';
@@ -44,6 +45,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs.
 import { useToast } from '../components/ui/toast.jsx';
 import { DeleteModal } from '../components/modals/DeleteModal.jsx';
 import { ArtifactPreviewModal } from '../components/modals/ArtifactPreviewModal.jsx';
+import { ExchangeCard } from '../components/transcript/ExchangeCard.jsx';
 
 import {
   ArrowLeft,
@@ -62,11 +64,14 @@ import {
   Layers,
   ArrowUp,
   ArrowDown,
-  Sparkles,
+  MessageSquareDashed,
   ExternalLink,
   FolderOpen,
   FolderGit2,
-  Info
+  Info,
+  MessageSquare,
+  Search,
+  X
 } from 'lucide-react';
 
 // Custom Markdown Code Block with Prism Highlight & Copy
@@ -163,6 +168,12 @@ export function TranscriptPage() {
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [drawerOpen, setDrawerOpen] = React.useState(true);
 
+  // Conversational view vs raw steps mode
+  const [viewMode, setViewMode] = React.useState('conversational'); // 'conversational' | 'raw'
+  const [allActivityExpanded, setAllActivityExpanded] = React.useState(false);
+  const [activityExpandedMap, setActivityExpandedMap] = React.useState({});
+  const [searchQuery, setSearchQuery] = React.useState('');
+
   // Fetch conversation meta
   const { data: convData, isLoading: convLoading } = useQuery({
     queryKey: ['conversation', id],
@@ -195,6 +206,42 @@ export function TranscriptPage() {
   const summary = transcriptData?.summary || null;
   const artifacts = artifactsData?.artifacts || artifactsData?.all || [];
   const tree = treeData?.tree || treeData || null;
+
+  // Group turns into structured conversational exchanges
+  const exchanges = React.useMemo(() => groupTurnsIntoExchanges(turns), [turns]);
+
+  // Filter exchanges by search query
+  const filteredExchanges = React.useMemo(() => {
+    if (!searchQuery.trim()) return exchanges;
+    const q = searchQuery.toLowerCase().trim();
+    return exchanges.filter((ex) => {
+      if (ex.userPrompt && ex.userPrompt.toLowerCase().includes(q)) return true;
+      if (ex.assistantResponse && ex.assistantResponse.toLowerCase().includes(q)) return true;
+      if (ex.activity?.toolCalls?.some((tc) =>
+        (tc.name && tc.name.toLowerCase().includes(q)) ||
+        (tc.summary && tc.summary.toLowerCase().includes(q))
+      )) return true;
+      if (ex.activity?.thinking?.some((th) => th.toLowerCase().includes(q))) return true;
+      return false;
+    });
+  }, [exchanges, searchQuery]);
+
+  const toggleExchangeActivity = (exchangeId) => {
+    setActivityExpandedMap((prev) => ({
+      ...prev,
+      [exchangeId]: prev[exchangeId] !== undefined ? !prev[exchangeId] : !allActivityExpanded
+    }));
+  };
+
+  const handleToggleAllActivity = () => {
+    const nextState = !allActivityExpanded;
+    setAllActivityExpanded(nextState);
+    const newMap = {};
+    exchanges.forEach((ex) => {
+      newMap[ex.id] = nextState;
+    });
+    setActivityExpandedMap(newMap);
+  };
 
   const totalTurns = transcriptData?.total_turns ?? conversation?.step_count ?? turns.length;
   const title = conversation.title || conversation.preview || (turns.length > 0 && (turns[0].clean_prompt || turns[0].content)) || 'Untitled Conversation';
@@ -234,6 +281,13 @@ export function TranscriptPage() {
 
   const scrollToTurn = (turnNum) => {
     const el = document.getElementById(`turn-${turnNum}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const scrollToExchange = (exchangeId) => {
+    const el = document.getElementById(exchangeId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -313,6 +367,12 @@ export function TranscriptPage() {
             </span>
             <span>•</span>
             <span>{totalTurns} {totalTurns === 1 ? 'turn' : 'turns'}</span>
+            {exchanges.length > 0 && (
+              <>
+                <span>•</span>
+                <span>{exchanges.length} {exchanges.length === 1 ? 'exchange' : 'exchanges'}</span>
+              </>
+            )}
             <span>•</span>
             <span className="font-mono">UUID: {id}</span>
             {lastActive && (
@@ -423,9 +483,93 @@ export function TranscriptPage() {
         </div>
       </div>
 
-      {/* Main Grid: Turn Stream + Right Drawer */}
+      {/* Global View Mode & Filter Controls Toolbar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl border border-border-subtle bg-card shadow-xs">
+        {/* Left: View Mode Toggle Tabs */}
+        <div className="flex items-center gap-1.5 bg-surface-hover p-1 rounded-lg border border-border-subtle">
+          <button
+            type="button"
+            onClick={() => setViewMode('conversational')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
+              viewMode === 'conversational'
+                ? 'bg-card text-accent-blue shadow-xs font-semibold'
+                : 'text-text-muted hover:text-text-main'
+            }`}
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            <span>Conversational</span>
+            <span className="ml-1 text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-surface-hover text-text-muted">
+              {exchanges.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setViewMode('raw')}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
+              viewMode === 'raw'
+                ? 'bg-card text-accent-blue shadow-xs font-semibold'
+                : 'text-text-muted hover:text-text-main'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" />
+            <span>Raw Steps</span>
+            <span className="ml-1 text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-surface-hover text-text-muted">
+              {turns.length}
+            </span>
+          </button>
+        </div>
+
+        {/* Right: Conversational Controls (Search & Expand/Collapse All Activity) */}
+        {viewMode === 'conversational' && (
+          <div className="flex items-center gap-2 flex-1 sm:justify-end">
+            {/* Search Filter Input */}
+            <div className="relative flex-1 sm:max-w-xs">
+              <Search className="h-3.5 w-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter exchanges & tools..."
+                className="w-full pl-8 pr-7 py-1 text-xs rounded-md border border-border-subtle bg-canvas text-text-main placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-accent-blue"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-main cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            {/* Expand / Collapse All Activity */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleToggleAllActivity}
+              className="h-7 text-xs gap-1.5 shrink-0"
+            >
+              {allActivityExpanded ? (
+                <>
+                  <ChevronUp className="h-3 w-3" />
+                  <span>Collapse All Activity</span>
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="h-3 w-3" />
+                  <span>Expand All Activity</span>
+                </>
+              )}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Main Grid: Stream + Right Drawer */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Turn-by-Turn Stream */}
+        {/* Main Stream Column */}
         <div className={drawerOpen ? 'lg:col-span-8 space-y-6' : 'lg:col-span-12 space-y-6'}>
           {transcriptLoading ? (
             <div className="space-y-4">
@@ -438,13 +582,43 @@ export function TranscriptPage() {
             </div>
           ) : turns.length === 0 ? (
             <Card className="p-12 text-center bg-card border border-border-subtle">
-              <Sparkles className="h-10 w-10 text-text-muted mx-auto mb-3" />
+              <MessageSquareDashed className="h-10 w-10 text-text-muted mx-auto mb-3" />
               <h3 className="text-base font-semibold text-text-main">No Turns Recorded</h3>
               <p className="text-xs text-text-muted mt-1 max-w-sm mx-auto">
                 This conversation log appears empty or has not flushed steps to transcript.jsonl yet.
               </p>
             </Card>
+          ) : viewMode === 'conversational' ? (
+            /* CONVERSATIONAL EXCHANGES VIEW */
+            filteredExchanges.length === 0 ? (
+              <Card className="p-8 text-center bg-card border border-border-subtle">
+                <Search className="h-8 w-8 text-text-muted mx-auto mb-2" />
+                <h3 className="text-sm font-semibold text-text-main">No Matching Exchanges</h3>
+                <p className="text-xs text-text-muted mt-1">
+                  No exchanges matched your search query &quot;{searchQuery}&quot;.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSearchQuery('')}
+                  className="mt-3 text-xs h-7"
+                >
+                  Clear Search Filter
+                </Button>
+              </Card>
+            ) : (
+              filteredExchanges.map((exchange) => (
+                <ExchangeCard
+                  key={exchange.id}
+                  exchange={exchange}
+                  isExpanded={activityExpandedMap[exchange.id] ?? allActivityExpanded}
+                  onToggleExpand={() => toggleExchangeActivity(exchange.id)}
+                  CodeBlock={CodeBlock}
+                />
+              ))
+            )
           ) : (
+            /* RAW STEPS DEBUG VIEW */
             turns.map((turn, tIdx) => {
               const turnNum = turn.turn_number ?? (turn.step_index !== undefined ? turn.step_index + 1 : tIdx + 1);
               const isUser = turn.role === 'user';
@@ -682,7 +856,7 @@ export function TranscriptPage() {
                       {artifacts.map((art, idx) => (
                         <div
                           key={idx}
-                          onClick={() => setActiveArtifact(art)}
+                          onClick={() => setActiveArtifact({ ...art, conversation_id: id })}
                           className="flex items-center justify-between p-2.5 rounded-lg border border-border-subtle bg-canvas hover:bg-surface-hover hover:border-border-subtle/80 transition-all cursor-pointer text-xs group"
                         >
                           <div className="min-w-0 flex-1 pr-2">
@@ -718,13 +892,29 @@ export function TranscriptPage() {
         )}
       </div>
 
-      {/* Floating Quick Navigation (Top, Bottom, Jump to Turn) */}
+      {/* Floating Quick Navigation (Top, Bottom, Jump) */}
       <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2 bg-card/95 backdrop-blur-md p-1.5 rounded-full border border-border-subtle shadow-xl">
-        {turns.length > 0 && (
+        {viewMode === 'conversational' && exchanges.length > 0 ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="h-8 px-3 rounded-full text-xs font-mono gap-1 text-text-main hover:text-accent-blue font-medium">
-                <span>Jump</span>
+                <span>Jump ({exchanges.length})</span>
+                <ChevronUp className="h-3 w-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-60 overflow-y-auto">
+              {exchanges.map((ex) => (
+                <DropdownMenuItem key={ex.id} onClick={() => scrollToExchange(ex.id)}>
+                  Exchange #{ex.exchange_index}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : turns.length > 0 ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-8 px-3 rounded-full text-xs font-mono gap-1 text-text-main hover:text-accent-blue font-medium">
+                <span>Jump ({turns.length})</span>
                 <ChevronUp className="h-3 w-3" />
               </Button>
             </DropdownMenuTrigger>
@@ -736,7 +926,7 @@ export function TranscriptPage() {
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
+        ) : null}
 
         <Button
           variant="ghost"

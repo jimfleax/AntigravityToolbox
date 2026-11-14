@@ -1,21 +1,13 @@
-import fs from 'node:fs';
 import { PATHS } from '../config/paths.js';
+import { getLivePresenceLocks } from './presenceLockService.js';
 import {
   resolveWorkspacePath,
   resolveProjectName,
   loadProjectsJson
 } from './projectService.js';
 
-export function getPresenceLocks(presenceDir = PATHS.cli.presenceDir) {
-  try {
-    if (fs.existsSync(presenceDir)) {
-      const files = fs.readdirSync(presenceDir);
-      return new Set(files.filter(f => f.endsWith('.lock')).map(f => f.slice(0, -5)));
-    }
-  } catch (err) {
-    console.warn(`Failed reading presence locks at ${presenceDir}:`, err.message);
-  }
-  return new Set();
+export function getPresenceLocks(presenceDir = PATHS.cli.presenceDir, options = {}) {
+  return getLivePresenceLocks(presenceDir, options);
 }
 
 export function listConversations(db, filters = {}, pagination = {}, presenceLocks = null) {

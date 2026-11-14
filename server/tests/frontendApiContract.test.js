@@ -166,4 +166,30 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
     expect(res.body).toHaveProperty('projects');
     expect(Array.isArray(res.body.projects)).toBe(true);
   });
+
+  it('12. GET /api/artifacts matches global artifacts catalog contract', async () => {
+    const res = await request(app).get('/api/artifacts');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('data');
+    expect(Array.isArray(res.body.data)).toBe(true);
+    expect(res.body).toHaveProperty('pagination');
+    expect(res.body).toHaveProperty('stats');
+    expect(res.body.pagination).toHaveProperty('total');
+  });
+
+  it('13. GET /api/artifacts/content matches artifact content reader contract', async () => {
+    const res = await request(app).get('/api/artifacts/content?conversationId=conv-root-1&path=task.md');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('conversation_id', 'conv-root-1');
+    expect(res.body).toHaveProperty('name', 'task.md');
+    expect(res.body).toHaveProperty('content');
+    expect(res.body.content).toContain('Contract Task');
+  });
+
+  it('14. GET /api/artifacts/raw matches artifact raw stream contract', async () => {
+    const res = await request(app).get('/api/artifacts/raw?conversationId=conv-root-1&path=task.md');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('text/markdown');
+    expect(res.text).toContain('Contract Task');
+  });
 });

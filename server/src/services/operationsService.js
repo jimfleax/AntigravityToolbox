@@ -15,6 +15,7 @@ import {
   loadProjectsJson
 } from './projectService.js';
 import { getConversationTranscript } from './transcriptService.js';
+import { isLockFileHeld } from './presenceLockService.js';
 
 /**
  * Generates the CLI resume command for a conversation ID.
@@ -45,7 +46,18 @@ export function isConversationLocked(conversationId, options = {}) {
     return options.presenceLocks.has(conversationId);
   }
   const lockPath = resolvePresenceLockPath(conversationId, options.rootDir);
-  return fs.existsSync(lockPath);
+  if (!fs.existsSync(lockPath)) {
+    return false;
+  }
+  const verifyLive = options.verifyLive !== undefined ? options.verifyLive : (options.rootDir ? false : true);
+  if (!verifyLive) {
+    return true;
+  }
+  return isLockFileHeld(lockPath, {
+    heldInodes: options.heldInodes,
+    procLocksPath: options.procLocksPath,
+    fallback: false
+  });
 }
 
 /**

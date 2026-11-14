@@ -210,11 +210,14 @@ export function HomePage() {
         </Card>
 
         {/* 4. Workspaces (Google Green: #34A853) */}
-        <Card className="border border-border-subtle border-t-[5px] border-t-google-green bg-gradient-to-b from-google-green/[0.03] via-card to-card hover:shadow-md hover:border-border-subtle/80 transition-all">
+        <Card
+          onClick={() => navigate('/conversations?view=projects')}
+          className="border border-border-subtle border-t-[5px] border-t-google-green bg-gradient-to-b from-google-green/[0.03] via-card to-card hover:shadow-md hover:border-border-subtle/80 transition-all cursor-pointer group"
+        >
           <div className="p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block truncate">
+                <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block truncate group-hover:text-google-green transition-colors">
                   Workspaces
                 </span>
                 {statsLoading ? (
@@ -225,12 +228,12 @@ export function HomePage() {
                   </div>
                 )}
               </div>
-              <div className="w-12 h-12 rounded-xl bg-presence-active-surface text-presence-active border border-presence-active-border flex items-center justify-center shadow-xs shrink-0">
+              <div className="w-12 h-12 rounded-xl bg-presence-active-surface text-presence-active border border-presence-active-border flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform">
                 <FolderGit2 className="h-6 w-6" />
               </div>
             </div>
             <p className="text-[11px] text-text-muted font-medium mt-2.5 leading-tight truncate">
-              Discovered local projects
+              Discovered local projects • Click to view
             </p>
           </div>
         </Card>
@@ -392,13 +395,13 @@ export function HomePage() {
 
                           {/* Go to Transcript */}
                           <Button
-                            variant="secondary"
+                            variant="default"
                             size="sm"
                             onClick={(e) => {
                               e.stopPropagation();
                               navigate(`/conversations/${conv.conversation_id}`);
                             }}
-                            className="text-xs gap-1 h-8 px-2.5 font-medium"
+                            className="text-xs gap-1.5 h-8 px-2.5 font-medium shadow-xs"
                           >
                             <span>Open</span>
                             <ArrowRight className="h-3 w-3" />

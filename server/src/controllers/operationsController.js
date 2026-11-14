@@ -6,6 +6,8 @@ import {
   launchTerminalSession
 } from '../services/operationsService.js';
 import { resolveWorkspacePath } from '../services/projectService.js';
+import { pruneStalePresenceLocks } from '../services/presenceLockService.js';
+import { getAntigravityPaths } from '../config/paths.js';
 
 const ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 
@@ -216,6 +218,39 @@ export function deleteConversation(req, res, next) {
       });
     }
 
+    next(err);
+  }
+}
+
+/**
+ * Handles pruning of stale presence lock files that are not held by active processes.
+ */
+export function prunePresenceLocks(req, res, next) {
+  try {
+    const rootDir = req.app.locals.rootDir;
+    const paths = getAntigravityPaths(rootDir);
+    const { dryRun, heldInodes } = req.body || {};
+
+    const options = {
+      dryRun: Boolean(dryRun)
+    };
+
+    if (Array.isArray(heldInodes)) {
+      options.heldInodes = new Set(heldInodes);
+    }
+
+    const result = pruneStalePresenceLocks(paths.cli.presenceDir, options);
+
+    res.json({
+      success: true,
+      dryRun: Boolean(dryRun),
+      prunedCount: result.pruned.length,
+      prunedLocks: result.pruned,
+      activeCount: result.active.length,
+      activeLocks: result.active,
+      total: result.total
+    });
+  } catch (err) {
     next(err);
   }
 }

@@ -13,15 +13,21 @@ export function cleanUserPrompt(content = '') {
     return '';
   }
 
-  const match = content.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/);
+  let text = content;
+  text = text.replace(/<CONTEXT_SUMMARY>[\s\S]*?<\/CONTEXT_SUMMARY>/gi, '');
+  text = text.replace(/<SYSTEM_REMINDER>[\s\S]*?<\/SYSTEM_REMINDER>/gi, '');
+  text = text.replace(/<TASK_DESCRIPTION>[\s\S]*?<\/TASK_DESCRIPTION>/gi, '');
+  text = text.replace(/<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/gi, '');
+  text = text.replace(/<USER_SETTINGS_CHANGE>[\s\S]*?<\/USER_SETTINGS_CHANGE>/gi, '');
+  text = text.replace(/<USER_PROMPT_HEADER>[\s\S]*?<\/USER_PROMPT_HEADER>/gi, '');
+  text = text.replace(/<GRILL_ME>[\s\S]*?<\/GRILL_ME>/gi, '');
+
+  const match = text.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i);
   if (match) {
     return match[1].trim();
   }
 
-  return content
-    .replace(/<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/g, '')
-    .replace(/<USER_SETTINGS_CHANGE>[\s\S]*?<\/USER_SETTINGS_CHANGE>/g, '')
-    .trim();
+  return text.replace(/<\/?USER_REQUEST>/gi, '').trim();
 }
 
 /**

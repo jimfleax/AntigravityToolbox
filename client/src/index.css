@@ -200,6 +200,23 @@
   background: #bdc1c6;
 }
 
+/* Radix UI Switch & Toggle Components */
+[data-slot="switch-thumb"],
+.rdx-switch-thumb,
+.switch-thumb,
+.toggle-thumb {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, border-color 0.2s ease;
+}
+
+[data-state="checked"] [data-slot="switch-thumb"],
+[data-state="checked"] .rdx-switch-thumb,
+.rdx-switch[data-state="checked"] .rdx-switch-thumb,
+.switch[data-state="checked"] .switch-thumb,
+.toggle[data-state="checked"] .toggle-thumb {
+  background-color: var(--accent-blue);
+  border-color: var(--accent-blue);
+}
+
 /* Glassmorphism helpers for light theme */
 .glass-panel {
   background: rgba(255, 255, 255, 0.92);
