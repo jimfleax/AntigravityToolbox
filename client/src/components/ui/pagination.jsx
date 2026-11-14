@@ -83,20 +83,20 @@ export function PaginationControls({
   return (
     <div
       className={cn(
-        'bg-white border border-[#dadce0] rounded-xl px-4 py-3 shadow-xs',
+        'bg-card border border-border-subtle rounded-xl px-4 py-3 shadow-xs',
         'flex flex-col md:flex-row items-center justify-between gap-4 transition-all',
         className
       )}
     >
       {/* Left side: Showing count summary & rows per page selector */}
-      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 w-full md:w-auto justify-between md:justify-start">
+      <div className="flex flex-wrap items-center gap-3 text-xs text-text-muted w-full md:w-auto justify-between md:justify-start">
         <div className="flex items-center gap-1.5 font-medium">
           <span>Showing</span>
-          <span className="font-semibold text-slate-900 font-mono">
+          <span className="font-semibold text-text-main font-mono">
             {from}–{to}
           </span>
           <span>of</span>
-          <span className="font-semibold text-slate-900 font-mono">
+          <span className="font-semibold text-text-main font-mono">
             {total.toLocaleString()}
           </span>
           <span>{itemLabel}</span>
@@ -104,14 +104,14 @@ export function PaginationControls({
 
         {onPageSizeChange && pageSizeOptions?.length > 0 && (
           <>
-            <span className="hidden sm:inline-block text-slate-300 select-none">•</span>
+            <span className="hidden sm:inline-block text-border-subtle select-none">•</span>
             <div className="flex items-center gap-2 font-medium">
-              <span className="text-slate-500">Rows:</span>
+              <span className="text-text-muted">Rows:</span>
               <Select
                 value={String(pageSize)}
                 onValueChange={(val) => onPageSizeChange(Number(val))}
               >
-                <SelectTrigger className="h-7 w-[68px] px-2 py-0 text-xs font-mono bg-white border-[#dadce0] hover:border-slate-300 focus:ring-[#1a73e8]/30">
+                <SelectTrigger className="h-7 w-[68px] px-2 py-0 text-xs font-mono bg-card border-border-subtle hover:border-slate-300 focus:ring-accent-blue/30">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -140,10 +140,10 @@ export function PaginationControls({
           disabled={page <= 1}
           onClick={() => onPageChange(1)}
           className={cn(
-            'h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 transition-all select-none',
-            'border border-[#dadce0] bg-white hover:bg-[#f1f3f4] hover:text-slate-900 hover:border-slate-300',
-            'disabled:opacity-35 disabled:pointer-events-none disabled:border-[#dadce0]/60 cursor-pointer',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a73e8]/40'
+            'h-8 w-8 rounded-lg flex items-center justify-center text-text-muted transition-all select-none',
+            'border border-border-subtle bg-card hover:bg-surface-hover hover:text-text-main hover:border-slate-300',
+            'disabled:opacity-35 disabled:pointer-events-none disabled:border-border-subtle/60 cursor-pointer',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/40'
           )}
         >
           <ChevronsLeft className="h-4 w-4" />
@@ -157,9 +157,9 @@ export function PaginationControls({
           onClick={() => onPageChange(page - 1)}
           className={cn(
             'h-8 px-2.5 rounded-lg flex items-center gap-1 text-xs font-medium text-slate-700 transition-all select-none',
-            'border border-[#dadce0] bg-white hover:bg-[#f1f3f4] hover:text-slate-900 hover:border-slate-300',
-            'disabled:opacity-35 disabled:pointer-events-none disabled:border-[#dadce0]/60 cursor-pointer',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a73e8]/40'
+            'border border-border-subtle bg-card hover:bg-surface-hover hover:text-text-main hover:border-slate-300',
+            'disabled:opacity-35 disabled:pointer-events-none disabled:border-border-subtle/60 cursor-pointer',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/40'
           )}
         >
           <ChevronLeft className="h-4 w-4" />
@@ -167,7 +167,7 @@ export function PaginationControls({
         </button>
 
         {/* Mobile current page indicator badge */}
-        <span className="sm:hidden text-xs font-mono font-medium px-2.5 py-1 rounded-md bg-[#f1f3f4] text-slate-700 border border-[#dadce0]">
+        <span className="sm:hidden text-xs font-mono font-medium px-2.5 py-1 rounded-md bg-surface-hover text-text-main border border-border-subtle">
           {page} / {totalPages}
         </span>
 
@@ -178,7 +178,7 @@ export function PaginationControls({
               return (
                 <span
                   key={`ellipsis-${idx}`}
-                  className="h-8 min-w-[32px] flex items-center justify-center text-xs font-mono text-slate-400 select-none"
+                  className="h-8 min-w-[32px] flex items-center justify-center text-xs font-mono text-text-muted select-none"
                 >
                   <MoreHorizontal className="h-4 w-4" />
                 </span>
@@ -194,10 +194,10 @@ export function PaginationControls({
                 aria-current={isCurrent ? 'page' : undefined}
                 className={cn(
                   'h-8 min-w-[32px] px-2.5 rounded-lg text-xs font-mono transition-all select-none cursor-pointer',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a73e8]/40',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/40',
                   isCurrent
-                    ? 'bg-[#1a73e8] text-white font-bold shadow-xs hover:bg-[#1557b0] border border-[#1a73e8]'
-                    : 'text-slate-700 font-medium hover:text-slate-900 hover:bg-[#f1f3f4] border border-transparent hover:border-[#dadce0]'
+                    ? 'bg-accent-blue text-white font-bold shadow-xs hover:bg-accent-blue-hover border border-accent-blue'
+                    : 'text-slate-700 font-medium hover:text-text-main hover:bg-surface-hover border border-transparent hover:border-border-subtle'
                 )}
               >
                 {p}
@@ -214,9 +214,9 @@ export function PaginationControls({
           onClick={() => onPageChange(page + 1)}
           className={cn(
             'h-8 px-2.5 rounded-lg flex items-center gap-1 text-xs font-medium text-slate-700 transition-all select-none',
-            'border border-[#dadce0] bg-white hover:bg-[#f1f3f4] hover:text-slate-900 hover:border-slate-300',
-            'disabled:opacity-35 disabled:pointer-events-none disabled:border-[#dadce0]/60 cursor-pointer',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a73e8]/40'
+            'border border-border-subtle bg-card hover:bg-surface-hover hover:text-text-main hover:border-slate-300',
+            'disabled:opacity-35 disabled:pointer-events-none disabled:border-border-subtle/60 cursor-pointer',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/40'
           )}
         >
           <span className="hidden sm:inline">Next</span>
@@ -230,10 +230,10 @@ export function PaginationControls({
           disabled={page >= totalPages}
           onClick={() => onPageChange(totalPages)}
           className={cn(
-            'h-8 w-8 rounded-lg flex items-center justify-center text-slate-500 transition-all select-none',
-            'border border-[#dadce0] bg-white hover:bg-[#f1f3f4] hover:text-slate-900 hover:border-slate-300',
-            'disabled:opacity-35 disabled:pointer-events-none disabled:border-[#dadce0]/60 cursor-pointer',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a73e8]/40'
+            'h-8 w-8 rounded-lg flex items-center justify-center text-text-muted transition-all select-none',
+            'border border-border-subtle bg-card hover:bg-surface-hover hover:text-text-main hover:border-slate-300',
+            'disabled:opacity-35 disabled:pointer-events-none disabled:border-border-subtle/60 cursor-pointer',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue/40'
           )}
         >
           <ChevronsRight className="h-4 w-4" />

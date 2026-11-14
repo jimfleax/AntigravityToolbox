@@ -181,18 +181,18 @@ export function ConversationsPage() {
       </div>
 
       {/* Sticky Filter Toolbar */}
-      <div className="sticky top-0 z-20 rounded-xl border border-[#dadce0] bg-white/95 backdrop-blur-md p-3.5 sm:p-4 shadow-sm space-y-3">
+      <div className="sticky top-0 z-20 rounded-xl border border-border-subtle bg-card/95 backdrop-blur-md p-3.5 sm:p-4 shadow-sm space-y-3">
         {/* Row 1: Search Bar, Project Filter, Unified Sort & Direction Arrow Toggle */}
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           {/* Search Input */}
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-text-muted" />
             <Input
               type="text"
               placeholder="Search by title, prompt, or turn contents..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-9 pr-8 h-9 text-xs bg-white border-[#dadce0] text-slate-900 placeholder:text-slate-400 rounded-lg shadow-xs focus:border-[#1a73e8]"
+              className="pl-9 pr-8 h-9 text-xs bg-card border-border-subtle text-text-main placeholder:text-text-muted rounded-lg shadow-xs focus:border-accent-blue"
             />
             {searchInput && (
               <button
@@ -201,7 +201,7 @@ export function ConversationsPage() {
                   setSearchInput('');
                   setFilter('search', '');
                 }}
-                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer p-0.5"
+                className="absolute right-2.5 top-2.5 text-text-muted hover:text-text-main cursor-pointer p-0.5"
                 title="Clear search"
               >
                 <X className="h-3.5 w-3.5" />
@@ -216,9 +216,9 @@ export function ConversationsPage() {
                 value={project}
                 onValueChange={(val) => setFilter('project', val)}
               >
-                <SelectTrigger className="h-9 text-xs bg-white border-[#dadce0] rounded-lg shadow-xs hover:border-slate-300">
+                <SelectTrigger className="h-9 text-xs bg-card border-border-subtle rounded-lg shadow-xs hover:border-border-subtle/80">
                   <div className="flex items-center gap-1.5 truncate">
-                    <FolderGit2 className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                    <FolderGit2 className="h-3.5 w-3.5 text-text-muted shrink-0" />
                     <SelectValue placeholder="All Projects" />
                   </div>
                 </SelectTrigger>
@@ -234,10 +234,10 @@ export function ConversationsPage() {
             </div>
 
             {/* Sleek Sort Field & Arrow Direction Toggle */}
-            <div className="flex items-center rounded-lg border border-[#dadce0] bg-white shadow-xs divide-x divide-[#dadce0] h-9 shrink-0">
+            <div className="flex items-center rounded-lg border border-border-subtle bg-card shadow-xs divide-x divide-border-subtle h-9 shrink-0">
               <Select value={sort} onValueChange={(val) => setFilter('sort', val)}>
-                <SelectTrigger className="border-0 shadow-none h-full px-3 text-xs bg-transparent hover:bg-[#f8f9fa] rounded-none rounded-l-lg focus:ring-0 w-36 sm:w-40">
-                  <span className="text-slate-500 mr-1.5 hidden sm:inline">Sort:</span>
+                <SelectTrigger className="border-0 shadow-none h-full px-3 text-xs bg-transparent hover:bg-canvas rounded-none rounded-l-lg focus:ring-0 w-36 sm:w-40">
+                  <span className="text-text-muted mr-1.5 hidden sm:inline">Sort:</span>
                   <SelectValue placeholder="Sort By" />
                 </SelectTrigger>
                 <SelectContent>
@@ -259,8 +259,8 @@ export function ConversationsPage() {
                 className={cn(
                   'h-full px-2.5 flex items-center justify-center transition-colors cursor-pointer rounded-r-lg group',
                   order === 'asc'
-                    ? 'bg-[#e8f0fe] text-[#1a73e8]'
-                    : 'text-slate-600 hover:bg-[#f1f3f4] hover:text-[#1a73e8]'
+                    ? 'bg-accent-blue-surface text-accent-blue'
+                    : 'text-text-muted hover:bg-surface-hover hover:text-accent-blue'
                 )}
                 aria-label={`Toggle sort order, currently ${order === 'desc' ? 'descending' : 'ascending'}`}
               >
@@ -275,12 +275,12 @@ export function ConversationsPage() {
         </div>
 
         {/* Row 2: Status, Source, Type Segmented Groups */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#dadce0]/60">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border-subtle/60">
           <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs">
             {/* Status Segmented Control */}
             <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 font-medium text-[11px]">Status:</span>
-              <div className="inline-flex p-0.5 rounded-lg bg-[#f1f3f4] border border-[#dadce0]/70">
+              <span className="text-text-muted font-medium text-[11px]">Status:</span>
+              <div className="inline-flex p-0.5 rounded-lg bg-surface-hover border border-border-subtle/70">
                 {[
                   { id: '', label: 'All' },
                   { id: 'active', label: 'Active', hasDot: true },
@@ -295,12 +295,12 @@ export function ConversationsPage() {
                       className={cn(
                         'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
                         isActive
-                          ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                          ? 'bg-card text-text-main shadow-xs font-semibold'
+                          : 'text-text-muted hover:text-text-main hover:bg-card/60'
                       )}
                     >
                       {item.hasDot && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#34a853] inline-block" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-presence-active inline-block" />
                       )}
                       <span>{item.label}</span>
                     </button>
@@ -311,8 +311,8 @@ export function ConversationsPage() {
 
             {/* Source Segmented Control */}
             <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 font-medium text-[11px]">Source:</span>
-              <div className="inline-flex p-0.5 rounded-lg bg-[#f1f3f4] border border-[#dadce0]/70">
+              <span className="text-text-muted font-medium text-[11px]">Source:</span>
+              <div className="inline-flex p-0.5 rounded-lg bg-surface-hover border border-border-subtle/70">
                 {[
                   { id: '', label: 'All' },
                   { id: 'cli', label: 'CLI', icon: Terminal },
@@ -328,11 +328,11 @@ export function ConversationsPage() {
                       className={cn(
                         'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
                         isActive
-                          ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                          ? 'bg-card text-text-main shadow-xs font-semibold'
+                          : 'text-text-muted hover:text-text-main hover:bg-card/60'
                       )}
                     >
-                      {IconComp && <IconComp className="h-3 w-3 text-slate-500" />}
+                      {IconComp && <IconComp className="h-3 w-3 text-text-muted" />}
                       <span>{item.label}</span>
                     </button>
                   );
@@ -342,8 +342,8 @@ export function ConversationsPage() {
 
             {/* Nesting / Type Segmented Control */}
             <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 font-medium text-[11px]">Type:</span>
-              <div className="inline-flex p-0.5 rounded-lg bg-[#f1f3f4] border border-[#dadce0]/70">
+              <span className="text-text-muted font-medium text-[11px]">Type:</span>
+              <div className="inline-flex p-0.5 rounded-lg bg-surface-hover border border-border-subtle/70">
                 {[
                   { id: '', label: 'All' },
                   { id: 'root', label: 'Root Sessions' },
@@ -359,11 +359,11 @@ export function ConversationsPage() {
                       className={cn(
                         'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
                         isActive
-                          ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                          : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+                          ? 'bg-card text-text-main shadow-xs font-semibold'
+                          : 'text-text-muted hover:text-text-main hover:bg-card/60'
                       )}
                     >
-                      {IconComp && <IconComp className="h-3 w-3 text-purple-600" />}
+                      {IconComp && <IconComp className="h-3 w-3 text-accent-purple" />}
                       <span>{item.label}</span>
                     </button>
                   );
@@ -378,7 +378,7 @@ export function ConversationsPage() {
               variant="ghost"
               size="sm"
               onClick={clearAllFilters}
-              className="h-7 px-2 text-[11px] text-slate-600 hover:text-[#d93025] hover:bg-red-50 gap-1 font-medium transition-colors cursor-pointer"
+              className="h-7 px-2 text-[11px] text-text-muted hover:text-presence-destructive hover:bg-presence-destructive-surface gap-1 font-medium transition-colors cursor-pointer"
             >
               <RotateCcw className="h-3 w-3" />
               <span>Reset all</span>
@@ -388,11 +388,11 @@ export function ConversationsPage() {
 
         {/* Row 3: Active Filters Summary Chips */}
         {hasActiveFilters && (
-          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#dadce0]/60">
-            <span className="text-[11px] text-slate-500 font-medium mr-0.5">Active filters:</span>
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border-subtle/60">
+            <span className="text-[11px] text-text-muted font-medium mr-0.5">Active filters:</span>
 
             {search && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] text-xs font-medium">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent-blue-surface text-accent-blue border border-accent-blue-border text-xs font-medium">
                 <span>Search: "{search}"</span>
                 <button
                   type="button"
@@ -400,7 +400,7 @@ export function ConversationsPage() {
                     setSearchInput('');
                     setFilter('search', '');
                   }}
-                  className="hover:text-[#1557b0] cursor-pointer p-0.5"
+                  className="hover:text-accent-blue-hover cursor-pointer p-0.5"
                   title="Remove search filter"
                 >
                   <X className="h-3 w-3" />
@@ -409,12 +409,12 @@ export function ConversationsPage() {
             )}
 
             {project && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] text-xs font-medium">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent-blue-surface text-accent-blue border border-accent-blue-border text-xs font-medium">
                 <span>Project: {project}</span>
                 <button
                   type="button"
                   onClick={() => setFilter('project', '')}
-                  className="hover:text-[#1557b0] cursor-pointer p-0.5"
+                  className="hover:text-accent-blue-hover cursor-pointer p-0.5"
                   title="Remove project filter"
                 >
                   <X className="h-3 w-3" />
@@ -423,12 +423,12 @@ export function ConversationsPage() {
             )}
 
             {status && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] text-xs font-medium">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent-blue-surface text-accent-blue border border-accent-blue-border text-xs font-medium">
                 <span>Status: {status === 'active' ? 'Active' : 'Completed'}</span>
                 <button
                   type="button"
                   onClick={() => setFilter('status', '')}
-                  className="hover:text-[#1557b0] cursor-pointer p-0.5"
+                  className="hover:text-accent-blue-hover cursor-pointer p-0.5"
                   title="Remove status filter"
                 >
                   <X className="h-3 w-3" />
@@ -437,12 +437,12 @@ export function ConversationsPage() {
             )}
 
             {source && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] text-xs font-medium">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent-blue-surface text-accent-blue border border-accent-blue-border text-xs font-medium">
                 <span>Source: {source.toUpperCase()}</span>
                 <button
                   type="button"
                   onClick={() => setFilter('source', '')}
-                  className="hover:text-[#1557b0] cursor-pointer p-0.5"
+                  className="hover:text-accent-blue-hover cursor-pointer p-0.5"
                   title="Remove source filter"
                 >
                   <X className="h-3 w-3" />
@@ -451,12 +451,12 @@ export function ConversationsPage() {
             )}
 
             {nesting && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] text-xs font-medium">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent-blue-surface text-accent-blue border border-accent-blue-border text-xs font-medium">
                 <span>Type: {nesting === 'root' ? 'Root Only' : 'Subagents'}</span>
                 <button
                   type="button"
                   onClick={() => setFilter('nesting', '')}
-                  className="hover:text-[#1557b0] cursor-pointer p-0.5"
+                  className="hover:text-accent-blue-hover cursor-pointer p-0.5"
                   title="Remove type filter"
                 >
                   <X className="h-3 w-3" />
@@ -465,12 +465,12 @@ export function ConversationsPage() {
             )}
 
             {order === 'asc' && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-xs font-medium">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-presence-warning-surface text-presence-warning border border-presence-warning-border text-xs font-medium">
                 <span>Order: Ascending</span>
                 <button
                   type="button"
                   onClick={() => setFilter('order', 'desc')}
-                  className="hover:text-amber-900 cursor-pointer p-0.5"
+                  className="hover:text-presence-warning cursor-pointer p-0.5"
                   title="Reset to default descending order"
                 >
                   <X className="h-3 w-3" />
@@ -479,14 +479,14 @@ export function ConversationsPage() {
             )}
 
             {sort !== 'last_modified_time' && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-hover text-text-main border border-border-subtle text-xs font-medium">
                 <span>
                   Sorted: {sort === 'step_count' ? 'Turn Count' : sort === 'title' ? 'Title' : 'User Input Time'}
                 </span>
                 <button
                   type="button"
                   onClick={() => setFilter('sort', 'last_modified_time')}
-                  className="hover:text-slate-900 cursor-pointer p-0.5"
+                  className="hover:text-text-main cursor-pointer p-0.5"
                   title="Reset to default sort (Last Active)"
                 >
                   <X className="h-3 w-3" />
@@ -501,7 +501,7 @@ export function ConversationsPage() {
       {isLoading ? (
         <div className="space-y-3">
           {[1, 2, 3, 4, 5].map((i) => (
-            <Card key={i} className="p-5 space-y-3 bg-white border border-[#dadce0]">
+            <Card key={i} className="p-5 space-y-3 bg-card border border-border-subtle">
               <div className="flex justify-between items-center">
                 <Skeleton className="h-5 w-1/3" />
                 <Skeleton className="h-4 w-20" />
@@ -515,10 +515,10 @@ export function ConversationsPage() {
           ))}
         </div>
       ) : conversations.length === 0 ? (
-        <Card className="p-12 text-center bg-white border border-[#dadce0]">
-          <MessageSquare className="h-10 w-10 text-slate-400 mx-auto mb-3" />
-          <h3 className="text-base font-semibold text-slate-800">No Conversations Found</h3>
-          <p className="text-xs text-slate-600 mt-1 max-w-sm mx-auto">
+        <Card className="p-12 text-center bg-card border border-border-subtle">
+          <MessageSquare className="h-10 w-10 text-text-muted mx-auto mb-3" />
+          <h3 className="text-base font-semibold text-text-main">No Conversations Found</h3>
+          <p className="text-xs text-text-muted mt-1 max-w-sm mx-auto">
             {hasActiveFilters
               ? 'No conversations match the currently applied filters. Try adjusting or clearing search terms.'
               : 'No Antigravity conversations cataloged in database.'}
@@ -530,7 +530,7 @@ export function ConversationsPage() {
               onClick={clearAllFilters}
               className="mt-4 text-xs font-medium gap-1.5"
             >
-              <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
+              <RotateCcw className="h-3.5 w-3.5 text-text-muted" />
               <span>Clear All Filters</span>
             </Button>
           )}
@@ -548,25 +548,25 @@ export function ConversationsPage() {
               <Card
                 key={conv.conversation_id}
                 onClick={() => navigate(`/conversations/${conv.conversation_id}`)}
-                className="p-5 hover:border-slate-300 hover:shadow-md transition-all cursor-pointer group bg-white border border-[#dadce0]"
+                className="p-5 hover:border-border-subtle/80 hover:shadow-md transition-all cursor-pointer group bg-card border border-border-subtle"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     {/* Header with Title and Relevant Status Badges */}
                     <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <h2 className="text-base font-semibold text-slate-900 group-hover:text-[#1a73e8] transition-colors truncate">
+                      <h2 className="text-base font-semibold text-text-main group-hover:text-accent-blue transition-colors truncate">
                         {conv.title || 'Untitled Session'}
                       </h2>
 
                       {isLocked && (
-                        <span className="flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#e6f4ea] text-[#137333] border border-[#ceead6]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#34a853] inline-block"></span>
+                        <span className="flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-presence-active-surface text-presence-active border border-presence-active-border">
+                          <span className="h-1.5 w-1.5 rounded-full bg-presence-active inline-block"></span>
                           Active Lock
                         </span>
                       )}
 
                       {conv.parent_id && (
-                        <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
+                        <span className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-accent-purple-surface text-accent-purple border border-accent-purple-border">
                           <GitBranch className="h-3 w-3" />
                           Subagent
                         </span>
@@ -575,14 +575,17 @@ export function ConversationsPage() {
 
                     {/* First user prompt preview */}
                     {conv.first_user_prompt && (
-                      <p className="text-xs text-slate-700 line-clamp-2 my-2 italic bg-[#f8f9fa] p-2.5 rounded-lg border border-[#dadce0]">
+                      <p className="text-xs text-text-main line-clamp-2 my-2 italic bg-canvas p-2.5 rounded-lg border border-border-subtle">
                         "{conv.first_user_prompt}"
                       </p>
                     )}
 
                     {/* Clean Metadata Row */}
-                    <div className="flex items-center gap-3 text-xs text-slate-500 mt-2 flex-wrap font-medium">
-                      <span className="text-slate-700 font-medium">{projectName}</span>
+                    <div className="flex items-center gap-2.5 text-xs text-text-muted mt-2 flex-wrap font-medium">
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] text-xs font-semibold">
+                        <FolderGit2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>{projectName}</span>
+                      </span>
                       <span>•</span>
                       <span>{stepCount} {stepCount === 1 ? 'turn' : 'turns'}</span>
                       <span>•</span>
@@ -594,7 +597,7 @@ export function ConversationsPage() {
                       {hasSubagents && (
                         <>
                           <span>•</span>
-                          <span className="text-purple-700 flex items-center gap-1 font-semibold">
+                          <span className="text-accent-purple flex items-center gap-1 font-semibold">
                             <GitBranch className="h-3.5 w-3.5" />
                             {conv.subagent_count} {conv.subagent_count === 1 ? 'subagent' : 'subagents'}
                           </span>
@@ -604,7 +607,7 @@ export function ConversationsPage() {
                   </div>
 
                   {/* Actions Column */}
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#dadce0]">
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border-subtle">
                     <div className="flex items-center gap-1">
                       {/* Copy ID */}
                       <Button
@@ -612,7 +615,7 @@ export function ConversationsPage() {
                         size="icon"
                         onClick={(e) => handleCopyId(conv.conversation_id, e)}
                         title="Copy Conversation ID"
-                        className="h-8 w-8 text-slate-500 hover:text-slate-900"
+                        className="h-8 w-8 text-text-muted hover:text-text-main"
                       >
                         <Copy className="h-3.5 w-3.5" />
                       </Button>
@@ -623,7 +626,7 @@ export function ConversationsPage() {
                         size="icon"
                         onClick={(e) => handleCopyResume(conv.conversation_id, e)}
                         title="Copy Resume Command"
-                        className="h-8 w-8 text-slate-500 hover:text-[#1a73e8]"
+                        className="h-8 w-8 text-text-muted hover:text-accent-blue"
                       >
                         <Terminal className="h-3.5 w-3.5" />
                       </Button>
@@ -635,7 +638,7 @@ export function ConversationsPage() {
                         onClick={(e) => handleLaunchTerminal(conv.conversation_id, e)}
                         title="Launch in Terminal"
                         disabled={launchingId === conv.conversation_id}
-                        className="h-8 w-8 text-slate-500 hover:text-[#137333]"
+                        className="h-8 w-8 text-text-muted hover:text-presence-active"
                       >
                         <Play className="h-3.5 w-3.5" />
                       </Button>
@@ -649,7 +652,7 @@ export function ConversationsPage() {
                           setDeleteTarget(conv);
                         }}
                         title="Delete Session"
-                        className="h-8 w-8 text-slate-500 hover:text-[#d93025]"
+                        className="h-8 w-8 text-text-muted hover:text-presence-destructive"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>

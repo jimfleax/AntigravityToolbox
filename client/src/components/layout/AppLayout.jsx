@@ -22,7 +22,7 @@ export function AppLayout() {
 
   return (
     <ToastProvider>
-      <div className="flex min-h-screen bg-[#f8f9fa] text-[#202124] font-sans">
+      <div className="flex min-h-screen bg-canvas text-text-main font-sans">
         <Sidebar onOpenSearch={() => setSearchOpen(true)} />
 
         <div className="flex-1 flex flex-col min-w-0">

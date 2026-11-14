@@ -6,66 +6,66 @@ export function SettingsPage() {
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 mb-1">System Settings</h1>
-        <p className="text-xs text-slate-600 mt-1">
+        <h1 className="text-2xl font-bold tracking-tight text-text-main mb-1">System Settings</h1>
+        <p className="text-xs text-text-muted mt-1">
           Configure CLI discovery roots, database paths, and external terminal emulators
         </p>
       </div>
 
       <div className="space-y-4">
-        <Card className="bg-white border-[#dadce0]">
+        <Card className="bg-card border-border-subtle">
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Database className="h-4 w-4 text-[#1a73e8]" />
-              <CardTitle className="text-sm text-slate-900">Storage & SQLite Database</CardTitle>
+              <Database className="h-4 w-4 text-accent-blue" />
+              <CardTitle className="text-sm text-text-main">Storage & SQLite Database</CardTitle>
             </div>
-            <CardDescription className="text-xs text-slate-600">
+            <CardDescription className="text-xs text-text-muted">
               Antigravity database location and full-text search index state.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div>
-              <label className="text-xs font-medium text-slate-700 block mb-1">
+              <label className="text-xs font-medium text-text-main block mb-1">
                 App Data Directory
               </label>
               <Input
                 readOnly
                 value="~/.gemini/antigravity-cli"
-                className="font-mono text-xs bg-[#f8f9fa] border-[#dadce0] text-slate-800 font-medium"
+                className="font-mono text-xs bg-canvas border-border-subtle text-text-main font-medium"
               />
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-700 block mb-1">
+              <label className="text-xs font-medium text-text-main block mb-1">
                 SQLite Index Path
               </label>
               <Input
                 readOnly
                 value="~/.gemini/antigravity-cli/conversations.db"
-                className="font-mono text-xs bg-[#f8f9fa] border-[#dadce0] text-slate-800 font-medium"
+                className="font-mono text-xs bg-canvas border-border-subtle text-text-main font-medium"
               />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-white border-[#dadce0]">
+        <Card className="bg-card border-border-subtle">
           <CardHeader>
             <div className="flex items-center gap-2">
-              <Terminal className="h-4 w-4 text-[#137333]" />
-              <CardTitle className="text-sm text-slate-900">Terminal & CLI Integration</CardTitle>
+              <Terminal className="h-4 w-4 text-presence-active" />
+              <CardTitle className="text-sm text-text-main">Terminal & CLI Integration</CardTitle>
             </div>
-            <CardDescription className="text-xs text-slate-600">
+            <CardDescription className="text-xs text-text-muted">
               Settings for launching terminal sessions when clicking "Resume in Terminal".
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <div>
-              <label className="text-xs font-medium text-slate-700 block mb-1">
+              <label className="text-xs font-medium text-text-main block mb-1">
                 Default CLI Command
               </label>
               <Input
                 readOnly
                 value="agy --conversation <id>"
-                className="font-mono text-xs bg-[#f8f9fa] border-[#dadce0] text-slate-800 font-medium"
+                className="font-mono text-xs bg-canvas border-border-subtle text-text-main font-medium"
               />
             </div>
           </CardContent>

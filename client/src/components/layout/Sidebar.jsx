@@ -1,6 +1,4 @@
 import { NavLink } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { fetchStats } from '../../api/conversations.js';
 import {
   LayoutDashboard,
   MessageSquare,
@@ -11,12 +9,6 @@ import {
 import { cn } from '../../lib/utils.js';
 
 export function Sidebar({ onOpenSearch }) {
-  const { data: stats } = useQuery({
-    queryKey: ['stats'],
-    queryFn: fetchStats,
-    refetchInterval: 5000
-  });
-
   const navItems = [
     {
       to: '/',
@@ -28,7 +20,7 @@ export function Sidebar({ onOpenSearch }) {
       to: '/conversations',
       label: 'Conversations',
       icon: MessageSquare,
-      badge: stats?.total_conversations ? String(stats.total_conversations) : null
+      badge: null
     },
     {
       to: '/sync',
@@ -45,9 +37,9 @@ export function Sidebar({ onOpenSearch }) {
   ];
 
   return (
-    <aside className="w-64 border-r border-[#dadce0] bg-white flex flex-col shrink-0 h-screen sticky top-0 select-none shadow-xs">
+    <aside className="w-64 border-r border-border-subtle bg-card flex flex-col shrink-0 h-screen sticky top-0 select-none shadow-xs">
       {/* Brand Header */}
-      <div className="h-16 flex items-center gap-3 px-5 border-b border-[#dadce0]">
+      <div className="h-16 flex items-center gap-3 px-5 border-b border-border-subtle">
         <div className="relative">
           <img
             src="/antigravity-icon.png"
@@ -57,28 +49,28 @@ export function Sidebar({ onOpenSearch }) {
         </div>
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-sm tracking-tight text-slate-900">Antigravity</span>
+            <span className="font-semibold text-sm tracking-tight text-text-main">Antigravity</span>
           </div>
-          <p className="text-[11px] text-slate-600 font-normal">Session Manager</p>
+          <p className="text-[11px] text-text-muted font-normal">Session Manager</p>
         </div>
       </div>
 
       {/* Navigation */}
       <div className="flex-1 py-4 px-3 space-y-1">
-        <div className="px-3 pb-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+        <div className="px-3 pb-2 text-[10px] font-bold text-text-muted uppercase tracking-wider">
           Navigation
         </div>
 
         {onOpenSearch && (
           <button
             onClick={onOpenSearch}
-            className="w-full flex items-center justify-between px-3 py-2 mb-1 rounded-lg text-sm font-medium transition-all text-slate-700 hover:text-slate-900 hover:bg-[#f1f3f4] group cursor-pointer"
+            className="w-full flex items-center justify-between px-3 py-2 mb-1 rounded-lg text-sm font-medium transition-all text-text-main hover:text-text-main hover:bg-surface-hover group cursor-pointer"
           >
             <div className="flex items-center gap-3">
-              <Search className="h-4 w-4 shrink-0 text-slate-500 group-hover:text-[#1a73e8] transition-transform group-hover:scale-105" />
+              <Search className="h-4 w-4 shrink-0 text-text-muted group-hover:text-accent-blue transition-transform group-hover:scale-105" />
               <span>Search</span>
             </div>
-            <kbd className="inline-flex items-center gap-1 rounded border border-[#dadce0] bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-600 shadow-xs">
+            <kbd className="inline-flex items-center gap-1 rounded border border-border-subtle bg-card px-1.5 py-0.5 font-mono text-[10px] text-text-muted shadow-xs">
               ⌘K
             </kbd>
           </button>
@@ -95,8 +87,8 @@ export function Sidebar({ onOpenSearch }) {
                 cn(
                   'flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-all group',
                   isActive
-                    ? 'bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] font-semibold'
-                    : 'text-slate-700 hover:text-slate-900 hover:bg-[#f1f3f4]'
+                    ? 'bg-accent-blue-surface text-accent-blue border border-accent-blue-border font-semibold'
+                    : 'text-text-main hover:text-text-main hover:bg-surface-hover'
                 )
               }
             >
@@ -106,13 +98,13 @@ export function Sidebar({ onOpenSearch }) {
               </div>
 
               {item.badge && (
-                <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[#f1f3f4] text-slate-800">
+                <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-surface-hover text-text-main">
                   {item.badge}
                 </span>
               )}
 
               {item.upcoming && (
-                <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-surface-hover text-text-muted border border-border-subtle">
                   Soon
                 </span>
               )}
@@ -122,7 +114,7 @@ export function Sidebar({ onOpenSearch }) {
       </div>
 
       {/* Footer System Info */}
-      <div className="p-4 border-t border-[#dadce0] flex items-center justify-between text-xs text-slate-500">
+      <div className="p-4 border-t border-border-subtle flex items-center justify-between text-xs text-text-muted">
         <span className="text-[14px] font-medium"><b>Antigravity Conversations</b> v1</span>
       </div>
     </aside>

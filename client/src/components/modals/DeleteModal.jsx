@@ -50,41 +50,41 @@ export function DeleteModal({ isOpen, onClose, conversation, onSuccess }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md bg-white border-[#dadce0]">
+      <DialogContent className="max-w-md bg-card border-border-subtle">
         <DialogHeader>
-          <div className="flex items-center gap-3 text-[#d93025] mb-2">
-            <div className="p-2.5 rounded-full bg-[#fce8e6] border border-[#fad2cf]">
-              <Trash2 className="h-5 w-5 text-[#d93025]" />
+          <div className="flex items-center gap-3 text-presence-destructive mb-2">
+            <div className="p-2.5 rounded-full bg-presence-destructive-surface border border-presence-destructive-border">
+              <Trash2 className="h-5 w-5 text-presence-destructive" />
             </div>
-            <DialogTitle className="text-slate-900">Delete Conversation</DialogTitle>
+            <DialogTitle className="text-text-main">Delete Conversation</DialogTitle>
           </div>
-          <DialogDescription className="text-slate-600">
+          <DialogDescription className="text-text-muted">
             Are you sure you want to permanently delete this conversation and its local files?
           </DialogDescription>
         </DialogHeader>
 
-        <div className="rounded-lg border border-[#dadce0] bg-[#f8f9fa] p-3 text-sm my-2">
-          <p className="font-semibold text-slate-900 truncate">{conversation.title || 'Untitled conversation'}</p>
-          <p className="font-mono text-xs text-slate-600 mt-1 truncate">{conversation.conversation_id}</p>
+        <div className="rounded-lg border border-border-subtle bg-canvas p-3 text-sm my-2">
+          <p className="font-semibold text-text-main truncate">{conversation.title || 'Untitled conversation'}</p>
+          <p className="font-mono text-xs text-text-muted mt-1 truncate">{conversation.conversation_id}</p>
         </div>
 
         {/* 409 Presence Lock Warning */}
         {isLockedError && (
-          <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+          <div className="rounded-lg border border-presence-warning-border bg-presence-warning-surface p-3 text-xs text-presence-warning space-y-2">
             <div className="flex items-center gap-2 font-semibold">
-              <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0" />
+              <ShieldAlert className="h-4 w-4 text-presence-warning shrink-0" />
               <span>Active Session Lock Detected</span>
             </div>
-            <p className="text-[11px] leading-relaxed text-amber-800">
+            <p className="text-[11px] leading-relaxed text-presence-warning font-normal">
               An active Antigravity CLI or IDE process currently holds a lock file for this conversation.
               Deleting an active session could disrupt a live agent turn.
             </p>
-            <label className="flex items-center gap-2 pt-1 font-medium cursor-pointer text-amber-950">
+            <label className="flex items-center gap-2 pt-1 font-medium cursor-pointer text-presence-warning">
               <input
                 type="checkbox"
                 checked={forceDelete}
                 onChange={(e) => setForceDelete(e.target.checked)}
-                className="rounded border-[#dadce0] text-[#d93025] focus:ring-[#d93025]"
+                className="rounded border-border-subtle text-presence-destructive focus:ring-presence-destructive"
               />
               <span>Force delete anyway (override active presence lock)</span>
             </label>

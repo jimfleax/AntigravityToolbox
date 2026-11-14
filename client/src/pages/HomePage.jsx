@@ -111,7 +111,7 @@ export function HomePage() {
               {greeting}!
             </GradientText>
           </h1>
-          <p className="text-sm md:text-base text-slate-600 mt-3 flex items-center gap-2">
+          <p className="text-sm md:text-base text-text-muted mt-3 flex items-center gap-2">
             <b>{todayFormatted}</b>
           </p>
         </div>
@@ -121,7 +121,7 @@ export function HomePage() {
           variant="secondary"
           className="self-start md:self-auto gap-2 text-xs shadow-xs shrink-0"
         >
-          <MessageSquare className="h-4 w-4 text-[#1a73e8]" />
+          <MessageSquare className="h-4 w-4 text-accent-blue" />
           <span>Browse All Sessions</span>
         </Button>
       </div>
@@ -129,110 +129,107 @@ export function HomePage() {
       {/* 4 Mission Control KPI Cards with Google Official Theme Shades */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* 1. Total Sessions (Google Blue: #4285F4) */}
-        <Card className="border border-[#dadce0] border-t-[5px] border-t-[#4285F4] bg-gradient-to-b from-[#4285F4]/[0.03] via-white to-white hover:shadow-md hover:border-slate-300 transition-all">
+        <Card className="border border-border-subtle border-t-[5px] border-t-google-blue bg-gradient-to-b from-google-blue/[0.03] via-card to-card hover:shadow-md hover:border-border-subtle/80 transition-all">
           <div className="p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">
+                <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block truncate">
                   Total Sessions
                 </span>
                 {statsLoading ? (
                   <Skeleton className="h-9 sm:h-10 w-24 rounded-md mt-1.5" />
                 ) : (
-                  <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono tracking-tight leading-none mt-1.5">
+                  <div className="text-3xl sm:text-4xl font-extrabold text-text-main font-mono tracking-tight leading-none mt-1.5">
                     {totalSessions.toLocaleString()}
                   </div>
                 )}
               </div>
-              <div className="w-12 h-12 rounded-xl bg-[#D2E3FC] text-[#1A73E8] border border-[#AECBFA] flex items-center justify-center shadow-xs shrink-0">
+              <div className="w-12 h-12 rounded-xl bg-accent-blue-surface text-accent-blue border border-accent-blue-border flex items-center justify-center shadow-xs shrink-0">
                 <MessageSquare className="h-6 w-6" />
               </div>
             </div>
-            <p className="text-[11px] text-slate-500 font-medium mt-2.5 leading-tight truncate">
+            <p className="text-[11px] text-text-muted font-medium mt-2.5 leading-tight truncate">
               Cross-workspace conversations
             </p>
           </div>
         </Card>
 
         {/* 2. Active Locks (Google Red: #EA4335) */}
-        <Card className="border border-[#dadce0] border-t-[5px] border-t-[#EA4335] bg-gradient-to-b from-[#EA4335]/[0.03] via-white to-white hover:shadow-md hover:border-slate-300 transition-all">
+        <Card className="border border-border-subtle border-t-[5px] border-t-google-red bg-gradient-to-b from-google-red/[0.03] via-card to-card hover:shadow-md hover:border-border-subtle/80 transition-all">
           <div className="p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">
+                <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block truncate">
                   Active Locks
                 </span>
                 {statsLoading ? (
                   <Skeleton className="h-9 sm:h-10 w-20 rounded-md mt-1.5" />
                 ) : (
-                  <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono tracking-tight leading-none mt-1.5 flex items-center gap-2.5">
+                  <div className="text-3xl sm:text-4xl font-extrabold text-text-main font-mono tracking-tight leading-none mt-1.5 flex items-center gap-2.5">
                     <span>{activeLocks}</span>
                     {activeLocks > 0 && (
-                      <span className="relative flex h-3 w-3">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#EA4335] opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-3 w-3 bg-[#EA4335]"></span>
-                      </span>
+                      <span className="inline-flex rounded-full h-2.5 w-2.5 bg-presence-destructive"></span>
                     )}
                   </div>
                 )}
               </div>
-              <div className="w-12 h-12 rounded-xl bg-[#FAD2CF] text-[#EA4335] border border-[#F6AEA9] flex items-center justify-center shadow-xs shrink-0">
-                <Radio className="h-6 w-6 animate-pulse" />
+              <div className="w-12 h-12 rounded-xl bg-presence-destructive-surface text-presence-destructive border border-presence-destructive-border flex items-center justify-center shadow-xs shrink-0">
+                <Radio className="h-6 w-6" />
               </div>
             </div>
-            <p className="text-[11px] text-slate-500 font-medium mt-2.5 leading-tight truncate">
+            <p className="text-[11px] text-text-muted font-medium mt-2.5 leading-tight truncate">
               {activeLocks > 0 ? 'Live IDE/CLI processes running' : 'All sessions idle'}
             </p>
           </div>
         </Card>
 
         {/* 3. Step Turns (Google Yellow: #FBBC05) */}
-        <Card className="border border-[#dadce0] border-t-[5px] border-t-[#FBBC05] bg-gradient-to-b from-[#FBBC05]/[0.03] via-white to-white hover:shadow-md hover:border-slate-300 transition-all">
+        <Card className="border border-border-subtle border-t-[5px] border-t-google-yellow bg-gradient-to-b from-google-yellow/[0.03] via-card to-card hover:shadow-md hover:border-border-subtle/80 transition-all">
           <div className="p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">
+                <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block truncate">
                   Turn Steps
                 </span>
                 {statsLoading ? (
                   <Skeleton className="h-9 sm:h-10 w-24 rounded-md mt-1.5" />
                 ) : (
-                  <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono tracking-tight leading-none mt-1.5">
+                  <div className="text-3xl sm:text-4xl font-extrabold text-text-main font-mono tracking-tight leading-none mt-1.5">
                     {totalTurns.toLocaleString()}
                   </div>
                 )}
               </div>
-              <div className="w-12 h-12 rounded-xl bg-[#FEEFC3] text-[#B06000] border border-[#FDD663] flex items-center justify-center shadow-xs shrink-0">
+              <div className="w-12 h-12 rounded-xl bg-presence-warning-surface text-presence-warning border border-presence-warning-border flex items-center justify-center shadow-xs shrink-0">
                 <Layers className="h-6 w-6" />
               </div>
             </div>
-            <p className="text-[11px] text-slate-500 font-medium mt-2.5 leading-tight truncate">
+            <p className="text-[11px] text-text-muted font-medium mt-2.5 leading-tight truncate">
               Indexed interaction turns
             </p>
           </div>
         </Card>
 
         {/* 4. Workspaces (Google Green: #34A853) */}
-        <Card className="border border-[#dadce0] border-t-[5px] border-t-[#34A853] bg-gradient-to-b from-[#34A853]/[0.03] via-white to-white hover:shadow-md hover:border-slate-300 transition-all">
+        <Card className="border border-border-subtle border-t-[5px] border-t-google-green bg-gradient-to-b from-google-green/[0.03] via-card to-card hover:shadow-md hover:border-border-subtle/80 transition-all">
           <div className="p-4 sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block truncate">
+                <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block truncate">
                   Workspaces
                 </span>
                 {statsLoading ? (
                   <Skeleton className="h-9 sm:h-10 w-20 rounded-md mt-1.5" />
                 ) : (
-                  <div className="text-3xl sm:text-4xl font-extrabold text-slate-900 font-mono tracking-tight leading-none mt-1.5">
+                  <div className="text-3xl sm:text-4xl font-extrabold text-text-main font-mono tracking-tight leading-none mt-1.5">
                     {totalProjects}
                   </div>
                 )}
               </div>
-              <div className="w-12 h-12 rounded-xl bg-[#CEEAD6] text-[#137333] border border-[#A8DAB5] flex items-center justify-center shadow-xs shrink-0">
+              <div className="w-12 h-12 rounded-xl bg-presence-active-surface text-presence-active border border-presence-active-border flex items-center justify-center shadow-xs shrink-0">
                 <FolderGit2 className="h-6 w-6" />
               </div>
             </div>
-            <p className="text-[11px] text-slate-500 font-medium mt-2.5 leading-tight truncate">
+            <p className="text-[11px] text-text-muted font-medium mt-2.5 leading-tight truncate">
               Discovered local projects
             </p>
           </div>
@@ -242,13 +239,13 @@ export function HomePage() {
       {/* Hero Search Bar */}
       <form onSubmit={handleHeroSubmit} className="relative">
         <div className="relative flex items-center">
-          <Search className="absolute left-4 h-5 w-5 text-slate-500" />
+          <Search className="absolute left-4 h-5 w-5 text-text-muted" />
           <input
             type="text"
             placeholder="Search recent conversations by topic, prompt, or keywords..."
             value={heroSearch}
             onChange={(e) => setHeroSearch(e.target.value)}
-            className="w-full h-13 pl-12 pr-28 rounded-xl border border-[#dadce0] bg-white text-sm text-slate-900 placeholder:text-slate-500 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/30 focus:border-[#1a73e8] transition-all"
+            className="w-full h-13 pl-12 pr-28 rounded-xl border border-border-subtle bg-card text-sm text-text-main placeholder:text-text-muted shadow-sm focus:outline-none focus:ring-2 focus:ring-accent-blue/30 focus:border-accent-blue transition-all"
           />
           <Button
             type="submit"
@@ -264,15 +261,15 @@ export function HomePage() {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h2 className="text-base font-semibold text-slate-900">Recent Activity</h2>
-            <span className="text-xs font-mono font-medium text-slate-500">
+            <h2 className="text-base font-semibold text-text-main">Recent Activity</h2>
+            <span className="text-xs font-mono font-medium text-text-muted">
               Past 7 days
             </span>
           </div>
 
           <Link
             to="/conversations"
-            className="text-xs text-[#1a73e8] hover:text-[#1557b0] hover:underline flex items-center gap-1 font-medium"
+            className="text-xs text-accent-blue hover:text-accent-blue-hover hover:underline flex items-center gap-1 font-medium"
           >
             <span>View All ({allConversations.length})</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -289,10 +286,10 @@ export function HomePage() {
             ))}
           </div>
         ) : displayedChats.length === 0 ? (
-          <Card className="p-8 text-center bg-white border border-[#dadce0]">
-            <MessageSquare className="h-10 w-10 text-slate-400 mx-auto mb-2" />
-            <h3 className="text-sm font-semibold text-slate-800">No Recent Conversations</h3>
-            <p className="text-xs text-slate-600 mt-1 max-w-sm mx-auto">
+          <Card className="p-8 text-center bg-card border border-border-subtle">
+            <MessageSquare className="h-10 w-10 text-text-muted mx-auto mb-2" />
+            <h3 className="text-sm font-semibold text-text-main">No Recent Conversations</h3>
+            <p className="text-xs text-text-muted mt-1 max-w-sm mx-auto">
               No conversations have been recorded or modified in the last 7 days.
             </p>
           </Card>
@@ -315,27 +312,30 @@ export function HomePage() {
                   >
                     <Card
                       onClick={() => navigate(`/conversations/${conv.conversation_id}`)}
-                      className="p-4 hover:border-slate-300 hover:shadow-md transition-all cursor-pointer group bg-white border border-[#dadce0]"
+                      className="p-4 hover:border-border-subtle/80 hover:shadow-md transition-all cursor-pointer group bg-card border border-border-subtle"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         {/* Title and metadata */}
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-sm font-semibold text-slate-900 group-hover:text-[#1a73e8] transition-colors truncate">
+                            <h3 className="text-sm font-semibold text-text-main group-hover:text-accent-blue transition-colors truncate">
                               {conv.title || 'Untitled Session'}
                             </h3>
 
                             {isLocked && (
-                              <span className="flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#e6f4ea] text-[#137333] border border-[#ceead6]">
-                                <span className="h-1.5 w-1.5 rounded-full bg-[#34a853] inline-block"></span>
+                              <span className="flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-presence-active-surface text-presence-active border border-presence-active-border">
+                                <span className="h-1.5 w-1.5 rounded-full bg-presence-active inline-block"></span>
                                 Active
                               </span>
                             )}
                           </div>
 
                           {/* Metadata row */}
-                          <div className="flex items-center gap-2 text-xs text-slate-500 mt-1 flex-wrap font-medium">
-                            <span className="text-slate-700 font-medium">{projectName}</span>
+                          <div className="flex items-center gap-2 text-xs text-text-muted mt-1.5 flex-wrap font-medium">
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] text-[11px] font-semibold">
+                              <FolderGit2 className="h-3 w-3 shrink-0" />
+                              <span>{projectName}</span>
+                            </span>
                             <span>•</span>
                             <span>{stepCount} {stepCount === 1 ? 'turn' : 'turns'}</span>
                             <span>•</span>
@@ -344,7 +344,7 @@ export function HomePage() {
 
                           {/* Preview Prompt Snippet */}
                           {conv.first_user_prompt && (
-                            <p className="text-xs text-slate-700 line-clamp-1 mt-1.5 italic">
+                            <p className="text-xs text-text-muted line-clamp-1 mt-1.5 italic">
                               "{conv.first_user_prompt}"
                             </p>
                           )}
@@ -352,7 +352,7 @@ export function HomePage() {
 
                         {/* Relative Timestamp & Actions */}
                         <div className="flex items-center gap-2 shrink-0 sm:self-center">
-                          <span className="text-xs text-slate-500 font-mono font-medium mr-1">{timeAgo}</span>
+                          <span className="text-xs text-text-muted font-mono font-medium mr-1">{timeAgo}</span>
 
                           {/* Quick copy ID */}
                           <Button
@@ -360,7 +360,7 @@ export function HomePage() {
                             size="icon"
                             onClick={(e) => handleCopyId(conv.conversation_id, e)}
                             title="Copy Conversation ID"
-                            className="h-8 w-8 text-slate-500 hover:text-slate-900"
+                            className="h-8 w-8 text-text-muted hover:text-text-main"
                           >
                             <Copy className="h-3.5 w-3.5" />
                           </Button>
@@ -371,7 +371,7 @@ export function HomePage() {
                             size="icon"
                             onClick={(e) => handleCopyResume(conv.conversation_id, e)}
                             title="Copy CLI Resume Command (agy --conversation)"
-                            className="h-8 w-8 text-slate-500 hover:text-[#1a73e8]"
+                            className="h-8 w-8 text-text-muted hover:text-accent-blue"
                           >
                             <Terminal className="h-3.5 w-3.5" />
                           </Button>
@@ -385,7 +385,7 @@ export function HomePage() {
                               setDeleteTarget(conv);
                             }}
                             title="Delete Conversation"
-                            className="h-8 w-8 text-slate-500 hover:text-[#d93025]"
+                            className="h-8 w-8 text-text-muted hover:text-presence-destructive"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
@@ -417,7 +417,7 @@ export function HomePage() {
                 <Button
                   variant="outline"
                   onClick={() => setShowAllRecent((prev) => !prev)}
-                  className="gap-2 text-xs text-slate-700 hover:text-slate-900 border-[#dadce0] hover:bg-[#f1f3f4] font-medium"
+                  className="gap-2 text-xs text-text-main hover:text-text-main border-border-subtle hover:bg-surface-hover font-medium"
                 >
                   {showAllRecent ? (
                     <>
