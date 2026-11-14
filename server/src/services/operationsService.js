@@ -15,7 +15,6 @@ import {
   loadProjectsJson
 } from './projectService.js';
 import { getConversationTranscript } from './transcriptService.js';
-import { checkFtsTableExists } from './searchService.js';
 
 /**
  * Generates the CLI resume command for a conversation ID.
@@ -84,7 +83,7 @@ export function getConversationDetails(db, conversationId, options = {}) {
   const projectName = resolveProjectName(wsPath, row.project_id, projectsJson);
   const hasLock = isConversationLocked(conversationId, options);
 
-  let parsedUris = [];
+  let parsedUris;
   try {
     parsedUris = JSON.parse(row.workspace_uris || '[]');
   } catch {

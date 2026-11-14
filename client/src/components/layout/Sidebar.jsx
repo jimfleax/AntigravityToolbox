@@ -1,4 +1,3 @@
-import * as React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { fetchStats } from '../../api/conversations.js';
@@ -7,11 +6,9 @@ import {
   MessageSquare,
   RefreshCw,
   Settings,
-  Radio,
-  ExternalLink
+  Radio
 } from 'lucide-react';
 import { cn } from '../../lib/utils.js';
-import { Badge } from '../ui/badge.jsx';
 
 export function Sidebar() {
   const { data: stats } = useQuery({

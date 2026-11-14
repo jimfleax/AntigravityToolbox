@@ -3,10 +3,9 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { fetchStats, fetchConversations } from '../api/conversations.js';
-import { formatDate } from '../lib/formatters.js';
+import { formatDate, formatRelativeTime } from '../lib/formatters.js';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/ui/card.jsx';
 import { Button } from '../components/ui/button.jsx';
-import { Badge } from '../components/ui/badge.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
 import { GradientText } from '../components/ui/GradientText.jsx';
 import { useToast } from '../components/ui/toast.jsx';
@@ -23,8 +22,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  Trash2,
-  ExternalLink
+  Trash2
 } from 'lucide-react';
 
 export function HomePage() {

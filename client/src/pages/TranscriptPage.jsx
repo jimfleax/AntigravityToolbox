@@ -23,11 +23,10 @@ import {
   launchConversation,
   getExportUrl
 } from '../api/operations.js';
-import { formatDate, formatRelativeTime } from '../lib/formatters.js';
+import { formatDate } from '../lib/formatters.js';
 
 import { Card } from '../components/ui/card.jsx';
 import { Button } from '../components/ui/button.jsx';
-import { Badge } from '../components/ui/badge.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
 import {
   Accordion,
@@ -161,7 +160,6 @@ export function TranscriptPage() {
   const [activeArtifact, setActiveArtifact] = React.useState(null);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [drawerOpen, setDrawerOpen] = React.useState(true);
-  const [selectedTurn, setSelectedTurn] = React.useState(null);
 
   // Fetch conversation meta
   const { data: convData, isLoading: convLoading } = useQuery({

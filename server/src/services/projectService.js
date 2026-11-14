@@ -37,7 +37,7 @@ export function loadProjectsJson(projectsJsonPath = PATHS.projectsJson) {
 export function normalizeWorkspaceUri(uri) {
   if (!uri || typeof uri !== 'string') return '';
   const trimmed = uri.trim();
-  let diskPath = '';
+  let diskPath;
 
   if (trimmed.startsWith('file://')) {
     try {

@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import { PATHS, getAntigravityPaths } from '../config/paths.js';
 
 let BetterSqlite3 = null;

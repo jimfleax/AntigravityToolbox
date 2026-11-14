@@ -7,7 +7,6 @@ import {
   generateResumeCommand,
   generateDeepLink,
   getConversationDetails,
-  parseTranscriptTurns,
   formatMarkdownExport,
   formatJsonExport,
   exportConversation,
@@ -337,7 +336,7 @@ describe('Operations Service (server/src/services/operationsService.js)', () => 
       expect(result.spawned).toBe(true);
       expect(result.pid).toBe(99999);
       expect(mockSpawn).toHaveBeenCalled();
-      const [cmd, args, opts] = mockSpawn.mock.calls[0];
+      const [cmd, , opts] = mockSpawn.mock.calls[0];
       expect(cmd).toBe('ptyxis');
       expect(opts.detached).toBe(true);
       expect(opts.cwd).toBe('/projects/test');

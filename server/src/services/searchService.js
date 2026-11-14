@@ -312,7 +312,7 @@ export function searchConversations(db, rawQuery, options = {}) {
       query: rawQuery,
       executionTimeMs: Number((performance.now() - startTime).toFixed(1))
     };
-  } catch (err) {
+  } catch {
     // If FTS fails (e.g. malformed MATCH or corrupted table), fall back to LIKE search
     return searchFallbackLike(db, rawQuery, options, startTime);
   }

@@ -1,5 +1,4 @@
-import * as React from 'react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/card.jsx';
+import { Card, CardHeader, CardTitle, CardDescription } from '../components/ui/card.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { RefreshCw, Cloud, ShieldCheck, Zap } from 'lucide-react';
 

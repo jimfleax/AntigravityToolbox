@@ -14,10 +14,15 @@
     "start": "node bin/antigravity-hub.js",
     "start:prod": "npm run build && node bin/antigravity-hub.js",
     "build": "npm --prefix client run build",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "test": "npm --prefix server test",
     "test:coverage": "npm --prefix server run test:coverage"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^9.1.2",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0"
   }
 }

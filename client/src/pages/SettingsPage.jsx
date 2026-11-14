@@ -1,9 +1,7 @@
-import * as React from 'react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/card.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { Input } from '../components/ui/input.jsx';
-import { Button } from '../components/ui/button.jsx';
-import { Settings, Terminal, Database, Sliders, HardDrive } from 'lucide-react';
+import { Terminal, Database } from 'lucide-react';
 
 export function SettingsPage() {
   return (

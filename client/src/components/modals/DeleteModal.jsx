@@ -8,7 +8,7 @@ import {
   DialogFooter
 } from '../ui/dialog.jsx';
 import { Button } from '../ui/button.jsx';
-import { AlertTriangle, Trash2, Loader2, ShieldAlert } from 'lucide-react';
+import { Trash2, Loader2, ShieldAlert } from 'lucide-react';
 import { deleteConversation } from '../../api/operations.js';
 import { useToast } from '../ui/toast.jsx';
 

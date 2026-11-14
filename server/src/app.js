@@ -71,7 +71,7 @@ export function createApp(dependencies = {}) {
   }
 
   // 5. Global Error Handler
-  app.use((err, req, res, next) => {
+  app.use((err, req, res, _next) => {
     console.error('Unhandled server error:', err);
     res.status(err.status || 500).json({
       error: {

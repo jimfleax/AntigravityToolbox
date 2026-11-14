@@ -1,8 +1,6 @@
-import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchStats } from '../../api/conversations.js';
-import { Search, Radio, Sparkles, Terminal } from 'lucide-react';
-import { Badge } from '../ui/badge.jsx';
+import { Search } from 'lucide-react';
 
 export function Header({ onOpenSearch }) {
   const { data: stats } = useQuery({

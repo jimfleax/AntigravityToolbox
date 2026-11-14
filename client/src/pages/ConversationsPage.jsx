@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useSearchParams, useNavigate, Link } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { fetchConversations } from '../api/conversations.js';
 import { fetchProjects } from '../api/projects.js';
@@ -8,17 +8,13 @@ import { formatRelativeTime } from '../lib/formatters.js';
 import { Card } from '../components/ui/card.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Input } from '../components/ui/input.jsx';
-import { Badge } from '../components/ui/badge.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
 import { useToast } from '../components/ui/toast.jsx';
 import { DeleteModal } from '../components/modals/DeleteModal.jsx';
 import {
   Search,
-  Filter,
   MessageSquare,
   Terminal,
-  Radio,
-  Layers,
   Trash2,
   Copy,
   Play,
@@ -26,8 +22,7 @@ import {
   ChevronLeft,
   ChevronRight,
   GitBranch,
-  X,
-  ExternalLink
+  X
 } from 'lucide-react';
 
 export function ConversationsPage() {

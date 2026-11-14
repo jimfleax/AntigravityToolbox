@@ -2,12 +2,9 @@ import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle
+  DialogContent
 } from '../ui/dialog.jsx';
-import { Input } from '../ui/input.jsx';
-import { Search, Loader2, ArrowRight, MessageSquare, Terminal } from 'lucide-react';
+import { Search, Loader2, MessageSquare } from 'lucide-react';
 import { searchConversations } from '../../api/search.js';
 import { formatRelativeTime } from '../../lib/formatters.js';
 

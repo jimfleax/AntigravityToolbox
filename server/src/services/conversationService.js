@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import { PATHS } from '../config/paths.js';
 import {
   resolveWorkspacePath,
