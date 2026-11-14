@@ -2,17 +2,24 @@
 
 @layer base {
   :root {
-    --bg-canvas: #121317;
-    --bg-card: #1a1c23;
-    --bg-surface-hover: #222530;
-    --border-subtle: #2e3343;
-    --border-glass: rgba(255, 255, 255, 0.08);
-    --accent-blue: #3b82f6;
-    --accent-purple: #8b5cf6;
-    --accent-pink: #ec4899;
-    --presence-active: #10b981;
-    --presence-warning: #f59e0b;
-    --presence-destructive: #ef4444;
+    --bg-canvas: #f8f9fa;
+    --bg-card: #ffffff;
+    --bg-surface-hover: #f1f3f4;
+    --border-subtle: #dadce0;
+    --border-glass: rgba(0, 0, 0, 0.08);
+
+    /* Google Brand Shades */
+    --google-blue: #4285f4;
+    --google-red: #ea4335;
+    --google-yellow: #fbbc05;
+    --google-green: #34a853;
+
+    /* Google Material UI Colors */
+    --accent-blue: #1a73e8;
+    --accent-purple: #8430ce;
+    --presence-active: #137333;
+    --presence-warning: #b06000;
+    --presence-destructive: #c5221f;
   }
 
   * {
@@ -21,7 +28,7 @@
 
   body {
     background-color: var(--bg-canvas);
-    color: #e2e8f0;
+    color: #202124;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     margin: 0;
     overflow-x: hidden;
@@ -32,7 +39,7 @@
   }
 }
 
-/* Custom dark slick scrollbars */
+/* Custom light slick scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -43,33 +50,63 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2e3343;
+  background: #dadce0;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f465c;
+  background: #bdc1c6;
 }
 
-/* Glassmorphism helpers */
+/* Glassmorphism helpers for light theme */
 .glass-panel {
-  background: rgba(26, 28, 35, 0.85);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid #dadce0;
+  box-shadow: 0 1px 3px 0 rgba(60, 64, 67, 0.08);
 }
 
 .glass-dropdown {
-  background: rgba(22, 24, 30, 0.95);
+  background: rgba(255, 255, 255, 0.98);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid #2e3343;
+  border: 1px solid #dadce0;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
 }
 
-/* Prism syntax highlighting theme matching dark canvas */
+/* React Bits: Gradient Text Animation */
+@keyframes gradient-animation {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animated-gradient-text {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.animated-gradient-text .text-content {
+  background-size: 300% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: gradient-animation 6s linear infinite;
+}
+
+/* Prism syntax highlighting theme matching light canvas */
 code[class*="language-"],
 pre[class*="language-"] {
-  color: #e2e8f0;
+  color: #24292e;
   text-shadow: none;
   font-family: 'JetBrains Mono', Consolas, Monaco, monospace;
   direction: ltr;
@@ -86,12 +123,12 @@ pre[class*="language-"] {
 .token.prolog,
 .token.doctype,
 .token.cdata {
-  color: #64748b;
+  color: #6a737d;
   font-style: italic;
 }
 
 .token.punctuation {
-  color: #94a3b8;
+  color: #586069;
 }
 
 .token.property,
@@ -101,7 +138,7 @@ pre[class*="language-"] {
 .token.constant,
 .token.symbol,
 .token.deleted {
-  color: #f43f5e;
+  color: #d73a49;
 }
 
 .token.selector,
@@ -110,7 +147,7 @@ pre[class*="language-"] {
 .token.char,
 .token.builtin,
 .token.inserted {
-  color: #10b981;
+  color: #22863a;
 }
 
 .token.operator,
@@ -118,22 +155,23 @@ pre[class*="language-"] {
 .token.url,
 .language-css .token.string,
 .style .token.string {
-  color: #38bdf8;
+  color: #005cc5;
 }
 
 .token.atrule,
 .token.attr-value,
 .token.keyword {
-  color: #818cf8;
+  color: #d73a49;
+  font-weight: 600;
 }
 
 .token.function,
 .token.class-name {
-  color: #fbbf24;
+  color: #6f42c1;
 }
 
 .token.regex,
 .token.important,
 .token.variable {
-  color: #ec4899;
+  color: #e36209;
 }

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar.jsx';
 import { Header } from './Header.jsx';
 import { SearchModal } from '../modals/SearchModal.jsx';
@@ -7,6 +7,8 @@ import { ToastProvider } from '../ui/toast.jsx';
 
 export function AppLayout() {
   const [searchOpen, setSearchOpen] = React.useState(false);
+  const location = useLocation();
+  const isDashboard = location.pathname === '/';
 
   // Global Cmd+K / Ctrl+K listener
   React.useEffect(() => {
@@ -27,7 +29,7 @@ export function AppLayout() {
         <Sidebar />
 
         <div className="flex-1 flex flex-col min-w-0">
-          <Header onOpenSearch={() => setSearchOpen(true)} />
+          {!isDashboard && <Header onOpenSearch={() => setSearchOpen(true)} />}
           <main className="flex-1 p-6 md:p-8 max-w-7xl w-full mx-auto">
             <Outlet />
           </main>

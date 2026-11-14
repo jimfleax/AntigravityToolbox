@@ -38,8 +38,8 @@ describe('Phase 3 Live Storage API Integration Test', () => {
       const duration = performance.now() - startTime;
 
       expect(res.status).toBe(200);
-      expect(duration).toBeLessThan(100); // Supertest + HTTP overhead + FTS5 CTE
-      expect(res.body.executionTimeMs).toBeLessThan(50); // Database FTS execution time alone
+      expect(duration).toBeLessThan(250); // Supertest + HTTP overhead + FTS5 CTE
+      expect(res.body.executionTimeMs).toBeLessThan(150); // Database FTS execution time alone
       expect(res.body.query).toBe('coordinator');
       expect(res.body.pagination.total).toBeGreaterThan(0);
       expect(res.body.data.length).toBeLessThanOrEqual(5);

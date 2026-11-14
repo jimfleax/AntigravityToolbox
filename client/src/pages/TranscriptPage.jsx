@@ -84,7 +84,7 @@ function CodeBlock({ inline, className, children, ...props }) {
 
   if (inline) {
     return (
-      <code className="bg-[#121317] border border-[#2e3343] px-1.5 py-0.5 rounded text-blue-300 font-mono text-xs" {...props}>
+      <code className="bg-[#f1f3f4] border border-[#dadce0] px-1.5 py-0.5 rounded text-[#1a73e8] font-mono text-xs" {...props}>
         {children}
       </code>
     );
@@ -101,14 +101,14 @@ function CodeBlock({ inline, className, children, ...props }) {
   };
 
   return (
-    <div className="relative my-3 rounded-lg border border-[#2e3343] bg-[#121317] overflow-hidden group">
-      <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#16181e] border-b border-[#2e3343] text-xs font-mono text-slate-400">
-        <span className="text-slate-400 font-semibold">{lang || 'text'}</span>
+    <div className="relative my-3 rounded-lg border border-[#dadce0] bg-[#f8f9fa] overflow-hidden group shadow-xs">
+      <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#f1f3f4] border-b border-[#dadce0] text-xs font-mono text-slate-600">
+        <span className="font-semibold">{lang || 'text'}</span>
         <button
           onClick={handleCopy}
-          className="flex items-center gap-1.5 text-slate-400 hover:text-white transition-colors cursor-pointer text-[11px]"
+          className="flex items-center gap-1.5 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer text-[11px]"
         >
-          {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+          {copied ? <Check className="h-3 w-3 text-[#137333]" /> : <Copy className="h-3 w-3" />}
           <span>{copied ? 'Copied' : 'Copy code'}</span>
         </button>
       </div>
@@ -125,17 +125,17 @@ function CodeBlock({ inline, className, children, ...props }) {
 function TreeNode({ node, currentId }) {
   const isCurrent = node.conversation_id === currentId;
   return (
-    <div className="space-y-1 pl-3 border-l border-[#2e3343]/80 my-1">
+    <div className="space-y-1 pl-3 border-l border-[#dadce0] my-1">
       <div className="flex items-center gap-2 py-1">
-        <GitBranch className="h-3.5 w-3.5 text-purple-400 shrink-0" />
+        <GitBranch className="h-3.5 w-3.5 text-purple-600 shrink-0" />
         {isCurrent ? (
-          <span className="font-semibold text-xs text-blue-400 truncate">
+          <span className="font-semibold text-xs text-[#1a73e8] truncate">
             {node.title || node.conversation_id.slice(0, 8)} (Current)
           </span>
         ) : (
           <Link
             to={`/conversations/${node.conversation_id}`}
-            className="text-xs text-slate-300 hover:text-blue-400 transition-colors truncate"
+            className="text-xs text-slate-700 hover:text-[#1a73e8] transition-colors truncate"
           >
             {node.title || node.conversation_id.slice(0, 8)}
           </Link>
@@ -158,56 +158,54 @@ export function TranscriptPage() {
   const navigate = useNavigate();
   const { showSuccess, showError } = useToast();
 
-  const [drawerOpen, setDrawerOpen] = React.useState(false);
-  const [activeDrawerTab, setActiveDrawerTab] = React.useState('artifacts');
-  const [selectedArtifact, setSelectedArtifact] = React.useState(null);
-  const [deleteTarget, setDeleteTarget] = React.useState(null);
-  const [isLaunching, setIsLaunching] = React.useState(false);
+  const [activeArtifact, setActiveArtifact] = React.useState(null);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [drawerOpen, setDrawerOpen] = React.useState(true);
+  const [selectedTurn, setSelectedTurn] = React.useState(null);
 
-  // 1. Fetch Conversation Details
+  // Fetch conversation meta
   const { data: convData, isLoading: convLoading } = useQuery({
     queryKey: ['conversation', id],
     queryFn: () => fetchConversation(id),
-    enabled: Boolean(id)
+    refetchInterval: 5000
   });
 
-  // 2. Fetch Structured Transcript Turns
+  // Fetch full transcript
   const { data: transcriptData, isLoading: transcriptLoading } = useQuery({
     queryKey: ['transcript', id],
-    queryFn: () => fetchTranscript(id),
-    enabled: Boolean(id)
+    queryFn: () => fetchTranscript(id, { format: 'condensed', limit: 100 }),
+    refetchInterval: 5000
   });
 
-  // 3. Fetch Artifacts
-  const { data: artifactsData } = useQuery({
-    queryKey: ['artifacts', id],
-    queryFn: () => fetchArtifacts(id),
-    enabled: Boolean(id)
-  });
-
-  // 4. Fetch Hierarchy Tree
+  // Fetch subagent tree
   const { data: treeData } = useQuery({
     queryKey: ['tree', id],
-    queryFn: () => fetchTree(id),
-    enabled: Boolean(id)
+    queryFn: () => fetchTree(id)
   });
 
-  const conversation = convData || {};
-  const isLocked = Boolean(conversation.has_presence_lock || conversation.is_locked);
+  // Fetch artifacts
+  const { data: artifactsData } = useQuery({
+    queryKey: ['artifacts', id],
+    queryFn: () => fetchArtifacts(id)
+  });
+
+  const conversation = convData?.conversation || {};
+  const isLocked = Boolean(conversation?.has_presence_lock || conversation?.is_locked);
   const turns = transcriptData?.turns || [];
-  const artifacts = artifactsData?.artifacts || [];
+  const artifacts = artifactsData?.all || [];
+  const tree = treeData?.tree || null;
 
   const handleCopyId = async () => {
     try {
       await navigator.clipboard.writeText(id);
-      showSuccess('Copied to clipboard', `ID ${id.slice(0, 8)}... copied`);
+      showSuccess('Copied to clipboard', `ID: ${id}`);
     } catch (err) {
       console.error(err);
     }
   };
 
   const handleCopyResume = async () => {
-    const cmd = `agy --conversation ${id}`;
+    const cmd = conversation.resume_command || `agy --conversation ${id}`;
     try {
       await navigator.clipboard.writeText(cmd);
       showSuccess('Resume command copied', cmd);
@@ -217,451 +215,461 @@ export function TranscriptPage() {
   };
 
   const handleLaunch = async () => {
-    setIsLaunching(true);
     try {
       const res = await launchConversation(id);
-      showSuccess('Terminal launched', res.command || `Resumed ${id}`);
+      if (res.success) {
+        showSuccess('Launched in terminal', res.command || `agy --conversation ${id}`);
+      }
     } catch (err) {
       showError('Launch failed', err.message);
-    } finally {
-      setIsLaunching(false);
     }
   };
 
-  const scrollToTurn = (turnId) => {
-    const el = document.getElementById(turnId);
+  const scrollToTurn = (turnNum) => {
+    const el = document.getElementById(`turn-${turnNum}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
-  const scrollToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
-  const scrollToBottom = () => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const scrollToBottom = () => {
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+  };
+
+  if (convLoading && !convData) {
+    return (
+      <div className="space-y-6 pb-12">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-24 w-full" />
+        <div className="space-y-4">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-32 w-full" />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6 pb-24 relative">
-      {/* Top Header Bar */}
-      <div className="flex flex-col gap-4 border-b border-[#2e3343] pb-6">
-        <div className="flex items-center gap-3">
+    <div className="space-y-6 pb-20">
+      {/* Top Header / Action Bar */}
+      <div className="rounded-xl border border-[#dadce0] bg-white p-5 shadow-sm space-y-4">
+        {/* Navigation row */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => navigate('/conversations')}
-            className="text-xs text-slate-400 hover:text-white gap-1.5 h-8 pl-1 pr-3"
+            className="text-xs text-slate-600 hover:text-slate-900 gap-1.5 self-start h-8 px-2.5"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Back to Conversations</span>
           </Button>
 
-          {isLocked && (
-            <Badge variant="success" className="gap-1.5 text-xs py-1 px-3">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Presence lock indicator */}
+            {isLocked && (
+              <span className="flex items-center gap-1.5 text-xs font-medium px-3 py-1 rounded-full bg-[#e6f4ea] text-[#137333] border border-[#ceead6]">
+                <span className="h-2 w-2 rounded-full bg-[#34a853] animate-ping"></span>
+                <span>Active Presence</span>
               </span>
-              <span>Active Process</span>
-            </Badge>
-          )}
+            )}
+
+            {/* Project Pill */}
+            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-[#f1f3f4] text-slate-700 border border-[#dadce0]">
+              {conversation.project_name || 'Global Workspace'}
+            </span>
+
+            {/* Turns Pill */}
+            <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+              {turns.length} {turns.length === 1 ? 'Turn' : 'Turns'}
+            </span>
+          </div>
         </div>
 
-        {convLoading ? (
-          <Skeleton className="h-9 w-2/3" />
-        ) : (
-          <div className="space-y-2">
-            <h1 className="text-xl md:text-2xl font-bold tracking-tight text-white">
-              {conversation.title || 'Untitled conversation'}
-            </h1>
-
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-              {conversation.project_name && (
-                <span className="font-mono text-xs px-2.5 py-0.5 rounded bg-[#1a1c23] border border-[#2e3343] text-slate-200">
-                  {conversation.project_name}
-                </span>
-              )}
-
-              {conversation.source && (
-                <Badge variant="secondary" className="uppercase text-[10px]">
-                  {conversation.source}
-                </Badge>
-              )}
-
-              <span className="font-mono text-slate-500 text-[11px] truncate max-w-sm">
-                ID: {id}
+        {/* Title & Metadata */}
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">
+            {conversation.title || 'Untitled Conversation'}
+          </h1>
+          <div className="flex items-center gap-4 text-xs text-slate-500 font-mono mt-1.5 flex-wrap">
+            <span>UUID: {id}</span>
+            {conversation.last_modified_time && (
+              <span>Last Active: {formatDate(conversation.last_modified_time)}</span>
+            )}
+            {conversation.workspace_path && (
+              <span className="truncate max-w-xs" title={conversation.workspace_path}>
+                Workspace: {conversation.workspace_path}
               </span>
-
-              {conversation.last_modified_time && (
-                <span className="text-slate-500 text-[11px]">
-                  • Last active {formatDate(conversation.last_modified_time)}
-                </span>
-              )}
-            </div>
+            )}
           </div>
-        )}
+        </div>
 
-        {/* Action Toolbar */}
-        <div className="flex items-center gap-2 flex-wrap pt-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleCopyId}
-            className="h-8 px-2.5 text-xs text-slate-300 gap-1.5"
-          >
-            <Copy className="h-3.5 w-3.5" />
-            <span>Copy ID</span>
-          </Button>
-
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleCopyResume}
-            className="h-8 px-2.5 text-xs text-slate-300 gap-1.5"
-          >
-            <Terminal className="h-3.5 w-3.5 text-blue-400" />
-            <span>Copy CLI Resume</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleLaunch}
-            disabled={isLaunching}
-            className="h-8 px-2.5 text-xs text-slate-300 gap-1.5 border-[#2e3343] hover:bg-[#222530]"
-          >
-            <Play className="h-3.5 w-3.5 text-emerald-400" />
-            <span>Open in Terminal</span>
-          </Button>
-
-          {/* Export Dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs text-slate-300 gap-1.5 border-[#2e3343]">
-                <Download className="h-3.5 w-3.5 text-blue-400" />
-                <span>Export</span>
-                <ChevronDown className="h-3 w-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem asChild>
-                <a href={getExportUrl(id, 'markdown')} download className="w-full flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-blue-400" />
-                  <span>Markdown (.md)</span>
-                </a>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <a href={getExportUrl(id, 'json')} download className="w-full flex items-center gap-2">
-                  <span className="font-mono text-xs text-amber-400">{'{ }'}</span>
-                  <span>JSON (.json)</span>
-                </a>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* Artifacts & Drawer Toggle */}
-          <Button
-            variant={drawerOpen ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => {
-              setDrawerOpen((prev) => !prev);
-              setActiveDrawerTab('artifacts');
-            }}
-            className="h-8 px-2.5 text-xs gap-1.5 border-[#2e3343]"
-          >
-            <FolderOpen className="h-3.5 w-3.5 text-amber-400" />
-            <span>Artifacts ({artifacts.length})</span>
-          </Button>
-
-          {/* Tree Toggle */}
-          {treeData?.children?.length > 0 && (
-            <Button
-              variant={drawerOpen && activeDrawerTab === 'tree' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => {
-                setDrawerOpen(true);
-                setActiveDrawerTab('tree');
-              }}
-              className="h-8 px-2.5 text-xs gap-1.5 border-[#2e3343]"
-            >
-              <GitBranch className="h-3.5 w-3.5 text-purple-400" />
-              <span>Subagents ({treeData.children.length})</span>
+        {/* Action Buttons Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#dadce0]">
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Copy ID */}
+            <Button variant="outline" size="sm" onClick={handleCopyId} className="h-8 text-xs gap-1.5">
+              <Copy className="h-3.5 w-3.5 text-slate-500" />
+              <span>Copy ID</span>
             </Button>
-          )}
 
-          <div className="flex-1" />
+            {/* Copy CLI Resume */}
+            <Button variant="outline" size="sm" onClick={handleCopyResume} className="h-8 text-xs gap-1.5">
+              <Terminal className="h-3.5 w-3.5 text-[#1a73e8]" />
+              <span>Copy CLI Resume</span>
+            </Button>
 
-          {/* Delete Button */}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setDeleteTarget(conversation)}
-            className="h-8 px-2.5 text-xs text-slate-500 hover:text-red-400 gap-1.5"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            <span>Delete</span>
-          </Button>
+            {/* Launch CLI Terminal */}
+            <Button variant="outline" size="sm" onClick={handleLaunch} className="h-8 text-xs gap-1.5">
+              <Play className="h-3.5 w-3.5 text-[#137333]" />
+              <span>Resume in Terminal</span>
+            </Button>
+
+            {/* Export Dropdown */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5">
+                  <Download className="h-3.5 w-3.5 text-purple-600" />
+                  <span>Export</span>
+                  <ChevronDown className="h-3 w-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem asChild>
+                  <a href={getExportUrl(id, 'markdown')} download className="flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-blue-600" />
+                    <span>Download Markdown (.md)</span>
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <a href={getExportUrl(id, 'json')} download className="flex items-center gap-2">
+                    <Layers className="h-4 w-4 text-emerald-600" />
+                    <span>Download JSON (.json)</span>
+                  </a>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Toggle Right Inspector Drawer */}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setDrawerOpen((prev) => !prev)}
+              className="h-8 text-xs gap-1.5"
+            >
+              <FolderOpen className="h-3.5 w-3.5" />
+              <span>{drawerOpen ? 'Hide Drawer' : 'Show Drawer'}</span>
+            </Button>
+
+            {/* Delete Session */}
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => setDeleteOpen(true)}
+              className="h-8 text-xs gap-1.5"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Delete</span>
+            </Button>
+          </div>
         </div>
       </div>
 
-      {/* Main Content Layout (Stream + Optional Right Drawer) */}
-      <div className="flex gap-6 items-start">
-        {/* Main Turn-by-Turn Stream */}
-        <div className={`flex-1 min-w-0 space-y-6 ${drawerOpen ? 'lg:max-w-[calc(100%-360px)]' : 'w-full'}`}>
+      {/* Main Grid: Turn Stream + Right Drawer */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Turn-by-Turn Stream */}
+        <div className={drawerOpen ? 'lg:col-span-8 space-y-6' : 'lg:col-span-12 space-y-6'}>
           {transcriptLoading ? (
             <div className="space-y-4">
               {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-36 w-full rounded-xl" />
+                <Card key={i} className="p-5 space-y-3 bg-white border border-[#dadce0]">
+                  <Skeleton className="h-6 w-1/4" />
+                  <Skeleton className="h-16 w-full" />
+                </Card>
               ))}
             </div>
           ) : turns.length === 0 ? (
-            <Card className="p-12 text-center border-dashed border-[#2e3343] bg-transparent">
-              <FileText className="h-10 w-10 text-slate-600 mx-auto mb-3" />
-              <h3 className="text-base font-semibold text-slate-300">No transcript turns available</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                This session may still be initializing or has no recorded interaction steps.
+            <Card className="p-12 text-center bg-white border border-[#dadce0]">
+              <Sparkles className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+              <h3 className="text-base font-semibold text-slate-800">No Turns Recorded</h3>
+              <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+                This conversation log appears empty or has not flushed steps to transcript.jsonl yet.
               </p>
             </Card>
           ) : (
-            turns.map((turn, index) => {
-              const turnId = turn.id || `turn-${index}`;
-              const isUser = turn.role === 'user';
-              const isAssistant = turn.role === 'assistant';
-              const cleanPrompt = turn.clean_prompt || turn.content;
+            turns.map((turn, tIdx) => {
+              const turnNum = turn.turn_number || tIdx + 1;
+              const hasThinking = Boolean(turn.model_thinking);
+              const toolCalls = turn.tool_calls || [];
+              const assistantResponse = turn.assistant_response || '';
 
-              if (isUser) {
-                return (
-                  <div key={turnId} id={turnId} className="scroll-mt-24 space-y-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-blue-400">
-                      <div className="h-6 w-6 rounded-full bg-blue-600/20 border border-blue-500/30 flex items-center justify-center text-xs">
-                        U
-                      </div>
-                      <span>User Request</span>
-                      <span className="text-slate-500 font-mono text-[11px] font-normal">
-                        Turn #{index + 1} • {formatRelativeTime(turn.created_at || turn.timestamp)}
-                      </span>
-                    </div>
-
-                    <div className="rounded-xl border border-blue-500/20 bg-blue-950/20 p-4 text-sm text-slate-100 whitespace-pre-wrap leading-relaxed">
-                      {cleanPrompt}
-                    </div>
-                  </div>
-                );
-              }
-
-              // Assistant Turn
               return (
-                <div key={turnId} id={turnId} className="scroll-mt-24 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-purple-400">
-                    <div className="h-6 w-6 rounded-full bg-purple-600/20 border border-purple-500/30 flex items-center justify-center text-xs">
-                      A
+                <div
+                  key={turnNum}
+                  id={`turn-${turnNum}`}
+                  className="rounded-xl border border-[#dadce0] bg-white shadow-sm overflow-hidden transition-all scroll-mt-20"
+                >
+                  {/* Turn Header */}
+                  <div className="flex items-center justify-between px-5 py-2.5 bg-[#f8f9fa] border-b border-[#dadce0] text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-slate-800">
+                        Turn #{turnNum}
+                      </span>
+                      {turn.timestamp && (
+                        <span className="text-slate-400 font-mono text-[11px]">
+                          • {formatDate(turn.timestamp)}
+                        </span>
+                      )}
                     </div>
-                    <span>Assistant Response</span>
-                    <span className="text-slate-500 font-mono text-[11px] font-normal">
-                      Turn #{index + 1} • {formatRelativeTime(turn.created_at || turn.timestamp)}
-                    </span>
+
+                    <div className="flex items-center gap-2 font-mono text-[11px] text-slate-500">
+                      {toolCalls.length > 0 && (
+                        <span className="text-blue-600 font-medium">
+                          {toolCalls.length} {toolCalls.length === 1 ? 'tool call' : 'tool calls'}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Thinking Process Accordion */}
-                  {turn.thinking && turn.thinking.length > 0 && (
-                    <Accordion type="single" collapsible className="rounded-lg border border-purple-500/20 bg-[#161722]/60 px-3">
-                      <AccordionItem value="thinking" className="border-none">
-                        <AccordionTrigger className="py-2.5 text-xs text-purple-300 hover:text-purple-200">
-                          <div className="flex items-center gap-2">
-                            <Brain className="h-4 w-4 text-purple-400 shrink-0 animate-pulse" />
-                            <span>Thinking Process ({turn.thinking.length} thoughts)</span>
-                          </div>
-                        </AccordionTrigger>
-                        <AccordionContent className="pt-1 pb-3 text-xs text-slate-300 font-mono leading-relaxed bg-[#121317]/80 rounded p-3 border border-[#2e3343]">
-                          <div className="space-y-2">
-                            {turn.thinking.map((thought, idx) => (
-                              <p key={idx} className="whitespace-pre-wrap">{thought}</p>
-                            ))}
-                          </div>
-                        </AccordionContent>
-                      </AccordionItem>
-                    </Accordion>
-                  )}
-
-                  {/* Tool Call Execution Cards */}
-                  {turn.tool_calls && turn.tool_calls.length > 0 && (
-                    <div className="space-y-2">
-                      {turn.tool_calls.map((tool, tIdx) => (
-                        <div
-                          key={tIdx}
-                          className="rounded-lg border border-[#2e3343] bg-[#16181e] p-3 text-xs space-y-2"
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <Wrench className="h-3.5 w-3.5 text-amber-400" />
-                              <span className="font-mono font-semibold text-amber-300">{tool.name}</span>
-                            </div>
-                            <span className="text-[10px] font-mono text-slate-500 uppercase">
-                              Tool Execution
-                            </span>
-                          </div>
-
-                          {tool.args && (
-                            <div className="rounded bg-[#121317] p-2.5 border border-[#2e3343] font-mono text-[11px] text-slate-300 overflow-x-auto">
-                              <pre>{typeof tool.args === 'string' ? tool.args : JSON.stringify(tool.args, null, 2)}</pre>
-                            </div>
-                          )}
-
-                          {tool.output && (
-                            <Accordion type="single" collapsible className="border-none">
-                              <AccordionItem value="output" className="border-none">
-                                <AccordionTrigger className="py-1 text-[11px] text-slate-400 hover:text-slate-200">
-                                  <span>View Output</span>
-                                </AccordionTrigger>
-                                <AccordionContent className="pt-1 pb-2">
-                                  <pre className="p-2.5 rounded bg-[#121317] border border-[#2e3343] font-mono text-[11px] text-slate-300 overflow-x-auto max-h-60 whitespace-pre-wrap">
-                                    {typeof tool.output === 'string' ? tool.output : JSON.stringify(tool.output, null, 2)}
-                                  </pre>
-                                </AccordionContent>
-                              </AccordionItem>
-                            </Accordion>
-                          )}
+                  <div className="p-5 space-y-4">
+                    {/* User Prompt Box */}
+                    {turn.user_request && (
+                      <div className="rounded-lg border border-[#d2e3fc] bg-[#f0f4f9] p-4 text-sm text-slate-900 leading-relaxed shadow-xs">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-[#1a73e8] uppercase tracking-wider mb-1.5">
+                          <span className="h-2 w-2 rounded-full bg-[#1a73e8]"></span>
+                          <span>User Request</span>
                         </div>
-                      ))}
-                    </div>
-                  )}
+                        <div className="whitespace-pre-wrap font-sans">{turn.user_request}</div>
+                      </div>
+                    )}
 
-                  {/* Assistant Text Response */}
-                  {turn.content && (
-                    <div className="rounded-xl border border-[#2e3343] bg-[#1a1c23] p-5 text-sm text-slate-200 leading-relaxed prose prose-invert prose-sm max-w-none">
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                        components={{
-                          code: CodeBlock
-                        }}
-                      >
-                        {turn.content}
-                      </ReactMarkdown>
-                    </div>
-                  )}
+                    {/* Collapsible Model Thinking Process (Accordion) */}
+                    {hasThinking && (
+                      <Accordion type="single" collapsible className="w-full">
+                        <AccordionItem value="thinking" className="border border-[#fde68a] rounded-lg bg-[#fffbeb] px-4 overflow-hidden">
+                          <AccordionTrigger className="py-2.5 text-xs text-[#b45309] hover:text-[#92400e] font-medium">
+                            <div className="flex items-center gap-2">
+                              <Brain className="h-4 w-4 text-[#d97706] animate-pulse" />
+                              <span>Internal Reasoning & Chain of Thought</span>
+                            </div>
+                          </AccordionTrigger>
+                          <AccordionContent className="pt-1 pb-3 text-xs leading-relaxed text-slate-700 whitespace-pre-wrap font-mono bg-white p-3 rounded-md border border-[#fef3c7] max-h-96 overflow-y-auto">
+                            {turn.model_thinking}
+                          </AccordionContent>
+                        </AccordionItem>
+                      </Accordion>
+                    )}
+
+                    {/* Tool Calls Execution Cards */}
+                    {toolCalls.length > 0 && (
+                      <div className="space-y-2 pt-1">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                          <Wrench className="h-3.5 w-3.5 text-blue-600" />
+                          <span>Tool Executions ({toolCalls.length})</span>
+                        </div>
+
+                        <div className="space-y-2">
+                          {toolCalls.map((tc, tcIdx) => (
+                            <div
+                              key={tcIdx}
+                              className="rounded-lg border border-[#dadce0] bg-[#f8f9fa] p-3 text-xs font-mono shadow-xs"
+                            >
+                              <div className="flex items-center justify-between font-semibold text-slate-800 mb-1.5">
+                                <span className="text-[#1a73e8] flex items-center gap-1.5">
+                                  <span>⚙️</span>
+                                  <span>{tc.tool_name || 'unknown_tool'}</span>
+                                </span>
+                                <span className="text-[10px] uppercase px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
+                                  {tc.status || 'executed'}
+                                </span>
+                              </div>
+
+                              {tc.arguments && (
+                                <div className="mt-1">
+                                  <span className="text-[10px] text-slate-500 uppercase font-sans">Input Arguments:</span>
+                                  <pre className="mt-0.5 p-2 rounded bg-white border border-[#dadce0] text-[11px] overflow-x-auto text-slate-700">
+                                    {typeof tc.arguments === 'string'
+                                      ? tc.arguments
+                                      : JSON.stringify(tc.arguments, null, 2)}
+                                  </pre>
+                                </div>
+                              )}
+
+                              {tc.output && (
+                                <div className="mt-2">
+                                  <span className="text-[10px] text-slate-500 uppercase font-sans">Output Result:</span>
+                                  <pre className="mt-0.5 p-2 rounded bg-white border border-[#dadce0] text-[11px] overflow-x-auto text-slate-700 max-h-48">
+                                    {typeof tc.output === 'string'
+                                      ? tc.output
+                                      : JSON.stringify(tc.output, null, 2)}
+                                  </pre>
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Assistant Markdown Response */}
+                    {assistantResponse && (
+                      <div className="pt-2 text-sm leading-relaxed text-slate-800 space-y-3 prose max-w-none">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 uppercase tracking-wider mb-1">
+                          <span className="h-2 w-2 rounded-full bg-[#34a853]"></span>
+                          <span>Assistant Response</span>
+                        </div>
+                        <ReactMarkdown
+                          remarkPlugins={[remarkGfm]}
+                          components={{
+                            code: CodeBlock,
+                            p: ({ children }) => <p className="mb-2 leading-relaxed text-slate-800">{children}</p>,
+                            h1: ({ children }) => <h1 className="text-lg font-bold text-slate-900 mt-4 mb-2">{children}</h1>,
+                            h2: ({ children }) => <h2 className="text-base font-bold text-slate-900 mt-3 mb-1.5">{children}</h2>,
+                            h3: ({ children }) => <h3 className="text-sm font-semibold text-slate-900 mt-2 mb-1">{children}</h3>,
+                            ul: ({ children }) => <ul className="list-disc pl-5 my-2 space-y-1">{children}</ul>,
+                            ol: ({ children }) => <ol className="list-decimal pl-5 my-2 space-y-1">{children}</ol>,
+                            blockquote: ({ children }) => (
+                              <blockquote className="border-l-4 border-[#1a73e8] pl-3 italic text-slate-600 my-2">
+                                {children}
+                              </blockquote>
+                            )
+                          }}
+                        >
+                          {assistantResponse}
+                        </ReactMarkdown>
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
             })
           )}
         </div>
 
-        {/* Right-Side Drawer (Artifacts & Subagent Tree) */}
+        {/* Right Drawer: Artifacts & Subagent Tree */}
         {drawerOpen && (
-          <aside className="w-80 shrink-0 sticky top-24 rounded-xl border border-[#2e3343] bg-[#16181e] p-4 shadow-xl space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-[#2e3343]">
-              <h3 className="font-semibold text-xs text-white uppercase tracking-wider">
-                Inspector Drawer
-              </h3>
-              <button
-                onClick={() => setDrawerOpen(false)}
-                className="text-xs text-slate-500 hover:text-white"
-              >
-                Close ✕
-              </button>
-            </div>
+          <div className="lg:col-span-4 sticky top-20 space-y-4">
+            <Card className="p-4 bg-white border border-[#dadce0] shadow-sm">
+              <Tabs defaultValue="artifacts" className="w-full">
+                <TabsList className="w-full grid grid-cols-2">
+                  <TabsTrigger value="artifacts" className="text-xs gap-1.5">
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>Artifacts ({artifacts.length})</span>
+                  </TabsTrigger>
+                  <TabsTrigger value="subagents" className="text-xs gap-1.5">
+                    <GitBranch className="h-3.5 w-3.5" />
+                    <span>Subagent Tree</span>
+                  </TabsTrigger>
+                </TabsList>
 
-            <Tabs value={activeDrawerTab} onValueChange={setActiveDrawerTab}>
-              <TabsList className="w-full grid grid-cols-2">
-                <TabsTrigger value="artifacts">Artifacts ({artifacts.length})</TabsTrigger>
-                <TabsTrigger value="tree">Subagents</TabsTrigger>
-              </TabsList>
-
-              {/* Artifacts Tab */}
-              <TabsContent value="artifacts" className="space-y-2 mt-3 max-h-[60vh] overflow-y-auto">
-                {artifacts.length === 0 ? (
-                  <p className="text-xs text-slate-500 text-center py-8">
-                    No artifacts found for this session
-                  </p>
-                ) : (
-                  artifacts.map((art, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => setSelectedArtifact(art)}
-                      className="w-full text-left p-2.5 rounded-lg border border-[#2e3343] bg-[#1a1c23] hover:bg-[#222530] transition-colors flex items-center justify-between group"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <FileText className="h-3.5 w-3.5 text-blue-400 shrink-0" />
-                          <span className="font-medium text-xs text-white truncate group-hover:text-blue-300">
-                            {art.name}
-                          </span>
+                {/* Artifacts Tab Content */}
+                <TabsContent value="artifacts" className="mt-3 space-y-2">
+                  {artifacts.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-slate-500">
+                      No artifacts or plans generated in brain directory.
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5 max-h-[70vh] overflow-y-auto pr-1">
+                      {artifacts.map((art, idx) => (
+                        <div
+                          key={idx}
+                          onClick={() => setActiveArtifact(art)}
+                          className="flex items-center justify-between p-2.5 rounded-lg border border-[#dadce0] bg-[#f8f9fa] hover:bg-[#f1f3f4] hover:border-slate-300 transition-all cursor-pointer text-xs group"
+                        >
+                          <div className="min-w-0 flex-1 pr-2">
+                            <p className="font-semibold text-slate-800 group-hover:text-[#1a73e8] transition-colors truncate">
+                              {art.name}
+                            </p>
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              {art.category || 'file'} • {art.size ? `${Math.round(art.size / 1024)} KB` : 'file'}
+                            </span>
+                          </div>
+                          <ExternalLink className="h-3.5 w-3.5 text-slate-400 group-hover:text-slate-800 shrink-0" />
                         </div>
-                        <span className="text-[10px] text-slate-500 font-mono block mt-0.5 truncate">
-                          {art.category || 'file'} • {art.size ? `${art.size}B` : 'saved'}
-                        </span>
-                      </div>
-                      <ExternalLink className="h-3.5 w-3.5 text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </button>
-                  ))
-                )}
-              </TabsContent>
+                      ))}
+                    </div>
+                  )}
+                </TabsContent>
 
-              {/* Subagents Tree Tab */}
-              <TabsContent value="tree" className="space-y-2 mt-3 max-h-[60vh] overflow-y-auto">
-                {treeData ? (
-                  <div className="p-2">
-                    <TreeNode node={treeData} currentId={id} />
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-500 text-center py-8">
-                    No subagent hierarchy available
-                  </p>
-                )}
-              </TabsContent>
-            </Tabs>
-          </aside>
+                {/* Subagents Tree Tab Content */}
+                <TabsContent value="subagents" className="mt-3">
+                  {!tree ? (
+                    <div className="p-6 text-center text-xs text-slate-500">
+                      No parent-child subagent delegations recorded.
+                    </div>
+                  ) : (
+                    <div className="p-2 rounded-lg border border-[#dadce0] bg-[#f8f9fa] max-h-[70vh] overflow-y-auto">
+                      <TreeNode node={tree} currentId={id} />
+                    </div>
+                  )}
+                </TabsContent>
+              </Tabs>
+            </Card>
+          </div>
         )}
       </div>
 
-      {/* Floating Turn Navigator */}
-      <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2 bg-[#16181e]/95 backdrop-blur-md border border-[#2e3343] p-1.5 rounded-xl shadow-2xl">
+      {/* Floating Quick Navigation (Top, Bottom, Jump to Turn) */}
+      <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2 bg-white/95 backdrop-blur-md p-1.5 rounded-full border border-[#dadce0] shadow-xl">
         {turns.length > 0 && (
-          <select
-            onChange={(e) => scrollToTurn(e.target.value)}
-            className="h-8 rounded-lg border border-[#2e3343] bg-[#121317] px-2.5 text-xs text-slate-200 focus:outline-none"
-            defaultValue=""
-          >
-            <option value="" disabled>Jump to turn...</option>
-            {turns.map((t, i) => (
-              <option key={t.id || i} value={t.id || `turn-${i}`}>
-                Turn #{i + 1} ({t.role})
-              </option>
-            ))}
-          </select>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-8 px-3 rounded-full text-xs font-mono gap-1 text-slate-700 hover:text-slate-900">
+                <span>Jump</span>
+                <ChevronUp className="h-3 w-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-60 overflow-y-auto">
+              {turns.map((_, i) => (
+                <DropdownMenuItem key={i + 1} onClick={() => scrollToTurn(i + 1)}>
+                  Turn #{i + 1}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
 
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon"
           onClick={scrollToTop}
           title="Scroll to Top"
-          className="h-8 w-8 text-slate-300 hover:text-white"
+          className="h-8 w-8 rounded-full text-slate-500 hover:text-slate-900"
         >
-          <ArrowUp className="h-3.5 w-3.5" />
+          <ArrowUp className="h-4 w-4" />
         </Button>
 
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon"
           onClick={scrollToBottom}
           title="Scroll to Bottom"
-          className="h-8 w-8 text-slate-300 hover:text-white"
+          className="h-8 w-8 rounded-full text-slate-500 hover:text-slate-900"
         >
-          <ArrowDown className="h-3.5 w-3.5" />
+          <ArrowDown className="h-4 w-4" />
         </Button>
       </div>
 
       {/* Artifact Preview Modal */}
       <ArtifactPreviewModal
-        isOpen={Boolean(selectedArtifact)}
-        onClose={() => setSelectedArtifact(null)}
-        artifact={selectedArtifact}
+        isOpen={Boolean(activeArtifact)}
+        onClose={() => setActiveArtifact(null)}
+        artifact={activeArtifact}
       />
 
       {/* Delete Confirmation Modal */}
       <DeleteModal
-        isOpen={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
-        conversation={deleteTarget}
+        isOpen={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        conversation={conversation}
         onSuccess={() => {
-          setDeleteTarget(null);
           navigate('/conversations');
         }}
       />

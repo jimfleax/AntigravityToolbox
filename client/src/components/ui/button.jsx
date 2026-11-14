@@ -4,16 +4,16 @@ import { cva } from 'class-variance-authority';
 import { cn } from '../../lib/utils.js';
 
 export const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a73e8]/40 disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer',
   {
     variants: {
       variant: {
-        default: 'bg-blue-600 text-white shadow-sm hover:bg-blue-500 active:scale-[0.98]',
-        secondary: 'bg-[#222530] text-slate-200 hover:bg-[#2c303f] border border-[#2e3343] active:scale-[0.98]',
-        outline: 'border border-[#2e3343] bg-transparent text-slate-300 hover:bg-[#1a1c23] hover:text-white',
-        ghost: 'text-slate-300 hover:bg-[#222530] hover:text-white',
-        destructive: 'bg-red-600 text-white hover:bg-red-500 shadow-sm active:scale-[0.98]',
-        link: 'text-blue-400 underline-offset-4 hover:underline'
+        default: 'bg-[#1a73e8] text-white shadow-xs hover:bg-[#1557b0] active:scale-[0.98]',
+        secondary: 'bg-[#f1f3f4] text-slate-700 hover:bg-[#e8eaed] border border-[#dadce0] active:scale-[0.98]',
+        outline: 'border border-[#dadce0] bg-white text-slate-700 hover:bg-[#f8f9fa] hover:text-slate-900',
+        ghost: 'text-slate-600 hover:bg-[#f1f3f4] hover:text-slate-900',
+        destructive: 'bg-[#d93025] text-white hover:bg-[#b3261e] shadow-xs active:scale-[0.98]',
+        link: 'text-[#1a73e8] underline-offset-4 hover:underline'
       },
       size: {
         default: 'h-9 px-4 py-2',

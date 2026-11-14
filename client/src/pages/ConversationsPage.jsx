@@ -131,14 +131,16 @@ export function ConversationsPage() {
     }
   };
 
-  const handleLaunch = async (id, e) => {
+  const handleLaunchTerminal = async (id, e) => {
     e.stopPropagation();
     setLaunchingId(id);
     try {
       const res = await launchConversation(id);
-      showSuccess('Terminal launched', res.command || `Resumed ${id.slice(0, 8)}`);
+      if (res.success) {
+        showSuccess('Launched in terminal', res.command || `agy --conversation ${id}`);
+      }
     } catch (err) {
-      showError('Launch failed', err.message);
+      showError('Could not launch terminal', err.message);
     } finally {
       setLaunchingId(null);
     }
@@ -151,13 +153,13 @@ export function ConversationsPage() {
       {/* Title & Stats */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
             <span>Conversations</span>
-            <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-[#1a1c23] border border-[#2e3343] text-slate-400">
+            <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-[#f1f3f4] border border-[#dadce0] text-slate-600">
               {pagination.total} total
             </span>
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             Browse, search, and manage cross-workspace agent conversations
           </p>
         </div>
@@ -167,7 +169,7 @@ export function ConversationsPage() {
             variant="ghost"
             size="sm"
             onClick={clearAllFilters}
-            className="text-xs text-slate-400 hover:text-white gap-1 self-start sm:self-auto"
+            className="text-xs text-slate-600 hover:text-slate-900 gap-1 self-start sm:self-auto"
           >
             <X className="h-3.5 w-3.5" />
             <span>Clear filters</span>
@@ -176,7 +178,7 @@ export function ConversationsPage() {
       </div>
 
       {/* Sticky Filter Toolbar */}
-      <div className="sticky top-16 z-20 rounded-xl border border-[#2e3343] bg-[#16181e]/90 backdrop-blur-md p-4 shadow-lg space-y-3">
+      <div className="sticky top-16 z-20 rounded-xl border border-[#dadce0] bg-white/95 backdrop-blur-md p-4 shadow-sm space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
           {/* Search Input */}
           <div className="md:col-span-5 relative">
@@ -186,12 +188,12 @@ export function ConversationsPage() {
               placeholder="Search by title, preview, or prompt..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-9 h-9 text-xs"
+              className="pl-9 h-9 text-xs bg-white border-[#dadce0] text-slate-900"
             />
             {searchInput && (
               <button
                 onClick={() => setSearchInput('')}
-                className="absolute right-3 top-2.5 text-slate-500 hover:text-slate-300"
+                className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -203,7 +205,7 @@ export function ConversationsPage() {
             <select
               value={project}
               onChange={(e) => setFilter('project', e.target.value)}
-              className="w-full h-9 rounded-lg border border-[#2e3343] bg-[#1a1c23] px-3 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+              className="w-full h-9 rounded-lg border border-[#dadce0] bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/30 focus:border-[#1a73e8]"
             >
               <option value="">All Projects</option>
               {projectList.map((p) => (
@@ -219,7 +221,7 @@ export function ConversationsPage() {
             <select
               value={sort}
               onChange={(e) => setFilter('sort', e.target.value)}
-              className="w-full h-9 rounded-lg border border-[#2e3343] bg-[#1a1c23] px-3 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+              className="w-full h-9 rounded-lg border border-[#dadce0] bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/30 focus:border-[#1a73e8]"
             >
               <option value="last_modified_time">Last Active</option>
               <option value="step_count">Turn Count</option>
@@ -230,7 +232,7 @@ export function ConversationsPage() {
             <select
               value={order}
               onChange={(e) => setFilter('order', e.target.value)}
-              className="w-24 h-9 rounded-lg border border-[#2e3343] bg-[#1a1c23] px-3 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+              className="w-24 h-9 rounded-lg border border-[#dadce0] bg-white px-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/30 focus:border-[#1a73e8]"
             >
               <option value="desc">Desc</option>
               <option value="asc">Asc</option>
@@ -239,7 +241,7 @@ export function ConversationsPage() {
         </div>
 
         {/* Second Filter Row: Source pills, Status select, Nesting pills */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-[#2e3343]/60 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-[#dadce0]/70 text-xs">
           {/* Source Pills */}
           <div className="flex items-center gap-1.5">
             <span className="text-slate-500 text-[11px] mr-1">Source:</span>
@@ -249,8 +251,8 @@ export function ConversationsPage() {
                 onClick={() => setFilter('source', s)}
                 className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                   source === s
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-[#1a1c23] text-slate-400 hover:text-white border border-[#2e3343]'
+                    ? 'bg-[#1a73e8] text-white shadow-xs'
+                    : 'bg-[#f1f3f4] text-slate-600 hover:bg-[#e8eaed] hover:text-slate-900 border border-[#dadce0]'
                 }`}
               >
                 {s === '' ? 'All' : s.toUpperCase()}
@@ -260,7 +262,7 @@ export function ConversationsPage() {
 
           {/* Nesting Pills */}
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 text-[11px] mr-1">Hierarchy:</span>
+            <span className="text-slate-500 text-[11px] mr-1">Nesting:</span>
             {[
               { id: '', label: 'All' },
               { id: 'root', label: 'Root Only' },
@@ -271,8 +273,8 @@ export function ConversationsPage() {
                 onClick={() => setFilter('nesting', n.id)}
                 className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                   nesting === n.id
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-[#1a1c23] text-slate-400 hover:text-white border border-[#2e3343]'
+                    ? 'bg-[#1a73e8] text-white shadow-xs'
+                    : 'bg-[#f1f3f4] text-slate-600 hover:bg-[#e8eaed] hover:text-slate-900 border border-[#dadce0]'
                 }`}
               >
                 {n.label}
@@ -286,30 +288,41 @@ export function ConversationsPage() {
             <select
               value={status}
               onChange={(e) => setFilter('status', e.target.value)}
-              className="h-7 rounded-md border border-[#2e3343] bg-[#1a1c23] px-2 text-xs text-slate-300 focus:outline-none"
+              className="h-7.5 rounded-md border border-[#dadce0] bg-white px-2 text-xs text-slate-800 focus:outline-none"
             >
               <option value="">All Statuses</option>
-              <option value="CASCADE_RUN_STATUS_RUNNING">Running</option>
-              <option value="CASCADE_RUN_STATUS_IDLE">Idle</option>
-              <option value="killed">Killed / Aborted</option>
+              <option value="active">Active Sessions</option>
+              <option value="completed">Completed</option>
             </select>
           </div>
         </div>
       </div>
 
-      {/* Conversations Card List */}
+      {/* Conversations Feed */}
       {isLoading ? (
         <div className="space-y-3">
           {[1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="h-28 w-full rounded-xl" />
+            <Card key={i} className="p-5 space-y-3 bg-white border border-[#dadce0]">
+              <div className="flex justify-between items-center">
+                <Skeleton className="h-5 w-1/3" />
+                <Skeleton className="h-4 w-20" />
+              </div>
+              <Skeleton className="h-4 w-3/4" />
+              <div className="flex gap-2">
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-4 w-16" />
+              </div>
+            </Card>
           ))}
         </div>
       ) : conversations.length === 0 ? (
-        <Card className="p-12 text-center border-dashed border-[#2e3343] bg-transparent">
-          <MessageSquare className="h-10 w-10 text-slate-600 mx-auto mb-3" />
-          <h3 className="text-base font-semibold text-slate-300">No conversations found</h3>
+        <Card className="p-12 text-center bg-white border border-[#dadce0]">
+          <MessageSquare className="h-10 w-10 text-slate-300 mx-auto mb-3" />
+          <h3 className="text-base font-semibold text-slate-800">No Conversations Found</h3>
           <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-            Try adjusting your search query, filters, or active workspace settings.
+            {hasActiveFilters
+              ? 'No conversations match the currently applied filters. Try adjusting or clearing search terms.'
+              : 'No Antigravity conversations cataloged in database.'}
           </p>
           {hasActiveFilters && (
             <Button variant="outline" size="sm" onClick={clearAllFilters} className="mt-4 text-xs">
@@ -321,126 +334,139 @@ export function ConversationsPage() {
         <div className="space-y-3">
           {conversations.map((conv) => {
             const isLocked = Boolean(conv.has_presence_lock || conv.is_locked);
-            const isSubagent = conv.nesting_depth > 0 || Boolean(conv.parent_conversation_id);
+            const stepCount = conv.step_count || 0;
+            const projectName = conv.project_name || 'Global';
+            const timeAgo = formatRelativeTime(conv.last_modified_time);
+            const hasSubagents = conv.subagent_count > 0;
 
             return (
-              <div
+              <Card
                 key={conv.conversation_id}
-                className="group rounded-xl border border-[#2e3343] bg-[#1a1c23] hover:bg-[#20232c] hover:border-slate-600/70 p-4 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                onClick={() => navigate(`/conversations/${conv.conversation_id}`)}
+                className="p-5 hover:border-slate-300 hover:shadow-md transition-all cursor-pointer group bg-white border border-[#dadce0]"
               >
-                {/* Details Section */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap mb-1.5">
-                    {isLocked && (
-                      <Badge variant="success" className="gap-1 text-[10px]">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                        Active
-                      </Badge>
-                    )}
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    {/* Header Chips */}
+                    <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                      <h2 className="text-base font-semibold text-slate-900 group-hover:text-[#1a73e8] transition-colors truncate">
+                        {conv.title || 'Untitled Session'}
+                      </h2>
 
-                    {conv.source && (
-                      <Badge variant="secondary" className="uppercase text-[10px]">
-                        {conv.source}
-                      </Badge>
-                    )}
+                      {isLocked && (
+                        <span className="flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#e6f4ea] text-[#137333] border border-[#ceead6]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#34a853] animate-ping inline-block"></span>
+                          Active Lock
+                        </span>
+                      )}
 
-                    {conv.project_name && (
-                      <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-[#16181e] text-slate-300 border border-[#2e3343]">
-                        {conv.project_name}
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#f1f3f4] text-slate-700 border border-[#dadce0]">
+                        {projectName}
                       </span>
+
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                        {stepCount} {stepCount === 1 ? 'turn' : 'turns'}
+                      </span>
+
+                      <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+                        {conv.source === 'ide' ? 'IDE' : 'CLI'}
+                      </span>
+
+                      {conv.parent_id && (
+                        <span className="flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
+                          <GitBranch className="h-3 w-3" />
+                          Subagent
+                        </span>
+                      )}
+                    </div>
+
+                    {/* First user prompt preview */}
+                    {conv.first_user_prompt && (
+                      <p className="text-xs text-slate-600 line-clamp-2 my-2 italic bg-[#f8f9fa] p-2.5 rounded-lg border border-[#dadce0]">
+                        "{conv.first_user_prompt}"
+                      </p>
                     )}
 
-                    {isSubagent && (
-                      <Badge variant="purple" className="text-[10px] gap-1">
-                        <GitBranch className="h-3 w-3" />
-                        <span>Subagent (Depth {conv.nesting_depth})</span>
-                      </Badge>
-                    )}
-
-                    <span className="text-[11px] text-slate-500 font-mono">
-                      {conv.step_count || 0} turns
-                    </span>
-
-                    <span className="text-[11px] text-slate-500">
-                      • {formatRelativeTime(conv.last_modified_time)}
-                    </span>
+                    {/* Metadata & Subagent Indicator */}
+                    <div className="flex items-center gap-4 text-xs text-slate-500 mt-2 flex-wrap font-mono">
+                      <span>ID: {conv.conversation_id.slice(0, 8)}...</span>
+                      <span>Modified: {timeAgo}</span>
+                      {hasSubagents && (
+                        <span className="text-purple-700 flex items-center gap-1 font-sans">
+                          <GitBranch className="h-3.5 w-3.5" />
+                          {conv.subagent_count} {conv.subagent_count === 1 ? 'subagent' : 'subagents'}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  <Link
-                    to={`/conversations/${conv.conversation_id}`}
-                    className="font-semibold text-sm text-white group-hover:text-blue-400 transition-colors line-clamp-1"
-                  >
-                    {conv.title || 'Untitled conversation'}
-                  </Link>
+                  {/* Actions Column */}
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#dadce0]">
+                    <div className="flex items-center gap-1">
+                      {/* Copy ID */}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => handleCopyId(conv.conversation_id, e)}
+                        title="Copy Conversation ID"
+                        className="h-8 w-8 text-slate-400 hover:text-slate-800"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </Button>
 
-                  <p className="text-xs text-slate-400 mt-1 line-clamp-2 leading-relaxed">
-                    {conv.preview || 'No preview available'}
-                  </p>
+                      {/* Copy CLI Resume */}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => handleCopyResume(conv.conversation_id, e)}
+                        title="Copy Resume Command"
+                        className="h-8 w-8 text-slate-400 hover:text-[#1a73e8]"
+                      >
+                        <Terminal className="h-3.5 w-3.5" />
+                      </Button>
 
-                  <div className="flex items-center gap-2 mt-2">
-                    <span className="font-mono text-[10px] text-slate-500 truncate max-w-xs">
-                      ID: {conv.conversation_id}
-                    </span>
+                      {/* Launch Terminal */}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => handleLaunchTerminal(conv.conversation_id, e)}
+                        title="Launch in Terminal"
+                        disabled={launchingId === conv.conversation_id}
+                        className="h-8 w-8 text-slate-400 hover:text-[#137333]"
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                      </Button>
+
+                      {/* Delete */}
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteTarget(conv);
+                        }}
+                        title="Delete Session"
+                        className="h-8 w-8 text-slate-400 hover:text-[#d93025]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/conversations/${conv.conversation_id}`);
+                      }}
+                      className="text-xs gap-1 h-8 px-3"
+                    >
+                      <span>View Transcript</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
                 </div>
-
-                {/* Operations Toolbar */}
-                <div className="flex items-center gap-1.5 shrink-0 self-start md:self-center flex-wrap">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={(e) => handleCopyId(conv.conversation_id, e)}
-                    title="Copy ID"
-                    className="h-8 px-2 text-xs text-slate-400 hover:text-white"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    <span className="hidden xl:inline ml-1">ID</span>
-                  </Button>
-
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={(e) => handleCopyResume(conv.conversation_id, e)}
-                    title="Copy Resume Command"
-                    className="h-8 px-2.5 text-xs text-slate-300 gap-1.5"
-                  >
-                    <Terminal className="h-3.5 w-3.5 text-blue-400" />
-                    <span className="hidden sm:inline">Resume</span>
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={(e) => handleLaunch(conv.conversation_id, e)}
-                    disabled={launchingId === conv.conversation_id}
-                    title="Launch in Terminal"
-                    className="h-8 px-2.5 text-xs gap-1.5 border-[#2e3343] hover:bg-[#2a2e3d] text-slate-300"
-                  >
-                    <Play className="h-3.5 w-3.5 text-emerald-400" />
-                    <span className="hidden sm:inline">Launch</span>
-                  </Button>
-
-                  <Button
-                    variant="default"
-                    size="sm"
-                    onClick={() => navigate(`/conversations/${conv.conversation_id}`)}
-                    className="h-8 px-3 text-xs gap-1.5 bg-blue-600 hover:bg-blue-500 text-white"
-                  >
-                    <span>Transcript</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setDeleteTarget(conv)}
-                    title="Delete Conversation"
-                    className="h-8 w-8 text-slate-500 hover:text-red-400"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
+              </Card>
             );
           })}
         </div>
@@ -448,37 +474,34 @@ export function ConversationsPage() {
 
       {/* Pagination Footer */}
       {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between pt-4 border-t border-[#2e3343] text-xs text-slate-400">
-          <div>
-            Showing <span className="font-semibold text-white">{(page - 1) * pageSize + 1}</span> to{' '}
-            <span className="font-semibold text-white">
-              {Math.min(page * pageSize, pagination.total)}
-            </span>{' '}
-            of <span className="font-semibold text-white">{pagination.total}</span> sessions
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-[#dadce0]">
+          <div className="text-xs text-slate-500 font-mono">
+            Showing {(pagination.page - 1) * pagination.pageSize + 1}–
+            {Math.min(pagination.page * pagination.pageSize, pagination.total)} of {pagination.total} conversations
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <Button
               variant="outline"
               size="sm"
-              disabled={page <= 1}
-              onClick={() => setFilter('page', String(page - 1))}
-              className="h-8 gap-1 text-xs"
+              disabled={pagination.page <= 1}
+              onClick={() => setFilter('page', String(pagination.page - 1))}
+              className="h-8 px-2.5 text-xs gap-1"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
-              <span>Previous</span>
+              <span>Prev</span>
             </Button>
 
-            <span className="font-mono text-xs px-2">
-              Page {page} of {pagination.totalPages}
+            <span className="text-xs font-mono px-3 py-1 bg-white rounded-md border border-[#dadce0] text-slate-700">
+              Page {pagination.page} / {pagination.totalPages}
             </span>
 
             <Button
               variant="outline"
               size="sm"
-              disabled={page >= pagination.totalPages}
-              onClick={() => setFilter('page', String(page + 1))}
-              className="h-8 gap-1 text-xs"
+              disabled={pagination.page >= pagination.totalPages}
+              onClick={() => setFilter('page', String(pagination.page + 1))}
+              className="h-8 px-2.5 text-xs gap-1"
             >
               <span>Next</span>
               <ChevronRight className="h-3.5 w-3.5" />
@@ -493,7 +516,6 @@ export function ConversationsPage() {
         onClose={() => setDeleteTarget(null)}
         conversation={deleteTarget}
         onSuccess={() => {
-          setDeleteTarget(null);
           refetch();
         }}
       />

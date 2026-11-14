@@ -50,9 +50,9 @@ export function Sidebar() {
   ];
 
   return (
-    <aside className="w-64 border-r border-[#2e3343] bg-[#16181e] flex flex-col shrink-0 h-screen sticky top-0 select-none">
+    <aside className="w-64 border-r border-[#dadce0] bg-white flex flex-col shrink-0 h-screen sticky top-0 select-none shadow-xs">
       {/* Brand Header */}
-      <div className="h-16 flex items-center gap-3 px-5 border-b border-[#2e3343]">
+      <div className="h-16 flex items-center gap-3 px-5 border-b border-[#dadce0]">
         <div className="relative">
           <img
             src="/antigravity-icon.png"
@@ -62,24 +62,24 @@ export function Sidebar() {
           {activeLocks > 0 && (
             <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#34a853]"></span>
             </span>
           )}
         </div>
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-sm tracking-tight text-white">Antigravity</span>
-            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-blue-600/20 text-blue-400 font-semibold border border-blue-500/30">
+            <span className="font-semibold text-sm tracking-tight text-slate-900">Antigravity</span>
+            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-blue-50 text-[#1a73e8] font-bold border border-blue-200">
               HUB
             </span>
           </div>
-          <p className="text-[11px] text-slate-400 font-normal">Session Intelligence</p>
+          <p className="text-[11px] text-slate-500 font-normal">Session Intelligence</p>
         </div>
       </div>
 
       {/* Navigation */}
       <div className="flex-1 py-4 px-3 space-y-1">
-        <div className="px-3 pb-2 text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+        <div className="px-3 pb-2 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
           Navigation
         </div>
         {navItems.map((item) => {
@@ -93,8 +93,8 @@ export function Sidebar() {
                 cn(
                   'flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-all group',
                   isActive
-                    ? 'bg-blue-600/15 text-blue-400 border border-blue-500/20'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-[#1a1c23]'
+                    ? 'bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] font-semibold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-[#f1f3f4]'
                 )
               }
             >
@@ -104,13 +104,13 @@ export function Sidebar() {
               </div>
 
               {item.badge && (
-                <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-[#222530] text-slate-300">
+                <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-[#f1f3f4] text-slate-700">
                   {item.badge}
                 </span>
               )}
 
               {item.upcoming && (
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700/50">
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 border border-slate-200">
                   Soon
                 </span>
               )}
@@ -121,22 +121,22 @@ export function Sidebar() {
 
       {/* Active Presence Banner */}
       {activeLocks > 0 && (
-        <div className="mx-3 mb-3 p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
+        <div className="mx-3 mb-3 p-3 rounded-lg border border-[#ceead6] bg-[#e6f4ea] text-[#137333]">
           <div className="flex items-center gap-2 text-xs font-semibold">
-            <Radio className="h-3.5 w-3.5 animate-pulse text-emerald-400" />
+            <Radio className="h-3.5 w-3.5 animate-pulse text-[#34a853]" />
             <span>Active Sessions</span>
           </div>
-          <p className="text-[11px] text-emerald-200/80 mt-1">
+          <p className="text-[11px] text-[#137333]/90 mt-1">
             {activeLocks} session{activeLocks > 1 ? 's' : ''} currently held by IDE/CLI lock.
           </p>
         </div>
       )}
 
       {/* Footer System Info */}
-      <div className="p-4 border-t border-[#2e3343] flex items-center justify-between text-xs text-slate-500">
+      <div className="p-4 border-t border-[#dadce0] flex items-center justify-between text-xs text-slate-500">
         <span className="font-mono text-[11px]">agy-cli v1.0.0</span>
-        <span className="flex items-center gap-1 text-[11px] text-slate-400">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 inline-block"></span>
+        <span className="flex items-center gap-1.5 text-[11px] text-slate-600">
+          <span className="h-2 w-2 rounded-full bg-[#34a853] inline-block"></span>
           Connected
         </span>
       </div>

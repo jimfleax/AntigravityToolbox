@@ -43,14 +43,14 @@ export function ToastProvider({ children }) {
             key={t.id}
             className={cn(
               'pointer-events-auto flex items-start gap-3 rounded-lg border p-3.5 shadow-xl transition-all duration-200 animate-in slide-in-from-bottom-3',
-              t.variant === 'success' && 'bg-[#161f1c] border-emerald-500/40 text-emerald-200',
-              t.variant === 'destructive' && 'bg-[#221518] border-red-500/40 text-red-200',
-              t.variant === 'default' && 'bg-[#1a1c23] border-[#2e3343] text-slate-200'
+              t.variant === 'success' && 'bg-[#e6f4ea] border-[#ceead6] text-[#137333]',
+              t.variant === 'destructive' && 'bg-[#fce8e6] border-[#fad2cf] text-[#c5221f]',
+              t.variant === 'default' && 'bg-white border-[#dadce0] text-slate-800 shadow-md'
             )}
           >
-            {t.variant === 'success' && <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />}
-            {t.variant === 'destructive' && <AlertCircle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />}
-            {t.variant === 'default' && <Info className="h-5 w-5 text-blue-400 shrink-0 mt-0.5" />}
+            {t.variant === 'success' && <CheckCircle2 className="h-5 w-5 text-[#137333] shrink-0 mt-0.5" />}
+            {t.variant === 'destructive' && <AlertCircle className="h-5 w-5 text-[#c5221f] shrink-0 mt-0.5" />}
+            {t.variant === 'default' && <Info className="h-5 w-5 text-[#1a73e8] shrink-0 mt-0.5" />}
 
             <div className="flex-1">
               <h5 className="text-xs font-semibold">{t.title}</h5>
@@ -59,9 +59,9 @@ export function ToastProvider({ children }) {
 
             <button
               onClick={() => removeToast(t.id)}
-              className="opacity-70 hover:opacity-100 transition-opacity p-0.5 text-slate-400 hover:text-white"
+              className="text-slate-400 hover:text-slate-600 cursor-pointer"
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
         ))}
@@ -71,9 +71,5 @@ export function ToastProvider({ children }) {
 }
 
 export function useToast() {
-  const context = React.useContext(ToastContext);
-  if (!context) {
-    throw new Error('useToast must be used within a ToastProvider');
-  }
-  return context;
+  return React.useContext(ToastContext);
 }

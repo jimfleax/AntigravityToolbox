@@ -34,17 +34,17 @@ export function ArtifactPreviewModal({ isOpen, onClose, artifact }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col p-6">
-        <DialogHeader className="flex flex-row items-center justify-between pb-3 border-b border-[#2e3343]">
+      <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col p-6 bg-white border-[#dadce0]">
+        <DialogHeader className="flex flex-row items-center justify-between pb-3 border-b border-[#dadce0]">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-blue-600/10 border border-blue-500/20 text-blue-400">
+            <div className="p-2 rounded-lg bg-blue-50 border border-blue-200 text-[#1a73e8]">
               {isMarkdown ? <FileText className="h-5 w-5" /> : <Code2 className="h-5 w-5" />}
             </div>
             <div>
-              <DialogTitle className="text-base font-semibold text-white">
+              <DialogTitle className="text-base font-semibold text-slate-900">
                 {artifact.name || 'Artifact Preview'}
               </DialogTitle>
-              <DialogDescription className="font-mono text-[11px] text-slate-400 mt-0.5">
+              <DialogDescription className="font-mono text-[11px] text-slate-500 mt-0.5">
                 {artifact.path || 'Workspace artifact'}
               </DialogDescription>
             </div>
@@ -57,22 +57,23 @@ export function ArtifactPreviewModal({ isOpen, onClose, artifact }) {
               </Badge>
             )}
             <Button variant="outline" size="sm" onClick={handleCopy} className="gap-1.5 h-8">
-              {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? <Check className="h-3.5 w-3.5 text-[#137333]" /> : <Copy className="h-3.5 w-3.5" />}
               <span>{copied ? 'Copied' : 'Copy'}</span>
             </Button>
           </div>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto mt-4 p-4 rounded-lg bg-[#121317] border border-[#2e3343] font-mono text-xs text-slate-300">
+        {/* Content Viewer */}
+        <div className="flex-1 overflow-y-auto p-4 my-2 rounded-lg bg-[#f8f9fa] border border-[#dadce0] font-mono text-xs leading-relaxed text-slate-800">
           {isMarkdown ? (
-            <div className="prose prose-invert prose-sm max-w-none font-sans">
+            <div className="prose prose-sm max-w-none text-slate-800">
               <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                {artifact.content || '*Empty content*'}
+                {artifact.content || '*Empty artifact file*'}
               </ReactMarkdown>
             </div>
           ) : (
-            <pre className="whitespace-pre-wrap break-all leading-relaxed">
-              <code>{artifact.content || '// Empty artifact'}</code>
+            <pre className="whitespace-pre-wrap overflow-x-auto text-slate-800">
+              {artifact.content || '/* Empty file */'}
             </pre>
           )}
         </div>
