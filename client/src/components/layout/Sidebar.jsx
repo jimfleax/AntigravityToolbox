@@ -1,8 +1,10 @@
 import { NavLink } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   LayoutDashboard,
   MessageSquare,
   Layers,
+  Sparkles,
   RefreshCw,
   Settings,
   Search
@@ -30,16 +32,22 @@ export function Sidebar({ onOpenSearch }) {
       badge: null
     },
     {
+      to: '/skills',
+      label: 'Skills',
+      icon: Sparkles,
+      badge: null
+    },
+    {
       to: '/sync',
       label: 'Cloud Sync',
       icon: RefreshCw,
-      upcoming: true
+      badge: null
     },
     {
       to: '/settings',
       label: 'Settings',
       icon: Settings,
-      upcoming: true
+      badge: null
     }
   ];
 
@@ -49,7 +57,7 @@ export function Sidebar({ onOpenSearch }) {
       <div className="h-16 flex items-center gap-3 px-5 border-b border-border-subtle">
         <div className="relative">
           <img
-            src="/antigravity-icon.png"
+            src="/icon-192x192.png"
             alt="Antigravity Logo"
             className="h-8 w-8 object-contain rounded-md"
           />
@@ -92,28 +100,40 @@ export function Sidebar({ onOpenSearch }) {
               end={item.end}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-all group',
+                  'relative flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors group',
                   isActive
-                    ? 'bg-accent-blue-surface text-accent-blue border border-accent-blue-border font-semibold'
+                    ? 'text-accent-blue font-semibold'
                     : 'text-text-main hover:text-text-main hover:bg-surface-hover'
                 )
               }
             >
-              <div className="flex items-center gap-3">
-                <Icon className="h-4 w-4 shrink-0 transition-transform group-hover:scale-105" />
-                <span>{item.label}</span>
-              </div>
+              {({ isActive }) => (
+                <>
+                  {isActive && (
+                    <motion.div
+                      layoutId="sidebarActiveIndicator"
+                      className="absolute inset-0 rounded-lg bg-accent-blue-surface border border-accent-blue-border"
+                      transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                    />
+                  )}
+                  <div className="relative z-10 flex items-center gap-3">
+                    <Icon
+                      className={cn(
+                        'h-4 w-4 shrink-0 transition-transform group-hover:scale-105',
+                        isActive
+                          ? 'text-accent-blue'
+                          : 'text-text-muted group-hover:text-text-main'
+                      )}
+                    />
+                    <span>{item.label}</span>
+                  </div>
 
-              {item.badge && (
-                <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-surface-hover text-text-main">
-                  {item.badge}
-                </span>
-              )}
-
-              {item.upcoming && (
-                <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-surface-hover text-text-muted border border-border-subtle">
-                  Soon
-                </span>
+                  {item.badge && (
+                    <span className="relative z-10 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-surface-hover text-text-main">
+                      {item.badge}
+                    </span>
+                  )}
+                </>
               )}
             </NavLink>
           );

@@ -3,7 +3,9 @@ import {
   getConversationDetails,
   exportConversation as exportConversationService,
   deleteConversation as deleteConversationService,
-  launchTerminalSession
+  launchTerminalSession,
+  openSystemDirectory,
+  openDirectoryInTerminal
 } from '../services/operationsService.js';
 import { resolveWorkspacePath } from '../services/projectService.js';
 import { pruneStalePresenceLocks } from '../services/presenceLockService.js';
@@ -164,7 +166,8 @@ export function launchConversation(req, res, next) {
 
     const result = launchTerminalSession(id, {
       terminalCommand,
-      workspacePath
+      workspacePath,
+      rootDir: req.app.locals.rootDir
     });
 
     res.json(result);
@@ -251,6 +254,102 @@ export function prunePresenceLocks(req, res, next) {
       total: result.total
     });
   } catch (err) {
+    next(err);
+  }
+}
+
+/**
+ * Handles opening a host directory in the OS file manager.
+ * POST /api/operations/open-directory
+ */
+export function openDirectoryHandler(req, res, next) {
+  try {
+    const { path: dirPath } = req.body || {};
+    if (!dirPath || typeof dirPath !== 'string') {
+      return res.status(400).json({
+        error: {
+          message: 'Path is required and must be a string',
+          code: 'INVALID_PATH'
+        }
+      });
+    }
+
+    const rootDir = req.app.locals.rootDir;
+    const result = openSystemDirectory(dirPath, { rootDir });
+    res.json(result);
+  } catch (err) {
+    if (err.status === 404 || err.code === 'DIRECTORY_NOT_FOUND') {
+      return res.status(404).json({
+        error: {
+          message: err.message,
+          code: err.code
+        }
+      });
+    }
+    if (err.status === 403 || err.code === 'FORBIDDEN_PATH') {
+      return res.status(403).json({
+        error: {
+          message: err.message,
+          code: err.code
+        }
+      });
+    }
+    if (err.status === 400 || err.code === 'NOT_A_DIRECTORY' || err.code === 'INVALID_PATH') {
+      return res.status(400).json({
+        error: {
+          message: err.message,
+          code: err.code
+        }
+      });
+    }
+    next(err);
+  }
+}
+
+/**
+ * Handles launching a terminal emulator inside a given directory.
+ * POST /api/operations/open-terminal-directory
+ */
+export function openTerminalDirectoryHandler(req, res, next) {
+  try {
+    const { path: dirPath } = req.body || {};
+    if (!dirPath || typeof dirPath !== 'string') {
+      return res.status(400).json({
+        error: {
+          message: 'Path is required and must be a string',
+          code: 'INVALID_PATH'
+        }
+      });
+    }
+
+    const rootDir = req.app.locals.rootDir;
+    const result = openDirectoryInTerminal(dirPath, { rootDir });
+    res.json(result);
+  } catch (err) {
+    if (err.status === 404 || err.code === 'DIRECTORY_NOT_FOUND') {
+      return res.status(404).json({
+        error: {
+          message: err.message,
+          code: err.code
+        }
+      });
+    }
+    if (err.status === 403 || err.code === 'FORBIDDEN_PATH') {
+      return res.status(403).json({
+        error: {
+          message: err.message,
+          code: err.code
+        }
+      });
+    }
+    if (err.status === 400 || err.code === 'NOT_A_DIRECTORY' || err.code === 'INVALID_PATH') {
+      return res.status(400).json({
+        error: {
+          message: err.message,
+          code: err.code
+        }
+      });
+    }
     next(err);
   }
 }

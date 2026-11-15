@@ -1,0 +1,148 @@
+import * as React from 'react';
+import Prism from 'prismjs';
+import 'prismjs/components/prism-javascript.js';
+import 'prismjs/components/prism-typescript.js';
+import 'prismjs/components/prism-json.js';
+import 'prismjs/components/prism-bash.js';
+import 'prismjs/components/prism-markdown.js';
+import { Copy, Check, ChevronDown, ChevronUp, FileCode } from 'lucide-react';
+import { cn } from '../../lib/utils.js';
+
+/**
+ * ModernCodeBlock: Aceternity & Prism inspired syntax-highlighted
+ * code container with language indicator, filename badge, copy button,
+ * and collapsible height toggle.
+ *
+ * Props:
+ * - code: string (source code to render)
+ * - language: string (e.g., 'javascript', 'bash', 'json')
+ * - filename: string (optional file label)
+ * - maxHeight: number (default: 300)
+ * - collapsible: boolean (default: true)
+ * - className: string
+ */
+export function ModernCodeBlock({
+  code = '',
+  language = 'text',
+  filename,
+  maxHeight = 300,
+  collapsible = true,
+  className,
+}) {
+  const [copied, setCopied] = React.useState(false);
+  const [isExpanded, setIsExpanded] = React.useState(false);
+  const codeRef = React.useRef(null);
+  const preRef = React.useRef(null);
+  const [needsCollapse, setNeedsCollapse] = React.useState(false);
+
+  const cleanCode = String(code || '').replace(/\n$/, '');
+
+  // Highlight syntax with PrismJS
+  React.useEffect(() => {
+    if (codeRef.current && Prism.languages[language]) {
+      Prism.highlightElement(codeRef.current);
+    }
+  }, [cleanCode, language]);
+
+  // Check if content exceeds maxHeight
+  React.useEffect(() => {
+    if (preRef.current && collapsible) {
+      if (preRef.current.scrollHeight > maxHeight) {
+        setNeedsCollapse(true);
+      }
+    }
+  }, [cleanCode, maxHeight, collapsible]);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(cleanCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error('Failed to copy code:', err);
+    }
+  };
+
+  return (
+    <div
+      className={cn(
+        'relative my-3 rounded-xl border border-border-subtle bg-canvas overflow-hidden shadow-xs group',
+        className
+      )}
+    >
+      {/* Top Header Bar */}
+      <div className="flex items-center justify-between px-3.5 py-2 bg-surface-hover/70 border-b border-border-subtle text-xs">
+        <div className="flex items-center gap-2">
+          {filename ? (
+            <span className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-text-main">
+              <FileCode className="h-3.5 w-3.5 text-accent-blue" />
+              <span>{filename}</span>
+            </span>
+          ) : (
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-card border border-border-subtle text-accent-blue">
+              {language}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="flex items-center gap-1 text-[11px] font-medium text-text-muted hover:text-text-main transition-colors cursor-pointer"
+        >
+          {copied ? (
+            <Check className="h-3 w-3 text-presence-active" />
+          ) : (
+            <Copy className="h-3 w-3" />
+          )}
+          <span>{copied ? 'Copied' : 'Copy'}</span>
+        </button>
+      </div>
+
+      {/* Code Area */}
+      <div className="relative">
+        <pre
+          ref={preRef}
+          style={{
+            maxHeight: needsCollapse && !isExpanded ? `${maxHeight}px` : undefined,
+          }}
+          className="p-4 overflow-x-auto text-xs font-mono leading-relaxed transition-all duration-200"
+        >
+          <code ref={codeRef} className={language ? `language-${language}` : ''}>
+            {cleanCode}
+          </code>
+        </pre>
+
+        {/* Gradient Mask & Expand Button */}
+        {needsCollapse && !isExpanded && (
+          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-canvas to-transparent flex items-end justify-center pb-2 pointer-events-auto">
+            <button
+              type="button"
+              onClick={() => setIsExpanded(true)}
+              className="flex items-center gap-1 px-3 py-1 text-[11px] font-medium text-text-main bg-card rounded-md border border-border-subtle shadow-xs hover:bg-surface-hover transition-colors cursor-pointer"
+            >
+              <ChevronDown className="h-3 w-3" />
+              <span>Expand code</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Collapse button when expanded */}
+      {needsCollapse && isExpanded && (
+        <div className="flex justify-center py-1.5 bg-surface-hover/50 border-t border-border-subtle">
+          <button
+            type="button"
+            onClick={() => setIsExpanded(false)}
+            className="flex items-center gap-1 px-3 py-0.5 text-[11px] font-medium text-text-muted hover:text-text-main transition-colors cursor-pointer"
+          >
+            <ChevronUp className="h-3 w-3" />
+            <span>Collapse code</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default ModernCodeBlock;

@@ -234,6 +234,23 @@ describe('Search Service (server/src/services/searchService.js)', () => {
         expect(page2.pagination.hasMore).toBe(false);
       });
 
+      it('filters results by nesting (root vs subagent)', () => {
+        // conv-1 and conv-2 both match 'coordinator'
+        // update conv-2 to have nesting_depth = 1, parent_conversation_id = 'conv-1'
+        db.prepare("UPDATE conversation_summaries SET nesting_depth = 1, parent_conversation_id = 'conv-1' WHERE conversation_id = 'conv-2'").run();
+
+        const roots = searchConversations(db, 'coordinator', { nesting: 'root' });
+        expect(roots.data.length).toBe(1);
+        expect(roots.data[0].conversation_id).toBe('conv-1');
+
+        const subagents = searchConversations(db, 'coordinator', { nesting: 'subagents' });
+        expect(subagents.data.length).toBe(1);
+        expect(subagents.data[0].conversation_id).toBe('conv-2');
+
+        const all = searchConversations(db, 'coordinator', { nesting: 'all' });
+        expect(all.data.length).toBe(2);
+      });
+
       it('handles FTS query errors gracefully by falling back to LIKE', () => {
         // searchFallbackLike directly called or fallback on corrupt query
         const fallback = searchFallbackLike(db, 'coordinator');

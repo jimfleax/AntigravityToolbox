@@ -23,9 +23,18 @@ export async function fetchTranscript(id, options = {}) {
  * @param {string} [category]
  * @returns {Promise<{ conversation_id: string, total: number, artifacts: Array }>}
  */
-export async function fetchArtifacts(id, category = 'all') {
+export async function fetchConversationArtifacts(id, category = 'all') {
   if (!id) throw new Error('Conversation ID is required');
   return apiClient(`/api/conversations/${encodeURIComponent(id)}/artifacts`, {
     params: { category }
   });
 }
+
+// Deprecated alias for backwards compatibility
+export const fetchArtifacts = fetchConversationArtifacts;
+
+export default {
+  fetchTranscript,
+  fetchConversationArtifacts,
+  fetchArtifacts
+};

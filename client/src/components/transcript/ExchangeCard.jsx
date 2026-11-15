@@ -1,8 +1,8 @@
+import * as React from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import {
   Bot,
-  Brain,
   Wrench,
   ChevronDown,
   ChevronUp,
@@ -12,26 +12,62 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { formatDate } from '../../lib/formatters.js';
-import {
-  Accordion,
-  AccordionItem,
-  AccordionTrigger,
-  AccordionContent
-} from '../ui/accordion.jsx';
-import { ToolCallChip } from './ToolCallChip.jsx';
+import { CallChip } from './CallChip.jsx';
+import { ThoughtLine } from './ThoughtLine.jsx';
+import { ModernCodeBlock } from '../ui/ModernCodeBlock.jsx';
 import { cn } from '../../lib/utils.js';
+
+function DefaultCodeBlock({ inline, className, children }) {
+  const match = /language-(\w+)/.exec(className || '');
+  const lang = match ? match[1] : 'text';
+  if (inline) {
+    return (
+      <code className="bg-surface-hover border border-border-subtle px-1.5 py-0.5 rounded text-accent-blue font-mono text-xs">
+        {children}
+      </code>
+    );
+  }
+  return <ModernCodeBlock code={String(children)} language={lang} />;
+}
+
+const STATIC_MARKDOWN_COMPONENTS = {
+  p: ({ children }) => <p className="mb-2 leading-relaxed text-text-main">{children}</p>,
+  h1: ({ children }) => <h1 className="text-lg font-bold text-text-main mt-4 mb-2">{children}</h1>,
+  h2: ({ children }) => <h2 className="text-base font-bold text-text-main mt-3 mb-1.5">{children}</h2>,
+  h3: ({ children }) => <h3 className="text-sm font-semibold text-text-main mt-2 mb-1">{children}</h3>,
+  ul: ({ children }) => <ul className="list-disc pl-5 my-2 space-y-1">{children}</ul>,
+  ol: ({ children }) => <ol className="list-decimal pl-5 my-2 space-y-1">{children}</ol>,
+  blockquote: ({ children }) => (
+    <blockquote className="border-l-4 border-accent-blue pl-3 italic text-text-muted my-2">
+      {children}
+    </blockquote>
+  ),
+  table: ({ children }) => (
+    <div className="overflow-x-auto my-3">
+      <table className="min-w-full divide-y divide-border-subtle border border-border-subtle text-xs">
+        {children}
+      </table>
+    </div>
+  ),
+  th: ({ children }) => (
+    <th className="px-3 py-2 bg-surface-hover font-semibold text-text-main text-left border-b border-border-subtle">
+      {children}
+    </th>
+  ),
+  td: ({ children }) => (
+    <td className="px-3 py-2 border-b border-border-subtle text-text-main">
+      {children}
+    </td>
+  )
+};
 
 /**
  * ExchangeCard represents a single complete conversational exchange:
  * User Request -> Agent Activity (Reasoning + Tools) -> Assistant Response
- *
- * Props:
- * - exchange: Exchange data object from groupTurnsIntoExchanges
- * - isExpanded: boolean (controls the Agent Activity drawer)
- * - onToggleExpand: () => void (toggles the Agent Activity drawer)
- * - CodeBlock: Optional React component for rendering syntax-highlighted code blocks
+ * Enhanced with ThoughtLine for reasoning traces and CallChip for tool calls.
+ * Wrapped in React.memo and using hoisted markdown renderers.
  */
-export function ExchangeCard({
+export const ExchangeCard = React.memo(function ExchangeCard({
   exchange,
   isExpanded = false,
   onToggleExpand,
@@ -62,6 +98,14 @@ export function ExchangeCard({
   const hasThinking = Boolean(thinkingText);
   const stepCount = metrics.step_count || 1;
   const isFailed = status === 'FAILED' || status === 'ERROR';
+
+  const markdownComponents = React.useMemo(
+    () => ({
+      ...STATIC_MARKDOWN_COMPONENTS,
+      code: CodeBlock || DefaultCodeBlock
+    }),
+    [CodeBlock]
+  );
 
   return (
     <div
@@ -164,28 +208,13 @@ export function ExchangeCard({
 
             {/* Expanded Activity Content */}
             {isExpanded && (
-              <div className="p-4 pt-1 space-y-3 border-t border-border-subtle bg-card">
-                {/* Thinking Process Accordion */}
+              <div className="p-4 pt-2 space-y-3 border-t border-border-subtle bg-card">
+                {/* Thinking Process using ThoughtLine */}
                 {hasThinking && (
-                  <Accordion type="single" collapsible className="w-full">
-                    <AccordionItem
-                      value="thinking"
-                      className="border border-presence-warning-border rounded-lg bg-presence-warning-surface px-4 overflow-hidden"
-                    >
-                      <AccordionTrigger className="py-2.5 text-xs text-presence-warning hover:text-presence-warning/80 font-medium">
-                        <div className="flex items-center gap-2">
-                          <Brain className="h-4 w-4 text-presence-warning" />
-                          <span>Internal Reasoning & Chain of Thought ({thinkingList.length})</span>
-                        </div>
-                      </AccordionTrigger>
-                      <AccordionContent className="pt-1 pb-3 text-xs leading-relaxed text-text-main whitespace-pre-wrap font-mono bg-card p-3 rounded-md border border-presence-warning-border max-h-96 overflow-y-auto">
-                        {thinkingText}
-                      </AccordionContent>
-                    </AccordionItem>
-                  </Accordion>
+                  <ThoughtLine thinking={thinkingList} />
                 )}
 
-                {/* Tool Executions List */}
+                {/* Tool Executions List using CallChip */}
                 {toolCalls.length > 0 && (
                   <div className="space-y-2 pt-1">
                     <div className="flex items-center gap-2 text-xs font-semibold text-text-muted uppercase tracking-wider">
@@ -195,7 +224,7 @@ export function ExchangeCard({
 
                     <div className="space-y-2">
                       {toolCalls.map((tc, tcIdx) => (
-                        <ToolCallChip key={tc.id || tcIdx} toolCall={tc} />
+                        <CallChip key={tc.id || tcIdx} toolCall={tc} />
                       ))}
                     </div>
                   </div>
@@ -214,37 +243,7 @@ export function ExchangeCard({
             </div>
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
-              components={{
-                code: CodeBlock,
-                p: ({ children }) => <p className="mb-2 leading-relaxed text-text-main">{children}</p>,
-                h1: ({ children }) => <h1 className="text-lg font-bold text-text-main mt-4 mb-2">{children}</h1>,
-                h2: ({ children }) => <h2 className="text-base font-bold text-text-main mt-3 mb-1.5">{children}</h2>,
-                h3: ({ children }) => <h3 className="text-sm font-semibold text-text-main mt-2 mb-1">{children}</h3>,
-                ul: ({ children }) => <ul className="list-disc pl-5 my-2 space-y-1">{children}</ul>,
-                ol: ({ children }) => <ol className="list-decimal pl-5 my-2 space-y-1">{children}</ol>,
-                blockquote: ({ children }) => (
-                  <blockquote className="border-l-4 border-accent-blue pl-3 italic text-text-muted my-2">
-                    {children}
-                  </blockquote>
-                ),
-                table: ({ children }) => (
-                  <div className="overflow-x-auto my-3">
-                    <table className="min-w-full divide-y divide-border-subtle border border-border-subtle text-xs">
-                      {children}
-                    </table>
-                  </div>
-                ),
-                th: ({ children }) => (
-                  <th className="px-3 py-2 bg-surface-hover font-semibold text-text-main text-left border-b border-border-subtle">
-                    {children}
-                  </th>
-                ),
-                td: ({ children }) => (
-                  <td className="px-3 py-2 border-b border-border-subtle text-text-main">
-                    {children}
-                  </td>
-                )
-              }}
+              components={markdownComponents}
             >
               {assistantResponse}
             </ReactMarkdown>
@@ -257,4 +256,6 @@ export function ExchangeCard({
       </div>
     </div>
   );
-}
+});
+
+export default ExchangeCard;

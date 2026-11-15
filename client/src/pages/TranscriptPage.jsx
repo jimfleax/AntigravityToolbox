@@ -1,12 +1,6 @@
 import * as React from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import Prism from 'prismjs';
-import 'prismjs/components/prism-javascript.js';
-import 'prismjs/components/prism-typescript.js';
-import 'prismjs/components/prism-json.js';
-import 'prismjs/components/prism-bash.js';
-import 'prismjs/components/prism-markdown.js';
 
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -29,6 +23,7 @@ import { groupTurnsIntoExchanges } from '../utils/transcriptGrouping.js';
 import { Card } from '../components/ui/card.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
+import { PageLayout } from '../components/layout/PageLayout.jsx';
 import {
   Accordion,
   AccordionItem,
@@ -43,9 +38,12 @@ import {
 } from '../components/ui/dropdown-menu.jsx';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs.jsx';
 import { useToast } from '../components/ui/toast.jsx';
+import { useSettings } from '../hooks/useSettings.js';
+import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { DeleteModal } from '../components/modals/DeleteModal.jsx';
 import { ArtifactPreviewModal } from '../components/modals/ArtifactPreviewModal.jsx';
 import { ExchangeCard } from '../components/transcript/ExchangeCard.jsx';
+import { ModernCodeBlock } from '../components/ui/ModernCodeBlock.jsx';
 
 import {
   ArrowLeft,
@@ -56,7 +54,6 @@ import {
   Trash2,
   Brain,
   Wrench,
-  Check,
   ChevronDown,
   ChevronUp,
   FileText,
@@ -74,19 +71,11 @@ import {
   X
 } from 'lucide-react';
 
-// Custom Markdown Code Block with Prism Highlight & Copy
+// Custom Markdown Code Block with ModernCodeBlock
 function CodeBlock({ inline, className, children, ...props }) {
   const match = /language-(\w+)/.exec(className || '');
   const lang = match ? match[1] : '';
   const codeString = String(children).replace(/\n$/, '');
-  const [copied, setCopied] = React.useState(false);
-  const codeRef = React.useRef(null);
-
-  React.useEffect(() => {
-    if (codeRef.current && lang && Prism.languages[lang]) {
-      Prism.highlightElement(codeRef.current);
-    }
-  }, [codeString, lang]);
 
   if (inline) {
     return (
@@ -96,35 +85,7 @@ function CodeBlock({ inline, className, children, ...props }) {
     );
   }
 
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(codeString);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  return (
-    <div className="relative my-3 rounded-lg border border-border-subtle bg-canvas overflow-hidden group shadow-xs">
-      <div className="flex items-center justify-between px-3.5 py-1.5 bg-surface-hover border-b border-border-subtle text-xs font-mono text-text-main font-semibold">
-        <span>{lang || 'text'}</span>
-        <button
-          onClick={handleCopy}
-          className="flex items-center gap-1.5 text-text-muted hover:text-text-main transition-colors cursor-pointer text-[11px] font-medium"
-        >
-          {copied ? <Check className="h-3 w-3 text-presence-active" /> : <Copy className="h-3 w-3" />}
-          <span>{copied ? 'Copied' : 'Copy code'}</span>
-        </button>
-      </div>
-      <pre className="p-3.5 overflow-x-auto text-xs leading-relaxed font-mono">
-        <code ref={codeRef} className={lang ? `language-${lang}` : ''}>
-          {codeString}
-        </code>
-      </pre>
-    </div>
-  );
+  return <ModernCodeBlock code={codeString} language={lang || 'text'} />;
 }
 
 // Recursive Tree Node Renderer for Subagents
@@ -163,6 +124,7 @@ export function TranscriptPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { showSuccess, showError } = useToast();
+  const { settings } = useSettings();
 
   const [activeArtifact, setActiveArtifact] = React.useState(null);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
@@ -173,19 +135,32 @@ export function TranscriptPage() {
   const [allActivityExpanded, setAllActivityExpanded] = React.useState(false);
   const [activityExpandedMap, setActivityExpandedMap] = React.useState({});
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [turnLimit, setTurnLimit] = React.useState(100);
 
   // Fetch conversation meta
   const { data: convData, isLoading: convLoading } = useQuery({
     queryKey: ['conversation', id],
     queryFn: () => fetchConversation(id),
-    refetchInterval: 5000
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      const conv = data?.conversation || data;
+      const locked = Boolean(
+        conv?.has_presence_lock || conv?.is_locked || conv?.status === 'CASCADE_RUN_STATUS_RUNNING'
+      );
+      return locked ? (settings?.pollingIntervalMs || 3000) : false;
+    }
   });
 
-  // Fetch full transcript
+  const conversation = convData?.conversation || convData || {};
+  const isLocked = Boolean(
+    conversation?.has_presence_lock || conversation?.is_locked || conversation?.status === 'CASCADE_RUN_STATUS_RUNNING'
+  );
+
+  // Fetch full transcript with adaptive polling
   const { data: transcriptData, isLoading: transcriptLoading } = useQuery({
-    queryKey: ['transcript', id],
-    queryFn: () => fetchTranscript(id, { format: 'turns', limit: 100 }),
-    refetchInterval: 5000
+    queryKey: ['transcript', id, turnLimit],
+    queryFn: () => fetchTranscript(id, { format: 'turns', limit: turnLimit }),
+    refetchInterval: () => (isLocked ? (settings?.pollingIntervalMs || 3000) : false)
   });
 
   // Fetch subagent tree
@@ -200,8 +175,6 @@ export function TranscriptPage() {
     queryFn: () => fetchArtifacts(id)
   });
 
-  const conversation = convData?.conversation || convData || {};
-  const isLocked = Boolean(conversation?.has_presence_lock || conversation?.is_locked || conversation?.status === 'CASCADE_RUN_STATUS_RUNNING');
   const turns = transcriptData?.turns || [];
   const summary = transcriptData?.summary || null;
   const artifacts = artifactsData?.artifacts || artifactsData?.all || [];
@@ -225,6 +198,14 @@ export function TranscriptPage() {
       return false;
     });
   }, [exchanges, searchQuery]);
+
+  const parentRef = React.useRef(null);
+  const virtualizer = useWindowVirtualizer({
+    count: filteredExchanges.length,
+    estimateSize: () => 320,
+    overscan: 3,
+    scrollMargin: parentRef.current?.offsetTop ?? 0
+  });
 
   const toggleExchangeActivity = (exchangeId) => {
     setActivityExpandedMap((prev) => ({
@@ -287,9 +268,14 @@ export function TranscriptPage() {
   };
 
   const scrollToExchange = (exchangeId) => {
-    const el = document.getElementById(exchangeId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const idx = filteredExchanges.findIndex((ex) => ex.id === exchangeId);
+    if (idx !== -1 && virtualizer) {
+      virtualizer.scrollToIndex(idx, { align: 'start', behavior: 'smooth' });
+    } else {
+      const el = document.getElementById(exchangeId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     }
   };
 
@@ -303,20 +289,16 @@ export function TranscriptPage() {
 
   if (convLoading && !convData) {
     return (
-      <div className="space-y-6 pb-12">
+      <PageLayout size="default">
         <Skeleton className="h-8 w-48" />
         <Skeleton className="h-24 w-full" />
-        <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-32 w-full" />
-          ))}
-        </div>
-      </div>
+        <PageLayout.SkeletonGrid variant="rows" count={3} />
+      </PageLayout>
     );
   }
 
   return (
-    <div className="space-y-6 pb-20">
+    <PageLayout size="default" className="pb-20">
       {/* Top Header / Action Bar */}
       <div className="rounded-xl border border-border-subtle bg-card p-5 shadow-sm space-y-4">
         {/* Navigation row */}
@@ -357,9 +339,18 @@ export function TranscriptPage() {
 
         {/* Title & Metadata */}
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-text-main leading-snug">
-            {title}
-          </h1>
+          <div className="flex items-center gap-2.5">
+            {conversation.parent_id ? (
+              <GitBranch className="h-6 w-6 text-accent-purple shrink-0" />
+            ) : conversation.source === 'cli' ? (
+              <Terminal className="h-6 w-6 text-accent-blue shrink-0" />
+            ) : (
+              <MessageSquare className="h-6 w-6 text-accent-blue shrink-0" />
+            )}
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-text-main leading-snug">
+              {title}
+            </h1>
+          </div>
           <div className="flex items-center gap-2.5 text-xs text-text-muted font-medium mt-1.5 flex-wrap">
             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#e8f0fe] text-[#1a73e8] border border-[#d2e3fc] text-xs font-semibold">
               <FolderGit2 className="h-3.5 w-3.5 shrink-0" />
@@ -607,15 +598,40 @@ export function TranscriptPage() {
                 </Button>
               </Card>
             ) : (
-              filteredExchanges.map((exchange) => (
-                <ExchangeCard
-                  key={exchange.id}
-                  exchange={exchange}
-                  isExpanded={activityExpandedMap[exchange.id] ?? allActivityExpanded}
-                  onToggleExpand={() => toggleExchangeActivity(exchange.id)}
-                  CodeBlock={CodeBlock}
-                />
-              ))
+              <div
+                ref={parentRef}
+                style={{
+                  height: `${virtualizer.getTotalSize()}px`,
+                  width: '100%',
+                  position: 'relative'
+                }}
+              >
+                {virtualizer.getVirtualItems().map((virtualItem) => {
+                  const exchange = filteredExchanges[virtualItem.index];
+                  return (
+                    <div
+                      key={exchange.id}
+                      ref={virtualizer.measureElement}
+                      data-index={virtualItem.index}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        transform: `translateY(${virtualItem.start - virtualizer.options.scrollMargin}px)`
+                      }}
+                      className="pb-5"
+                    >
+                      <ExchangeCard
+                        exchange={exchange}
+                        isExpanded={activityExpandedMap[exchange.id] ?? allActivityExpanded}
+                        onToggleExpand={() => toggleExchangeActivity(exchange.id)}
+                        CodeBlock={CodeBlock}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
             )
           ) : (
             /* RAW STEPS DEBUG VIEW */
@@ -827,6 +843,26 @@ export function TranscriptPage() {
               );
             })
           )}
+
+          {/* Load More Turns Banner if totalTurns > turns.length */}
+          {totalTurns > turns.length && (
+            <div className="p-4 rounded-xl border border-accent-blue-border bg-accent-blue-surface/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 text-text-main">
+                <Info className="h-4 w-4 text-accent-blue shrink-0" />
+                <span>
+                  Showing first <strong>{turns.length}</strong> of <strong>{totalTurns}</strong> turns in this session.
+                </span>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setTurnLimit(0)}
+                className="text-xs h-8 border-accent-blue/40 text-accent-blue hover:bg-accent-blue-surface hover:text-accent-blue-hover shrink-0 font-semibold cursor-pointer"
+              >
+                Load All {totalTurns} Turns
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Right Drawer: Artifacts & Subagent Tree */}
@@ -892,19 +928,19 @@ export function TranscriptPage() {
         )}
       </div>
 
-      {/* Floating Quick Navigation (Top, Bottom, Jump) */}
-      <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2 bg-card/95 backdrop-blur-md p-1.5 rounded-full border border-border-subtle shadow-xl">
+      {/* Floating Action Dock for Transcript Navigation with Jump Selector */}
+      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3">
         {viewMode === 'conversational' && exchanges.length > 0 ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-8 px-3 rounded-full text-xs font-mono gap-1 text-text-main hover:text-accent-blue font-medium">
+              <Button variant="outline" size="sm" className="h-10 px-3.5 rounded-full text-xs font-mono gap-1.5 bg-card/95 backdrop-blur-md border-border-subtle shadow-lg text-text-main hover:text-accent-blue font-semibold cursor-pointer">
                 <span>Jump ({exchanges.length})</span>
                 <ChevronUp className="h-3 w-3" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-60 overflow-y-auto">
+            <DropdownMenuContent align="center" side="top" className="max-h-60 overflow-y-auto mb-2">
               {exchanges.map((ex) => (
-                <DropdownMenuItem key={ex.id} onClick={() => scrollToExchange(ex.id)}>
+                <DropdownMenuItem key={ex.id} onClick={() => scrollToExchange(ex.id)} className="cursor-pointer">
                   Exchange #{ex.exchange_index}
                 </DropdownMenuItem>
               ))}
@@ -913,14 +949,14 @@ export function TranscriptPage() {
         ) : turns.length > 0 ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="h-8 px-3 rounded-full text-xs font-mono gap-1 text-text-main hover:text-accent-blue font-medium">
+              <Button variant="outline" size="sm" className="h-10 px-3.5 rounded-full text-xs font-mono gap-1.5 bg-card/95 backdrop-blur-md border-border-subtle shadow-lg text-text-main hover:text-accent-blue font-semibold cursor-pointer">
                 <span>Jump ({turns.length})</span>
                 <ChevronUp className="h-3 w-3" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-60 overflow-y-auto">
+            <DropdownMenuContent align="center" side="top" className="max-h-60 overflow-y-auto mb-2">
               {turns.map((_, i) => (
-                <DropdownMenuItem key={i + 1} onClick={() => scrollToTurn(i + 1)}>
+                <DropdownMenuItem key={i + 1} onClick={() => scrollToTurn(i + 1)} className="cursor-pointer">
                   Turn #{i + 1}
                 </DropdownMenuItem>
               ))}
@@ -928,25 +964,59 @@ export function TranscriptPage() {
           </DropdownMenu>
         ) : null}
 
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={scrollToTop}
-          title="Scroll to Top"
-          className="h-8 w-8 rounded-full text-text-muted hover:text-text-main"
-        >
-          <ArrowUp className="h-4 w-4" />
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={scrollToBottom}
-          title="Scroll to Bottom"
-          className="h-8 w-8 rounded-full text-text-muted hover:text-text-main"
-        >
-          <ArrowDown className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-1 bg-card/95 backdrop-blur-md border border-border-subtle shadow-lg rounded-full px-2 py-1.5">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={scrollToTop}
+            className="h-8 w-8 rounded-full text-text-muted hover:text-text-main"
+            title="Scroll to Top"
+            aria-label="Scroll to Top"
+          >
+            <ArrowUp className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={scrollToBottom}
+            className="h-8 w-8 rounded-full text-text-muted hover:text-text-main"
+            title="Scroll to Bottom"
+            aria-label="Scroll to Bottom"
+          >
+            <ArrowDown className="h-4 w-4" />
+          </Button>
+          <div className="h-4 w-[1px] bg-border-subtle mx-0.5" />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleToggleAllActivity}
+            className="h-8 w-8 rounded-full text-text-muted hover:text-text-main"
+            title={allActivityExpanded ? 'Collapse All Activity' : 'Expand All Activity'}
+            aria-label={allActivityExpanded ? 'Collapse All Activity' : 'Expand All Activity'}
+          >
+            <Layers className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleCopyResume}
+            className="h-8 w-8 rounded-full text-text-muted hover:text-text-main"
+            title="Copy CLI Resume Command"
+            aria-label="Copy CLI Resume Command"
+          >
+            <Terminal className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleCopyId}
+            className="h-8 w-8 rounded-full text-text-muted hover:text-text-main"
+            title="Copy Conversation ID"
+            aria-label="Copy Conversation ID"
+          >
+            <Copy className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
 
       {/* Artifact Preview Modal */}
@@ -965,6 +1035,9 @@ export function TranscriptPage() {
           navigate('/conversations');
         }}
       />
-    </div>
+    </PageLayout>
   );
 }
+
+export default TranscriptPage;
+

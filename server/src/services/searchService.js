@@ -67,6 +67,7 @@ export function searchFallbackLike(db, rawQuery, options = {}, startTime = perfo
     pageSize: rawPageSize = 20,
     project,
     source,
+    nesting,
     rootDir
   } = options;
 
@@ -101,6 +102,14 @@ export function searchFallbackLike(db, rawQuery, options = {}, startTime = perfo
     }
   }
 
+  if (nesting && nesting !== 'all') {
+    if (nesting === 'root') {
+      whereClauses.push('cs.nesting_depth = 0');
+    } else if (nesting === 'subagents' || nesting === 'subagent') {
+      whereClauses.push('cs.nesting_depth > 0');
+    }
+  }
+
   const whereSql = `WHERE ${whereClauses.join(' AND ')}`;
 
   const countRow = db.prepare(`SELECT COUNT(*) AS total FROM conversation_summaries cs ${whereSql}`).get(...params);
@@ -116,6 +125,8 @@ export function searchFallbackLike(db, rawQuery, options = {}, startTime = perfo
       cs.project_id,
       cs.workspace_uris,
       cs.app_data_dir,
+      cs.nesting_depth,
+      cs.parent_conversation_id,
       0 AS rank,
       cs.preview AS snippet
     FROM conversation_summaries cs
@@ -139,6 +150,9 @@ export function searchFallbackLike(db, rawQuery, options = {}, startTime = perfo
       project_name: projectName,
       project_id: r.project_id,
       source: r.app_data_dir === 'antigravity-cli' ? 'cli' : 'ide',
+      nesting_depth: r.nesting_depth ?? 0,
+      parent_conversation_id: r.parent_conversation_id || null,
+      parent_id: r.parent_conversation_id || null,
       rank: 0,
       snippet: r.snippet || r.preview || ''
     };
@@ -175,6 +189,7 @@ export function searchConversations(db, rawQuery, options = {}) {
     pageSize: rawPageSize = 20,
     project,
     source,
+    nesting,
     snippetLength = 20,
     rootDir
   } = options;
@@ -220,6 +235,14 @@ export function searchConversations(db, rawQuery, options = {}) {
       }
     }
 
+    if (nesting && nesting !== 'all') {
+      if (nesting === 'root') {
+        whereClauses.push('cs.nesting_depth = 0');
+      } else if (nesting === 'subagents' || nesting === 'subagent') {
+        whereClauses.push('cs.nesting_depth > 0');
+      }
+    }
+
     const whereSql = whereClauses.length > 0 ? `AND ${whereClauses.join(' AND ')}` : '';
 
     const countSql = `
@@ -261,6 +284,8 @@ export function searchConversations(db, rawQuery, options = {}) {
         cs.project_id,
         cs.workspace_uris,
         cs.app_data_dir,
+        cs.nesting_depth,
+        cs.parent_conversation_id,
         r.rank,
         r.snippet
       FROM ranked r
@@ -293,6 +318,9 @@ export function searchConversations(db, rawQuery, options = {}) {
         project_name: projectName,
         project_id: r.project_id,
         source: r.app_data_dir === 'antigravity-cli' ? 'cli' : 'ide',
+        nesting_depth: r.nesting_depth ?? 0,
+        parent_conversation_id: r.parent_conversation_id || null,
+        parent_id: r.parent_conversation_id || null,
         rank: r.rank,
         snippet: r.snippet
       };

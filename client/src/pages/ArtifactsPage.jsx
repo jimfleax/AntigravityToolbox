@@ -7,11 +7,12 @@ import { fetchConversations } from '../api/conversations.js';
 import { ArtifactCard } from '../components/artifacts/ArtifactCard.jsx';
 import { SleekMarkdownReader } from '../components/artifacts/SleekMarkdownReader.jsx';
 import { PaginationControls } from '../components/ui/pagination.jsx';
-import { Input } from '../components/ui/input.jsx';
+import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { Button } from '../components/ui/button.jsx';
-import { Skeleton } from '../components/ui/skeleton.jsx';
 import { Dialog, DialogContent } from '../components/ui/dialog.jsx';
 import { useToast } from '../components/ui/toast.jsx';
+import { useSettings } from '../hooks/useSettings.js';
+import { useDebouncedSearch } from '../hooks/useDebouncedSearch.js';
 import { cn } from '../lib/utils.js';
 import {
   Select,
@@ -23,7 +24,6 @@ import {
 
 import { MarkdownIcon } from '../components/ui/MarkdownIcon.jsx';
 import {
-  Search,
   Layers,
   FolderGit2,
   MessageSquare,
@@ -32,9 +32,6 @@ import {
   Terminal,
   Image as ImageIcon,
   RotateCcw,
-  X,
-  ArrowDownWideNarrow,
-  ArrowUpNarrowWide,
   LayoutGrid,
   Columns2
 } from 'lucide-react';
@@ -51,6 +48,8 @@ const CATEGORY_TABS = [
 export function ArtifactsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { showSuccess } = useToast();
+  const { settings } = useSettings();
+  const defaultNesting = settings?.hideSubagentsByDefault === false ? 'all' : 'root';
 
   // State from URL Search Params
   const page = Number(searchParams.get('page')) || 1;
@@ -63,37 +62,29 @@ export function ArtifactsPage() {
   const order = searchParams.get('order') || 'desc';
   const viewMode = searchParams.get('view') || 'split'; // 'split' or 'grid'
 
-  const [searchInput, setSearchInput] = React.useState(search);
   const [selectedArtifact, setSelectedArtifact] = React.useState(null);
   const [modalArtifact, setModalArtifact] = React.useState(null);
   const [readerExpanded, setReaderExpanded] = React.useState(false);
 
-  React.useEffect(() => {
-    setSearchInput(search);
-  }, [search]);
-
-  // Debounced search input handler
-  React.useEffect(() => {
-    const handler = setTimeout(() => {
-      if (searchInput !== search) {
-        setFilter('search', searchInput);
+  const setFilter = React.useCallback(
+    (key, value) => {
+      const next = new URLSearchParams(searchParams);
+      if (value && value !== 'all') {
+        next.set(key, value);
+      } else {
+        next.delete(key);
       }
-    }, 300);
-    return () => clearTimeout(handler);
-  }, [searchInput]);
+      if (key !== 'page') {
+        next.set('page', '1');
+      }
+      setSearchParams(next);
+    },
+    [searchParams, setSearchParams]
+  );
 
-  const setFilter = (key, value) => {
-    const next = new URLSearchParams(searchParams);
-    if (value && value !== 'all') {
-      next.set(key, value);
-    } else {
-      next.delete(key);
-    }
-    if (key !== 'page') {
-      next.set('page', '1');
-    }
-    setSearchParams(next);
-  };
+  const [searchInput, setSearchInput] = useDebouncedSearch(search, 300, (val) => {
+    setFilter('search', val);
+  });
 
   const clearAllFilters = () => {
     setSearchInput('');
@@ -114,10 +105,11 @@ export function ArtifactsPage() {
 
   // 2. Conversations for conversation filter dropdown (optional)
   const { data: convsData } = useQuery({
-    queryKey: ['conversationsFilter', project],
+    queryKey: ['conversationsFilter', project, defaultNesting],
     queryFn: () =>
       fetchConversations({
         project: project || undefined,
+        nesting: defaultNesting,
         pageSize: 100
       }),
     enabled: Boolean(project)
@@ -138,8 +130,7 @@ export function ArtifactsPage() {
 
   const { data: artifactsData, isLoading: artifactsLoading } = useQuery({
     queryKey: ['artifacts', queryParams],
-    queryFn: () => fetchArtifacts(queryParams),
-    refetchInterval: 5000
+    queryFn: () => fetchArtifacts(queryParams)
   });
 
   const artifacts = artifactsData?.data || [];
@@ -180,118 +171,82 @@ export function ArtifactsPage() {
     sort !== 'modified_at'
   );
 
+  const activeChips = [
+    search && {
+      id: 'search',
+      label: `Search: "${search}"`,
+      onRemove: () => {
+        setSearchInput('');
+        setFilter('search', '');
+      }
+    },
+    project && {
+      id: 'project',
+      label: `Project: ${project}`,
+      onRemove: () => setFilter('project', 'all')
+    },
+    conversationId && {
+      id: 'conversationId',
+      label: `Conversation: ${conversationId.slice(0, 8)}...`,
+      onRemove: () => setFilter('conversationId', 'all')
+    },
+    category !== 'all' && {
+      id: 'category',
+      label: `Category: ${category}`,
+      onRemove: () => setFilter('category', 'all')
+    },
+    sort !== 'modified_at' && {
+      id: 'sort',
+      label: `Sort: ${sort}`,
+      onRemove: () => setFilter('sort', 'modified_at')
+    }
+  ].filter(Boolean);
+
   return (
-    <div className="space-y-6 pb-12">
+    <PageLayout size="default">
       {/* ---------------- 1. Title & Header with View Switcher ---------------- */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-text-main flex items-center gap-2.5">
-            <Layers className="h-6 w-6 text-accent-blue" />
-            <span>Artifacts</span>
-          </h1>
-          <p className="text-xs text-text-muted mt-1">
-            Browse, filter, and inspect generated plans, code snippets, walkthroughs, and brain files across all workspaces
-          </p>
-        </div>
-
-        {/* View Mode Toggle: Split View vs Grid View */}
-        <div className="inline-flex p-1 rounded-xl bg-surface-hover border border-border-subtle shadow-xs self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setFilter('view', 'split')}
-            className={cn(
-              'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
-              viewMode === 'split'
-                ? 'bg-card text-accent-blue shadow-xs font-bold'
-                : 'text-text-muted hover:text-text-main hover:bg-card/50'
-            )}
-            title="Split reader view"
-          >
-            <Columns2 className="h-3.5 w-3.5" />
-            <span>Split View</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setFilter('view', 'grid')}
-            className={cn(
-              'flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
-              viewMode === 'grid'
-                ? 'bg-card text-accent-blue shadow-xs font-bold'
-                : 'text-text-muted hover:text-text-main hover:bg-card/50'
-            )}
-            title="Grid view"
-          >
-            <LayoutGrid className="h-3.5 w-3.5" />
-            <span>Grid</span>
-          </button>
-        </div>
-      </div>
+      <PageLayout.Header
+        title="Artifacts"
+        icon={Layers}
+        description="Browse, filter, and inspect generated plans, code snippets, walkthroughs, and brain files across all workspaces"
+        actions={
+          <PageLayout.ViewToggle
+            value={viewMode}
+            onChange={(val) => setFilter('view', val)}
+            layoutId="artifactsViewToggle"
+            options={[
+              { value: 'split', label: 'Split View', icon: Columns2, title: 'Split reader view' },
+              { value: 'grid', label: 'Grid', icon: LayoutGrid, title: 'Grid view' }
+            ]}
+          />
+        }
+      />
 
       {/* ---------------- 2. Quick Category Filter Pills ---------------- */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {CATEGORY_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = category === tab.id;
-          const count =
-            tab.id === 'all'
-              ? stats.total
-              : stats.categories?.[tab.id] || 0;
-
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setFilter('category', tab.id)}
-              className={cn(
-                'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border shadow-2xs',
-                isActive
-                  ? 'bg-accent-blue text-white border-accent-blue shadow-xs'
-                  : 'bg-card text-text-muted border-border-subtle hover:text-text-main hover:bg-surface-hover'
-              )}
-            >
-              <Icon className={cn('h-3.5 w-3.5', isActive ? 'text-white' : 'text-text-muted')} />
-              <span>{tab.label}</span>
-              <span
-                className={cn(
-                  'px-1.5 py-0.2 rounded-full text-[10px] font-mono',
-                  isActive ? 'bg-white/20 text-white font-bold' : 'bg-surface-hover text-text-muted'
-                )}
-              >
-                {count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <PageLayout.FilterPills
+        items={CATEGORY_TABS.map((tab) => ({
+          id: tab.id,
+          label: tab.label,
+          icon: tab.icon,
+          count: tab.id === 'all' ? stats.total : stats.categories?.[tab.id] || 0
+        }))}
+        activeId={category}
+        onChange={(id) => setFilter('category', id)}
+      />
 
       {/* ---------------- 3. Controls & Filter Panel ---------------- */}
-      <div className="sticky top-0 z-20 rounded-xl border border-border-subtle bg-card/95 backdrop-blur-md p-3.5 sm:p-4 shadow-sm space-y-3">
+      <PageLayout.Toolbar>
         {/* Row 1: Search, Project Filter, Conversation Filter, Sort & Direction */}
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
-          {/* Search Input */}
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-text-muted" />
-            <Input
-              type="text"
-              placeholder="Search by file name, conversation, or summary..."
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-9 pr-8 h-9 text-xs bg-card border-border-subtle text-text-main placeholder:text-text-muted rounded-lg shadow-xs focus:border-accent-blue"
-            />
-            {searchInput && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchInput('');
-                  setFilter('search', '');
-                }}
-                className="absolute right-2.5 top-2.5 text-text-muted hover:text-text-main cursor-pointer p-0.5"
-                title="Clear search"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          <PageLayout.SearchInput
+            placeholder="Search by file name, conversation, or summary..."
+            value={searchInput}
+            onChange={setSearchInput}
+            onClear={() => {
+              setSearchInput('');
+              setFilter('search', '');
+            }}
+          />
 
           <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
             {/* Project Filter */}
@@ -345,34 +300,18 @@ export function ArtifactsPage() {
               </div>
             )}
 
-            {/* Sort Dropdown */}
-            <div className="w-full sm:w-40">
-              <Select value={sort} onValueChange={(val) => setFilter('sort', val)}>
-                <SelectTrigger className="h-9 text-xs bg-card border-border-subtle text-text-main rounded-lg shadow-xs cursor-pointer">
-                  <SelectValue placeholder="Sort by" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="modified_at">Last Modified</SelectItem>
-                  <SelectItem value="size">File Size</SelectItem>
-                  <SelectItem value="name">Name (A-Z)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Sort Order Toggle */}
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setFilter('order', order === 'desc' ? 'asc' : 'desc')}
-              className="h-9 w-9 shrink-0 text-text-muted hover:text-text-main bg-card border-border-subtle rounded-lg shadow-xs cursor-pointer"
-              title={`Sort order: ${order === 'desc' ? 'Descending' : 'Ascending'}`}
-            >
-              {order === 'desc' ? (
-                <ArrowDownWideNarrow className="h-4 w-4" />
-              ) : (
-                <ArrowUpNarrowWide className="h-4 w-4" />
-              )}
-            </Button>
+            {/* Sort Dropdown & Order Toggle */}
+            <PageLayout.SortControls
+              sort={sort}
+              onSortChange={(val) => setFilter('sort', val)}
+              sortOptions={[
+                { value: 'modified_at', label: 'Last Modified' },
+                { value: 'size', label: 'File Size' },
+                { value: 'name', label: 'Name (A-Z)' }
+              ]}
+              order={order}
+              onOrderToggle={() => setFilter('order', order === 'desc' ? 'asc' : 'desc')}
+            />
 
             {/* Clear All Filters Button */}
             {hasActiveFilters && (
@@ -391,124 +330,24 @@ export function ArtifactsPage() {
         </div>
 
         {/* Row 2: Active Filter Chips */}
-        {hasActiveFilters && (
-          <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-border-subtle/50 text-xs">
-            <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wider mr-1">
-              Active:
-            </span>
-
-            {search && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-hover text-text-main border border-border-subtle">
-                Search: &ldquo;{search}&rdquo;
-                <button
-                  onClick={() => {
-                    setSearchInput('');
-                    setFilter('search', '');
-                  }}
-                  className="hover:text-google-red cursor-pointer"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            )}
-
-            {project && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-hover text-text-main border border-border-subtle">
-                Project: {project}
-                <button
-                  onClick={() => setFilter('project', 'all')}
-                  className="hover:text-google-red cursor-pointer"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            )}
-
-            {conversationId && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-hover text-text-main border border-border-subtle">
-                Conversation: {conversationId.slice(0, 8)}...
-                <button
-                  onClick={() => setFilter('conversationId', 'all')}
-                  className="hover:text-google-red cursor-pointer"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            )}
-
-            {category !== 'all' && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-hover text-text-main border border-border-subtle capitalize">
-                Category: {category}
-                <button
-                  onClick={() => setFilter('category', 'all')}
-                  className="hover:text-google-red cursor-pointer"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            )}
-
-            {sort !== 'modified_at' && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-surface-hover text-text-main border border-border-subtle">
-                Sort: {sort}
-                <button
-                  onClick={() => setFilter('sort', 'modified_at')}
-                  className="hover:text-google-red cursor-pointer"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
-            )}
-
-            <button
-              onClick={clearAllFilters}
-              className="text-[11px] text-accent-blue hover:underline ml-1 cursor-pointer font-medium"
-            >
-              Clear all
-            </button>
-          </div>
-        )}
-      </div>
+        <PageLayout.FilterChips chips={activeChips} onClearAll={clearAllFilters} />
+      </PageLayout.Toolbar>
 
       {/* ---------------- 4. Main Body: Split View vs Grid View ---------------- */}
       {artifactsLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="p-5 bg-card rounded-2xl border border-border-subtle space-y-3">
-              <Skeleton className="h-8 w-1/2 rounded-lg" />
-              <Skeleton className="h-4 w-full rounded" />
-              <Skeleton className="h-4 w-3/4 rounded" />
-              <div className="pt-3 border-t border-border-subtle flex justify-between">
-                <Skeleton className="h-4 w-24 rounded" />
-                <Skeleton className="h-4 w-16 rounded" />
-              </div>
-            </div>
-          ))}
-        </div>
+        <PageLayout.SkeletonGrid count={6} />
       ) : artifacts.length === 0 ? (
-        /* Empty State */
-        <div className="p-12 text-center bg-card rounded-2xl border border-border-subtle max-w-lg mx-auto shadow-2xs space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-surface-hover text-text-muted flex items-center justify-center mx-auto">
-            <Layers className="h-6 w-6" />
-          </div>
-          <h3 className="font-bold text-base text-text-main">No artifacts found</h3>
-          <p className="text-xs text-text-muted max-w-sm mx-auto leading-relaxed">
-            {hasActiveFilters
+        <PageLayout.EmptyState
+          icon={Layers}
+          title="No artifacts found"
+          description={
+            hasActiveFilters
               ? 'No artifacts match the current filters. Try adjusting your search query, project, or category.'
-              : 'No artifacts or plans have been generated yet in your workspace brain directories.'}
-          </p>
-          {hasActiveFilters && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={clearAllFilters}
-              className="mt-2 text-xs gap-1.5"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>Reset Filters</span>
-            </Button>
-          )}
-        </div>
+              : 'No artifacts or plans have been generated yet in your workspace brain directories.'
+          }
+          actionLabel={hasActiveFilters ? 'Reset Filters' : undefined}
+          onAction={clearAllFilters}
+        />
       ) : viewMode === 'split' ? (
         /* ---------------- SPLIT VIEW (Master-Detail) ---------------- */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -539,12 +378,18 @@ export function ArtifactsPage() {
             </div>
 
             {/* Pagination Controls */}
-            {pagination.totalPages > 1 && (
-              <div className="pt-2">
+            {pagination.total > 0 && (
+              <div className="pt-3">
                 <PaginationControls
-                  currentPage={page}
+                  compact
+                  page={page}
                   totalPages={pagination.totalPages}
+                  total={pagination.total}
+                  pageSize={pageSize}
+                  itemLabel="artifacts"
+                  pageSizeOptions={[12, 24, 48, 96]}
                   onPageChange={(p) => setFilter('page', String(p))}
+                  onPageSizeChange={(size) => setFilter('pageSize', String(size))}
                 />
               </div>
             )}
@@ -583,12 +428,17 @@ export function ArtifactsPage() {
           </div>
 
           {/* Pagination Controls */}
-          {pagination.totalPages > 1 && (
-            <div className="flex justify-center pt-2">
+          {pagination.total > 0 && (
+            <div className="pt-3">
               <PaginationControls
-                currentPage={page}
+                page={page}
                 totalPages={pagination.totalPages}
+                total={pagination.total}
+                pageSize={pageSize}
+                itemLabel="artifacts"
+                pageSizeOptions={[12, 24, 48, 96]}
                 onPageChange={(p) => setFilter('page', String(p))}
+                onPageSizeChange={(size) => setFilter('pageSize', String(size))}
               />
             </div>
           )}
@@ -612,7 +462,7 @@ export function ArtifactsPage() {
           </Dialog>
         </div>
       )}
-    </div>
+    </PageLayout>
   );
 }
 

@@ -43,6 +43,11 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
     const artifactDir = path.join(tempDir, 'antigravity-cli', 'brain', 'conv-root-1');
     fs.writeFileSync(path.join(artifactDir, 'task.md'), '# Contract Task\nVerify API shapes.');
 
+    // Seed a mock skill
+    const skillDir = path.join(tempDir, 'antigravity-cli', 'builtin', 'skills', 'test-skill');
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.writeFileSync(path.join(skillDir, 'SKILL.md'), '---\nname: test-skill\ndescription: Test skill description\n---\n# Test Skill Instructions\n');
+
     app = createApp({
       db: testDb,
       presenceLocks: mockPresenceLocks,
@@ -191,5 +196,84 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/markdown');
     expect(res.text).toContain('Contract Task');
+  });
+
+  it('15. GET /api/skills matches skills catalog contract', async () => {
+    const res = await request(app).get('/api/skills');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('data');
+    expect(Array.isArray(res.body.data)).toBe(true);
+    expect(res.body).toHaveProperty('pagination');
+    expect(res.body).toHaveProperty('stats');
+  });
+
+  it('16. GET /api/skills/content matches skill content contract', async () => {
+    const skillFilePath = path.join(tempDir, 'antigravity-cli', 'builtin', 'skills', 'test-skill', 'SKILL.md');
+    const res = await request(app).get(`/api/skills/content?path=${encodeURIComponent(skillFilePath)}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('name', 'test-skill');
+    expect(res.body).toHaveProperty('content');
+    expect(res.body.content).toContain('Test Skill Instructions');
+  });
+
+  it('17. POST /api/skills/reveal and open-editor validate required path parameter', async () => {
+    const resRevealNoPath = await request(app).post('/api/skills/reveal').send({});
+    expect(resRevealNoPath.status).toBe(400);
+    expect(resRevealNoPath.body).toHaveProperty('error');
+
+    const resEditorNoPath = await request(app).post('/api/skills/open-editor').send({});
+    expect(resEditorNoPath.status).toBe(400);
+    expect(resEditorNoPath.body).toHaveProperty('error');
+  });
+
+  it('18. GET /api/system/status matches system status contract', async () => {
+    const res = await request(app).get('/api/system/status');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('success', true);
+    expect(res.body).toHaveProperty('database');
+    expect(res.body).toHaveProperty('paths');
+    expect(res.body).toHaveProperty('system');
+  });
+
+  it('19. GET /api/system/config matches system config contract', async () => {
+    const res = await request(app).get('/api/system/config');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('config');
+  });
+
+  it('20. GET /api/system/storage matches storage breakdown contract', async () => {
+    const res = await request(app).get('/api/system/storage');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('success', true);
+    expect(res.body).toHaveProperty('total_bytes');
+    expect(res.body).toHaveProperty('categories');
+    expect(Array.isArray(res.body.categories)).toBe(true);
+  });
+
+  it('21. POST /api/presence/prune matches presence prune contract', async () => {
+    const res = await request(app).post('/api/presence/prune').send({ maxAgeSeconds: 0 });
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('success', true);
+  });
+
+  it('22. Negative error contract: 400 Bad Request on missing required parameters', async () => {
+    const res = await request(app).get('/api/artifacts/content');
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty('error');
+    expect(res.body.error).toHaveProperty('message');
+  });
+
+  it('23. Negative error contract: 403 Forbidden on path traversal attempts', async () => {
+    const res = await request(app).get('/api/artifacts/content?conversationId=conv-root-1&path=../../etc/passwd');
+    expect(res.status).toBe(403);
+    expect(res.body).toHaveProperty('error');
+    expect(res.body.error).toHaveProperty('message');
+  });
+
+  it('24. Negative error contract: 404 Not Found on missing conversation', async () => {
+    const res = await request(app).get('/api/conversations/non-existent-uuid-99999');
+    expect(res.status).toBe(404);
+    expect(res.body).toHaveProperty('error');
+    expect(res.body.error).toHaveProperty('message');
   });
 });

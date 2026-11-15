@@ -7,7 +7,7 @@ import { searchConversations as executeSearch } from '../services/searchService.
 export function searchConversations(req, res, next) {
   try {
     const db = req.app.locals.db || getDb();
-    const { q, page, pageSize, project, source } = req.query;
+    const { q, page, pageSize, project, source, nesting } = req.query;
 
     if (q === undefined || typeof q !== 'string' || !q.trim()) {
       return res.status(400).json({
@@ -44,6 +44,7 @@ export function searchConversations(req, res, next) {
       pageSize: pageSize ? Number(pageSize) : 20,
       project,
       source,
+      nesting,
       rootDir: req.app.locals.rootDir
     };
 

@@ -58,6 +58,13 @@ describe('Conversations API Integration Tests', () => {
     expect(res.body.data[0].killed).toBe(true);
   });
 
+  it('GET /api/conversations?status=active filters active locked and running records', async () => {
+    const res = await request(app).get('/api/conversations?status=active');
+    expect(res.status).toBe(200);
+    expect(res.body.data.length).toBe(2);
+    expect(res.body.data.map(d => d.conversation_id).sort()).toEqual(['conv-root-1', 'conv-root-2']);
+  });
+
   it('GET /api/conversations?locked=true filters presence locked records', async () => {
     const res = await request(app).get('/api/conversations?locked=true');
     expect(res.status).toBe(200);
@@ -91,6 +98,18 @@ describe('Conversations API Integration Tests', () => {
     const res = await request(app).get('/api/conversations/non-existent-id/tree');
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('CONVERSATION_NOT_FOUND');
+  });
+
+  it('GET /api/conversations?search=query filters by title/preview', async () => {
+    const res = await request(app).get('/api/conversations?search=auth%20middleware');
+    expect(res.status).toBe(200);
+    expect(res.body.data.length).toBeGreaterThan(0);
+    expect(res.body.data[0].title).toContain('auth middleware');
+
+    const emptyRes = await request(app).get('/api/conversations?search=no-such-phrase-exists-12345');
+    expect(emptyRes.status).toBe(200);
+    expect(emptyRes.body.data.length).toBe(0);
+    expect(emptyRes.body.pagination.total).toBe(0);
   });
 
   it('GET /api/projects returns project list with counts', async () => {

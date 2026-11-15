@@ -24,16 +24,21 @@ export function buildQueryString(params = {}) {
   return query ? `?${query}` : '';
 }
 
+const API_BASE_URL =
+  (typeof window !== 'undefined' && window.__API_BASE__) ||
+  import.meta.env?.VITE_API_BASE_URL ||
+  '';
+
 /**
- * Standard fetch wrapper for JSON and text requests with error mapping.
+ * Standard fetch wrapper for JSON and text requests with error mapping, timeouts, and signal support.
  * @param {string} endpoint
- * @param {RequestInit & { params?: Record<string, any> }} [options]
+ * @param {RequestInit & { params?: Record<string, any>, timeout?: number }} [options]
  * @returns {Promise<any>}
  */
 export async function apiClient(endpoint, options = {}) {
-  const { params, headers = {}, ...customConfig } = options;
+  const { params, headers = {}, timeout = 30000, ...customConfig } = options;
   const queryString = buildQueryString(params);
-  const url = `${endpoint}${queryString}`;
+  const url = `${API_BASE_URL}${endpoint}${queryString}`;
 
   const config = {
     method: customConfig.method || 'GET',
@@ -49,11 +54,23 @@ export async function apiClient(endpoint, options = {}) {
     config.body = JSON.stringify(config.body);
   }
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(new Error('Request timed out')), timeout);
+
   let response;
   try {
-    response = await fetch(url, config);
+    const signal = customConfig.signal
+      ? (typeof AbortSignal.any === 'function' ? AbortSignal.any([customConfig.signal, controller.signal]) : customConfig.signal)
+      : controller.signal;
+
+    response = await fetch(url, { ...config, signal });
   } catch (err) {
+    if (err.name === 'AbortError') {
+      throw err; // Preserve native AbortError for TanStack Query
+    }
     throw new ApiError(`Network error: ${err.message}`, 0, 'NETWORK_ERROR');
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   const contentType = response.headers.get('content-type') || '';
@@ -71,11 +88,26 @@ export async function apiClient(endpoint, options = {}) {
   }
 
   if (!response.ok) {
-    const errorData = data?.error || {};
-    const message = errorData.message || (typeof data === 'string' ? data : response.statusText) || 'Request failed';
-    const code = errorData.code || `HTTP_${response.status}`;
+    let message = response.statusText || 'Request failed';
+    let code = `HTTP_${response.status}`;
+
+    if (typeof data === 'string') {
+      message = data.startsWith('<') ? `Server Error (${response.status})` : data;
+    } else if (data && typeof data === 'object') {
+      if (typeof data.error === 'string') {
+        message = data.error;
+      } else if (data.error && typeof data.error.message === 'string') {
+        message = data.error.message;
+        code = data.error.code || code;
+      } else if (typeof data.message === 'string') {
+        message = data.message;
+      }
+    }
+
     throw new ApiError(message, response.status, code, data);
   }
 
   return data;
 }
+
+export default apiClient;

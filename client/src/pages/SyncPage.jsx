@@ -1,19 +1,17 @@
+import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { Card, CardHeader, CardTitle, CardDescription } from '../components/ui/card.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { RefreshCw, Cloud, ShieldCheck, Zap } from 'lucide-react';
 
 export function SyncPage() {
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-12">
-      <div>
-        <div className="flex items-center gap-2 mb-1">
-          <h1 className="text-2xl font-bold tracking-tight text-text-main">Cloud & Multi-Machine Sync</h1>
-          <Badge variant="purple" className="text-xs">Upcoming</Badge>
-        </div>
-        <p className="text-xs text-text-muted mt-1">
-          Seamlessly sync conversation state, brain artifacts, and context between development workstations
-        </p>
-      </div>
+    <PageLayout size="narrow">
+      <PageLayout.Header
+        title="Cloud & Multi-Machine Sync"
+        icon={RefreshCw}
+        badge={<Badge variant="purple" className="text-xs">Upcoming</Badge>}
+        description="Seamlessly sync conversation state, brain artifacts, and context between development workstations"
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="bg-card border-border-subtle hover:shadow-md transition-all">
@@ -60,6 +58,9 @@ export function SyncPage() {
           Cloud syncing functionality will be introduced in an upcoming release. Local storage remains 100% active and indexed.
         </p>
       </Card>
-    </div>
+    </PageLayout>
   );
 }
+
+export default SyncPage;
+

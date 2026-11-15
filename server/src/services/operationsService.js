@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { spawn } from 'node:child_process';
 import {
   PATHS,
@@ -16,6 +17,7 @@ import {
 } from './projectService.js';
 import { getConversationTranscript } from './transcriptService.js';
 import { isLockFileHeld } from './presenceLockService.js';
+import { getSystemConfig } from './systemService.js';
 
 /**
  * Generates the CLI resume command for a conversation ID.
@@ -506,7 +508,11 @@ function findLinuxTerminal() {
  * @returns {object}
  */
 export function launchTerminalSession(conversationId, options = {}) {
-  const command = generateResumeCommand(conversationId);
+  const sysConfig = getSystemConfig(options.rootDir);
+  const template = options.template || sysConfig.cli_resume_template || 'agy --conversation {id}';
+  const command = template
+    .replace('{id}', conversationId)
+    .replace('{workspace}', options.workspacePath || '');
   const uri = generateDeepLink(conversationId);
 
   const {
@@ -527,16 +533,26 @@ export function launchTerminalSession(conversationId, options = {}) {
     };
   }
 
+  let effectiveTerminalCommand = terminalCommand;
+  if (!effectiveTerminalCommand && sysConfig.terminal_emulator === 'custom' && sysConfig.custom_terminal_command) {
+    effectiveTerminalCommand = sysConfig.custom_terminal_command;
+  }
+
   let termBin = null;
   let termArgs = [];
 
-  if (terminalCommand) {
-    const parts = terminalCommand.trim().split(/\s+/);
+  if (effectiveTerminalCommand) {
+    const parts = effectiveTerminalCommand.trim().split(/\s+/);
     termBin = parts[0];
     termArgs = parts.slice(1);
     if (termArgs.length === 0 || termArgs[termArgs.length - 1] === '--') {
       termArgs.push('agy', '--conversation', conversationId);
     }
+  } else if (sysConfig.terminal_emulator && sysConfig.terminal_emulator !== 'auto' && sysConfig.terminal_emulator !== 'custom') {
+    termBin = sysConfig.terminal_emulator;
+    termArgs = termBin === 'ptyxis'
+      ? ['--', 'agy', '--conversation', conversationId]
+      : ['-e', command];
   } else if (process.env.TERMINAL) {
     termBin = process.env.TERMINAL;
     termArgs = ['-e', command];
@@ -568,11 +584,16 @@ export function launchTerminalSession(conversationId, options = {}) {
     };
   }
 
+  const cwdMode = sysConfig.launch_cwd_mode || 'workspace';
+  const launchCwd = (cwdMode === 'current' || cwdMode === 'hub')
+    ? process.cwd()
+    : (workspacePath || process.cwd());
+
   try {
     const child = spawnFn(termBin, termArgs, {
       detached: true,
       stdio: 'ignore',
-      cwd: workspacePath || process.cwd()
+      cwd: launchCwd
     });
 
     if (child && child.on) {
@@ -601,6 +622,198 @@ export function launchTerminalSession(conversationId, options = {}) {
       command,
       uri,
       spawned: false,
+      message: err.message
+    };
+  }
+}
+
+/**
+ * Validates that dirPath exists, is a directory, and is within allowed security boundaries.
+ * @param {string} dirPath
+ * @param {object} [options]
+ * @returns {string} normalized absolute path
+ */
+function validateDirectoryAccess(dirPath, options = {}) {
+  if (!dirPath || typeof dirPath !== 'string') {
+    const error = new Error('Path is required and must be a string');
+    error.status = 400;
+    error.code = 'INVALID_PATH';
+    throw error;
+  }
+
+  const normalized = path.resolve(dirPath);
+
+  if (!fs.existsSync(normalized)) {
+    const error = new Error(`Directory not found: "${dirPath}"`);
+    error.status = 404;
+    error.code = 'DIRECTORY_NOT_FOUND';
+    throw error;
+  }
+
+  let stat;
+  try {
+    stat = fs.statSync(normalized);
+  } catch {
+    const error = new Error(`Unable to access path: "${dirPath}"`);
+    error.status = 400;
+    error.code = 'PATH_ACCESS_ERROR';
+    throw error;
+  }
+
+  if (!stat.isDirectory()) {
+    const error = new Error(`Path is not a directory: "${dirPath}"`);
+    error.status = 400;
+    error.code = 'NOT_A_DIRECTORY';
+    throw error;
+  }
+
+  const allowedRoots = [
+    os.homedir(),
+    os.tmpdir(),
+    options.rootDir ? path.resolve(options.rootDir) : PATHS.geminiRoot
+  ].map((p) => path.resolve(p));
+
+  const isAllowed = allowedRoots.some((root) => normalized === root || normalized.startsWith(root + path.sep));
+  if (!isAllowed) {
+    const error = new Error(`Access denied: path "${dirPath}" is outside allowed boundaries`);
+    error.status = 403;
+    error.code = 'FORBIDDEN_PATH';
+    throw error;
+  }
+
+  return normalized;
+}
+
+/**
+ * Opens a local directory in the host platform file manager.
+ * @param {string} dirPath
+ * @param {object} [options]
+ * @returns {object}
+ */
+export function openSystemDirectory(dirPath, options = {}) {
+  const normalized = validateDirectoryAccess(dirPath, options);
+  const spawnFn = options.spawnFn || spawn;
+  const platform = options.platform || process.platform;
+
+  let cmd;
+  let args;
+
+  if (platform === 'darwin') {
+    cmd = 'open';
+    args = [normalized];
+  } else if (platform === 'win32') {
+    cmd = 'explorer';
+    args = [normalized];
+  } else {
+    // Linux and default
+    cmd = 'xdg-open';
+    args = [normalized];
+  }
+
+  try {
+    const child = spawnFn(cmd, args, {
+      detached: true,
+      stdio: 'ignore'
+    });
+
+    if (child && child.on) {
+      child.on('error', () => {});
+    }
+    if (child && child.unref) {
+      child.unref();
+    }
+
+    return {
+      success: true,
+      path: normalized,
+      platform,
+      command: `${cmd} ${args.join(' ')}`
+    };
+  } catch (err) {
+    return {
+      success: false,
+      path: normalized,
+      platform,
+      message: err.message
+    };
+  }
+}
+
+/**
+ * Launches user's configured terminal emulator with cwd set to target directory.
+ * @param {string} dirPath
+ * @param {object} [options]
+ * @returns {object}
+ */
+export function openDirectoryInTerminal(dirPath, options = {}) {
+  const normalized = validateDirectoryAccess(dirPath, options);
+  const sysConfig = getSystemConfig(options.rootDir);
+  const spawnFn = options.spawnFn || spawn;
+  const platform = options.platform || process.platform;
+
+  let termBin;
+  let termArgs;
+
+  let effectiveTerminalCommand = options.terminalCommand;
+  if (!effectiveTerminalCommand && sysConfig.terminal_emulator === 'custom' && sysConfig.custom_terminal_command) {
+    effectiveTerminalCommand = sysConfig.custom_terminal_command;
+  }
+
+  if (effectiveTerminalCommand) {
+    const parts = effectiveTerminalCommand.trim().split(/\s+/);
+    termBin = parts[0];
+    termArgs = parts.slice(1);
+  } else if (sysConfig.terminal_emulator && sysConfig.terminal_emulator !== 'auto' && sysConfig.terminal_emulator !== 'custom') {
+    termBin = sysConfig.terminal_emulator;
+    termArgs = [];
+  } else if (process.env.TERMINAL) {
+    termBin = process.env.TERMINAL;
+    termArgs = [];
+  } else if (platform === 'darwin') {
+    termBin = 'open';
+    termArgs = ['-a', 'Terminal', normalized];
+  } else if (platform === 'win32') {
+    termBin = 'cmd.exe';
+    termArgs = ['/c', 'start', 'cmd.exe'];
+  } else {
+    const detected = findLinuxTerminal();
+    termBin = detected || 'x-terminal-emulator';
+    termArgs = [];
+  }
+
+  if (!termBin) {
+    return {
+      success: false,
+      path: normalized,
+      message: 'Terminal emulator not detected'
+    };
+  }
+
+  try {
+    const child = spawnFn(termBin, termArgs, {
+      detached: true,
+      stdio: 'ignore',
+      cwd: normalized
+    });
+
+    if (child && child.on) {
+      child.on('error', () => {});
+    }
+    if (child && child.unref) {
+      child.unref();
+    }
+
+    return {
+      success: true,
+      path: normalized,
+      terminal: termBin,
+      pid: child?.pid || null
+    };
+  } catch (err) {
+    return {
+      success: false,
+      path: normalized,
+      terminal: termBin,
       message: err.message
     };
   }

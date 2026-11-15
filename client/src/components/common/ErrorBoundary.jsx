@@ -1,0 +1,108 @@
+import * as React from 'react';
+import { AlertCircle, RotateCcw, Copy, Check } from 'lucide-react';
+import { Button } from '../ui/button.jsx';
+import { Card } from '../ui/card.jsx';
+
+export class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = {
+      hasError: false,
+      error: null,
+      errorInfo: null,
+      copied: false
+    };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error('Uncaught error in component tree:', error, errorInfo);
+    this.setState({ errorInfo });
+  }
+
+  handleReload = () => {
+    window.location.reload();
+  };
+
+  handleCopyDetails = async () => {
+    const { error, errorInfo } = this.state;
+    const text = `Error: ${error?.message || error}\n\nStack:\n${error?.stack || ''}\n\nComponent Stack:\n${errorInfo?.componentStack || ''}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      this.setState({ copied: true });
+      setTimeout(() => this.setState({ copied: false }), 2000);
+    } catch {
+      // fallback
+    }
+  };
+
+  render() {
+    if (this.state.hasError) {
+      if (this.props.fallback) {
+        return this.props.fallback;
+      }
+
+      return (
+        <div className="min-h-screen bg-canvas text-text-main flex items-center justify-center p-6 select-none font-sans">
+          <Card className="max-w-lg w-full p-8 bg-card border border-border-subtle shadow-lg rounded-2xl flex flex-col items-center text-center">
+            <div className="w-14 h-14 rounded-2xl bg-presence-destructive/10 border border-presence-destructive/20 flex items-center justify-center mb-5 text-presence-destructive">
+              <AlertCircle className="w-7 h-7" />
+            </div>
+
+            <h1 className="text-xl font-bold text-text-main mb-2 tracking-tight">
+              Application Error
+            </h1>
+
+            <p className="text-sm text-text-muted mb-6 leading-relaxed">
+              Something went wrong while rendering this view. You can reload the page or copy the error details for reporting.
+            </p>
+
+            {this.state.error?.message && (
+              <div className="w-full text-left bg-surface-hover/70 border border-border-subtle/80 rounded-xl p-3.5 mb-6 overflow-hidden">
+                <p className="text-xs font-mono text-presence-destructive break-all line-clamp-3">
+                  {this.state.error.message}
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-center gap-3 w-full">
+              <Button
+                variant="default"
+                onClick={this.handleReload}
+                className="gap-2"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Reload Page
+              </Button>
+
+              <Button
+                variant="outline"
+                onClick={this.handleCopyDetails}
+                className="gap-2"
+              >
+                {this.state.copied ? (
+                  <>
+                    <Check className="w-4 h-4 text-google-green" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" />
+                    Copy Details
+                  </>
+                )}
+              </Button>
+            </div>
+          </Card>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
+export default ErrorBoundary;

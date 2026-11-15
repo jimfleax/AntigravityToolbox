@@ -21,6 +21,9 @@ export function createApp(dependencies = {}) {
   if (dependencies.rootDir) {
     app.locals.rootDir = dependencies.rootDir;
   }
+  if (dependencies.spawnFn) {
+    app.locals.spawnFn = dependencies.spawnFn;
+  }
 
   app.use(cors());
   app.use(express.json());

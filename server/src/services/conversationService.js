@@ -42,6 +42,14 @@ export function listConversations(db, filters = {}, pagination = {}, presenceLoc
       whereClauses.push('c.killed = 1');
     } else if (filters.status === 'running') {
       whereClauses.push("(c.status = 'CASCADE_RUN_STATUS_RUNNING' OR c.not_fully_idle = 1)");
+    } else if (filters.status === 'active') {
+      const lockList = Array.from(locks);
+      whereClauses.push("(c.conversation_id IN (SELECT value FROM json_each(?)) OR c.status = 'CASCADE_RUN_STATUS_RUNNING' OR c.not_fully_idle = 1)");
+      params.push(JSON.stringify(lockList));
+    } else if (filters.status === 'completed') {
+      const lockList = Array.from(locks);
+      whereClauses.push("(c.conversation_id NOT IN (SELECT value FROM json_each(?)) AND c.status != 'CASCADE_RUN_STATUS_RUNNING' AND c.not_fully_idle = 0 AND c.killed = 0)");
+      params.push(JSON.stringify(lockList));
     } else if (filters.status === 'idle') {
       whereClauses.push("(c.status = 'CASCADE_RUN_STATUS_IDLE' OR (c.status = '' AND c.killed = 0))");
     }
@@ -51,7 +59,7 @@ export function listConversations(db, filters = {}, pagination = {}, presenceLoc
   if (filters.nesting && filters.nesting !== 'all') {
     if (filters.nesting === 'root') {
       whereClauses.push('c.nesting_depth = 0');
-    } else if (filters.nesting === 'subagents') {
+    } else if (filters.nesting === 'subagents' || filters.nesting === 'subagent') {
       whereClauses.push('c.nesting_depth > 0');
     }
   }
@@ -60,6 +68,12 @@ export function listConversations(db, filters = {}, pagination = {}, presenceLoc
   if (filters.project && filters.project !== 'all') {
     whereClauses.push("(c.workspace_uris LIKE '%' || ? || '%' OR c.project_id = ?)");
     params.push(filters.project, filters.project);
+  }
+
+  // 4b. Text search filter (title and preview)
+  if (filters.search && typeof filters.search === 'string' && filters.search.trim()) {
+    whereClauses.push("(c.title LIKE '%' || ? || '%' OR c.preview LIKE '%' || ? || '%')");
+    params.push(filters.search.trim(), filters.search.trim());
   }
 
   // 5. Date Range filters

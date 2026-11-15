@@ -1,19 +1,12 @@
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import Prism from 'prismjs';
-import 'prismjs/components/prism-javascript.js';
-import 'prismjs/components/prism-typescript.js';
-import 'prismjs/components/prism-json.js';
-import 'prismjs/components/prism-bash.js';
-import 'prismjs/components/prism-markdown.js';
-import 'prismjs/components/prism-python.js';
-import 'prismjs/components/prism-css.js';
 
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import { fetchArtifactContent, getArtifactRawUrl } from '../../api/artifacts.js';
+import { fetchSkillContent } from '../../api/skills.js';
 import { MarkdownIcon } from '../ui/MarkdownIcon.jsx';
 import { Button } from '../ui/button.jsx';
 import { Badge } from '../ui/badge.jsx';
@@ -22,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from '../ui/tabs.jsx';
 import { useToast } from '../ui/toast.jsx';
 import { formatFileSize, formatDate } from '../../lib/formatters.js';
 import { cn } from '../../lib/utils.js';
+import { ModernCodeBlock } from '../ui/ModernCodeBlock.jsx';
 
 import {
   Copy,
@@ -43,7 +37,9 @@ import {
   Maximize2,
   Minimize2,
   X,
-  FileCode
+  FileCode,
+  Sparkles,
+  FolderOpen
 } from 'lucide-react';
 
 // Custom Markdown Code Block with Prism Syntax Highlighting and Copy
@@ -51,14 +47,6 @@ function ReaderCodeBlock({ inline, className, children, ...props }) {
   const match = /language-(\w+)/.exec(className || '');
   const lang = match ? match[1] : '';
   const codeString = String(children).replace(/\n$/, '');
-  const [copied, setCopied] = React.useState(false);
-  const codeRef = React.useRef(null);
-
-  React.useEffect(() => {
-    if (codeRef.current && lang && Prism.languages[lang]) {
-      Prism.highlightElement(codeRef.current);
-    }
-  }, [codeString, lang]);
 
   if (inline) {
     return (
@@ -71,40 +59,7 @@ function ReaderCodeBlock({ inline, className, children, ...props }) {
     );
   }
 
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(codeString);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  return (
-    <div className="relative my-3 rounded-xl border border-border-subtle bg-canvas overflow-hidden group shadow-xs">
-      <div className="flex items-center justify-between px-3.5 py-1.5 bg-surface-hover border-b border-border-subtle text-xs font-mono text-text-main font-semibold">
-        <span className="text-[11px] text-text-muted font-bold uppercase">{lang || 'text'}</span>
-        <button
-          onClick={handleCopy}
-          type="button"
-          className="flex items-center gap-1.5 text-text-muted hover:text-text-main transition-colors cursor-pointer text-[11px] font-medium"
-        >
-          {copied ? (
-            <Check className="h-3 w-3 text-presence-active" />
-          ) : (
-            <Copy className="h-3 w-3" />
-          )}
-          <span>{copied ? 'Copied' : 'Copy'}</span>
-        </button>
-      </div>
-      <pre className="p-3.5 overflow-x-auto text-xs leading-relaxed font-mono">
-        <code ref={codeRef} className={lang ? `language-${lang}` : ''}>
-          {codeString}
-        </code>
-      </pre>
-    </div>
-  );
+  return <ModernCodeBlock code={codeString} language={lang || 'text'} />;
 }
 
 // GitHub Alert Callouts: NOTE, TIP, IMPORTANT, WARNING, CAUTION
@@ -147,7 +102,6 @@ const ALERT_TYPES = {
 };
 
 function ReaderBlockquote({ children }) {
-  // Check if first child starts with [!TYPE]
   const textContent = React.Children.toArray(children)
     .map((c) => (c?.props?.children ? String(c.props.children) : ''))
     .join(' ');
@@ -185,37 +139,76 @@ function ReaderBlockquote({ children }) {
   );
 }
 
-// Generate Heading with auto-id for table of contents
-function createHeadingRenderer(level) {
+const HEADING_STYLES = {
+  1: 'text-xl font-bold text-text-main border-b border-border-subtle pb-2 mt-6 mb-3 tracking-tight',
+  2: 'text-lg font-bold text-text-main border-b border-border-subtle/60 pb-1.5 mt-5 mb-2.5 tracking-tight',
+  3: 'text-base font-bold text-text-main mt-4 mb-2 tracking-tight',
+  4: 'text-sm font-bold text-text-main mt-3 mb-1.5',
+  5: 'text-xs font-bold text-text-main mt-2.5 mb-1',
+  6: 'text-xs font-semibold text-text-muted uppercase mt-2 mb-1'
+};
+
+function HeadingRenderer({ level, children, ...props }) {
   const Tag = `h${level}`;
-  return function Heading({ children, ...props }) {
-    const text = String(children || '')
-      .toLowerCase()
-      .replace(/[^\w\s-]/g, '')
-      .replace(/\s+/g, '-');
+  const text = String(children || '')
+    .toLowerCase()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/\s+/g, '-');
 
-    const headingStyles = {
-      1: 'text-xl font-bold text-text-main border-b border-border-subtle pb-2 mt-6 mb-3 tracking-tight',
-      2: 'text-lg font-bold text-text-main border-b border-border-subtle/60 pb-1.5 mt-5 mb-2.5 tracking-tight',
-      3: 'text-base font-bold text-text-main mt-4 mb-2 tracking-tight',
-      4: 'text-sm font-bold text-text-main mt-3 mb-1.5',
-      5: 'text-xs font-bold text-text-main mt-2.5 mb-1',
-      6: 'text-xs font-semibold text-text-muted uppercase mt-2 mb-1'
-    };
-
-    return (
-      <Tag id={text} className={headingStyles[level]} {...props}>
-        {children}
-      </Tag>
-    );
-  };
+  return (
+    <Tag id={text} className={HEADING_STYLES[level] || HEADING_STYLES[4]} {...props}>
+      {children}
+    </Tag>
+  );
 }
+
+const Heading1 = (props) => <HeadingRenderer level={1} {...props} />;
+const Heading2 = (props) => <HeadingRenderer level={2} {...props} />;
+const Heading3 = (props) => <HeadingRenderer level={3} {...props} />;
+const Heading4 = (props) => <HeadingRenderer level={4} {...props} />;
+
+const TableRenderer = ({ children, ...props }) => (
+  <div className="my-4 overflow-x-auto rounded-xl border border-border-subtle bg-card shadow-2xs">
+    <table className="w-full text-xs text-left border-collapse" {...props}>
+      {children}
+    </table>
+  </div>
+);
+
+const ThRenderer = ({ children, ...props }) => (
+  <th className="p-3 bg-surface-hover border-b border-border-subtle font-bold text-text-main" {...props}>
+    {children}
+  </th>
+);
+
+const TdRenderer = ({ children, ...props }) => (
+  <td className="p-3 border-b border-border-subtle/60 text-text-main" {...props}>
+    {children}
+  </td>
+);
+
+const LinkRenderer = ({ href, children, ...props }) => (
+  <a
+    href={href}
+    target="_blank"
+    rel="noreferrer noopener"
+    className="text-accent-blue hover:underline font-medium inline-flex items-center gap-0.5"
+    {...props}
+  >
+    <span>{children}</span>
+    <ExternalLink className="h-3 w-3 inline" />
+  </a>
+);
+
+const REMARK_PLUGINS = [remarkGfm];
 
 export function SleekMarkdownReader({
   artifact,
   onClose,
   isExpanded = false,
-  onToggleExpand
+  onToggleExpand,
+  onOpenEditor,
+  onRevealFolder
 }) {
   const { showSuccess } = useToast();
   const [activeTab, setActiveTab] = React.useState('preview');
@@ -223,17 +216,28 @@ export function SleekMarkdownReader({
 
   const convId = artifact?.conversation_id;
   const artifactPath = artifact?.relative_path || artifact?.name;
+  const isSkill = Boolean(artifact?.source && !artifact?.conversation_id);
 
-  // Fetch full live artifact content if not pre-populated
-  const { data: contentData, isLoading } = useQuery({
+  // 1. Fetch live artifact content if artifact is a conversation artifact and content missing
+  const { data: artifactContentData, isLoading: isArtifactLoading } = useQuery({
     queryKey: ['artifactContent', convId, artifactPath],
     queryFn: () => fetchArtifactContent(convId, artifactPath),
     enabled: Boolean(convId && artifactPath && !artifact?.content)
   });
 
+  // 2. Fetch live skill content if artifact is a skill and content missing
+  const { data: skillContentData, isLoading: isSkillLoading } = useQuery({
+    queryKey: ['skillContent', artifact?.path],
+    queryFn: () => fetchSkillContent(artifact.path),
+    enabled: Boolean(isSkill && artifact?.path && !artifact?.content)
+  });
+
+  const isLoading = isArtifactLoading || isSkillLoading;
+
   const activeArtifact = {
     ...artifact,
-    ...(contentData || {})
+    ...(artifactContentData || {}),
+    ...(skillContentData || {})
   };
 
   const rawContent = activeArtifact.content || '';
@@ -241,6 +245,7 @@ export function SleekMarkdownReader({
     activeArtifact.extension?.toLowerCase()
   );
   const isMarkdown =
+    isSkill ||
     activeArtifact.extension === 'md' ||
     activeArtifact.name?.endsWith('.md') ||
     activeArtifact.category === 'plan' ||
@@ -281,7 +286,7 @@ export function SleekMarkdownReader({
     const element = document.createElement('a');
     const file = new Blob([rawContent], { type: 'text/plain;charset=utf-8' });
     element.href = URL.createObjectURL(file);
-    element.download = activeArtifact.name || 'artifact.txt';
+    element.download = activeArtifact.name ? (activeArtifact.name.endsWith('.md') ? activeArtifact.name : `${activeArtifact.name}.md`) : 'document.md';
     document.body.appendChild(element);
     element.click();
     document.body.removeChild(element);
@@ -301,9 +306,9 @@ export function SleekMarkdownReader({
         <div className="w-12 h-12 rounded-2xl bg-surface-hover flex items-center justify-center text-text-muted mb-3">
           <FileText className="h-6 w-6" />
         </div>
-        <h3 className="font-bold text-sm text-text-main">No artifact selected</h3>
+        <h3 className="font-bold text-sm text-text-main">No item selected</h3>
         <p className="text-xs text-text-muted mt-1 max-w-xs">
-          Select an artifact from the list to inspect its contents, outline, and source code.
+          Select an item from the list to inspect its contents, outline, and source code.
         </p>
       </div>
     );
@@ -315,8 +320,17 @@ export function SleekMarkdownReader({
       <div className="p-4 sm:p-5 border-b border-border-subtle bg-card/90 backdrop-blur-md space-y-3 shrink-0">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-xl bg-accent-blue-surface text-accent-blue border border-accent-blue-border flex items-center justify-center shrink-0 shadow-xs">
-              {isImage ? (
+            <div className={cn(
+              "w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs border",
+              isSkill
+                ? (activeArtifact.source === 'builtin'
+                    ? 'bg-presence-active-surface text-presence-active border-presence-active-border'
+                    : 'bg-accent-purple-surface text-accent-purple border-accent-purple-border')
+                : 'bg-accent-blue-surface text-accent-blue border-accent-blue-border'
+            )}>
+              {isSkill ? (
+                <Sparkles className="h-5 w-5" />
+              ) : isImage ? (
                 <ImageIcon className="h-5 w-5" />
               ) : isMarkdown ? (
                 <MarkdownIcon className="h-5 w-5" />
@@ -333,12 +347,26 @@ export function SleekMarkdownReader({
                 >
                   {activeArtifact.name}
                 </h2>
-                <Badge variant="outline" className="text-[10px] uppercase font-mono px-1.5 py-0.5">
-                  .{activeArtifact.extension || 'file'}
-                </Badge>
+                {!isSkill && (
+                  <Badge variant="outline" className="text-[10px] uppercase font-mono px-1.5 py-0.5">
+                    .{activeArtifact.extension || 'file'}
+                  </Badge>
+                )}
                 {activeArtifact.category && (
                   <Badge variant="secondary" className="text-[10px] capitalize">
                     {activeArtifact.category}
+                  </Badge>
+                )}
+                {activeArtifact.source && (
+                  <Badge
+                    className={cn(
+                      'text-[10px] capitalize font-medium px-2 py-0.5 border',
+                      activeArtifact.source === 'builtin'
+                        ? 'bg-presence-active-surface text-presence-active border-presence-active-border'
+                        : 'bg-accent-purple-surface text-accent-purple border-accent-purple-border'
+                    )}
+                  >
+                    {activeArtifact.source === 'builtin' ? 'Built-in' : 'User'}
                   </Badge>
                 )}
               </div>
@@ -360,20 +388,59 @@ export function SleekMarkdownReader({
                     <span>{activeArtifact.conversation_title || 'Conversation'}</span>
                   </Link>
                 )}
-                <span className="flex items-center gap-1 font-mono text-[11px]">
-                  <HardDrive className="h-3 w-3" />
-                  {formatFileSize(activeArtifact.size)}
-                </span>
-                <span className="flex items-center gap-1 text-[11px]">
-                  <Clock className="h-3 w-3" />
-                  {formatDate(activeArtifact.modified_at)}
-                </span>
+                {activeArtifact.path && !activeArtifact.conversation_id && (
+                  <span
+                    className="flex items-center gap-1 text-[11px] font-mono text-text-muted truncate max-w-sm"
+                    title={activeArtifact.path}
+                  >
+                    <FileCode className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{activeArtifact.path}</span>
+                  </span>
+                )}
+                {activeArtifact.size !== undefined && (
+                  <span className="flex items-center gap-1 font-mono text-[11px]">
+                    <HardDrive className="h-3 w-3" />
+                    {formatFileSize(activeArtifact.size)}
+                  </span>
+                )}
+                {activeArtifact.modified_at && (
+                  <span className="flex items-center gap-1 text-[11px]">
+                    <Clock className="h-3 w-3" />
+                    {formatDate(activeArtifact.modified_at)}
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
           {/* Action Buttons Toolbar */}
           <div className="flex items-center gap-1.5 shrink-0">
+            {onOpenEditor && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenEditor(activeArtifact)}
+                className="h-8 gap-1.5 text-xs font-semibold cursor-pointer"
+                title="Open in Code Editor"
+              >
+                <FileCode className="h-3.5 w-3.5 text-accent-blue" />
+                <span className="hidden sm:inline">Editor</span>
+              </Button>
+            )}
+
+            {onRevealFolder && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onRevealFolder(activeArtifact)}
+                className="h-8 gap-1.5 text-xs font-semibold cursor-pointer"
+                title="Reveal in File Manager"
+              >
+                <FolderOpen className="h-3.5 w-3.5 text-presence-active" />
+                <span className="hidden sm:inline">Folder</span>
+              </Button>
+            )}
+
             <Button
               variant="outline"
               size="sm"
@@ -516,7 +583,7 @@ export function SleekMarkdownReader({
         ) : activeTab === 'raw' || !isMarkdown ? (
           /* Raw / Source Code Viewer */
           <div className="max-w-4xl mx-auto">
-            <ReaderCodeBlock className={`language-${activeArtifact.extension || 'text'}`}>
+            <ReaderCodeBlock className={`language-${activeArtifact.extension || (isSkill ? 'markdown' : 'text')}`}>
               {rawContent || '/* Empty file */'}
             </ReaderCodeBlock>
           </div>
@@ -524,49 +591,21 @@ export function SleekMarkdownReader({
           /* Rendered Markdown Reader */
           <div className="max-w-3xl mx-auto prose prose-sm max-w-none text-text-main leading-relaxed">
             <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
+              remarkPlugins={REMARK_PLUGINS}
               components={{
                 code: ReaderCodeBlock,
                 blockquote: ReaderBlockquote,
-                h1: createHeadingRenderer(1),
-                h2: createHeadingRenderer(2),
-                h3: createHeadingRenderer(3),
-                h4: createHeadingRenderer(4),
-                table: ({ children, ...props }) => (
-                  <div className="my-4 overflow-x-auto rounded-xl border border-border-subtle bg-card shadow-2xs">
-                    <table className="w-full text-xs text-left border-collapse" {...props}>
-                      {children}
-                    </table>
-                  </div>
-                ),
-                th: ({ children, ...props }) => (
-                  <th
-                    className="p-3 bg-surface-hover border-b border-border-subtle font-bold text-text-main"
-                    {...props}
-                  >
-                    {children}
-                  </th>
-                ),
-                td: ({ children, ...props }) => (
-                  <td className="p-3 border-b border-border-subtle/60 text-text-main" {...props}>
-                    {children}
-                  </td>
-                ),
-                a: ({ href, children, ...props }) => (
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="text-accent-blue hover:underline font-medium inline-flex items-center gap-0.5"
-                    {...props}
-                  >
-                    <span>{children}</span>
-                    <ExternalLink className="h-3 w-3 inline" />
-                  </a>
-                )
+                h1: Heading1,
+                h2: Heading2,
+                h3: Heading3,
+                h4: Heading4,
+                table: TableRenderer,
+                th: ThRenderer,
+                td: TdRenderer,
+                a: LinkRenderer
               }}
             >
-              {rawContent || '*Empty artifact file*'}
+              {rawContent || '*Empty file*'}
             </ReactMarkdown>
           </div>
         )}
@@ -574,3 +613,5 @@ export function SleekMarkdownReader({
     </div>
   );
 }
+
+export default SleekMarkdownReader;

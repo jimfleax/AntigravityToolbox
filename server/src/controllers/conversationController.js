@@ -11,7 +11,7 @@ export function listConversations(req, res, next) {
     const db = req.app.locals.db || getDb();
     const {
       page, pageSize, sort, order,
-      project, source, status, dateRange, from, to, locked, nesting
+      project, source, status, dateRange, from, to, locked, nesting, search, q
     } = req.query;
 
     if (page !== undefined && (!Number.isInteger(Number(page)) || Number(page) < 1)) {
@@ -32,7 +32,8 @@ export function listConversations(req, res, next) {
       });
     }
 
-    const filters = { project, source, status, dateRange, from, to, locked, nesting, sort, order };
+    const searchTerm = (search || q || '').trim();
+    const filters = { project, source, status, dateRange, from, to, locked, nesting, sort, order, search: searchTerm };
     const pagination = { page, pageSize, sort, order };
     const presenceLocks = req.app.locals.presenceLocks || null;
 

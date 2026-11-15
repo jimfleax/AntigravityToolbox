@@ -44,6 +44,16 @@ describe('Conversation Service', () => {
     const killedResult = listConversations(db, { status: 'killed' }, {}, mockPresenceLocks);
     expect(killedResult.data.length).toBe(1);
     expect(killedResult.data[0].conversation_id).toBe('conv-root-3');
+
+    const activeResult = listConversations(db, { status: 'active' }, {}, mockPresenceLocks);
+    // conv-root-1 has presence lock, conv-root-2 has status CASCADE_RUN_STATUS_RUNNING
+    expect(activeResult.data.length).toBe(2);
+    expect(activeResult.data.map(c => c.conversation_id).sort()).toEqual(['conv-root-1', 'conv-root-2']);
+
+    const completedResult = listConversations(db, { status: 'completed' }, {}, mockPresenceLocks);
+    // conv-child-1a is idle and not killed and not locked
+    expect(completedResult.data.length).toBe(1);
+    expect(completedResult.data[0].conversation_id).toBe('conv-child-1a');
   });
 
   it('filters by nesting (root vs subagents)', () => {
@@ -51,6 +61,8 @@ describe('Conversation Service', () => {
     expect(roots.data.every(c => c.nesting_depth === 0)).toBe(true);
     const subagents = listConversations(db, { nesting: 'subagents' }, {}, mockPresenceLocks);
     expect(subagents.data.every(c => c.nesting_depth > 0)).toBe(true);
+    const subagentSingular = listConversations(db, { nesting: 'subagent' }, {}, mockPresenceLocks);
+    expect(subagentSingular.data.every(c => c.nesting_depth > 0)).toBe(true);
   });
 
   it('sorts by step_count descending', () => {
@@ -65,6 +77,16 @@ describe('Conversation Service', () => {
     expect(stats.source_distribution.cli).toBe(3);
     expect(stats.source_distribution.ide).toBe(1);
     expect(stats.status_distribution.killed).toBe(1);
+  });
+
+  it('filters by search term in title or preview', () => {
+    const titleResult = listConversations(db, { search: 'auth middleware' }, {}, mockPresenceLocks);
+    expect(titleResult.data.length).toBeGreaterThan(0);
+    expect(titleResult.data[0].title).toContain('auth middleware');
+
+    const nonExistent = listConversations(db, { search: 'nonexistent-query-xyz-123' }, {}, mockPresenceLocks);
+    expect(nonExistent.data.length).toBe(0);
+    expect(nonExistent.pagination.total).toBe(0);
   });
 
   it('builds recursive subagent hierarchy tree', () => {

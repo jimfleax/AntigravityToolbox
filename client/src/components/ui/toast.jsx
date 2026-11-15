@@ -36,10 +36,20 @@ export function ToastProvider({ children }) {
     showToast({ title, description, variant: 'destructive' });
   }, [showToast]);
 
+  const contextValue = React.useMemo(
+    () => ({ showToast, showSuccess, showError }),
+    [showToast, showSuccess, showError]
+  );
+
   return (
-    <ToastContext.Provider value={{ showToast, showSuccess, showError }}>
+    <ToastContext.Provider value={contextValue}>
       {children}
-      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none">
+      <div
+        role="region"
+        aria-live="polite"
+        aria-label="Notifications"
+        className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"
+      >
         {toasts.map((t) => (
           <div
             key={t.id}
@@ -61,7 +71,8 @@ export function ToastProvider({ children }) {
 
             <button
               onClick={() => removeToast(t.id)}
-              className="text-text-muted hover:text-text-main p-1 rounded-md transition-colors"
+              aria-label="Dismiss notification"
+              className="text-text-muted hover:text-text-main p-1 rounded-md transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>

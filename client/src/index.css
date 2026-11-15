@@ -1,17 +1,10 @@
 @import "tailwindcss";
 
+/* Product Sans Typography (Consolidated 4-rule Font Stack) */
 @font-face {
   font-family: 'Product Sans';
   src: url('./assets/fonts/product-sans/product-sans-regular.ttf') format('truetype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Product Sans';
-  src: url('./assets/fonts/product-sans/product-sans-regular.ttf') format('truetype');
-  font-weight: 500;
+  font-weight: 400 500;
   font-style: normal;
   font-display: swap;
 }
@@ -19,15 +12,7 @@
 @font-face {
   font-family: 'Product Sans';
   src: url('./assets/fonts/product-sans/product-sans-italic.ttf') format('truetype');
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Product Sans';
-  src: url('./assets/fonts/product-sans/product-sans-italic.ttf') format('truetype');
-  font-weight: 500;
+  font-weight: 400 500;
   font-style: italic;
   font-display: swap;
 }
@@ -35,23 +20,7 @@
 @font-face {
   font-family: 'Product Sans';
   src: url('./assets/fonts/product-sans/product-sans-bold.ttf') format('truetype');
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Product Sans';
-  src: url('./assets/fonts/product-sans/product-sans-bold.ttf') format('truetype');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Product Sans';
-  src: url('./assets/fonts/product-sans/product-sans-bold.ttf') format('truetype');
-  font-weight: 800;
+  font-weight: 600 800;
   font-style: normal;
   font-display: swap;
 }
@@ -59,23 +28,7 @@
 @font-face {
   font-family: 'Product Sans';
   src: url('./assets/fonts/product-sans/product-sans-bold-italic.ttf') format('truetype');
-  font-weight: 600;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Product Sans';
-  src: url('./assets/fonts/product-sans/product-sans-bold-italic.ttf') format('truetype');
-  font-weight: 700;
-  font-style: italic;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Product Sans';
-  src: url('./assets/fonts/product-sans/product-sans-bold-italic.ttf') format('truetype');
-  font-weight: 800;
+  font-weight: 600 800;
   font-style: italic;
   font-display: swap;
 }
@@ -100,7 +53,7 @@
   --color-google-yellow: #fbbc05;
   --color-google-green: #34a853;
 
-  /* Material UI Accents & Containers */
+  /* Interactive Accent Colors */
   --color-accent-blue: #1a73e8;
   --color-accent-blue-hover: #1557b0;
   --color-accent-blue-surface: #e8f0fe;
@@ -110,6 +63,7 @@
   --color-accent-purple-surface: #f3e8fd;
   --color-accent-purple-border: #e9d2fd;
 
+  /* Semantic Presence Tokens */
   --color-presence-active: #137333;
   --color-presence-active-surface: #e6f4ea;
   --color-presence-active-border: #ceead6;
@@ -121,63 +75,82 @@
   --color-presence-destructive: #c5221f;
   --color-presence-destructive-surface: #fce8e6;
   --color-presence-destructive-border: #fad2cf;
+
+  /* Accordion Animations */
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+  --animate-gradient: gradient-shift 6s ease infinite;
+}
+
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animated-gradient-text {
+  background-image: linear-gradient(
+    90deg,
+    #4285f4,
+    #ea4335,
+    #fbbc05,
+    #34a853,
+    #4285f4
+  );
+  background-size: 300% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: gradient-shift 6s ease infinite;
+  display: inline-block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animated-gradient-text {
+    animation: none !important;
+  }
+}
+
+@keyframes accordion-down {
+  from {
+    height: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+  }
+}
+
+@keyframes accordion-up {
+  from {
+    height: var(--radix-accordion-content-height);
+  }
+  to {
+    height: 0;
+  }
 }
 
 @layer base {
-  :root {
-    --bg-canvas: #f8f9fa;
-    --bg-card: #ffffff;
-    --bg-surface-hover: #f1f3f4;
-    --border-subtle: #dadce0;
-    --border-glass: rgba(0, 0, 0, 0.08);
-
-    /* Text */
-    --text-main: #202124;
-    --text-muted: #5f6368;
-
-    /* Google Brand Shades */
-    --google-blue: #4285f4;
-    --google-red: #ea4335;
-    --google-yellow: #fbbc05;
-    --google-green: #34a853;
-
-    /* Google Material UI Colors */
-    --accent-blue: #1a73e8;
-    --accent-blue-hover: #1557b0;
-    --accent-blue-surface: #e8f0fe;
-    --accent-blue-border: #d2e3fc;
-
-    --accent-purple: #8430ce;
-    --accent-purple-surface: #f3e8fd;
-    --accent-purple-border: #e9d2fd;
-
-    --presence-active: #137333;
-    --presence-active-surface: #e6f4ea;
-    --presence-active-border: #ceead6;
-
-    --presence-warning: #b06000;
-    --presence-warning-surface: #fef7e0;
-    --presence-warning-border: #feefc3;
-
-    --presence-destructive: #c5221f;
-    --presence-destructive-surface: #fce8e6;
-    --presence-destructive-border: #fad2cf;
-  }
-
-  * {
-    border-color: var(--border-subtle);
+  *, ::before, ::after {
+    border-color: var(--color-border-subtle);
   }
 
   body {
-    background-color: var(--bg-canvas);
-    color: var(--text-main);
-    font-family: 'Product Sans', 'Open Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--color-canvas);
+    color: var(--color-text-main);
+    font-family: var(--font-sans);
     margin: 0;
     overflow-x: hidden;
   }
 
   code, pre, kbd {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'JetBrains Mono', Consolas, Monaco, monospace;
   }
 }
 
@@ -192,7 +165,7 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-subtle);
+  background: var(--color-border-subtle);
   border-radius: 9999px;
 }
 
@@ -200,29 +173,12 @@
   background: #bdc1c6;
 }
 
-/* Radix UI Switch & Toggle Components */
-[data-slot="switch-thumb"],
-.rdx-switch-thumb,
-.switch-thumb,
-.toggle-thumb {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, border-color 0.2s ease;
-}
-
-[data-state="checked"] [data-slot="switch-thumb"],
-[data-state="checked"] .rdx-switch-thumb,
-.rdx-switch[data-state="checked"] .rdx-switch-thumb,
-.switch[data-state="checked"] .switch-thumb,
-.toggle[data-state="checked"] .toggle-thumb {
-  background-color: var(--accent-blue);
-  border-color: var(--accent-blue);
-}
-
-/* Glassmorphism helpers for light theme */
+/* Glassmorphism helpers */
 .glass-panel {
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--color-border-subtle);
   box-shadow: 0 1px 3px 0 rgba(60, 64, 67, 0.08);
 }
 
@@ -230,41 +186,8 @@
   background: rgba(255, 255, 255, 0.98);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--color-border-subtle);
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
-}
-
-/* React Bits: Gradient Text Animation */
-@keyframes gradient-animation {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
-.animated-gradient-text {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.animated-gradient-text .text-content {
-  background-size: 300% 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  animation: gradient-animation 6s ease infinite;
-}
-
-.animated-gradient-text .text-content.is-animated {
-  background-size: 300% 100%;
-  animation: gradient-animation 6s ease infinite;
 }
 
 /* Prism syntax highlighting theme matching light canvas */
