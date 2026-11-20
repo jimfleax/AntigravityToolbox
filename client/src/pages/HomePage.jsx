@@ -116,6 +116,70 @@ export function HomePage() {
   const totalTurns = stats?.total_steps || 0;
   const totalProjects = stats?.top_projects?.length || 0;
 
+  const kpiCards = [
+    {
+      id: 'sessions',
+      title: 'Total Sessions',
+      value: totalSessions,
+      icon: MessageSquare,
+      to: '/conversations',
+      ariaLabel: 'View all sessions',
+      spotlightColor: 'rgba(66, 133, 244, 0.08)',
+      focusRing: 'group-focus-visible:ring-google-blue',
+      hoverBorder: 'hover:border-google-blue/40',
+      labelHover: 'group-hover:text-google-blue',
+      wrapperBg: 'bg-google-blue',
+      iconStyles: 'bg-accent-blue-surface text-google-blue border-accent-blue-border',
+      skeletonWidth: 'w-24'
+    },
+    {
+      id: 'locks',
+      title: 'Active Sessions',
+      value: activeLocks,
+      icon: Radio,
+      to: '/conversations?status=active',
+      ariaLabel: 'View active sessions and presence locks',
+      spotlightColor: 'rgba(234, 67, 53, 0.08)',
+      focusRing: 'group-focus-visible:ring-google-red',
+      hoverBorder: 'hover:border-google-red/40',
+      labelHover: 'group-hover:text-google-red',
+      wrapperBg: 'bg-google-red',
+      iconStyles: 'bg-presence-destructive-surface text-google-red border-presence-destructive-border',
+      skeletonWidth: 'w-20',
+      isLive: activeLocks > 0
+    },
+    {
+      id: 'turns',
+      title: 'Turn Steps',
+      value: totalTurns,
+      icon: Layers,
+      to: '/conversations?sort=step_count&order=desc',
+      ariaLabel: 'View sessions ordered by turn count',
+      spotlightColor: 'rgba(251, 188, 5, 0.08)',
+      focusRing: 'group-focus-visible:ring-google-yellow',
+      hoverBorder: 'hover:border-google-yellow/50',
+      labelHover: 'group-hover:text-presence-warning',
+      wrapperBg: 'bg-google-yellow',
+      iconStyles: 'bg-presence-warning-surface text-presence-warning border-presence-warning-border',
+      skeletonWidth: 'w-24'
+    },
+    {
+      id: 'workspaces',
+      title: 'Workspaces',
+      value: totalProjects,
+      icon: FolderGit2,
+      to: '/conversations?view=projects',
+      ariaLabel: 'View workspace projects',
+      spotlightColor: 'rgba(52, 168, 83, 0.08)',
+      focusRing: 'group-focus-visible:ring-google-green',
+      hoverBorder: 'hover:border-google-green/40',
+      labelHover: 'group-hover:text-presence-active',
+      wrapperBg: 'bg-google-green',
+      iconStyles: 'bg-presence-active-surface text-presence-active border-presence-active-border',
+      skeletonWidth: 'w-20'
+    }
+  ];
+
   return (
     <div className="space-y-8 pb-12">
       {/* Top Greeting & Header */}
@@ -147,166 +211,84 @@ export function HomePage() {
         </Button>
       </div>
 
-      {/* 4 Mission Control KPI Cards with Google Official Theme Shades & Spotlight */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* 1. Total Sessions (Google Blue: #4285F4) */}
-        <CardSpotlight
-          color="rgba(66, 133, 244, 0.08)"
-          onClick={() => navigate('/conversations')}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              navigate('/conversations');
-            }
-          }}
-          aria-label="View all sessions"
-          className="border-t-[5px] border-t-google-blue bg-gradient-to-b from-google-blue/[0.03] via-card to-card hover:shadow-md hover:border-border-subtle/80 transition-all cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-google-blue"
-        >
-          <div className="p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block truncate group-hover:text-google-blue transition-colors">
-                  Total Sessions
-                </span>
-                {statsLoading ? (
-                  <Skeleton className="h-9 sm:h-10 w-24 rounded-md mt-1.5" />
-                ) : (
-                  <div className="text-3xl sm:text-4xl font-extrabold text-text-main font-mono tracking-tight leading-none mt-1.5">
-                    <CountUp to={totalSessions} />
-                  </div>
+      {/* 4 Mission Control KPI Cards: Text on one side, Circle Icon on the other side, with Translated Colored Card Wrapper */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2.5">
+        {kpiCards.map((card) => {
+          const IconComponent = card.icon;
+          return (
+            <div
+              key={card.id}
+              className="relative group cursor-pointer focus-visible:outline-none"
+              onClick={() => navigate(card.to)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  navigate(card.to);
+                }
+              }}
+              aria-label={card.ariaLabel}
+            >
+              {/* Translated Colored Card Wrapper (outside main card container) */}
+              <div
+                className={cn(
+                  'absolute inset-0 rounded-xl transition-all duration-300 ease-out pointer-events-none shadow-xs',
+                  card.wrapperBg,
+                  '-translate-y-1.5 opacity-90 group-hover:-translate-y-3.5 group-hover:opacity-100 group-focus-visible:-translate-y-3.5 group-focus-visible:opacity-100'
                 )}
-              </div>
-              <div className="w-12 h-12 rounded-xl bg-accent-blue-surface text-accent-blue border border-accent-blue-border flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-                <MessageSquare className="h-6 w-6" />
-              </div>
-            </div>
-            <p className="text-[11px] text-text-muted font-medium mt-2.5 leading-tight truncate">
-              Cross-workspace conversations
-            </p>
-          </div>
-        </CardSpotlight>
+                aria-hidden="true"
+              />
 
-        {/* 2. Active Locks (Google Red: #EA4335) */}
-        <CardSpotlight
-          color="rgba(234, 67, 53, 0.08)"
-          onClick={() => navigate('/conversations?status=active')}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              navigate('/conversations?status=active');
-            }
-          }}
-          aria-label="View active conversations and locks"
-          className="border-t-[5px] border-t-google-red bg-gradient-to-b from-google-red/[0.03] via-card to-card hover:shadow-md hover:border-border-subtle/80 transition-all cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-google-red"
-        >
-          <div className="p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block truncate group-hover:text-google-red transition-colors">
-                  Active Locks
-                </span>
-                {statsLoading ? (
-                  <Skeleton className="h-9 sm:h-10 w-20 rounded-md mt-1.5" />
-                ) : (
-                  <div className="text-3xl sm:text-4xl font-extrabold text-text-main font-mono tracking-tight leading-none mt-1.5 flex items-center gap-2.5">
-                    <CountUp to={activeLocks} />
-                    {activeLocks > 0 && (
-                      <span className="inline-flex rounded-full h-2.5 w-2.5 bg-presence-destructive animate-pulse" />
+              {/* Main Card Container */}
+              <CardSpotlight
+                color={card.spotlightColor}
+                className={cn(
+                  'relative z-10 bg-card transition-all duration-300 ease-out group-hover:-translate-y-1 group-focus-visible:-translate-y-1 hover:shadow-xl group-hover:shadow-xl hover:shadow-slate-900/8 group-hover:shadow-slate-900/8 focus-visible:outline-none group-focus-visible:ring-2',
+                  card.focusRing,
+                  card.hoverBorder
+                )}
+              >
+                <div className="p-4 sm:p-5 flex items-center justify-between gap-4 h-full min-h-[105px]">
+                  {/* Left Column: Descriptive label on top, Metric on bottom */}
+                  <div className="flex flex-col justify-between h-full min-w-0 flex-1">
+                    <span
+                      className={cn(
+                        'text-xs font-bold text-text-muted block truncate transition-colors duration-200 tracking-wide',
+                        card.labelHover
+                      )}
+                    >
+                      {card.title}
+                    </span>
+
+                    <div className="mt-3">
+                      {statsLoading ? (
+                        <Skeleton className={cn('h-9 sm:h-10 rounded-md', card.skeletonWidth)} />
+                      ) : (
+                        <div className="text-3xl sm:text-4xl font-bold text-text-main font-sans tracking-tight leading-none flex items-center gap-2.5">
+                          <CountUp to={card.value} className="font-sans" />
+                          {card.isLive && (
+                            <span className="inline-flex rounded-full h-2.5 w-2.5 bg-presence-destructive animate-pulse" />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Right Column: Full-size prominent icon */}
+                  <div
+                    className={cn(
+                      'w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform duration-200',
+                      card.iconStyles
                     )}
+                  >
+                    <IconComponent className="h-7 w-7 sm:h-8 sm:w-8" />
                   </div>
-                )}
-              </div>
-              <div className="w-12 h-12 rounded-xl bg-presence-destructive-surface text-presence-destructive border border-presence-destructive-border flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-                <Radio className="h-6 w-6" />
-              </div>
+                </div>
+              </CardSpotlight>
             </div>
-            <p className="text-[11px] text-text-muted font-medium mt-2.5 leading-tight truncate">
-              {activeLocks > 0 ? 'Live IDE/CLI processes running' : 'All sessions idle'}
-            </p>
-          </div>
-        </CardSpotlight>
-
-        {/* 3. Turn Steps (Google Yellow: #FBBC05) */}
-        <CardSpotlight
-          color="rgba(251, 188, 5, 0.08)"
-          onClick={() => navigate('/conversations?sort=step_count&order=desc')}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              navigate('/conversations?sort=step_count&order=desc');
-            }
-          }}
-          aria-label="View sessions ordered by turn count"
-          className="border-t-[5px] border-t-google-yellow bg-gradient-to-b from-google-yellow/[0.03] via-card to-card hover:shadow-md hover:border-border-subtle/80 transition-all cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-google-yellow"
-        >
-          <div className="p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block truncate group-hover:text-google-yellow transition-colors">
-                  Turn Steps
-                </span>
-                {statsLoading ? (
-                  <Skeleton className="h-9 sm:h-10 w-24 rounded-md mt-1.5" />
-                ) : (
-                  <div className="text-3xl sm:text-4xl font-extrabold text-text-main font-mono tracking-tight leading-none mt-1.5">
-                    <CountUp to={totalTurns} />
-                  </div>
-                )}
-              </div>
-              <div className="w-12 h-12 rounded-xl bg-presence-warning-surface text-presence-warning border border-presence-warning-border flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-                <Layers className="h-6 w-6" />
-              </div>
-            </div>
-            <p className="text-[11px] text-text-muted font-medium mt-2.5 leading-tight truncate">
-              Indexed interaction turns
-            </p>
-          </div>
-        </CardSpotlight>
-
-        {/* 4. Workspaces (Google Green: #34A853) */}
-        <CardSpotlight
-          color="rgba(52, 168, 83, 0.08)"
-          onClick={() => navigate('/conversations?view=projects')}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              navigate('/conversations?view=projects');
-            }
-          }}
-          aria-label="View workspace projects"
-          className="border-t-[5px] border-t-google-green bg-gradient-to-b from-google-green/[0.03] via-card to-card hover:shadow-md hover:border-border-subtle/80 transition-all cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-google-green"
-        >
-          <div className="p-4 sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <span className="text-[11px] font-bold text-text-muted uppercase tracking-wider block truncate group-hover:text-google-green transition-colors">
-                  Workspaces
-                </span>
-                {statsLoading ? (
-                  <Skeleton className="h-9 sm:h-10 w-20 rounded-md mt-1.5" />
-                ) : (
-                  <div className="text-3xl sm:text-4xl font-extrabold text-text-main font-mono tracking-tight leading-none mt-1.5">
-                    <CountUp to={totalProjects} />
-                  </div>
-                )}
-              </div>
-              <div className="w-12 h-12 rounded-xl bg-presence-active-surface text-presence-active border border-presence-active-border flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-                <FolderGit2 className="h-6 w-6" />
-              </div>
-            </div>
-            <p className="text-[11px] text-text-muted font-medium mt-2.5 leading-tight truncate">
-              Discovered local projects
-            </p>
-          </div>
-        </CardSpotlight>
+          );
+        })}
       </div>
 
       {/* Hero Search Bar with Animated Placeholders */}

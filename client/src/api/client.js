@@ -24,10 +24,27 @@ export function buildQueryString(params = {}) {
   return query ? `?${query}` : '';
 }
 
-const API_BASE_URL =
-  (typeof window !== 'undefined' && window.__API_BASE__) ||
-  import.meta.env?.VITE_API_BASE_URL ||
-  '';
+function getInitialApiBase() {
+  if (typeof window === 'undefined') return '';
+  if (window.__API_BASE__) return window.__API_BASE__;
+
+  // Check URL query parameters (e.g. ?apiPort=34567 passed in dev mode)
+  try {
+    const urlParams = new URLSearchParams(window.location.search);
+    const apiPort = urlParams.get('apiPort');
+    if (apiPort) {
+      return `http://127.0.0.1:${apiPort}`;
+    }
+  } catch {}
+
+  if (window.__ELECTRON_PORT__) {
+    return `http://127.0.0.1:${window.__ELECTRON_PORT__}`;
+  }
+
+  return import.meta.env?.VITE_API_BASE_URL || '';
+}
+
+const API_BASE_URL = getInitialApiBase();
 
 /**
  * Standard fetch wrapper for JSON and text requests with error mapping, timeouts, and signal support.

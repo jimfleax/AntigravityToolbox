@@ -55,7 +55,7 @@ export function CountUp({
   }, [current, decimals, prefix, suffix]);
 
   return (
-    <span className={cn('inline-block tabular-nums font-mono', className)} {...props}>
+    <span className={cn('inline-block tabular-nums', className)} {...props}>
       {formatted}
     </span>
   );

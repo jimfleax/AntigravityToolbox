@@ -2,8 +2,12 @@
   "name": "antigravity-conversations",
   "version": "1.0.0",
   "description": "Antigravity Conversation Manager - Catalog, search, view, and organize agent conversations across all workspaces",
+  "productName": "Antigravity Conversations",
+  "desktopName": "com.google.antigravity.conversations",
+  "author": "Antigravity Team <antigravity@local>",
   "private": true,
   "type": "module",
+  "main": "electron/main.js",
   "bin": {
     "antigravity-hub": "bin/antigravity-hub.js"
   },
@@ -11,18 +15,73 @@
     "dev": "concurrently -n \"server,client\" -c \"blue,green\" \"npm run dev:server\" \"npm run dev:client\"",
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",
+    "dev:electron": "cross-env NODE_ENV=development concurrently -n \"server,client,electron\" -c \"blue,green,magenta\" \"npm run dev:server\" \"npm run dev:client\" \"wait-on http://localhost:3000 && electron . --dev\"",
+    "electron": "electron .",
     "start": "node bin/antigravity-hub.js",
     "start:prod": "npm run build && node bin/antigravity-hub.js",
     "build": "npm --prefix client run build",
+    "build:electron": "npm run build && electron-builder --dir",
+    "dist:dir": "npm run build && electron-builder --linux dir",
+    "dist:rpm": "npm run build && electron-builder --linux rpm",
+    "dist:all": "npm run build && electron-builder --linux dir rpm",
+    "rebuild": "electron-rebuild -m server -w better-sqlite3",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test": "npm --prefix server test",
     "test:coverage": "npm --prefix server run test:coverage"
   },
+  "build": {
+    "appId": "com.google.antigravity.conversations",
+    "productName": "Antigravity Conversations",
+    "directories": {
+      "output": "dist-electron"
+    },
+    "asar": true,
+    "asarUnpack": [
+      "**/node_modules/better-sqlite3/**"
+    ],
+    "files": [
+      "electron/**/*",
+      "server/src/**/*",
+      "server/package.json",
+      "server/node_modules/**/*",
+      "client/dist/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "maintainer": "Antigravity Team <antigravity@local>",
+      "vendor": "Antigravity Team",
+      "target": [
+        "dir",
+        "rpm"
+      ],
+      "category": "Development",
+      "packageCategory": "Development",
+      "synopsis": "Antigravity Conversation Manager & Transcript Hub",
+      "description": "Local management hub, catalog, search engine, and dashboard for Google Antigravity agent conversations across all workspaces.",
+      "executableName": "antigravity-conversations",
+      "syncDesktopName": true,
+      "icon": "electron/assets/icons"
+    },
+    "rpm": {
+      "packageCategory": "Development",
+      "vendor": "Antigravity Team",
+      "synopsis": "Antigravity Conversation Manager & Transcript Hub",
+      "fpm": [
+        "--rpm-compression",
+        "xz"
+      ]
+    }
+  },
   "devDependencies": {
+    "@electron/rebuild": "^4.2.1",
     "@eslint/js": "^10.0.1",
     "concurrently": "^9.1.2",
+    "cross-env": "^10.1.0",
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
     "eslint": "^10.15.0",
-    "globals": "^17.14.0"
+    "globals": "^17.14.0",
+    "wait-on": "^9.5.1"
   }
 }

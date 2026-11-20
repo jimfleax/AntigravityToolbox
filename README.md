@@ -128,6 +128,10 @@ The backend provides a comprehensive JSON REST API mounted at `/api/*`:
 | `npm run test:coverage` | Run backend tests with code coverage report |
 | `npm start` | Run production CLI hub (`bin/antigravity-hub.js`) |
 | `npm run start:prod` | Build client and run production CLI hub |
+| `npm run dev:electron` | Run fullstack Electron app in dev mode with live reload |
+| `npm run electron` | Launch desktop Electron app |
+| `npm run dist:dir` | Package portable Linux executable (`dist-electron/linux-unpacked/`) |
+| `npm run dist:rpm` | Package compressed RPM installer (`dist-electron/*.rpm`) |
 
 ---
 

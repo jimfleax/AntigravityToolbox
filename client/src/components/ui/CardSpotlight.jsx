@@ -38,7 +38,7 @@ export function CardSpotlight({
           background: `radial-gradient(${radius}px circle at var(--mouse-x, -1000px) var(--mouse-y, -1000px), ${color}, transparent 80%)`
         }}
       />
-      <div className="relative z-10">{children}</div>
+      <div className="relative z-10 h-full">{children}</div>
     </div>
   );
 }

@@ -158,17 +158,31 @@ export function createConnection(options = {}) {
   }
 
   let rawDb;
+  let actualDriver = selectedDriver;
+
   if (selectedDriver === 'better-sqlite3') {
-    if (!BetterSqlite3) {
-      throw new Error('better-sqlite3 driver requested but not available');
-    }
-    rawDb = new BetterSqlite3(dbPath, {
-      readonly,
-      fileMustExist: readonly
-    });
-    rawDb.pragma(`busy_timeout = ${busyTimeout}`);
-    if (!readonly && walMode) {
-      rawDb.pragma('journal_mode = WAL');
+    try {
+      rawDb = new BetterSqlite3(dbPath, {
+        readonly,
+        fileMustExist: readonly
+      });
+      rawDb.pragma(`busy_timeout = ${busyTimeout}`);
+      if (!readonly && walMode) {
+        rawDb.pragma('journal_mode = WAL');
+      }
+    } catch (err) {
+      if (driver === 'auto' && NodeSqlite) {
+        actualDriver = 'node:sqlite';
+        rawDb = new NodeSqlite.DatabaseSync(dbPath, {
+          readOnly: readonly
+        });
+        rawDb.exec(`PRAGMA busy_timeout = ${busyTimeout};`);
+        if (!readonly && walMode) {
+          rawDb.exec('PRAGMA journal_mode = WAL;');
+        }
+      } else {
+        throw err;
+      }
     }
   } else if (selectedDriver === 'node:sqlite') {
     if (!NodeSqlite) {
@@ -185,7 +199,7 @@ export function createConnection(options = {}) {
     throw new Error(`Unsupported driver: ${selectedDriver}`);
   }
 
-  const wrapper = new SqliteDatabaseWrapper(rawDb, selectedDriver, readonly);
+  const wrapper = new SqliteDatabaseWrapper(rawDb, actualDriver, readonly);
   activeConnections.add(wrapper);
   return wrapper;
 }
