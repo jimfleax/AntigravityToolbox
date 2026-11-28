@@ -13,7 +13,7 @@ export default [
   },
   js.configs.recommended,
   {
-    files: ['server/**/*.js', 'bin/**/*.js', 'scripts/**/*.js'],
+    files: ['server/**/*.js', 'bin/**/*.js', 'scripts/**/*.js', 'electron/**/*.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

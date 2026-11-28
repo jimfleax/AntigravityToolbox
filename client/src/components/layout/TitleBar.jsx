@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Minus, Square, Copy, X } from 'lucide-react';
 
 export function TitleBar() {
