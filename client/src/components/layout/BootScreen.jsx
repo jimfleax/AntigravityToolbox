@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useIsFetching } from '@tanstack/react-query';
-import { TypewriterEffect } from '@/components/ui/typewriter-effect';
+import { TypewriterEffectSmooth } from '@/components/ui/typewriter-effect';
 
 export function BootScreen() {
   const [isBooting, setIsBooting] = React.useState(true);
@@ -189,7 +189,7 @@ export function BootScreen() {
               exit={{ opacity: 0, transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] } }}
               className="mt-6 font-sans"
             >
-              <TypewriterEffect
+              <TypewriterEffectSmooth
                 words={[
                   {
                     text: 'Antigravity',
@@ -202,6 +202,8 @@ export function BootScreen() {
                 ]}
                 className="text-xl md:text-2xl font-bold text-center tracking-tight"
                 cursorClassName="h-5 md:h-6 bg-[#1a73e8]"
+                duration={shouldReduceMotion ? 0 : 1.6}
+                delay={shouldReduceMotion ? 0 : 0.15}
                 onComplete={() => setTypewriterDone(true)}
               />
             </motion.div>

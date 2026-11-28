@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { fetchConversations } from '../api/conversations.js';
 import { launchConversation } from '../api/operations.js';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
@@ -106,10 +106,13 @@ export function ConversationsPage() {
   const {
     data: convData,
     isLoading: convLoading,
+    isFetching: convFetching,
+    isPlaceholderData: convPlaceholder,
     refetch: refetchConversations
   } = useQuery({
     queryKey: ['conversations', queryParams],
-    queryFn: () => fetchConversations(queryParams)
+    queryFn: () => fetchConversations(queryParams),
+    placeholderData: keepPreviousData
   });
 
   const conversations = convData?.data || [];
@@ -367,7 +370,7 @@ export function ConversationsPage() {
               onAction={clearAllFilters}
             />
           ) : (
-            <div className="space-y-3">
+            <div className={cn('space-y-3 transition-opacity duration-150', convPlaceholder && convFetching && 'opacity-60 pointer-events-none')}>
               {conversations.map((conv) => (
                 <ConversationCard
                   key={conv.conversation_id}
@@ -386,10 +389,10 @@ export function ConversationsPage() {
           {/* Conversations Pagination Controls */}
           {pagination.total > 0 && (
             <PaginationControls
-              page={pagination.page}
+              page={page}
               totalPages={pagination.totalPages}
               total={pagination.total}
-              pageSize={pagination.pageSize}
+              pageSize={pageSize}
               onPageChange={(p) => setFilter('page', String(p))}
               onPageSizeChange={(size) => setFilter('pageSize', String(size))}
             />

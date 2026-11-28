@@ -6,7 +6,6 @@ import { useSettings } from './hooks/useSettings.js';
 import { AppLayout } from './components/layout/AppLayout.jsx';
 import { BootScreen } from './components/layout/BootScreen.jsx';
 import { ErrorBoundary } from './components/common/ErrorBoundary.jsx';
-import { PageSkeleton } from './components/common/PageSkeleton.jsx';
 
 const HomePage = React.lazy(() => import('./pages/HomePage.jsx').then(m => ({ default: m.default ?? m.HomePage })));
 const ConversationsPage = React.lazy(() => import('./pages/ConversationsPage.jsx').then(m => ({ default: m.default ?? m.ConversationsPage })));
@@ -40,20 +39,18 @@ export function App() {
       <AppQueryProvider>
         <BootScreen />
         <BrowserRouter>
-          <React.Suspense fallback={<PageSkeleton />}>
-            <Routes>
-              <Route path="/" element={<AppLayout />}>
-                <Route index element={<HomePage />} />
-                <Route path="conversations" element={<ConversationsPage />} />
-                <Route path="artifacts" element={<ArtifactsPage />} />
-                <Route path="skills" element={<SkillsPage />} />
-                <Route path="conversations/:id" element={<TranscriptPage />} />
-                <Route path="sync" element={<SyncPage />} />
-                <Route path="settings" element={<SettingsPage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Route>
-            </Routes>
-          </React.Suspense>
+          <Routes>
+            <Route path="/" element={<AppLayout />}>
+              <Route index element={<HomePage />} />
+              <Route path="conversations" element={<ConversationsPage />} />
+              <Route path="artifacts" element={<ArtifactsPage />} />
+              <Route path="skills" element={<SkillsPage />} />
+              <Route path="conversations/:id" element={<TranscriptPage />} />
+              <Route path="sync" element={<SyncPage />} />
+              <Route path="settings" element={<SettingsPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
         </BrowserRouter>
       </AppQueryProvider>
     </ErrorBoundary>

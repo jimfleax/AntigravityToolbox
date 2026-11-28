@@ -116,6 +116,8 @@ export function HomePage() {
   const totalTurns = stats?.total_steps || 0;
   const totalProjects = stats?.top_projects?.length || 0;
 
+  const animationsEnabled = settings?.animationsEnabled !== false;
+
   const kpiCards = [
     {
       id: 'sessions',
@@ -124,12 +126,10 @@ export function HomePage() {
       icon: MessageSquare,
       to: '/conversations',
       ariaLabel: 'View all sessions',
-      spotlightColor: 'rgba(66, 133, 244, 0.08)',
+      spotlightColor: 'rgba(255, 255, 255, 0.16)',
       focusRing: 'group-focus-visible:ring-google-blue',
-      hoverBorder: 'hover:border-google-blue/40',
-      labelHover: 'group-hover:text-google-blue',
-      wrapperBg: 'bg-google-blue',
-      iconStyles: 'bg-accent-blue-surface text-google-blue border-accent-blue-border',
+      cardGradient: 'linear-gradient(135deg, rgb(40 119 255) 0%, rgb(54 104 193) 55%, rgb(30 70 143) 100%)',
+      hoverShadow: 'hover:shadow-blue-950/20',
       skeletonWidth: 'w-24'
     },
     {
@@ -139,12 +139,10 @@ export function HomePage() {
       icon: Radio,
       to: '/conversations?status=active',
       ariaLabel: 'View active sessions and presence locks',
-      spotlightColor: 'rgba(234, 67, 53, 0.08)',
+      spotlightColor: 'rgba(255, 255, 255, 0.16)',
       focusRing: 'group-focus-visible:ring-google-red',
-      hoverBorder: 'hover:border-google-red/40',
-      labelHover: 'group-hover:text-google-red',
-      wrapperBg: 'bg-google-red',
-      iconStyles: 'bg-presence-destructive-surface text-google-red border-presence-destructive-border',
+      cardGradient: 'linear-gradient(135deg, rgb(238 69 57) 0%, rgb(191 66 57) 55%, rgb(143 37 30) 100%)',
+      hoverShadow: 'hover:shadow-red-950/20',
       skeletonWidth: 'w-20',
       isLive: activeLocks > 0
     },
@@ -155,12 +153,10 @@ export function HomePage() {
       icon: Layers,
       to: '/conversations?sort=step_count&order=desc',
       ariaLabel: 'View sessions ordered by turn count',
-      spotlightColor: 'rgba(251, 188, 5, 0.08)',
+      spotlightColor: 'rgba(255, 255, 255, 0.16)',
       focusRing: 'group-focus-visible:ring-google-yellow',
-      hoverBorder: 'hover:border-google-yellow/50',
-      labelHover: 'group-hover:text-presence-warning',
-      wrapperBg: 'bg-google-yellow',
-      iconStyles: 'bg-presence-warning-surface text-presence-warning border-presence-warning-border',
+      cardGradient: 'linear-gradient(135deg, rgb(235 170 20) 0%, rgb(191 135 32) 55%, rgb(143 92 16) 100%)',
+      hoverShadow: 'hover:shadow-amber-950/20',
       skeletonWidth: 'w-24'
     },
     {
@@ -170,12 +166,10 @@ export function HomePage() {
       icon: FolderGit2,
       to: '/conversations?view=projects',
       ariaLabel: 'View workspace projects',
-      spotlightColor: 'rgba(52, 168, 83, 0.08)',
+      spotlightColor: 'rgba(255, 255, 255, 0.16)',
       focusRing: 'group-focus-visible:ring-google-green',
-      hoverBorder: 'hover:border-google-green/40',
-      labelHover: 'group-hover:text-presence-active',
-      wrapperBg: 'bg-google-green',
-      iconStyles: 'bg-presence-active-surface text-presence-active border-presence-active-border',
+      cardGradient: 'linear-gradient(135deg, rgb(46 178 86) 0%, rgb(46 138 74) 55%, rgb(28 97 49) 100%)',
+      hoverShadow: 'hover:shadow-emerald-950/20',
       skeletonWidth: 'w-20'
     }
   ];
@@ -211,8 +205,8 @@ export function HomePage() {
         </Button>
       </div>
 
-      {/* 4 Mission Control KPI Cards: Text on one side, Circle Icon on the other side, with Translated Colored Card Wrapper */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2.5">
+      {/* 4 Mission Control KPI Cards: Filled smoky-grainy gradient cards with glassmorphism finish */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {kpiCards.map((card) => {
           const IconComponent = card.icon;
           return (
@@ -230,59 +224,54 @@ export function HomePage() {
               }}
               aria-label={card.ariaLabel}
             >
-              {/* Translated Colored Card Wrapper (outside main card container) */}
-              <div
-                className={cn(
-                  'absolute inset-0 rounded-xl transition-all duration-300 ease-out pointer-events-none shadow-xs',
-                  card.wrapperBg,
-                  '-translate-y-1.5 opacity-90 group-hover:-translate-y-3.5 group-hover:opacity-100 group-focus-visible:-translate-y-3.5 group-focus-visible:opacity-100'
-                )}
-                aria-hidden="true"
-              />
-
-              {/* Main Card Container */}
+              {/* Main Filled Card Container */}
               <CardSpotlight
                 color={card.spotlightColor}
+                style={{ backgroundImage: card.cardGradient }}
                 className={cn(
-                  'relative z-10 bg-card transition-all duration-300 ease-out group-hover:-translate-y-1 group-focus-visible:-translate-y-1 hover:shadow-xl group-hover:shadow-xl hover:shadow-slate-900/8 group-hover:shadow-slate-900/8 focus-visible:outline-none group-focus-visible:ring-2',
+                  'relative z-10 bg-transparent text-white border-white/20 hover:border-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] transition-all duration-300 ease-out hover:shadow-xl group-hover:shadow-xl focus-visible:outline-none group-focus-visible:ring-2 group-focus-visible:ring-offset-2',
+                  animationsEnabled &&
+                    'group-hover:scale-[1.02] group-focus-visible:scale-[1.02] motion-reduce:group-hover:scale-100 motion-reduce:group-focus-visible:scale-100',
                   card.focusRing,
-                  card.hoverBorder
+                  card.hoverShadow
                 )}
               >
-                <div className="p-4 sm:p-5 flex items-center justify-between gap-4 h-full min-h-[105px]">
+                {/* Smoky vignette & subtle grainy noise overlay */}
+                <div
+                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.16),transparent_60%),radial-gradient(circle_at_bottom_left,rgba(15,23,42,0.16),transparent_65%)]"
+                  aria-hidden="true"
+                />
+                <div className="metric-grain-overlay" aria-hidden="true" />
+
+                <div className="relative z-10 p-4 sm:p-5 flex items-center justify-between gap-4 h-full min-h-[105px]">
                   {/* Left Column: Descriptive label on top, Metric on bottom */}
                   <div className="flex flex-col justify-between h-full min-w-0 flex-1">
-                    <span
-                      className={cn(
-                        'text-xs font-bold text-text-muted block truncate transition-colors duration-200 tracking-wide',
-                        card.labelHover
-                      )}
-                    >
+                    <span className="text-xs font-bold text-white/80 group-hover:text-white block truncate transition-colors duration-200 tracking-wide drop-shadow-xs">
                       {card.title}
                     </span>
 
                     <div className="mt-3">
                       {statsLoading ? (
-                        <Skeleton className={cn('h-9 sm:h-10 rounded-md', card.skeletonWidth)} />
+                        <Skeleton className={cn('h-9 sm:h-10 rounded-md bg-white/25', card.skeletonWidth)} />
                       ) : (
-                        <div className="text-3xl sm:text-4xl font-bold text-text-main font-sans tracking-tight leading-none flex items-center gap-2.5">
+                        <div className="text-3xl sm:text-4xl font-bold text-white font-sans tracking-tight leading-none flex items-center gap-2.5 drop-shadow-xs">
                           <CountUp to={card.value} className="font-sans" />
                           {card.isLive && (
-                            <span className="inline-flex rounded-full h-2.5 w-2.5 bg-presence-destructive animate-pulse" />
+                            <span className="inline-flex rounded-full h-2.5 w-2.5 bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)] animate-pulse" />
                           )}
                         </div>
                       )}
                     </div>
                   </div>
 
-                  {/* Right Column: Full-size prominent icon */}
+                  {/* Right Column: Glassmorphic icon */}
                   <div
                     className={cn(
-                      'w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform duration-200',
-                      card.iconStyles
+                      'w-11 h-11 sm:w-12 sm:h-12 rounded-xl border border-white/25 bg-white/15 backdrop-blur-md text-white flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] shrink-0 transition-all duration-200 group-hover:bg-white/20',
+                      animationsEnabled && 'group-hover:scale-105 motion-reduce:group-hover:scale-100'
                     )}
                   >
-                    <IconComponent className="h-7 w-7 sm:h-8 sm:w-8" />
+                    <IconComponent className="h-5 w-5 sm:h-6 sm:w-6 drop-shadow-xs" />
                   </div>
                 </div>
               </CardSpotlight>

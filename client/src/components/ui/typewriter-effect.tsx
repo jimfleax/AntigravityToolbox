@@ -115,6 +115,9 @@ export const TypewriterEffectSmooth = ({
   words,
   className,
   cursorClassName,
+  duration = 2,
+  delay = 1,
+  onComplete,
 }: {
   words: {
     text: string;
@@ -122,6 +125,9 @@ export const TypewriterEffectSmooth = ({
   }[];
   className?: string;
   cursorClassName?: string;
+  duration?: number;
+  delay?: number;
+  onComplete?: () => void;
 }) => {
   // split text inside of words into array of characters
   const wordsArray = words.map((word) => {
@@ -144,7 +150,7 @@ export const TypewriterEffectSmooth = ({
                   {char}
                 </span>
               ))}
-              &nbsp;
+              {idx < wordsArray.length - 1 ? "\u00A0" : null}
             </div>
           );
         })}
@@ -153,29 +159,35 @@ export const TypewriterEffectSmooth = ({
   };
 
   return (
-    <div className={cn("flex space-x-1 my-6", className)}>
+    <div
+      className={cn(
+        "flex items-center justify-center space-x-1 text-xs sm:text-base md:text-xl lg:text-3xl xl:text-5xl font-bold",
+        className
+      )}
+    >
       <motion.div
-        className="overflow-hidden pb-2"
+        className="overflow-hidden"
         initial={{
           width: "0%",
         }}
         whileInView={{
           width: "fit-content",
         }}
+        viewport={{ once: true }}
         transition={{
-          duration: 2,
+          duration,
           ease: "linear",
-          delay: 1,
+          delay,
         }}
+        onAnimationComplete={() => onComplete?.()}
       >
         <div
-          className="text-xs sm:text-base md:text-xl lg:text:3xl xl:text-5xl font-bold"
           style={{
             whiteSpace: "nowrap",
           }}
         >
-          {renderWords()}{" "}
-        </div>{" "}
+          {renderWords()}
+        </div>
       </motion.div>
       <motion.span
         initial={{
@@ -191,7 +203,7 @@ export const TypewriterEffectSmooth = ({
           repeatType: "reverse",
         }}
         className={cn(
-          "block rounded-sm w-[4px]  h-4 sm:h-6 xl:h-12 bg-blue-500",
+          "block rounded-sm w-[4px] h-4 sm:h-6 xl:h-12 bg-blue-500",
           cursorClassName
         )}
       ></motion.span>

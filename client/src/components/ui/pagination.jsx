@@ -1,3 +1,4 @@
+import * as React from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -6,7 +7,7 @@ import {
   MoreHorizontal
 } from 'lucide-react';
 import { cn } from '../../lib/utils.js';
-import { Button } from './button.jsx';
+import { buttonVariants } from './button.jsx';
 import {
   Select,
   SelectTrigger,
@@ -14,6 +15,133 @@ import {
   SelectContent,
   SelectItem
 } from './select.jsx';
+
+export function Pagination({ className, ...props }) {
+  return (
+    <nav
+      role="navigation"
+      aria-label="pagination"
+      data-slot="pagination"
+      className={cn('mx-auto flex w-full justify-center', className)}
+      {...props}
+    />
+  );
+}
+
+export const PaginationContent = React.forwardRef(({ className, ...props }, ref) => (
+  <ul
+    ref={ref}
+    data-slot="pagination-content"
+    className={cn('flex flex-row items-center gap-1', className)}
+    {...props}
+  />
+));
+PaginationContent.displayName = 'PaginationContent';
+
+export const PaginationItem = React.forwardRef(({ className, ...props }, ref) => (
+  <li
+    ref={ref}
+    data-slot="pagination-item"
+    className={cn('list-none', className)}
+    {...props}
+  />
+));
+PaginationItem.displayName = 'PaginationItem';
+
+export function PaginationLink({
+  className,
+  isActive,
+  size = 'icon',
+  type = 'button',
+  ...props
+}) {
+  return (
+    <button
+      type={type}
+      aria-current={isActive ? 'page' : undefined}
+      data-slot="pagination-link"
+      data-active={isActive}
+      className={cn(
+        buttonVariants({
+          variant: isActive ? 'outline' : 'ghost',
+          size
+        }),
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+export function PaginationFirst({ className, ...props }) {
+  return (
+    <PaginationLink
+      aria-label="Go to first page"
+      size="icon"
+      className={cn('h-8 w-8', className)}
+      {...props}
+    >
+      <ChevronsLeft className="h-3.5 w-3.5" />
+      <span className="sr-only">First page</span>
+    </PaginationLink>
+  );
+}
+
+export function PaginationPrevious({ className, ...props }) {
+  return (
+    <PaginationLink
+      aria-label="Go to previous page"
+      size="icon"
+      className={cn('h-8 w-8', className)}
+      {...props}
+    >
+      <ChevronLeft className="h-3.5 w-3.5" />
+      <span className="sr-only">Previous page</span>
+    </PaginationLink>
+  );
+}
+
+export function PaginationNext({ className, ...props }) {
+  return (
+    <PaginationLink
+      aria-label="Go to next page"
+      size="icon"
+      className={cn('h-8 w-8', className)}
+      {...props}
+    >
+      <ChevronRight className="h-3.5 w-3.5" />
+      <span className="sr-only">Next page</span>
+    </PaginationLink>
+  );
+}
+
+export function PaginationLast({ className, ...props }) {
+  return (
+    <PaginationLink
+      aria-label="Go to last page"
+      size="icon"
+      className={cn('h-8 w-8', className)}
+      {...props}
+    >
+      <ChevronsRight className="h-3.5 w-3.5" />
+      <span className="sr-only">Last page</span>
+    </PaginationLink>
+  );
+}
+
+export function PaginationEllipsis({ className, ...props }) {
+  return (
+    <span
+      aria-hidden
+      data-slot="pagination-ellipsis"
+      className={cn('flex h-8 w-7 items-center justify-center text-text-muted', className)}
+      {...props}
+    >
+      <MoreHorizontal className="h-3.5 w-3.5" />
+      <span className="sr-only">More pages</span>
+    </span>
+  );
+}
 
 export function getPaginationRange(currentPage, totalPages, maxVisible = 5) {
   if (totalPages <= maxVisible) {
@@ -59,8 +187,8 @@ export function PaginationControls({
   return (
     <div
       className={cn(
-        'bg-card border border-border-subtle rounded-xl shadow-xs transition-all flex items-center justify-between gap-3 select-none',
-        compact ? 'px-3 py-2' : 'px-4 py-2.5 flex-col sm:flex-row',
+        'flex items-center justify-between gap-3 select-none',
+        compact ? 'pt-1' : 'pt-2 flex-col sm:flex-row',
         className
       )}
     >
@@ -76,7 +204,7 @@ export function PaginationControls({
             <span className="text-border-subtle">•</span>
             {!compact && <span>Rows:</span>}
             <Select value={String(pageSize)} onValueChange={(val) => onPageSizeChange(Number(val))}>
-              <SelectTrigger className="h-7 w-[60px] px-2 py-0 text-xs font-mono">
+              <SelectTrigger className="h-7 w-[58px] px-2 py-0 text-xs font-mono bg-card border-border-subtle shadow-xs rounded-lg">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -92,79 +220,70 @@ export function PaginationControls({
       </div>
 
       {/* Nav Controls */}
-      <nav role="navigation" aria-label="Pagination" className="flex items-center gap-1 shrink-0">
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-8 w-8"
-          disabled={activePage <= 1}
-          onClick={() => onPageChange(1)}
-          aria-label="First page"
-        >
-          <ChevronsLeft className="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-8 w-8"
-          disabled={activePage <= 1}
-          onClick={() => onPageChange(activePage - 1)}
-          aria-label="Previous page"
-        >
-          <ChevronLeft className="h-3.5 w-3.5" />
-        </Button>
+      <Pagination className="mx-0 w-auto shrink-0">
+        <PaginationContent className="gap-1.5">
+          <PaginationItem>
+            <PaginationFirst
+              className="border border-border-subtle bg-card text-text-muted hover:bg-surface-hover hover:text-text-main shadow-xs rounded-lg"
+              disabled={activePage <= 1}
+              onClick={() => onPageChange(1)}
+            />
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationPrevious
+              className="border border-border-subtle bg-card text-text-muted hover:bg-surface-hover hover:text-text-main shadow-xs rounded-lg"
+              disabled={activePage <= 1}
+              onClick={() => onPageChange(activePage - 1)}
+            />
+          </PaginationItem>
 
-        {compact ? (
-          <div className="h-8 px-2.5 rounded-lg flex items-center bg-surface-hover border border-border-subtle font-mono text-xs font-semibold text-text-main">
-            {activePage} / {totalPages}
-          </div>
-        ) : (
-          <div className="flex items-center gap-1">
-            {pageRange.map((p, idx) =>
+          {compact ? (
+            <PaginationItem>
+              <div className="h-8 px-2.5 rounded-lg flex items-center bg-card border border-border-subtle shadow-xs font-mono text-xs font-semibold text-text-main">
+                {activePage} / {totalPages}
+              </div>
+            </PaginationItem>
+          ) : (
+            pageRange.map((p, idx) =>
               p === '...' ? (
-                <span key={`dots-${idx}`} aria-hidden="true" className="h-8 w-7 flex items-center justify-center text-text-muted">
-                  <MoreHorizontal className="h-3.5 w-3.5" />
-                </span>
+                <PaginationItem key={`dots-${idx}`}>
+                  <PaginationEllipsis />
+                </PaginationItem>
               ) : (
-                <Button
-                  key={p}
-                  variant={p === activePage ? 'default' : 'ghost'}
-                  size="icon"
-                  className={cn(
-                    'h-8 min-w-[32px] px-2 text-xs font-mono',
-                    p !== activePage && 'text-text-main hover:bg-surface-hover'
-                  )}
-                  aria-current={p === activePage ? 'page' : undefined}
-                  onClick={() => onPageChange(p)}
-                >
-                  {p}
-                </Button>
+                <PaginationItem key={p}>
+                  <PaginationLink
+                    isActive={p === activePage}
+                    className={cn(
+                      'h-8 min-w-[32px] px-2 text-xs font-mono rounded-lg shadow-xs',
+                      p === activePage
+                        ? 'bg-accent-blue text-white border border-accent-blue hover:bg-accent-blue-hover hover:text-white'
+                        : 'border border-border-subtle bg-card text-text-main hover:bg-surface-hover'
+                    )}
+                    onClick={() => onPageChange(p)}
+                  >
+                    {p}
+                  </PaginationLink>
+                </PaginationItem>
               )
-            )}
-          </div>
-        )}
+            )
+          )}
 
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-8 w-8"
-          disabled={activePage >= totalPages}
-          onClick={() => onPageChange(activePage + 1)}
-          aria-label="Next page"
-        >
-          <ChevronRight className="h-3.5 w-3.5" />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-8 w-8"
-          disabled={activePage >= totalPages}
-          onClick={() => onPageChange(totalPages)}
-          aria-label="Last page"
-        >
-          <ChevronsRight className="h-3.5 w-3.5" />
-        </Button>
-      </nav>
+          <PaginationItem>
+            <PaginationNext
+              className="border border-border-subtle bg-card text-text-muted hover:bg-surface-hover hover:text-text-main shadow-xs rounded-lg"
+              disabled={activePage >= totalPages}
+              onClick={() => onPageChange(activePage + 1)}
+            />
+          </PaginationItem>
+          <PaginationItem>
+            <PaginationLast
+              className="border border-border-subtle bg-card text-text-muted hover:bg-surface-hover hover:text-text-main shadow-xs rounded-lg"
+              disabled={activePage >= totalPages}
+              onClick={() => onPageChange(totalPages)}
+            />
+          </PaginationItem>
+        </PaginationContent>
+      </Pagination>
     </div>
   );
 }

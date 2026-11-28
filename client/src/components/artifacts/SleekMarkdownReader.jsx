@@ -12,6 +12,13 @@ import { Button } from '../ui/button.jsx';
 import { Badge } from '../ui/badge.jsx';
 import { Skeleton } from '../ui/skeleton.jsx';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs.jsx';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator
+} from '../ui/dropdown-menu.jsx';
 import { useToast } from '../ui/toast.jsx';
 import { formatFileSize, formatDate } from '../../lib/formatters.js';
 import { cn } from '../../lib/utils.js';
@@ -39,7 +46,8 @@ import {
   X,
   FileCode,
   Sparkles,
-  FolderOpen
+  FolderOpen,
+  MoreVertical
 } from 'lucide-react';
 
 // Custom Markdown Code Block with Prism Syntax Highlighting and Copy
@@ -213,6 +221,7 @@ export function SleekMarkdownReader({
   const { showSuccess } = useToast();
   const [activeTab, setActiveTab] = React.useState('preview');
   const [copied, setCopied] = React.useState(false);
+  const [copiedPath, setCopiedPath] = React.useState(false);
 
   const convId = artifact?.conversation_id;
   const artifactPath = artifact?.relative_path || artifact?.name;
@@ -282,6 +291,19 @@ export function SleekMarkdownReader({
     }
   };
 
+  const handleCopyPath = async () => {
+    const pathToCopy = activeArtifact.path || activeArtifact.relative_path;
+    if (!pathToCopy) return;
+    try {
+      await navigator.clipboard.writeText(pathToCopy);
+      setCopiedPath(true);
+      showSuccess('Path copied', pathToCopy);
+      setTimeout(() => setCopiedPath(false), 2000);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const handleDownload = () => {
     const element = document.createElement('a');
     const file = new Blob([rawContent], { type: 'text/plain;charset=utf-8' });
@@ -300,6 +322,12 @@ export function SleekMarkdownReader({
     }
   };
 
+  const effectiveTab = React.useMemo(() => {
+    if (isImage) return activeTab === 'info' ? 'info' : 'preview';
+    if (activeTab === 'outline' && outline.length === 0) return 'preview';
+    return activeTab;
+  }, [activeTab, isImage, outline.length]);
+
   if (!artifact) {
     return (
       <div className="h-full flex flex-col items-center justify-center p-8 text-center bg-card rounded-2xl border border-border-subtle">
@@ -308,20 +336,26 @@ export function SleekMarkdownReader({
         </div>
         <h3 className="font-bold text-sm text-text-main">No item selected</h3>
         <p className="text-xs text-text-muted mt-1 max-w-xs">
-          Select an item from the list to inspect its contents, outline, and source code.
+          Select an item from the list to inspect its contents, outline, and properties.
         </p>
       </div>
     );
   }
 
+  const displayPath = activeArtifact.path || activeArtifact.relative_path;
+  const hasMoreActions = Boolean(onOpenEditor || onRevealFolder || !isImage);
+  const typeLabel = isSkill
+    ? (activeArtifact.source === 'builtin' ? 'Built-in' : 'User')
+    : (activeArtifact.category || (activeArtifact.extension ? `.${activeArtifact.extension}` : null));
+
   return (
     <div className="h-full flex flex-col bg-card rounded-2xl border border-border-subtle shadow-xs overflow-hidden select-text">
-      {/* ---------------- Reader Header Bar ---------------- */}
-      <div className="p-4 sm:p-5 border-b border-border-subtle bg-card/90 backdrop-blur-md space-y-3 shrink-0">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
+      {/* ---------------- Compact Reader Header Bar ---------------- */}
+      <div className="px-3.5 py-2.5 border-b border-border-subtle bg-card/90 backdrop-blur-md space-y-2 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <div className={cn(
-              "w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs border",
+              'w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border',
               isSkill
                 ? (activeArtifact.source === 'builtin'
                     ? 'bg-presence-active-surface text-presence-active border-presence-active-border'
@@ -329,143 +363,106 @@ export function SleekMarkdownReader({
                 : 'bg-accent-blue-surface text-accent-blue border-accent-blue-border'
             )}>
               {isSkill ? (
-                <Sparkles className="h-5 w-5" />
+                <Sparkles className="h-3.5 w-3.5" />
               ) : isImage ? (
-                <ImageIcon className="h-5 w-5" />
+                <ImageIcon className="h-3.5 w-3.5" />
               ) : isMarkdown ? (
-                <MarkdownIcon className="h-5 w-5" />
+                <MarkdownIcon className="h-3.5 w-3.5" />
               ) : (
-                <FileCode className="h-5 w-5" />
+                <FileCode className="h-3.5 w-3.5" />
               )}
             </div>
 
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2
-                  className="text-base font-bold text-text-main truncate"
-                  title={activeArtifact.name}
-                >
-                  {activeArtifact.name}
-                </h2>
-                {!isSkill && (
-                  <Badge variant="outline" className="text-[10px] uppercase font-mono px-1.5 py-0.5">
-                    .{activeArtifact.extension || 'file'}
-                  </Badge>
-                )}
-                {activeArtifact.category && (
-                  <Badge variant="secondary" className="text-[10px] capitalize">
-                    {activeArtifact.category}
-                  </Badge>
-                )}
-                {activeArtifact.source && (
-                  <Badge
-                    className={cn(
-                      'text-[10px] capitalize font-medium px-2 py-0.5 border',
-                      activeArtifact.source === 'builtin'
-                        ? 'bg-presence-active-surface text-presence-active border-presence-active-border'
-                        : 'bg-accent-purple-surface text-accent-purple border-accent-purple-border'
-                    )}
-                  >
-                    {activeArtifact.source === 'builtin' ? 'Built-in' : 'User'}
-                  </Badge>
-                )}
-              </div>
+            <h2
+              className="text-sm font-semibold text-text-main truncate"
+              title={activeArtifact.name}
+            >
+              {activeArtifact.name}
+            </h2>
 
-              <div className="flex items-center gap-3 text-xs text-text-muted mt-1 flex-wrap">
-                {activeArtifact.project_name && (
-                  <span className="flex items-center gap-1 font-medium">
-                    <FolderGit2 className="h-3 w-3 text-text-muted" />
-                    {activeArtifact.project_name}
-                  </span>
+            {typeLabel && (
+              <Badge
+                className={cn(
+                  'text-[10px] capitalize font-medium px-1.5 py-0 border shrink-0',
+                  isSkill
+                    ? (activeArtifact.source === 'builtin'
+                        ? 'bg-presence-active-surface text-presence-active border-presence-active-border'
+                        : 'bg-accent-purple-surface text-accent-purple border-accent-purple-border')
+                    : 'bg-surface-hover text-text-muted border-border-subtle'
                 )}
-                {activeArtifact.conversation_id && (
-                  <Link
-                    to={`/conversations/${activeArtifact.conversation_id}`}
-                    className="flex items-center gap-1 text-accent-blue hover:underline truncate max-w-[200px]"
-                    title={`Open Conversation: ${activeArtifact.conversation_title || activeArtifact.conversation_id}`}
-                  >
-                    <MessageSquare className="h-3 w-3" />
-                    <span>{activeArtifact.conversation_title || 'Conversation'}</span>
-                  </Link>
-                )}
-                {activeArtifact.path && !activeArtifact.conversation_id && (
-                  <span
-                    className="flex items-center gap-1 text-[11px] font-mono text-text-muted truncate max-w-sm"
-                    title={activeArtifact.path}
-                  >
-                    <FileCode className="h-3 w-3 shrink-0" />
-                    <span className="truncate">{activeArtifact.path}</span>
-                  </span>
-                )}
-                {activeArtifact.size !== undefined && (
-                  <span className="flex items-center gap-1 font-mono text-[11px]">
-                    <HardDrive className="h-3 w-3" />
-                    {formatFileSize(activeArtifact.size)}
-                  </span>
-                )}
-                {activeArtifact.modified_at && (
-                  <span className="flex items-center gap-1 text-[11px]">
-                    <Clock className="h-3 w-3" />
-                    {formatDate(activeArtifact.modified_at)}
-                  </span>
-                )}
-              </div>
-            </div>
+              >
+                {typeLabel}
+              </Badge>
+            )}
           </div>
 
-          {/* Action Buttons Toolbar */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            {onOpenEditor && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenEditor(activeArtifact)}
-                className="h-8 gap-1.5 text-xs font-semibold cursor-pointer"
-                title="Open in Code Editor"
-              >
-                <FileCode className="h-3.5 w-3.5 text-accent-blue" />
-                <span className="hidden sm:inline">Editor</span>
-              </Button>
-            )}
-
-            {onRevealFolder && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onRevealFolder(activeArtifact)}
-                className="h-8 gap-1.5 text-xs font-semibold cursor-pointer"
-                title="Reveal in File Manager"
-              >
-                <FolderOpen className="h-3.5 w-3.5 text-presence-active" />
-                <span className="hidden sm:inline">Folder</span>
-              </Button>
-            )}
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleCopyContent}
-              className="h-8 gap-1.5 text-xs font-semibold cursor-pointer"
-              title="Copy content to clipboard"
-            >
-              {copied ? (
-                <Check className="h-3.5 w-3.5 text-presence-active" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
-              <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
-            </Button>
-
+          {/* Compact Action Buttons */}
+          <div className="flex items-center gap-1 shrink-0">
             {!isImage && (
               <Button
                 variant="outline"
-                size="icon"
-                onClick={handleDownload}
-                className="h-8 w-8 text-text-muted hover:text-text-main cursor-pointer"
-                title="Download file"
+                size="sm"
+                onClick={handleCopyContent}
+                className="h-7 px-2 gap-1 text-[11px] font-medium cursor-pointer"
+                title="Copy content to clipboard"
+                aria-label="Copy content to clipboard"
               >
-                <Download className="h-3.5 w-3.5" />
+                {copied ? (
+                  <Check className="h-3 w-3 text-presence-active" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
               </Button>
+            )}
+
+            {hasMoreActions && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-text-muted hover:text-text-main cursor-pointer"
+                    title="More actions"
+                    aria-label="More actions"
+                  >
+                    <MoreVertical className="h-3.5 w-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  {onOpenEditor && (
+                    <DropdownMenuItem
+                      onClick={() => onOpenEditor(activeArtifact)}
+                      className="gap-2 cursor-pointer"
+                    >
+                      <FileCode className="h-3.5 w-3.5 text-accent-blue" />
+                      <span>Open in Code Editor</span>
+                    </DropdownMenuItem>
+                  )}
+
+                  {onRevealFolder && (
+                    <DropdownMenuItem
+                      onClick={() => onRevealFolder(activeArtifact)}
+                      className="gap-2 cursor-pointer"
+                    >
+                      <FolderOpen className="h-3.5 w-3.5 text-presence-active" />
+                      <span>Reveal in Folder</span>
+                    </DropdownMenuItem>
+                  )}
+
+                  {(onOpenEditor || onRevealFolder) && !isImage && <DropdownMenuSeparator />}
+
+                  {!isImage && (
+                    <DropdownMenuItem
+                      onClick={handleDownload}
+                      className="gap-2 cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5 text-text-muted" />
+                      <span>Download File</span>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
 
             {onToggleExpand && (
@@ -473,8 +470,9 @@ export function SleekMarkdownReader({
                 variant="ghost"
                 size="icon"
                 onClick={onToggleExpand}
-                className="h-8 w-8 text-text-muted hover:text-text-main cursor-pointer"
+                className="h-7 w-7 text-text-muted hover:text-text-main cursor-pointer"
                 title={isExpanded ? 'Collapse reader' : 'Expand reader'}
+                aria-label={isExpanded ? 'Collapse reader' : 'Expand reader'}
               >
                 {isExpanded ? (
                   <Minimize2 className="h-3.5 w-3.5" />
@@ -489,48 +487,43 @@ export function SleekMarkdownReader({
                 variant="ghost"
                 size="icon"
                 onClick={onClose}
-                className="h-8 w-8 text-text-muted hover:text-text-main cursor-pointer"
+                className="h-7 w-7 text-text-muted hover:text-text-main cursor-pointer"
                 title="Close reader"
+                aria-label="Close reader"
               >
-                <X className="h-4 w-4" />
+                <X className="h-3.5 w-3.5" />
               </Button>
             )}
           </div>
         </div>
 
-        {/* View Mode Tabs (Preview vs Raw vs Outline) */}
-        {!isImage && (
-          <div className="flex items-center justify-between gap-2 pt-1 border-t border-border-subtle/60">
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <div className="flex items-center justify-between">
-                <TabsList className="h-8">
-                  <TabsTrigger value="preview" className="text-xs px-3 py-1 font-semibold">
-                    Preview
-                  </TabsTrigger>
-                  <TabsTrigger value="raw" className="text-xs px-3 py-1 font-semibold">
-                    Raw Source
-                  </TabsTrigger>
-                  {outline.length > 0 && (
-                    <TabsTrigger value="outline" className="text-xs px-3 py-1 font-semibold gap-1.5">
-                      <ListTree className="h-3 w-3" />
-                      <span>Outline ({outline.length})</span>
-                    </TabsTrigger>
-                  )}
-                </TabsList>
-
-                {activeArtifact.metadata?.summary && (
-                  <span className="hidden md:inline text-[11px] text-text-muted font-normal italic truncate max-w-sm">
-                    {activeArtifact.metadata.summary}
-                  </span>
-                )}
-              </div>
-            </Tabs>
-          </div>
-        )}
+        {/* Compact Mode Tabs: Preview | Raw | Outline | Info */}
+        <Tabs value={effectiveTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="h-7 p-0.5 w-full sm:w-auto overflow-x-auto scrollbar-none">
+            <TabsTrigger value="preview" className="text-[11px] px-2.5 py-0.5 font-medium">
+              Preview
+            </TabsTrigger>
+            {!isImage && (
+              <TabsTrigger value="raw" className="text-[11px] px-2.5 py-0.5 font-medium">
+                Raw
+              </TabsTrigger>
+            )}
+            {!isImage && outline.length > 0 && (
+              <TabsTrigger value="outline" className="text-[11px] px-2.5 py-0.5 font-medium gap-1">
+                <ListTree className="h-3 w-3" />
+                <span>Outline ({outline.length})</span>
+              </TabsTrigger>
+            )}
+            <TabsTrigger value="info" className="text-[11px] px-2.5 py-0.5 font-medium gap-1">
+              <Info className="h-3 w-3" />
+              <span>Info</span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       {/* ---------------- Reader Scrollable Body ---------------- */}
-      <div className="flex-1 overflow-y-auto p-5 sm:p-6 bg-canvas/40">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-canvas/40">
         {isLoading ? (
           <div className="space-y-4 max-w-3xl mx-auto py-6">
             <Skeleton className="h-8 w-3/4 rounded-lg" />
@@ -538,6 +531,174 @@ export function SleekMarkdownReader({
             <Skeleton className="h-4 w-5/6 rounded" />
             <Skeleton className="h-32 w-full rounded-xl" />
             <Skeleton className="h-4 w-2/3 rounded" />
+          </div>
+        ) : effectiveTab === 'info' ? (
+          /* Dedicated Properties / Info View */
+          <div className="max-w-2xl mx-auto space-y-5 py-1 text-xs">
+            {activeArtifact.metadata?.summary && (
+              <section className="space-y-1.5">
+                <h3 className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                  Summary
+                </h3>
+                <p className="text-xs text-text-main leading-relaxed bg-card p-3 rounded-xl border border-border-subtle">
+                  {activeArtifact.metadata.summary}
+                </p>
+              </section>
+            )}
+
+            {(activeArtifact.project_name ||
+              activeArtifact.conversation_id ||
+              activeArtifact.source ||
+              activeArtifact.metadata?.userFacing ||
+              activeArtifact.metadata?.requestFeedback) && (
+              <section className="space-y-1.5">
+                <h3 className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                  Origin
+                </h3>
+                <div className="bg-card rounded-xl border border-border-subtle divide-y divide-border-subtle/60">
+                  {activeArtifact.project_name && (
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <span className="text-text-muted flex items-center gap-1.5 shrink-0">
+                        <FolderGit2 className="h-3.5 w-3.5" />
+                        <span>Project</span>
+                      </span>
+                      <span className="font-medium text-text-main truncate">
+                        {activeArtifact.project_name}
+                      </span>
+                    </div>
+                  )}
+
+                  {activeArtifact.conversation_id && (
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <span className="text-text-muted flex items-center gap-1.5 shrink-0">
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        <span>Conversation</span>
+                      </span>
+                      <Link
+                        to={`/conversations/${activeArtifact.conversation_id}`}
+                        className="text-accent-blue hover:underline font-medium truncate flex items-center gap-1"
+                        title={`Open Conversation: ${activeArtifact.conversation_title || activeArtifact.conversation_id}`}
+                      >
+                        <span className="truncate">
+                          {activeArtifact.conversation_title || activeArtifact.conversation_id.slice(0, 8)}
+                        </span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </Link>
+                    </div>
+                  )}
+
+                  {activeArtifact.source && (
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <span className="text-text-muted flex items-center gap-1.5 shrink-0">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>Source</span>
+                      </span>
+                      <Badge
+                        className={cn(
+                          'text-[10px] capitalize font-medium px-2 py-0 border',
+                          activeArtifact.source === 'builtin'
+                            ? 'bg-presence-active-surface text-presence-active border-presence-active-border'
+                            : 'bg-accent-purple-surface text-accent-purple border-accent-purple-border'
+                        )}
+                      >
+                        {activeArtifact.source === 'builtin' ? 'Built-in' : 'User'}
+                      </Badge>
+                    </div>
+                  )}
+
+                  {(activeArtifact.metadata?.userFacing || activeArtifact.metadata?.requestFeedback) && (
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <span className="text-text-muted shrink-0">Flags</span>
+                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                        {activeArtifact.metadata.userFacing && (
+                          <Badge className="text-[10px] font-medium px-1.5 py-0 bg-accent-blue-surface text-accent-blue border border-accent-blue-border">
+                            User Facing
+                          </Badge>
+                        )}
+                        {activeArtifact.metadata.requestFeedback && (
+                          <Badge className="text-[10px] font-medium px-1.5 py-0 bg-presence-warning-surface text-presence-warning border border-presence-warning-border">
+                            Feedback Required
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+
+            <section className="space-y-1.5">
+              <h3 className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                File Details
+              </h3>
+              <div className="bg-card rounded-xl border border-border-subtle divide-y divide-border-subtle/60">
+                {displayPath && (
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <span className="text-text-muted flex items-center gap-1.5 shrink-0">
+                      <FileCode className="h-3.5 w-3.5" />
+                      <span>Path</span>
+                    </span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-mono text-[11px] text-text-main truncate" title={displayPath}>
+                        {displayPath}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={handleCopyPath}
+                        className="h-6 w-6 shrink-0 text-text-muted hover:text-text-main cursor-pointer"
+                        title="Copy path"
+                        aria-label="Copy path"
+                      >
+                        {copiedPath ? (
+                          <Check className="h-3 w-3 text-presence-active" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {(activeArtifact.category || activeArtifact.extension) && (
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <span className="text-text-muted shrink-0">Type</span>
+                    <span className="font-mono text-[11px] text-text-main capitalize">
+                      {[
+                        activeArtifact.category,
+                        activeArtifact.extension ? `.${activeArtifact.extension}` : null
+                      ]
+                        .filter(Boolean)
+                        .join(' • ')}
+                    </span>
+                  </div>
+                )}
+
+                {activeArtifact.size !== undefined && (
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <span className="text-text-muted flex items-center gap-1.5 shrink-0">
+                      <HardDrive className="h-3.5 w-3.5" />
+                      <span>Size</span>
+                    </span>
+                    <span className="font-mono text-[11px] text-text-main">
+                      {formatFileSize(activeArtifact.size)}
+                    </span>
+                  </div>
+                )}
+
+                {activeArtifact.modified_at && (
+                  <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <span className="text-text-muted flex items-center gap-1.5 shrink-0">
+                      <Clock className="h-3.5 w-3.5" />
+                      <span>Modified</span>
+                    </span>
+                    <span className="text-[11px] text-text-main">
+                      {formatDate(activeArtifact.modified_at)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </section>
           </div>
         ) : isImage ? (
           /* Image Artifact Viewer */
@@ -549,11 +710,8 @@ export function SleekMarkdownReader({
                 className="max-h-[70vh] max-w-full object-contain rounded-lg"
               />
             </div>
-            <p className="text-xs text-text-muted font-mono mt-3">
-              {activeArtifact.name} ({formatFileSize(activeArtifact.size)})
-            </p>
           </div>
-        ) : activeTab === 'outline' ? (
+        ) : effectiveTab === 'outline' ? (
           /* Table of Contents Outline */
           <div className="max-w-2xl mx-auto py-2">
             <h3 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-4 flex items-center gap-2">
@@ -580,7 +738,7 @@ export function SleekMarkdownReader({
               ))}
             </div>
           </div>
-        ) : activeTab === 'raw' || !isMarkdown ? (
+        ) : effectiveTab === 'raw' || !isMarkdown ? (
           /* Raw / Source Code Viewer */
           <div className="max-w-4xl mx-auto">
             <ReaderCodeBlock className={`language-${activeArtifact.extension || (isSkill ? 'markdown' : 'text')}`}>

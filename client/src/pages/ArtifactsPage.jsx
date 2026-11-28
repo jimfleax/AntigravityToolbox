@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { fetchArtifacts } from '../api/artifacts.js';
 import { fetchProjects } from '../api/projects.js';
 import { fetchConversations } from '../api/conversations.js';
@@ -128,9 +128,15 @@ export function ArtifactsPage() {
     order
   };
 
-  const { data: artifactsData, isLoading: artifactsLoading } = useQuery({
+  const {
+    data: artifactsData,
+    isLoading: artifactsLoading,
+    isFetching: artifactsFetching,
+    isPlaceholderData: artifactsPlaceholder
+  } = useQuery({
     queryKey: ['artifacts', queryParams],
-    queryFn: () => fetchArtifacts(queryParams)
+    queryFn: () => fetchArtifacts(queryParams),
+    placeholderData: keepPreviousData
   });
 
   const artifacts = artifactsData?.data || [];
@@ -358,7 +364,7 @@ export function ArtifactsPage() {
               readerExpanded ? 'hidden' : 'lg:col-span-5'
             )}
           >
-            <div className="space-y-3 max-h-[calc(100vh-210px)] overflow-y-auto pr-1">
+            <div className={cn('space-y-3 max-h-[calc(100vh-210px)] overflow-y-auto pr-1 transition-opacity duration-150', artifactsPlaceholder && artifactsFetching && 'opacity-60 pointer-events-none')}>
               {artifacts.map((art) => (
                 <ArtifactCard
                   key={`${art.conversation_id}-${art.relative_path || art.name}`}
@@ -413,7 +419,7 @@ export function ArtifactsPage() {
       ) : (
         /* ---------------- GRID VIEW ---------------- */
         <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 transition-opacity duration-150', artifactsPlaceholder && artifactsFetching && 'opacity-60 pointer-events-none')}>
             {artifacts.map((art) => (
               <ArtifactCard
                 key={`${art.conversation_id}-${art.relative_path || art.name}`}

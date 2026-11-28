@@ -9,7 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator
 } from '../ui/dropdown-menu.jsx';
-import { formatRelativeTime, formatFileSize } from '../../lib/formatters.js';
+import { formatRelativeTime } from '../../lib/formatters.js';
 import { cn } from '../../lib/utils.js';
 import {
   Sparkles,
@@ -18,10 +18,12 @@ import {
   FolderOpen,
   FileCode,
   Terminal,
-  MoreVertical,
-  BookOpen
+  MoreVertical
 } from 'lucide-react';
 
+/**
+ * Compact SkillCard built on top of EntityCard.
+ */
 export const SkillCard = React.memo(function SkillCard({
   skill,
   isSelected = false,
@@ -67,8 +69,7 @@ export const SkillCard = React.memo(function SkillCard({
       isSelected={isSelected}
       onClick={() => onSelect && onSelect(skill)}
     >
-      <div className="space-y-3">
-        {/* Header: Sparkles Icon, Name, and Source Badge */}
+      <div className="space-y-1.5">
         <EntityCard.Header
           icon={Sparkles}
           iconClassName={
@@ -77,11 +78,10 @@ export const SkillCard = React.memo(function SkillCard({
               : 'bg-accent-purple-surface text-accent-purple border-accent-purple-border'
           }
           title={skill.name}
-          subtitle={skill.directory ? skill.directory.split('/').slice(-2).join('/') : skill.name}
           badges={
             <Badge
               className={cn(
-                'text-[10px] capitalize font-medium px-2 py-0.5 border shrink-0',
+                'text-[10px] font-medium px-1.5 py-0 border shrink-0',
                 isBuiltin
                   ? 'bg-presence-active-surface text-presence-active border-presence-active-border'
                   : 'bg-accent-purple-surface text-accent-purple border-accent-purple-border'
@@ -92,115 +92,96 @@ export const SkillCard = React.memo(function SkillCard({
           }
         />
 
-        {/* Copy Trigger Chip: Clickable pill showing /command */}
-        <div>
-          <button
-            type="button"
-            onClick={handleCopyTrigger}
-            title={`Click to copy /${skill.name}`}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono transition-all border cursor-pointer select-none',
-              copiedTrigger
-                ? 'bg-presence-active-surface text-presence-active border-presence-active-border font-semibold'
-                : 'bg-surface-hover/80 text-accent-blue border-border-subtle hover:bg-accent-blue-surface hover:border-accent-blue/40'
-            )}
-          >
-            <Terminal className="h-3 w-3 shrink-0" />
-            <span>/{skill.name}</span>
-            {copiedTrigger ? (
-              <Check className="h-3 w-3 text-presence-active ml-0.5" />
-            ) : (
-              <Copy className="h-3 w-3 text-text-muted opacity-60 group-hover:opacity-100 ml-0.5" />
-            )}
-          </button>
-        </div>
-
-        {/* Body: Description */}
         <EntityCard.Body>
           {skill.description || 'No description provided for this skill.'}
         </EntityCard.Body>
       </div>
 
-      {/* Footer: Metadata & Actions */}
       <EntityCard.Footer
         metaItems={[
-          skill.size !== undefined ? formatFileSize(skill.size) : null,
-          skill.modified_at ? formatRelativeTime(skill.modified_at) : null
-        ].filter(Boolean)}
+          skill.modified_at ? `Updated ${formatRelativeTime(skill.modified_at)}` : 'Skill'
+        ]}
         actions={
           <>
             <Button
-              variant="outline"
-              size="sm"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (onSelect) onSelect(skill);
-              }}
-              className="h-7 px-2.5 text-[11px] gap-1 font-semibold group-hover:border-accent-blue/60 group-hover:text-accent-blue transition-colors cursor-pointer"
+              variant="ghost"
+              size="icon"
+              onClick={handleCopyTrigger}
+              className={cn(
+                'h-6 w-6 cursor-pointer transition-opacity',
+                copiedTrigger
+                  ? 'text-presence-active opacity-100'
+                  : 'text-text-muted hover:text-accent-blue sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100'
+              )}
+              title={`Copy /${skill.name}`}
+              aria-label={`Copy /${skill.name}`}
             >
-              <BookOpen className="h-3 w-3" />
-              <span>Read</span>
+              {copiedTrigger ? (
+                <Check className="h-3 w-3" />
+              ) : (
+                <Copy className="h-3 w-3" />
+              )}
             </Button>
 
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={(e) => e.stopPropagation()}
-                  className="h-7 w-7 text-text-muted hover:text-text-main cursor-pointer"
-                  title="Skill options"
-                  aria-label="Skill options"
-                >
-                  <MoreVertical className="h-3.5 w-3.5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                {onOpenEditor && (
-                  <DropdownMenuItem
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onOpenEditor(skill);
-                    }}
-                    className="gap-2 cursor-pointer"
-                  >
-                    <FileCode className="h-3.5 w-3.5 text-accent-blue" />
-                    <span>Open in Code Editor</span>
-                  </DropdownMenuItem>
-                )}
-
-                {onRevealFolder && (
-                  <DropdownMenuItem
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onRevealFolder(skill);
-                    }}
-                    className="gap-2 cursor-pointer"
-                  >
-                    <FolderOpen className="h-3.5 w-3.5 text-presence-active" />
-                    <span>Reveal in Folder</span>
-                  </DropdownMenuItem>
-                )}
-
-                <DropdownMenuSeparator />
-
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={(e) => e.stopPropagation()}
+                className="h-6 w-6 text-text-muted hover:text-text-main cursor-pointer"
+                title="Skill options"
+                aria-label="Skill options"
+              >
+                <MoreVertical className="h-3.5 w-3.5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              {onOpenEditor && (
                 <DropdownMenuItem
-                  onClick={handleCopyTrigger}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenEditor(skill);
+                  }}
                   className="gap-2 cursor-pointer"
                 >
-                  <Terminal className="h-3.5 w-3.5 text-accent-purple" />
-                  <span>Copy &ldquo;/{skill.name}&rdquo;</span>
+                  <FileCode className="h-3.5 w-3.5 text-accent-blue" />
+                  <span>Open in Code Editor</span>
                 </DropdownMenuItem>
+              )}
 
+              {onRevealFolder && (
                 <DropdownMenuItem
-                  onClick={handleCopyPath}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRevealFolder(skill);
+                  }}
                   className="gap-2 cursor-pointer"
                 >
-                  <Copy className="h-3.5 w-3.5 text-text-muted" />
-                  <span>{copiedPath ? 'Path Copied!' : 'Copy SKILL.md Path'}</span>
+                  <FolderOpen className="h-3.5 w-3.5 text-presence-active" />
+                  <span>Reveal in Folder</span>
                 </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+              )}
+
+              <DropdownMenuSeparator />
+
+              <DropdownMenuItem
+                onClick={handleCopyTrigger}
+                className="gap-2 cursor-pointer"
+              >
+                <Terminal className="h-3.5 w-3.5 text-accent-purple" />
+                <span>Copy &ldquo;/{skill.name}&rdquo;</span>
+              </DropdownMenuItem>
+
+              <DropdownMenuItem
+                onClick={handleCopyPath}
+                className="gap-2 cursor-pointer"
+              >
+                <Copy className="h-3.5 w-3.5 text-text-muted" />
+                <span>{copiedPath ? 'Path Copied!' : 'Copy SKILL.md Path'}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           </>
         }
       />
