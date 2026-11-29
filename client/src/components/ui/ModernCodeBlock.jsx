@@ -21,7 +21,9 @@ import { cn } from '../../lib/utils.js';
  * - collapsible: boolean (default: true)
  * - className: string
  */
-export function ModernCodeBlock({
+const MAX_HIGHLIGHT_CHARS = 40_000;
+
+export const ModernCodeBlock = React.memo(function ModernCodeBlock({
   code = '',
   language = 'text',
   filename,
@@ -35,25 +37,36 @@ export function ModernCodeBlock({
   const preRef = React.useRef(null);
   const [needsCollapse, setNeedsCollapse] = React.useState(false);
 
-  const cleanCode = String(code || '').replace(/\n$/, '');
+  const cleanCode = React.useMemo(() => String(code || '').replace(/\n$/, ''), [code]);
 
-  // Highlight syntax with PrismJS
+  // Defer syntax highlighting so rapid infinite-scroll mounts stay responsive
   React.useEffect(() => {
-    if (codeRef.current && Prism.languages[language]) {
-      Prism.highlightElement(codeRef.current);
+    const node = codeRef.current;
+    if (!node || !Prism.languages[language] || cleanCode.length > MAX_HIGHLIGHT_CHARS) {
+      return undefined;
     }
+
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(() => {
+        if (codeRef.current) Prism.highlightElement(codeRef.current);
+      }, { timeout: 250 });
+      return () => window.cancelIdleCallback(idleId);
+    }
+
+    const rafId = requestAnimationFrame(() => {
+      if (codeRef.current) Prism.highlightElement(codeRef.current);
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [cleanCode, language]);
 
   // Check if content exceeds maxHeight
   React.useEffect(() => {
-    if (preRef.current && collapsible) {
-      if (preRef.current.scrollHeight > maxHeight) {
-        setNeedsCollapse(true);
-      }
+    if (preRef.current && collapsible && preRef.current.scrollHeight > maxHeight) {
+      setNeedsCollapse(true);
     }
   }, [cleanCode, maxHeight, collapsible]);
 
-  const handleCopy = async () => {
+  const handleCopy = React.useCallback(async () => {
     try {
       await navigator.clipboard.writeText(cleanCode);
       setCopied(true);
@@ -61,7 +74,7 @@ export function ModernCodeBlock({
     } catch (err) {
       console.error('Failed to copy code:', err);
     }
-  };
+  }, [cleanCode]);
 
   return (
     <div
@@ -143,6 +156,6 @@ export function ModernCodeBlock({
       )}
     </div>
   );
-}
+});
 
 export default ModernCodeBlock;

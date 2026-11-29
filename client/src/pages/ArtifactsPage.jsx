@@ -1,12 +1,13 @@
 import * as React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useQuery, useSuspenseInfiniteQuery } from '@tanstack/react-query';
 import { fetchArtifacts } from '../api/artifacts.js';
 import { fetchProjects } from '../api/projects.js';
 import { fetchConversations } from '../api/conversations.js';
 import { ArtifactCard } from '../components/artifacts/ArtifactCard.jsx';
 import { SleekMarkdownReader } from '../components/artifacts/SleekMarkdownReader.jsx';
-import { PaginationControls } from '../components/ui/pagination.jsx';
+import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
+import { InfiniteScrollSentinel } from '../components/common/InfiniteScrollSentinel.jsx';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Dialog, DialogContent } from '../components/ui/dialog.jsx';
@@ -45,6 +46,198 @@ const CATEGORY_TABS = [
   { id: 'image', label: 'Images', icon: ImageIcon }
 ];
 
+function ArtifactsBody({
+  filterParams,
+  viewMode,
+  hasActiveFilters,
+  clearAllFilters,
+  selectedArtifact,
+  onSelectedArtifactSync,
+  onSelectArtifact,
+  modalArtifact,
+  onCloseModal,
+  readerExpanded,
+  onToggleExpand,
+  onCopyPath,
+  onBackupArtifact,
+  onFilterProject,
+  onFilterConversation,
+  onStatsUpdate
+}) {
+  const listScrollRef = React.useRef(null);
+
+  const {
+    data,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    isFetching
+  } = useSuspenseInfiniteQuery({
+    queryKey: ['artifacts', filterParams],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchArtifacts({ ...filterParams, page: pageParam }),
+    getNextPageParam: (lastPage) => {
+      const pag = lastPage?.pagination;
+      if (!pag) return undefined;
+      if (pag.hasMore) return pag.nextPage ?? (pag.page || 1) + 1;
+      if (pag.page && pag.totalPages && pag.page < pag.totalPages) return pag.page + 1;
+      return undefined;
+    }
+  });
+
+  const artifacts = React.useMemo(
+    () => (data?.pages || []).flatMap((p) => p.data || []),
+    [data]
+  );
+  const firstPage = data?.pages?.[0];
+  const totalCount = firstPage?.pagination?.total ?? artifacts.length;
+  const firstPageStats = firstPage?.stats;
+
+  React.useEffect(() => {
+    if (firstPageStats) {
+      onStatsUpdate(firstPageStats);
+    }
+  }, [firstPageStats, onStatsUpdate]);
+
+  React.useEffect(() => {
+    if (viewMode === 'split' && artifacts.length > 0 && !selectedArtifact) {
+      onSelectedArtifactSync(artifacts[0]);
+    }
+  }, [artifacts, viewMode, selectedArtifact, onSelectedArtifactSync]);
+
+  if (artifacts.length === 0) {
+    return (
+      <PageLayout.EmptyState
+        icon={Layers}
+        title="No artifacts found"
+        description={
+          hasActiveFilters
+            ? 'No artifacts match the current filters. Try adjusting your search query, project, or category.'
+            : 'No artifacts or plans have been generated yet in your workspace brain directories.'
+        }
+        actionLabel={hasActiveFilters ? 'Reset Filters' : undefined}
+        onAction={clearAllFilters}
+      />
+    );
+  }
+
+  if (viewMode === 'split') {
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left Column: Artifacts Cards List */}
+        <div
+          className={cn(
+            'space-y-3 transition-all',
+            readerExpanded ? 'hidden' : 'lg:col-span-5'
+          )}
+        >
+          <div
+            ref={listScrollRef}
+            className={cn(
+              'space-y-3 max-h-[calc(100vh-210px)] overflow-y-auto pr-1 transition-opacity duration-150',
+              isFetching && !isFetchingNextPage && 'opacity-70'
+            )}
+          >
+            {artifacts.map((art) => (
+              <ArtifactCard
+                key={`${art.conversation_id}-${art.relative_path || art.name}`}
+                artifact={art}
+                isSelected={Boolean(
+                  selectedArtifact &&
+                  selectedArtifact.conversation_id === art.conversation_id &&
+                  (selectedArtifact.relative_path === art.relative_path ||
+                    selectedArtifact.name === art.name)
+                )}
+                onSelect={onSelectArtifact}
+                onCopyPath={onCopyPath}
+                onBackup={onBackupArtifact}
+                onFilterProject={onFilterProject}
+                _onFilterConversation={onFilterConversation}
+              />
+            ))}
+
+            <InfiniteScrollSentinel
+              hasNextPage={hasNextPage}
+              isFetchingNextPage={isFetchingNextPage}
+              fetchNextPage={fetchNextPage}
+              totalLoaded={artifacts.length}
+              totalCount={totalCount}
+              itemLabel="artifacts"
+              rootRef={listScrollRef}
+            />
+          </div>
+        </div>
+
+        {/* Right Column: Sleek Sticky Reader Pane */}
+        <div
+          className={cn(
+            'transition-all',
+            readerExpanded ? 'lg:col-span-12' : 'lg:col-span-7',
+            'h-[calc(100vh-210px)] sticky top-24'
+          )}
+        >
+          <SleekMarkdownReader
+            artifact={selectedArtifact}
+            isExpanded={readerExpanded}
+            onToggleExpand={onToggleExpand}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div
+        className={cn(
+          'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 transition-opacity duration-150',
+          isFetching && !isFetchingNextPage && 'opacity-70'
+        )}
+      >
+        {artifacts.map((art) => (
+          <ArtifactCard
+            key={`${art.conversation_id}-${art.relative_path || art.name}`}
+            artifact={art}
+            isSelected={false}
+            onSelect={onSelectArtifact}
+            onCopyPath={onCopyPath}
+            onBackup={onBackupArtifact}
+            onFilterProject={onFilterProject}
+            _onFilterConversation={onFilterConversation}
+          />
+        ))}
+      </div>
+
+      <InfiniteScrollSentinel
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        fetchNextPage={fetchNextPage}
+        totalLoaded={artifacts.length}
+        totalCount={totalCount}
+        itemLabel="artifacts"
+      />
+
+      {/* Modal Reader Dialog for Grid View */}
+      <Dialog
+        open={Boolean(modalArtifact)}
+        onOpenChange={(open) => !open && onCloseModal()}
+      >
+        <DialogContent
+          hideClose
+          className="max-w-5xl h-[85vh] p-0 overflow-hidden bg-transparent border-0 shadow-none"
+        >
+          {modalArtifact && (
+            <SleekMarkdownReader
+              artifact={modalArtifact}
+              onClose={onCloseModal}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
 export function ArtifactsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -53,7 +246,6 @@ export function ArtifactsPage() {
   const defaultNesting = settings?.hideSubagentsByDefault === false ? 'all' : 'root';
 
   // State from URL Search Params
-  const page = Number(searchParams.get('page')) || 1;
   const pageSize = Number(searchParams.get('pageSize')) || 24;
   const search = searchParams.get('search') || '';
   const project = searchParams.get('project') || '';
@@ -66,6 +258,7 @@ export function ArtifactsPage() {
   const [selectedArtifact, setSelectedArtifact] = React.useState(null);
   const [modalArtifact, setModalArtifact] = React.useState(null);
   const [readerExpanded, setReaderExpanded] = React.useState(false);
+  const [stats, setStats] = React.useState({ total: 0, categories: {} });
 
   const setFilter = React.useCallback(
     (key, value) => {
@@ -75,9 +268,7 @@ export function ArtifactsPage() {
       } else {
         next.delete(key);
       }
-      if (key !== 'page') {
-        next.set('page', '1');
-      }
+      next.delete('page');
       setSearchParams(next);
     },
     [searchParams, setSearchParams]
@@ -87,20 +278,20 @@ export function ArtifactsPage() {
     setFilter('search', val);
   });
 
-  const clearAllFilters = () => {
+  const clearAllFilters = React.useCallback(() => {
     setSearchInput('');
     const next = new URLSearchParams();
     if (viewMode !== 'split') {
       next.set('view', viewMode);
     }
     setSearchParams(next);
-  };
+  }, [setSearchInput, setSearchParams, viewMode]);
 
   // ---------------- Data Queries ----------------
   // 1. Projects for filter dropdown
   const { data: projectsData } = useQuery({
     queryKey: ['projects'],
-    queryFn: fetchProjects
+    queryFn: () => fetchProjects()
   });
   const projectList = projectsData?.projects || [];
 
@@ -117,57 +308,58 @@ export function ArtifactsPage() {
   });
   const conversationList = convsData?.data || [];
 
-  // 3. Artifacts catalog query
-  const queryParams = {
-    page,
-    pageSize,
-    search: search.trim() || undefined,
-    project: project || undefined,
-    conversationId: conversationId || undefined,
-    category: category !== 'all' ? category : undefined,
-    sort,
-    order
-  };
+  // 3. Memoized artifacts catalog query params
+  const filterParams = React.useMemo(
+    () => ({
+      pageSize,
+      search: search.trim() || undefined,
+      project: project || undefined,
+      conversationId: conversationId || undefined,
+      category: category !== 'all' ? category : undefined,
+      sort,
+      order
+    }),
+    [pageSize, search, project, conversationId, category, sort, order]
+  );
 
-  const {
-    data: artifactsData,
-    isLoading: artifactsLoading,
-    isFetching: artifactsFetching,
-    isPlaceholderData: artifactsPlaceholder
-  } = useQuery({
-    queryKey: ['artifacts', queryParams],
-    queryFn: () => fetchArtifacts(queryParams),
-    placeholderData: keepPreviousData
-  });
+  const handleSelectArtifact = React.useCallback(
+    (art) => {
+      if (viewMode === 'split') {
+        setSelectedArtifact(art);
+      } else {
+        setModalArtifact(art);
+      }
+    },
+    [viewMode]
+  );
 
-  const artifacts = artifactsData?.data || [];
-  const pagination = artifactsData?.pagination || { total: 0, page: 1, pageSize: 24, totalPages: 1 };
-  const stats = artifactsData?.stats || { total: 0, categories: {} };
+  const handleCloseModal = React.useCallback(() => setModalArtifact(null), []);
+  const handleToggleExpand = React.useCallback(() => setReaderExpanded((prev) => !prev), []);
 
-  // Set initial selected artifact in split view
-  React.useEffect(() => {
-    if (viewMode === 'split' && artifacts.length > 0 && !selectedArtifact) {
-      setSelectedArtifact(artifacts[0]);
-    }
-  }, [artifacts, viewMode, selectedArtifact]);
+  const handleCopyPath = React.useCallback(
+    async (filePath, e) => {
+      if (e) e.stopPropagation();
+      try {
+        await navigator.clipboard.writeText(filePath);
+        showSuccess('Path copied to clipboard', filePath);
+      } catch (err) {
+        console.error(err);
+      }
+    },
+    [showSuccess]
+  );
 
-  const handleSelectArtifact = (art) => {
-    if (viewMode === 'split') {
-      setSelectedArtifact(art);
-    } else {
-      setModalArtifact(art);
-    }
-  };
+  const handleBackupArtifact = React.useCallback(
+    (a) => {
+      const appDir = a.app_data_dir || 'antigravity-cli';
+      const rel = a.relative_path || a.name;
+      navigate(`/sync?preselect=${encodeURIComponent(`artifact:${appDir}:${a.conversation_id}:${rel}`)}`);
+    },
+    [navigate]
+  );
 
-  const handleCopyPath = async (filePath, e) => {
-    if (e) e.stopPropagation();
-    try {
-      await navigator.clipboard.writeText(filePath);
-      showSuccess('Path copied to clipboard', filePath);
-    } catch (err) {
-      console.error(err);
-    }
-  };
+  const handleFilterProject = React.useCallback((p) => setFilter('project', p), [setFilter]);
+  const handleFilterConversation = React.useCallback((c) => setFilter('conversationId', c), [setFilter]);
 
   const hasActiveFilters = Boolean(
     search ||
@@ -178,36 +370,56 @@ export function ArtifactsPage() {
     sort !== 'modified_at'
   );
 
-  const activeChips = [
-    search && {
-      id: 'search',
-      label: `Search: "${search}"`,
-      onRemove: () => {
-        setSearchInput('');
-        setFilter('search', '');
-      }
-    },
-    project && {
-      id: 'project',
-      label: `Project: ${project}`,
-      onRemove: () => setFilter('project', 'all')
-    },
-    conversationId && {
-      id: 'conversationId',
-      label: `Conversation: ${conversationId.slice(0, 8)}...`,
-      onRemove: () => setFilter('conversationId', 'all')
-    },
-    category !== 'all' && {
-      id: 'category',
-      label: `Category: ${category}`,
-      onRemove: () => setFilter('category', 'all')
-    },
-    sort !== 'modified_at' && {
-      id: 'sort',
-      label: `Sort: ${sort}`,
-      onRemove: () => setFilter('sort', 'modified_at')
-    }
-  ].filter(Boolean);
+  const activeChips = React.useMemo(
+    () =>
+      [
+        search && {
+          id: 'search',
+          label: `Search: "${search}"`,
+          onRemove: () => {
+            setSearchInput('');
+            setFilter('search', '');
+          }
+        },
+        project && {
+          id: 'project',
+          label: `Project: ${project}`,
+          onRemove: () => setFilter('project', 'all')
+        },
+        conversationId && {
+          id: 'conversationId',
+          label: `Conversation: ${conversationId.slice(0, 8)}...`,
+          onRemove: () => setFilter('conversationId', 'all')
+        },
+        category !== 'all' && {
+          id: 'category',
+          label: `Category: ${category}`,
+          onRemove: () => setFilter('category', 'all')
+        },
+        sort !== 'modified_at' && {
+          id: 'sort',
+          label: `Sort: ${sort}`,
+          onRemove: () => setFilter('sort', 'modified_at')
+        }
+      ].filter(Boolean),
+    [search, project, conversationId, category, sort, setFilter, setSearchInput]
+  );
+
+  const filterPillItems = React.useMemo(
+    () =>
+      CATEGORY_TABS.map((tab) => ({
+        id: tab.id,
+        label: tab.label,
+        icon: tab.icon,
+        count: tab.id === 'all' ? stats.total : stats.categories?.[tab.id] || 0
+      })),
+    [stats]
+  );
+
+  // Reset selected split-pane artifact when filters change so the first new result auto-selects
+  React.useEffect(() => {
+    setSelectedArtifact(null);
+  }, [filterParams]);
 
   return (
     <PageLayout size="default">
@@ -231,12 +443,7 @@ export function ArtifactsPage() {
 
       {/* ---------------- 2. Quick Category Filter Pills ---------------- */}
       <PageLayout.FilterPills
-        items={CATEGORY_TABS.map((tab) => ({
-          id: tab.id,
-          label: tab.label,
-          icon: tab.icon,
-          count: tab.id === 'all' ? stats.total : stats.categories?.[tab.id] || 0
-        }))}
+        items={filterPillItems}
         activeId={category}
         onChange={(id) => setFilter('category', id)}
       />
@@ -341,144 +548,30 @@ export function ArtifactsPage() {
       </PageLayout.Toolbar>
 
       {/* ---------------- 4. Main Body: Split View vs Grid View ---------------- */}
-      {artifactsLoading ? (
-        <PageLayout.SkeletonGrid count={6} />
-      ) : artifacts.length === 0 ? (
-        <PageLayout.EmptyState
-          icon={Layers}
-          title="No artifacts found"
-          description={
-            hasActiveFilters
-              ? 'No artifacts match the current filters. Try adjusting your search query, project, or category.'
-              : 'No artifacts or plans have been generated yet in your workspace brain directories.'
-          }
-          actionLabel={hasActiveFilters ? 'Reset Filters' : undefined}
-          onAction={clearAllFilters}
+      <AsyncBoundary
+        resetKeys={[filterParams, viewMode]}
+        errorTitle="Failed to load artifacts"
+        fallback={<PageLayout.SkeletonGrid count={6} />}
+      >
+        <ArtifactsBody
+          filterParams={filterParams}
+          viewMode={viewMode}
+          hasActiveFilters={hasActiveFilters}
+          clearAllFilters={clearAllFilters}
+          selectedArtifact={selectedArtifact}
+          onSelectedArtifactSync={setSelectedArtifact}
+          onSelectArtifact={handleSelectArtifact}
+          modalArtifact={modalArtifact}
+          onCloseModal={handleCloseModal}
+          readerExpanded={readerExpanded}
+          onToggleExpand={handleToggleExpand}
+          onCopyPath={handleCopyPath}
+          onBackupArtifact={handleBackupArtifact}
+          onFilterProject={handleFilterProject}
+          onFilterConversation={handleFilterConversation}
+          onStatsUpdate={setStats}
         />
-      ) : viewMode === 'split' ? (
-        /* ---------------- SPLIT VIEW (Master-Detail) ---------------- */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left Column: Artifacts Cards List */}
-          <div
-            className={cn(
-              'space-y-3 transition-all',
-              readerExpanded ? 'hidden' : 'lg:col-span-5'
-            )}
-          >
-            <div className={cn('space-y-3 max-h-[calc(100vh-210px)] overflow-y-auto pr-1 transition-opacity duration-150', artifactsPlaceholder && artifactsFetching && 'opacity-60 pointer-events-none')}>
-              {artifacts.map((art) => (
-                <ArtifactCard
-                  key={`${art.conversation_id}-${art.relative_path || art.name}`}
-                  artifact={art}
-                  isSelected={
-                    selectedArtifact &&
-                    selectedArtifact.conversation_id === art.conversation_id &&
-                    (selectedArtifact.relative_path === art.relative_path ||
-                      selectedArtifact.name === art.name)
-                  }
-                  onSelect={handleSelectArtifact}
-                  onCopyPath={handleCopyPath}
-                  onBackup={(a) => {
-                    const appDir = a.app_data_dir || 'antigravity-cli';
-                    const rel = a.relative_path || a.name;
-                    navigate(`/sync?preselect=${encodeURIComponent(`artifact:${appDir}:${a.conversation_id}:${rel}`)}`);
-                  }}
-                  onFilterProject={(p) => setFilter('project', p)}
-                  onFilterConversation={(c) => setFilter('conversationId', c)}
-                />
-              ))}
-            </div>
-
-            {/* Pagination Controls */}
-            {pagination.total > 0 && (
-              <div className="pt-3">
-                <PaginationControls
-                  compact
-                  page={page}
-                  totalPages={pagination.totalPages}
-                  total={pagination.total}
-                  pageSize={pageSize}
-                  itemLabel="artifacts"
-                  pageSizeOptions={[12, 24, 48, 96]}
-                  onPageChange={(p) => setFilter('page', String(p))}
-                  onPageSizeChange={(size) => setFilter('pageSize', String(size))}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Right Column: Sleek Sticky Reader Pane */}
-          <div
-            className={cn(
-              'transition-all',
-              readerExpanded ? 'lg:col-span-12' : 'lg:col-span-7',
-              'h-[calc(100vh-210px)] sticky top-24'
-            )}
-          >
-            <SleekMarkdownReader
-              artifact={selectedArtifact}
-              isExpanded={readerExpanded}
-              onToggleExpand={() => setReaderExpanded(!readerExpanded)}
-            />
-          </div>
-        </div>
-      ) : (
-        /* ---------------- GRID VIEW ---------------- */
-        <div className="space-y-6">
-          <div className={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 transition-opacity duration-150', artifactsPlaceholder && artifactsFetching && 'opacity-60 pointer-events-none')}>
-            {artifacts.map((art) => (
-              <ArtifactCard
-                key={`${art.conversation_id}-${art.relative_path || art.name}`}
-                artifact={art}
-                isSelected={false}
-                onSelect={handleSelectArtifact}
-                onCopyPath={handleCopyPath}
-                onBackup={(a) => {
-                  const appDir = a.app_data_dir || 'antigravity-cli';
-                  const rel = a.relative_path || a.name;
-                  navigate(`/sync?preselect=${encodeURIComponent(`artifact:${appDir}:${a.conversation_id}:${rel}`)}`);
-                }}
-                onFilterProject={(p) => setFilter('project', p)}
-                onFilterConversation={(c) => setFilter('conversationId', c)}
-              />
-            ))}
-          </div>
-
-          {/* Pagination Controls */}
-          {pagination.total > 0 && (
-            <div className="pt-3">
-              <PaginationControls
-                page={page}
-                totalPages={pagination.totalPages}
-                total={pagination.total}
-                pageSize={pageSize}
-                itemLabel="artifacts"
-                pageSizeOptions={[12, 24, 48, 96]}
-                onPageChange={(p) => setFilter('page', String(p))}
-                onPageSizeChange={(size) => setFilter('pageSize', String(size))}
-              />
-            </div>
-          )}
-
-          {/* Modal Reader Dialog for Grid View */}
-          <Dialog
-            open={Boolean(modalArtifact)}
-            onOpenChange={(open) => !open && setModalArtifact(null)}
-          >
-            <DialogContent
-              hideClose
-              className="max-w-5xl h-[85vh] p-0 overflow-hidden bg-transparent border-0 shadow-none"
-            >
-              {modalArtifact && (
-                <SleekMarkdownReader
-                  artifact={modalArtifact}
-                  onClose={() => setModalArtifact(null)}
-                />
-              )}
-            </DialogContent>
-          </Dialog>
-        </div>
-      )}
+      </AsyncBoundary>
     </PageLayout>
   );
 }

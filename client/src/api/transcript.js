@@ -11,9 +11,10 @@ import { apiClient } from './client.js';
  */
 export async function fetchTranscript(id, options = {}) {
   if (!id) throw new Error('Conversation ID is required');
-  const { limit, offset, format = 'turns' } = options;
+  const { limit, offset, format = 'turns', signal } = options;
   return apiClient(`/api/conversations/${encodeURIComponent(id)}/transcript`, {
-    params: { limit, offset, format }
+    params: { limit, offset, format },
+    signal
   });
 }
 

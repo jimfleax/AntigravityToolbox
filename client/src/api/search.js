@@ -6,8 +6,9 @@ import { apiClient } from './client.js';
  * @param {Object} [params]
  * @returns {Promise<{ data: Array, pagination: Object, query: string }>}
  */
-export async function searchConversations(query, params = {}) {
+export async function searchConversations(query, params = {}, options = {}) {
   return apiClient('/api/search', {
+    ...options,
     params: {
       q: query,
       ...params

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery } from '@tanstack/react-query';
 
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -44,6 +44,7 @@ import { DeleteModal } from '../components/modals/DeleteModal.jsx';
 import { ArtifactPreviewModal } from '../components/modals/ArtifactPreviewModal.jsx';
 import { ExchangeCard } from '../components/transcript/ExchangeCard.jsx';
 import { ModernCodeBlock } from '../components/ui/ModernCodeBlock.jsx';
+import { InfiniteScrollSentinel } from '../components/common/InfiniteScrollSentinel.jsx';
 
 import {
   ArrowLeft,
@@ -71,8 +72,10 @@ import {
   X
 } from 'lucide-react';
 
+const TRANSCRIPT_BATCH_SIZE = 50;
+
 // Custom Markdown Code Block with ModernCodeBlock
-function CodeBlock({ inline, className, children, ...props }) {
+const CodeBlock = React.memo(function CodeBlock({ inline, className, children, ...props }) {
   const match = /language-(\w+)/.exec(className || '');
   const lang = match ? match[1] : '';
   const codeString = String(children).replace(/\n$/, '');
@@ -86,10 +89,25 @@ function CodeBlock({ inline, className, children, ...props }) {
   }
 
   return <ModernCodeBlock code={codeString} language={lang || 'text'} />;
-}
+});
+
+const RAW_MARKDOWN_COMPONENTS = {
+  code: CodeBlock,
+  p: ({ children }) => <p className="mb-2 leading-relaxed text-text-main">{children}</p>,
+  h1: ({ children }) => <h1 className="text-lg font-bold text-text-main mt-4 mb-2">{children}</h1>,
+  h2: ({ children }) => <h2 className="text-base font-bold text-text-main mt-3 mb-1.5">{children}</h2>,
+  h3: ({ children }) => <h3 className="text-sm font-semibold text-text-main mt-2 mb-1">{children}</h3>,
+  ul: ({ children }) => <ul className="list-disc pl-5 my-2 space-y-1">{children}</ul>,
+  ol: ({ children }) => <ol className="list-decimal pl-5 my-2 space-y-1">{children}</ol>,
+  blockquote: ({ children }) => (
+    <blockquote className="border-l-4 border-accent-blue pl-3 italic text-text-muted my-2">
+      {children}
+    </blockquote>
+  )
+};
 
 // Recursive Tree Node Renderer for Subagents
-function TreeNode({ node, currentId }) {
+const TreeNode = React.memo(function TreeNode({ node, currentId }) {
   const isCurrent = node.conversation_id === currentId;
   return (
     <div className="space-y-1 pl-3 border-l border-border-subtle my-1">
@@ -118,7 +136,206 @@ function TreeNode({ node, currentId }) {
       )}
     </div>
   );
-}
+});
+
+const RawTurnCard = React.memo(function RawTurnCard({ turn, index }) {
+  const turnNum = turn.turn_number ?? (turn.step_index !== undefined ? turn.step_index + 1 : index + 1);
+  const isUser = turn.role === 'user';
+  const isAssistant = turn.role === 'assistant';
+  const isSystem = turn.role === 'system';
+
+  const userPrompt = turn.user_request || turn.clean_prompt || (isUser ? turn.content : '');
+
+  const thinkingRaw = turn.thinking ?? turn.model_thinking ?? null;
+  const thinkingText = Array.isArray(thinkingRaw)
+    ? thinkingRaw.filter(Boolean).join('\n\n').trim()
+    : String(thinkingRaw || '').trim();
+  const hasThinking = Boolean(thinkingText);
+
+  const rawToolCalls = turn.tool_calls || [];
+  const toolCalls = React.useMemo(
+    () =>
+      rawToolCalls.map((tc, tcIdx) => ({
+        id: tc.id || `tc-${tcIdx}`,
+        tool_name: tc.name || tc.tool_name || 'Tool',
+        arguments: tc.args ?? tc.arguments ?? null,
+        output: tc.output ?? null,
+        status: tc.status || 'executed'
+      })),
+    [rawToolCalls]
+  );
+
+  const assistantResponse =
+    (isAssistant ? turn.content : '') ||
+    turn.assistant_response ||
+    (!isUser && !isSystem ? turn.content : '');
+
+  return (
+    <div
+      id={`turn-${turnNum}`}
+      className="rounded-xl border border-border-subtle bg-card shadow-sm overflow-hidden transition-all scroll-mt-4"
+    >
+      {/* Turn Header */}
+      <div className="flex items-center justify-between px-5 py-2.5 bg-canvas border-b border-border-subtle text-xs">
+        <div className="flex items-center gap-2">
+          <span className="font-mono font-bold text-text-main">Turn #{turnNum}</span>
+          {isUser && (
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-blue-50 text-accent-blue border border-accent-blue-border">
+              User
+            </span>
+          )}
+          {isAssistant && (
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-emerald-50 text-presence-active border border-presence-active-border">
+              Assistant
+            </span>
+          )}
+          {isSystem && (
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-surface-hover text-text-muted border border-border-subtle">
+              System
+            </span>
+          )}
+          {turn.timestamp && (
+            <span className="text-text-muted font-mono text-[11px] font-medium">
+              • {formatDate(turn.timestamp)}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-3 font-mono text-[11px] text-text-muted font-medium">
+          {toolCalls.length > 0 && (
+            <span className="text-accent-blue font-medium">
+              {toolCalls.length} {toolCalls.length === 1 ? 'tool call' : 'tool calls'}
+            </span>
+          )}
+          {turn.tokens && (turn.tokens.input > 0 || turn.tokens.output > 0) && (
+            <span className="text-text-muted hidden sm:inline">
+              in: {turn.tokens.input.toLocaleString()} • out: {turn.tokens.output.toLocaleString()}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="p-5 space-y-4">
+        {/* User Prompt Box */}
+        {userPrompt && (
+          <div className="rounded-lg border border-accent-blue-border bg-accent-blue-surface p-4 text-sm text-text-main leading-relaxed shadow-xs">
+            <div className="flex items-center gap-2 text-xs font-semibold text-accent-blue uppercase tracking-wider mb-1.5">
+              <span className="h-2 w-2 rounded-full bg-accent-blue"></span>
+              <span>User Request</span>
+            </div>
+            <div className="whitespace-pre-wrap font-sans">{userPrompt}</div>
+          </div>
+        )}
+
+        {/* Collapsible Model Thinking Process (Accordion) */}
+        {hasThinking && (
+          <Accordion type="single" collapsible className="w-full">
+            <AccordionItem
+              value="thinking"
+              className="border border-presence-warning-border rounded-lg bg-presence-warning-surface px-4 overflow-hidden"
+            >
+              <AccordionTrigger className="py-2.5 text-xs text-presence-warning hover:text-presence-warning/80 font-medium">
+                <div className="flex items-center gap-2">
+                  <Brain className="h-4 w-4 text-presence-warning" />
+                  <span>Internal Reasoning & Chain of Thought</span>
+                </div>
+              </AccordionTrigger>
+              <AccordionContent className="pt-1 pb-3 text-xs leading-relaxed text-text-main whitespace-pre-wrap font-mono bg-card p-3 rounded-md border border-presence-warning-border max-h-96 overflow-y-auto">
+                {thinkingText}
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        )}
+
+        {/* Tool Calls Execution Cards */}
+        {toolCalls.length > 0 && (
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center gap-2 text-xs font-semibold text-text-muted uppercase tracking-wider">
+              <Wrench className="h-3.5 w-3.5 text-accent-blue" />
+              <span>Tool Executions ({toolCalls.length})</span>
+            </div>
+
+            <div className="space-y-2">
+              {toolCalls.map((tc, tcIdx) => (
+                <div
+                  key={tc.id || tcIdx}
+                  className="rounded-lg border border-border-subtle bg-canvas p-3 text-xs font-mono shadow-xs"
+                >
+                  <div className="flex items-center justify-between font-semibold text-text-main mb-1.5">
+                    <span className="text-accent-blue flex items-center gap-1.5">
+                      <Wrench className="h-3.5 w-3.5 text-accent-blue shrink-0" />
+                      <span>{tc.tool_name}</span>
+                    </span>
+                    <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-surface-hover text-text-main">
+                      {tc.status || 'executed'}
+                    </span>
+                  </div>
+
+                  {tc.arguments !== null && tc.arguments !== undefined && (
+                    <div className="mt-1">
+                      <span className="text-[10px] text-text-muted uppercase font-semibold font-sans">
+                        Input Arguments:
+                      </span>
+                      <pre className="mt-0.5 p-2 rounded bg-card border border-border-subtle text-[11px] overflow-x-auto text-text-main">
+                        {typeof tc.arguments === 'string'
+                          ? tc.arguments
+                          : JSON.stringify(tc.arguments, null, 2)}
+                      </pre>
+                    </div>
+                  )}
+
+                  {tc.output !== null && tc.output !== undefined && tc.output !== '' && (
+                    <div className="mt-2">
+                      <span className="text-[10px] text-text-muted uppercase font-semibold font-sans">
+                        Output Result:
+                      </span>
+                      <pre className="mt-0.5 p-2 rounded bg-card border border-border-subtle text-[11px] overflow-x-auto text-text-main max-h-48">
+                        {typeof tc.output === 'string'
+                          ? tc.output
+                          : JSON.stringify(tc.output, null, 2)}
+                      </pre>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Assistant Markdown Response */}
+        {assistantResponse && (
+          <div className="pt-2 text-sm leading-relaxed text-text-main space-y-3 prose max-w-none">
+            <div className="flex items-center gap-2 text-xs font-semibold text-presence-active uppercase tracking-wider mb-1">
+              <span className="h-2 w-2 rounded-full bg-presence-active"></span>
+              <span>Assistant Response</span>
+            </div>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={RAW_MARKDOWN_COMPONENTS}>
+              {assistantResponse}
+            </ReactMarkdown>
+          </div>
+        )}
+
+        {/* System Notification */}
+        {isSystem && turn.content && (
+          <div className="rounded-lg border border-border-subtle bg-surface-hover p-3 text-xs text-text-main font-mono">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1">
+              <Info className="h-3.5 w-3.5 text-text-muted" />
+              <span>System Notification</span>
+            </div>
+            <div className="whitespace-pre-wrap">{turn.content}</div>
+          </div>
+        )}
+
+        {/* Fallback for raw content if no other section rendered */}
+        {!userPrompt && !hasThinking && toolCalls.length === 0 && !assistantResponse && !isSystem && turn.content && (
+          <div className="rounded-lg border border-border-subtle bg-canvas p-3 text-xs text-text-main font-mono whitespace-pre-wrap">
+            {turn.content}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
 
 export function TranscriptPage() {
   const { id } = useParams();
@@ -135,7 +352,6 @@ export function TranscriptPage() {
   const [allActivityExpanded, setAllActivityExpanded] = React.useState(false);
   const [activityExpandedMap, setActivityExpandedMap] = React.useState({});
   const [searchQuery, setSearchQuery] = React.useState('');
-  const [turnLimit, setTurnLimit] = React.useState(100);
 
   // Fetch conversation meta
   const { data: convData, isLoading: convLoading } = useQuery({
@@ -156,10 +372,28 @@ export function TranscriptPage() {
     conversation?.has_presence_lock || conversation?.is_locked || conversation?.status === 'CASCADE_RUN_STATUS_RUNNING'
   );
 
-  // Fetch full transcript with adaptive polling
-  const { data: transcriptData, isLoading: transcriptLoading } = useQuery({
-    queryKey: ['transcript', id, turnLimit],
-    queryFn: () => fetchTranscript(id, { format: 'turns', limit: turnLimit }),
+  // Fetch transcript chunks with adaptive polling when conversation is active
+  const {
+    data: transcriptPagesData,
+    isLoading: transcriptLoading,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage
+  } = useInfiniteQuery({
+    queryKey: ['transcript', id],
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) =>
+      fetchTranscript(id, {
+        format: 'turns',
+        limit: TRANSCRIPT_BATCH_SIZE,
+        offset: pageParam,
+        signal
+      }),
+    getNextPageParam: (lastPage) => {
+      const pag = lastPage?.pagination;
+      if (pag?.hasMore) return pag.nextOffset ?? undefined;
+      return undefined;
+    },
     refetchInterval: () => (isLocked ? (settings?.pollingIntervalMs || 3000) : false)
   });
 
@@ -175,8 +409,12 @@ export function TranscriptPage() {
     queryFn: () => fetchArtifacts(id)
   });
 
-  const turns = transcriptData?.turns || [];
-  const summary = transcriptData?.summary || null;
+  const turns = React.useMemo(
+    () => (transcriptPagesData?.pages || []).flatMap((p) => p.turns || []),
+    [transcriptPagesData]
+  );
+  const firstTranscriptPage = transcriptPagesData?.pages?.[0];
+  const summary = firstTranscriptPage?.summary || null;
   const artifacts = artifactsData?.artifacts || artifactsData?.all || [];
   const tree = treeData?.tree || treeData || null;
 
@@ -201,20 +439,31 @@ export function TranscriptPage() {
 
   const parentRef = React.useRef(null);
   const virtualizer = useWindowVirtualizer({
-    count: filteredExchanges.length,
+    count: viewMode === 'conversational' ? filteredExchanges.length : 0,
     estimateSize: () => 320,
     overscan: 3,
     scrollMargin: parentRef.current?.offsetTop ?? 0
   });
 
-  const toggleExchangeActivity = (exchangeId) => {
-    setActivityExpandedMap((prev) => ({
-      ...prev,
-      [exchangeId]: prev[exchangeId] !== undefined ? !prev[exchangeId] : !allActivityExpanded
-    }));
-  };
+  const rawParentRef = React.useRef(null);
+  const rawVirtualizer = useWindowVirtualizer({
+    count: viewMode === 'raw' ? turns.length : 0,
+    estimateSize: () => 280,
+    overscan: 3,
+    scrollMargin: rawParentRef.current?.offsetTop ?? 0
+  });
 
-  const handleToggleAllActivity = () => {
+  const toggleExchangeActivity = React.useCallback(
+    (exchangeId) => {
+      setActivityExpandedMap((prev) => ({
+        ...prev,
+        [exchangeId]: prev[exchangeId] !== undefined ? !prev[exchangeId] : !allActivityExpanded
+      }));
+    },
+    [allActivityExpanded]
+  );
+
+  const handleToggleAllActivity = React.useCallback(() => {
     const nextState = !allActivityExpanded;
     setAllActivityExpanded(nextState);
     const newMap = {};
@@ -222,9 +471,13 @@ export function TranscriptPage() {
       newMap[ex.id] = nextState;
     });
     setActivityExpandedMap(newMap);
-  };
+  }, [allActivityExpanded, exchanges]);
 
-  const totalTurns = transcriptData?.total_turns ?? conversation?.step_count ?? turns.length;
+  const totalTurns =
+    firstTranscriptPage?.total_turns ??
+    firstTranscriptPage?.pagination?.total ??
+    conversation?.step_count ??
+    turns.length;
   const title = conversation.title || conversation.preview || (turns.length > 0 && (turns[0].clean_prompt || turns[0].content)) || 'Untitled Conversation';
   const projectName = conversation.project_name || 'Global Workspace';
   const workspacePath = conversation.workspace_path || (conversation.workspace_uris && conversation.workspace_uris[0]?.replace('file://', '')) || '';
@@ -260,24 +513,35 @@ export function TranscriptPage() {
     }
   };
 
-  const scrollToTurn = (turnNum) => {
-    const el = document.getElementById(`turn-${turnNum}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
-
-  const scrollToExchange = (exchangeId) => {
-    const idx = filteredExchanges.findIndex((ex) => ex.id === exchangeId);
-    if (idx !== -1 && virtualizer) {
-      virtualizer.scrollToIndex(idx, { align: 'start', behavior: 'smooth' });
-    } else {
-      const el = document.getElementById(exchangeId);
+  const scrollToTurn = React.useCallback(
+    (turnNum) => {
+      const idx = Math.max(0, turnNum - 1);
+      if (rawVirtualizer && idx < turns.length) {
+        rawVirtualizer.scrollToIndex(idx, { align: 'start', behavior: 'smooth' });
+        return;
+      }
+      const el = document.getElementById(`turn-${turnNum}`);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-    }
-  };
+    },
+    [rawVirtualizer, turns.length]
+  );
+
+  const scrollToExchange = React.useCallback(
+    (exchangeId) => {
+      const idx = filteredExchanges.findIndex((ex) => ex.id === exchangeId);
+      if (idx !== -1 && virtualizer) {
+        virtualizer.scrollToIndex(idx, { align: 'start', behavior: 'smooth' });
+      } else {
+        const el = document.getElementById(exchangeId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    },
+    [filteredExchanges, virtualizer]
+  );
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -613,268 +877,111 @@ export function TranscriptPage() {
             ) : (
               <div
                 ref={parentRef}
-                style={{
-                  height: `${virtualizer.getTotalSize()}px`,
-                  width: '100%',
-                  position: 'relative'
-                }}
-              >
-                {virtualizer.getVirtualItems().map((virtualItem) => {
-                  const exchange = filteredExchanges[virtualItem.index];
-                  return (
-                    <div
-                      key={exchange.id}
-                      ref={virtualizer.measureElement}
-                      data-index={virtualItem.index}
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
+                style={
+                  virtualizer.getVirtualItems().length > 0
+                    ? {
+                        height: `${virtualizer.getTotalSize()}px`,
                         width: '100%',
-                        transform: `translateY(${virtualItem.start - virtualizer.options.scrollMargin}px)`
-                      }}
-                      className="pb-5"
-                    >
+                        position: 'relative'
+                      }
+                    : undefined
+                }
+                className={virtualizer.getVirtualItems().length === 0 ? 'space-y-5' : undefined}
+              >
+                {virtualizer.getVirtualItems().length > 0
+                  ? virtualizer.getVirtualItems().map((virtualItem) => {
+                      const exchange = filteredExchanges[virtualItem.index];
+                      return (
+                        <div
+                          key={exchange.id}
+                          ref={virtualizer.measureElement}
+                          data-index={virtualItem.index}
+                          style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            width: '100%',
+                            transform: `translateY(${virtualItem.start - virtualizer.options.scrollMargin}px)`
+                          }}
+                          className="pb-5"
+                        >
+                          <ExchangeCard
+                            exchange={exchange}
+                            isExpanded={activityExpandedMap[exchange.id] ?? allActivityExpanded}
+                            onToggleExpand={toggleExchangeActivity}
+                            CodeBlock={CodeBlock}
+                          />
+                        </div>
+                      );
+                    })
+                  : filteredExchanges.slice(0, 20).map((exchange) => (
                       <ExchangeCard
+                        key={exchange.id}
                         exchange={exchange}
                         isExpanded={activityExpandedMap[exchange.id] ?? allActivityExpanded}
-                        onToggleExpand={() => toggleExchangeActivity(exchange.id)}
+                        onToggleExpand={toggleExchangeActivity}
                         CodeBlock={CodeBlock}
                       />
-                    </div>
-                  );
-                })}
+                    ))}
               </div>
             )
           ) : (
-            /* RAW STEPS DEBUG VIEW */
-            turns.map((turn, tIdx) => {
-              const turnNum = turn.turn_number ?? (turn.step_index !== undefined ? turn.step_index + 1 : tIdx + 1);
-              const isUser = turn.role === 'user';
-              const isAssistant = turn.role === 'assistant';
-              const isSystem = turn.role === 'system';
-
-              // Extract User Request
-              const userPrompt = turn.user_request || turn.clean_prompt || (isUser ? turn.content : '');
-
-              // Extract Thinking Process
-              const thinkingRaw = turn.thinking ?? turn.model_thinking ?? null;
-              const thinkingText = Array.isArray(thinkingRaw)
-                ? thinkingRaw.filter(Boolean).join('\n\n').trim()
-                : String(thinkingRaw || '').trim();
-              const hasThinking = Boolean(thinkingText);
-
-              // Extract Tool Calls
-              const rawToolCalls = turn.tool_calls || [];
-              const toolCalls = rawToolCalls.map((tc, tcIdx) => ({
-                id: tc.id || `tc-${tcIdx}`,
-                tool_name: tc.name || tc.tool_name || 'Tool',
-                arguments: tc.args ?? tc.arguments ?? null,
-                output: tc.output ?? null,
-                status: tc.status || 'executed'
-              }));
-
-              // Extract Assistant Response
-              const assistantResponse = (isAssistant ? turn.content : '') || turn.assistant_response || (!isUser && !isSystem ? turn.content : '');
-
-              return (
-                <div
-                  key={turnNum}
-                  id={`turn-${turnNum}`}
-                  className="rounded-xl border border-border-subtle bg-card shadow-sm overflow-hidden transition-all scroll-mt-4"
-                >
-                  {/* Turn Header */}
-                  <div className="flex items-center justify-between px-5 py-2.5 bg-canvas border-b border-border-subtle text-xs">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-text-main">
-                        Turn #{turnNum}
-                      </span>
-                      {isUser && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-blue-50 text-accent-blue border border-accent-blue-border">
-                          User
-                        </span>
-                      )}
-                      {isAssistant && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-emerald-50 text-presence-active border border-presence-active-border">
-                          Assistant
-                        </span>
-                      )}
-                      {isSystem && (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-surface-hover text-text-muted border border-border-subtle">
-                          System
-                        </span>
-                      )}
-                      {turn.timestamp && (
-                        <span className="text-text-muted font-mono text-[11px] font-medium">
-                          • {formatDate(turn.timestamp)}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-3 font-mono text-[11px] text-text-muted font-medium">
-                      {toolCalls.length > 0 && (
-                        <span className="text-accent-blue font-medium">
-                          {toolCalls.length} {toolCalls.length === 1 ? 'tool call' : 'tool calls'}
-                        </span>
-                      )}
-                      {turn.tokens && (turn.tokens.input > 0 || turn.tokens.output > 0) && (
-                        <span className="text-text-muted hidden sm:inline">
-                          in: {turn.tokens.input.toLocaleString()} • out: {turn.tokens.output.toLocaleString()}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="p-5 space-y-4">
-                    {/* User Prompt Box */}
-                    {userPrompt && (
-                      <div className="rounded-lg border border-accent-blue-border bg-accent-blue-surface p-4 text-sm text-text-main leading-relaxed shadow-xs">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-accent-blue uppercase tracking-wider mb-1.5">
-                          <span className="h-2 w-2 rounded-full bg-accent-blue"></span>
-                          <span>User Request</span>
-                        </div>
-                        <div className="whitespace-pre-wrap font-sans">{userPrompt}</div>
+            /* RAW STEPS DEBUG VIEW (Virtualized) */
+            <div
+              ref={rawParentRef}
+              style={
+                rawVirtualizer.getVirtualItems().length > 0
+                  ? {
+                      height: `${rawVirtualizer.getTotalSize()}px`,
+                      width: '100%',
+                      position: 'relative'
+                    }
+                  : undefined
+              }
+              className={rawVirtualizer.getVirtualItems().length === 0 ? 'space-y-4' : undefined}
+            >
+              {rawVirtualizer.getVirtualItems().length > 0
+                ? rawVirtualizer.getVirtualItems().map((virtualItem) => {
+                    const turn = turns[virtualItem.index];
+                    if (!turn) return null;
+                    return (
+                      <div
+                        key={turn.turn_number ?? turn.step_index ?? virtualItem.index}
+                        ref={rawVirtualizer.measureElement}
+                        data-index={virtualItem.index}
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          width: '100%',
+                          transform: `translateY(${virtualItem.start - rawVirtualizer.options.scrollMargin}px)`
+                        }}
+                        className="pb-4"
+                      >
+                        <RawTurnCard turn={turn} index={virtualItem.index} />
                       </div>
-                    )}
-
-                    {/* Collapsible Model Thinking Process (Accordion) */}
-                    {hasThinking && (
-                      <Accordion type="single" collapsible className="w-full">
-                        <AccordionItem value="thinking" className="border border-presence-warning-border rounded-lg bg-presence-warning-surface px-4 overflow-hidden">
-                          <AccordionTrigger className="py-2.5 text-xs text-presence-warning hover:text-presence-warning/80 font-medium">
-                            <div className="flex items-center gap-2">
-                              <Brain className="h-4 w-4 text-presence-warning" />
-                              <span>Internal Reasoning & Chain of Thought</span>
-                            </div>
-                          </AccordionTrigger>
-                          <AccordionContent className="pt-1 pb-3 text-xs leading-relaxed text-text-main whitespace-pre-wrap font-mono bg-card p-3 rounded-md border border-presence-warning-border max-h-96 overflow-y-auto">
-                            {thinkingText}
-                          </AccordionContent>
-                        </AccordionItem>
-                      </Accordion>
-                    )}
-
-                    {/* Tool Calls Execution Cards */}
-                    {toolCalls.length > 0 && (
-                      <div className="space-y-2 pt-1">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-text-muted uppercase tracking-wider">
-                          <Wrench className="h-3.5 w-3.5 text-accent-blue" />
-                          <span>Tool Executions ({toolCalls.length})</span>
-                        </div>
-
-                        <div className="space-y-2">
-                          {toolCalls.map((tc, tcIdx) => (
-                            <div
-                              key={tc.id || tcIdx}
-                              className="rounded-lg border border-border-subtle bg-canvas p-3 text-xs font-mono shadow-xs"
-                            >
-                              <div className="flex items-center justify-between font-semibold text-text-main mb-1.5">
-                                <span className="text-accent-blue flex items-center gap-1.5">
-                                  <Wrench className="h-3.5 w-3.5 text-accent-blue shrink-0" />
-                                  <span>{tc.tool_name}</span>
-                                </span>
-                                <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-surface-hover text-text-main">
-                                  {tc.status || 'executed'}
-                                </span>
-                              </div>
-
-                              {tc.arguments !== null && tc.arguments !== undefined && (
-                                <div className="mt-1">
-                                  <span className="text-[10px] text-text-muted uppercase font-semibold font-sans">Input Arguments:</span>
-                                  <pre className="mt-0.5 p-2 rounded bg-card border border-border-subtle text-[11px] overflow-x-auto text-text-main">
-                                    {typeof tc.arguments === 'string'
-                                      ? tc.arguments
-                                      : JSON.stringify(tc.arguments, null, 2)}
-                                  </pre>
-                                </div>
-                              )}
-
-                              {tc.output !== null && tc.output !== undefined && tc.output !== '' && (
-                                <div className="mt-2">
-                                  <span className="text-[10px] text-text-muted uppercase font-semibold font-sans">Output Result:</span>
-                                  <pre className="mt-0.5 p-2 rounded bg-card border border-border-subtle text-[11px] overflow-x-auto text-text-main max-h-48">
-                                    {typeof tc.output === 'string'
-                                      ? tc.output
-                                      : JSON.stringify(tc.output, null, 2)}
-                                  </pre>
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Assistant Markdown Response */}
-                    {assistantResponse && (
-                      <div className="pt-2 text-sm leading-relaxed text-text-main space-y-3 prose max-w-none">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-presence-active uppercase tracking-wider mb-1">
-                          <span className="h-2 w-2 rounded-full bg-presence-active"></span>
-                          <span>Assistant Response</span>
-                        </div>
-                        <ReactMarkdown
-                          remarkPlugins={[remarkGfm]}
-                          components={{
-                            code: CodeBlock,
-                            p: ({ children }) => <p className="mb-2 leading-relaxed text-text-main">{children}</p>,
-                            h1: ({ children }) => <h1 className="text-lg font-bold text-text-main mt-4 mb-2">{children}</h1>,
-                            h2: ({ children }) => <h2 className="text-base font-bold text-text-main mt-3 mb-1.5">{children}</h2>,
-                            h3: ({ children }) => <h3 className="text-sm font-semibold text-text-main mt-2 mb-1">{children}</h3>,
-                            ul: ({ children }) => <ul className="list-disc pl-5 my-2 space-y-1">{children}</ul>,
-                            ol: ({ children }) => <ol className="list-decimal pl-5 my-2 space-y-1">{children}</ol>,
-                            blockquote: ({ children }) => (
-                              <blockquote className="border-l-4 border-accent-blue pl-3 italic text-text-muted my-2">
-                                {children}
-                              </blockquote>
-                            )
-                          }}
-                        >
-                          {assistantResponse}
-                        </ReactMarkdown>
-                      </div>
-                    )}
-
-                    {/* System Notification */}
-                    {isSystem && turn.content && (
-                      <div className="rounded-lg border border-border-subtle bg-surface-hover p-3 text-xs text-text-main font-mono">
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-text-muted uppercase tracking-wider mb-1">
-                          <Info className="h-3.5 w-3.5 text-text-muted" />
-                          <span>System Notification</span>
-                        </div>
-                        <div className="whitespace-pre-wrap">{turn.content}</div>
-                      </div>
-                    )}
-
-                    {/* Fallback for raw content if no other section rendered */}
-                    {!userPrompt && !hasThinking && toolCalls.length === 0 && !assistantResponse && !isSystem && turn.content && (
-                      <div className="rounded-lg border border-border-subtle bg-canvas p-3 text-xs text-text-main font-mono whitespace-pre-wrap">
-                        {turn.content}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })
+                    );
+                  })
+                : turns.slice(0, 20).map((turn, idx) => (
+                    <RawTurnCard
+                      key={turn.turn_number ?? turn.step_index ?? idx}
+                      turn={turn}
+                      index={idx}
+                    />
+                  ))}
+            </div>
           )}
 
-          {/* Load More Turns Banner if totalTurns > turns.length */}
-          {totalTurns > turns.length && (
-            <div className="p-4 rounded-xl border border-accent-blue-border bg-accent-blue-surface/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2 text-text-main">
-                <Info className="h-4 w-4 text-accent-blue shrink-0" />
-                <span>
-                  Showing first <strong>{turns.length}</strong> of <strong>{totalTurns}</strong> turns in this session.
-                </span>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setTurnLimit(0)}
-                className="text-xs h-8 border-accent-blue/40 text-accent-blue hover:bg-accent-blue-surface hover:text-accent-blue-hover shrink-0 font-semibold cursor-pointer"
-              >
-                Load All {totalTurns} Turns
-              </Button>
-            </div>
+          {/* Incremental Turn Loading Sentinel */}
+          {!transcriptLoading && turns.length > 0 && (
+            <InfiniteScrollSentinel
+              hasNextPage={Boolean(hasNextPage)}
+              isFetchingNextPage={isFetchingNextPage}
+              fetchNextPage={fetchNextPage}
+              totalLoaded={turns.length}
+              totalCount={totalTurns}
+              itemLabel="turns"
+            />
           )}
         </div>
 

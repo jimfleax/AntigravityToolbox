@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {
-  listAllArtifacts,
+  listAllArtifactsAsync,
   getArtifactContent as getArtifactContentService,
   getArtifactRawPath,
   getSafeDb
@@ -12,10 +12,12 @@ import {
   normalizeQueryString
 } from '../utils/httpError.js';
 
+const ALLOWED_CATEGORIES = new Set(['all', 'plan', 'code', 'scratch', 'image', 'document']);
+
 /**
- * Handles listing all artifacts across conversation brain directories.
+ * Handles listing all artifacts across conversation brain directories asynchronously.
  */
-export function listArtifacts(req, res, next) {
+export async function listArtifacts(req, res, next) {
   try {
     const paging = validatePaginationQuery(req, res, { defaultPage: 1, defaultPageSize: 24, maxPageSize: 100 });
     if (!paging) return;
@@ -34,8 +36,12 @@ export function listArtifacts(req, res, next) {
       rootDir: req.app.locals.rootDir
     };
 
+    if (options.category && !ALLOWED_CATEGORIES.has(options.category)) {
+      return sendApiError(res, 400, 'INVALID_QUERY_PARAMS', 'Invalid artifact category');
+    }
+
     const db = getSafeDb(req.app.locals.db, req.app.locals.rootDir);
-    const result = listAllArtifacts(db, options);
+    const result = await listAllArtifactsAsync(db, options);
     res.json(result);
   } catch (err) {
     next(err);

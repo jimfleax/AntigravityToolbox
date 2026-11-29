@@ -174,23 +174,141 @@ export function structureTurns(conversationId, rawSteps = [], options = {}) {
 
   const totalTurns = turns.length;
   const slicedTurns = limit !== undefined ? turns.slice(offset, offset + limit) : turns.slice(offset);
+  const nextOffset = offset + slicedTurns.length;
+  const hasMore = nextOffset < totalTurns;
 
   return {
     conversation_id: conversationId,
     total_turns: totalTurns,
     summary,
-    turns: slicedTurns
+    turns: slicedTurns,
+    pagination: {
+      offset,
+      limit: limit ?? totalTurns,
+      total: totalTurns,
+      hasMore,
+      nextOffset: hasMore ? nextOffset : null
+    }
+  };
+}
+
+const MAX_TRANSCRIPT_CACHE_ENTRIES = 12;
+const transcriptCache = new Map();
+
+export function clearTranscriptCache() {
+  transcriptCache.clear();
+}
+
+function getCachedTranscript(cacheKey) {
+  const hit = transcriptCache.get(cacheKey);
+  if (!hit) return null;
+  // Refresh LRU recency
+  transcriptCache.delete(cacheKey);
+  transcriptCache.set(cacheKey, hit);
+  return hit;
+}
+
+function setCachedTranscript(cacheKey, value) {
+  if (transcriptCache.has(cacheKey)) {
+    transcriptCache.delete(cacheKey);
+  } else if (transcriptCache.size >= MAX_TRANSCRIPT_CACHE_ENTRIES) {
+    const oldestKey = transcriptCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      transcriptCache.delete(oldestKey);
+    }
+  }
+  transcriptCache.set(cacheKey, value);
+}
+
+function sliceParsedTranscript(cached, conversationId, { format, limit, offset }) {
+  if (format === 'raw') {
+    const total = cached.rawSteps.length;
+    const sliced = limit !== undefined ? cached.rawSteps.slice(offset, offset + limit) : cached.rawSteps.slice(offset);
+    const nextOffset = offset + sliced.length;
+    const hasMore = nextOffset < total;
+    return {
+      conversation_id: conversationId,
+      total_steps: total,
+      steps: sliced,
+      pagination: {
+        offset,
+        limit: limit ?? total,
+        total,
+        hasMore,
+        nextOffset: hasMore ? nextOffset : null
+      }
+    };
+  }
+
+  const total = cached.structured.turns.length;
+  const sliced =
+    limit !== undefined ? cached.structured.turns.slice(offset, offset + limit) : cached.structured.turns.slice(offset);
+  const nextOffset = offset + sliced.length;
+  const hasMore = nextOffset < total;
+  return {
+    conversation_id: conversationId,
+    total_turns: total,
+    summary: cached.structured.summary,
+    turns: sliced,
+    pagination: {
+      offset,
+      limit: limit ?? total,
+      total,
+      hasMore,
+      nextOffset: hasMore ? nextOffset : null
+    }
   };
 }
 
 /**
- * Streams, hydrates, and parses a conversation transcript from disk.
+ * Streams `transcript_full.jsonl` line-by-line only for line indices that have truncated fields,
+ * avoiding synchronous whole-file `readFileSync` spikes on large conversations.
+ */
+async function hydrateTruncatedSteps(safeFullPath, truncatedByLineIdx) {
+  if (!safeFullPath || truncatedByLineIdx.size === 0) return;
+
+  const fullStream = fs.createReadStream(safeFullPath, { encoding: 'utf8' });
+  const fullRl = readline.createInterface({ input: fullStream, crlfDelay: Infinity });
+  let fullIdx = 0;
+
+  try {
+    for await (const line of fullRl) {
+      const targetStep = truncatedByLineIdx.get(fullIdx);
+      if (targetStep && line) {
+        try {
+          const fullObj = JSON.parse(line);
+          for (const field of targetStep.truncated_fields) {
+            if (fullObj[field] !== undefined) {
+              targetStep[field] = fullObj[field];
+            }
+          }
+          delete targetStep.truncated_fields;
+        } catch {
+          // preserve compact field if full JSON line parsing fails
+        }
+        truncatedByLineIdx.delete(fullIdx);
+        if (truncatedByLineIdx.size === 0) {
+          break;
+        }
+      }
+      fullIdx++;
+    }
+  } finally {
+    fullRl.close();
+    fullStream.destroy();
+  }
+}
+
+/**
+ * Streams, hydrates, and parses a conversation transcript from disk with bounded LRU caching.
  * @param {string} conversationId
  * @param {object} options
  * @returns {Promise<object>}
  */
 export async function getConversationTranscript(conversationId, options = {}) {
   const { format = 'turns', limit, offset = 0, rootDir } = options;
+  const numLimit = limit !== undefined ? Math.max(1, parseInt(limit, 10)) : undefined;
+  const numOffset = Math.max(0, parseInt(offset, 10) || 0);
   const brainDir = findBrainDir(conversationId, rootDir);
 
   if (!brainDir) {
@@ -208,21 +326,30 @@ export async function getConversationTranscript(conversationId, options = {}) {
     notFoundMessage: `Transcript file missing for conversation ${conversationId}`
   });
 
-  let fullLines = null;
+  let safeFullPath;
+  let fullMtimeMs = 0;
   try {
-    const safeFullPath = assertCanonicalContainment(rawFullTranscriptPath, [brainDir], {
+    safeFullPath = assertCanonicalContainment(rawFullTranscriptPath, [brainDir], {
       notFoundCode: 'TRANSCRIPT_NOT_FOUND'
     });
-    fullLines = fs.readFileSync(safeFullPath, 'utf8').split('\n');
+    fullMtimeMs = fs.statSync(safeFullPath).mtimeMs;
   } catch (err) {
     if (err && (err.code === 'PATH_TRAVERSAL' || err.code === 'FORBIDDEN_PATH')) {
       throw err;
     }
-    // ignore missing or unreadable transcript_full.jsonl
+    safeFullPath = null;
+  }
+
+  const stat = fs.statSync(transcriptPath);
+  const cacheKey = `${brainDir}:${conversationId}:${stat.mtimeMs}:${stat.size}:${fullMtimeMs}`;
+  const cached = getCachedTranscript(cacheKey);
+  if (cached) {
+    return sliceParsedTranscript(cached, conversationId, { format, limit: numLimit, offset: numOffset });
   }
 
   const rawSteps = [];
-  const fileStream = fs.createReadStream(transcriptPath);
+  const truncatedByLineIdx = new Map();
+  const fileStream = fs.createReadStream(transcriptPath, { encoding: 'utf8' });
   const rl = readline.createInterface({ input: fileStream, crlfDelay: Infinity });
 
   let lineIdx = 0;
@@ -241,39 +368,19 @@ export async function getConversationTranscript(conversationId, options = {}) {
       continue;
     }
 
-    // Hydration check
-    if (
-      stepObj.truncated_fields &&
-      Array.isArray(stepObj.truncated_fields) &&
-      fullLines &&
-      fullLines[lineIdx]
-    ) {
-      try {
-        const fullObj = JSON.parse(fullLines[lineIdx]);
-        for (const field of stepObj.truncated_fields) {
-          if (fullObj[field] !== undefined) {
-            stepObj[field] = fullObj[field];
-          }
-        }
-        delete stepObj.truncated_fields;
-      } catch {
-        // preserve compact field if full JSON line parsing fails
-      }
+    if (stepObj.truncated_fields && Array.isArray(stepObj.truncated_fields) && safeFullPath) {
+      truncatedByLineIdx.set(lineIdx, stepObj);
     }
 
     rawSteps.push(stepObj);
     lineIdx++;
   }
 
-  if (format === 'raw') {
-    const numLimit = limit !== undefined ? Math.max(1, parseInt(limit, 10)) : undefined;
-    const numOffset = Math.max(0, parseInt(offset, 10) || 0);
-    return {
-      conversation_id: conversationId,
-      total_steps: rawSteps.length,
-      steps: numLimit !== undefined ? rawSteps.slice(numOffset, numOffset + numLimit) : rawSteps.slice(numOffset)
-    };
-  }
+  await hydrateTruncatedSteps(safeFullPath, truncatedByLineIdx);
 
-  return structureTurns(conversationId, rawSteps, { limit, offset });
+  const structured = structureTurns(conversationId, rawSteps, { offset: 0 });
+  const entry = { rawSteps, structured };
+  setCachedTranscript(cacheKey, entry);
+
+  return sliceParsedTranscript(entry, conversationId, { format, limit: numLimit, offset: numOffset });
 }

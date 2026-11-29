@@ -37,8 +37,15 @@ import { PassphraseDialog } from '../components/sync/PassphraseDialog.jsx';
 import { SelectiveBackupPicker } from '../components/sync/SelectiveBackupPicker.jsx';
 import { BackupProgressPanel } from '../components/sync/BackupProgressPanel.jsx';
 import { SnapshotsList } from '../components/sync/SnapshotsList.jsx';
-import { RestorePreviewModal } from '../components/sync/RestorePreviewModal.jsx';
-import { RestoreHistoryTable } from '../components/sync/RestoreHistoryTable.jsx';
+import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
+import { Skeleton } from '../components/ui/skeleton.jsx';
+
+const LazyRestorePreviewModal = React.lazy(() =>
+  import('../components/sync/RestorePreviewModal.jsx').then((m) => ({ default: m.RestorePreviewModal }))
+);
+const LazyRestoreHistoryTable = React.lazy(() =>
+  import('../components/sync/RestoreHistoryTable.jsx').then((m) => ({ default: m.RestoreHistoryTable }))
+);
 
 const MODE_TABS = [
   { id: 'backup', label: 'Backup Now', icon: UploadCloud },
@@ -149,9 +156,12 @@ export function SyncPage() {
     retry: false
   });
 
+  const needsFullInventory = selectionMode === 'custom' || Boolean(pendingPreselect);
+
   const inventoryQuery = useQuery({
-    queryKey: ['sync', 'inventory'],
-    queryFn: () => fetchSyncInventory(),
+    queryKey: ['sync', 'inventory', needsFullInventory ? 'full' : 'summary'],
+    queryFn: () => fetchSyncInventory(needsFullInventory ? {} : { summaryOnly: '1' }),
+    enabled: mode === 'backup',
     retry: false
   });
 
@@ -167,13 +177,14 @@ export function SyncPage() {
         throw err;
       }
     },
-    enabled: isConnected,
+    enabled: isConnected && mode === 'restore',
     retry: false
   });
 
   const restoreJobsQuery = useQuery({
     queryKey: ['restore', 'jobs'],
     queryFn: fetchRestoreJobs,
+    enabled: mode === 'history',
     retry: false
   });
 
@@ -352,8 +363,9 @@ export function SyncPage() {
       const chatBytes = allChats.reduce((sum, c) => sum + Number(c.estimatedBytes || 0), 0);
       const artBytes = allArtifacts.reduce((sum, a) => sum + Number(a.size || 0), 0);
       const skillBytes = allSkills.reduce((sum, s) => sum + Number(s.size || 0), 0);
+      const computedBytes = chatBytes + artBytes + skillBytes;
       return {
-        estimatedBytes: chatBytes + artBytes + skillBytes,
+        estimatedBytes: computedBytes > 0 ? computedBytes : Number(inv?.summary?.estimatedTotalBytes || 0),
         chatsCount: allChats.length || inv?.summary?.chats || 0,
         artifactsCount: allArtifacts.length || inv?.summary?.artifacts || 0,
         skillsCount: allSkills.length || inv?.summary?.skills || 0
@@ -613,13 +625,18 @@ export function SyncPage() {
       )}
 
       {mode === 'history' && (
-        <RestoreHistoryTable
-          jobs={restoreJobsQuery.data?.jobs || []}
-          onRolledBack={async () => {
-            showSuccess('Rollback completed', 'Local files and database restored.');
-            await invalidatePostRestore();
-          }}
-        />
+        <AsyncBoundary
+          errorTitle="Failed to load restore history"
+          fallback={<Skeleton className="h-48 w-full rounded-xl" />}
+        >
+          <LazyRestoreHistoryTable
+            jobs={restoreJobsQuery.data?.jobs || []}
+            onRolledBack={async () => {
+              showSuccess('Rollback completed', 'Local files and database restored.');
+              await invalidatePostRestore();
+            }}
+          />
+        </AsyncBoundary>
       )}
 
       <PassphraseDialog
@@ -637,17 +654,21 @@ export function SyncPage() {
         onSubmit={handlePassphraseSubmit}
       />
 
-      <RestorePreviewModal
-        open={Boolean(restoreTarget)}
-        onOpenChange={(open) => !open && setRestoreTarget(null)}
-        snapshot={restoreTarget?.snapshot}
-        selectionMode={restoreTarget?.selectionMode || 'all'}
-        entityKeys={restoreTarget?.entityKeys || []}
-        onIntegrationError={() => setIntegrationRevoked(true)}
-        onRestoreStarted={({ jobId, restoreId }) => {
-          setActiveJobMeta({ jobId, type: 'restore', restoreId });
-        }}
-      />
+      {restoreTarget && (
+        <React.Suspense fallback={null}>
+          <LazyRestorePreviewModal
+            open={Boolean(restoreTarget)}
+            onOpenChange={(open) => !open && setRestoreTarget(null)}
+            snapshot={restoreTarget?.snapshot}
+            selectionMode={restoreTarget?.selectionMode || 'all'}
+            entityKeys={restoreTarget?.entityKeys || []}
+            onIntegrationError={() => setIntegrationRevoked(true)}
+            onRestoreStarted={({ jobId, restoreId }) => {
+              setActiveJobMeta({ jobId, type: 'restore', restoreId });
+            }}
+          />
+        </React.Suspense>
+      )}
 
       <Dialog open={confirmUploadOpen} onOpenChange={setConfirmUploadOpen}>
         <DialogContent className="sm:max-w-md border-border-subtle bg-card">

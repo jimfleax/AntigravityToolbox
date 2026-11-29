@@ -334,27 +334,175 @@ export function listAllSkills(options = {}) {
     }
   }
 
-  // Filter by requested source
-  let filtered = allFoundSkills;
-  if (source === 'user') {
-    filtered = filtered.filter(s => s.source === 'user');
-  } else if (source === 'builtin') {
-    filtered = filtered.filter(s => s.source === 'builtin');
+  return filterAndPaginateSkills(
+    { allFoundSkills, globalUserCount, globalBuiltinCount },
+    { source, search, sort, order, page, pageSize }
+  );
+}
+
+let skillScanCache = null;
+let lastSkillScanTime = 0;
+let inFlightSkillScan = null;
+const SKILL_CACHE_TTL_MS = 5000;
+
+export function clearSkillCache() {
+  skillScanCache = null;
+  lastSkillScanTime = 0;
+  inFlightSkillScan = null;
+}
+
+/**
+ * Asynchronous, non-blocking skill catalog scan with TTL + single-flight dedupe.
+ */
+export async function listAllSkillsAsync(options = {}) {
+  const {
+    source = 'all',
+    search = '',
+    sort = 'name',
+    order = 'asc',
+    page = 1,
+    pageSize = 20,
+    rootDir,
+    userDirs,
+    builtinDirs
+  } = options;
+
+  const canUseCache = !rootDir && !userDirs && !builtinDirs;
+  const now = Date.now();
+  let scanResult;
+
+  if (canUseCache && skillScanCache && now - lastSkillScanTime < SKILL_CACHE_TTL_MS) {
+    scanResult = skillScanCache;
+  } else if (canUseCache && inFlightSkillScan) {
+    scanResult = await inFlightSkillScan;
+  } else {
+    const runScan = async () => {
+      const roots = getAllowedSkillRoots(options);
+      const visitedRealPaths = new Set();
+      const dirToSourceRoot = new Map(
+        getBackupSkillRoots({ rootDir }).map(({ sourceRoot, dir }) => [path.resolve(dir), sourceRoot])
+      );
+
+      let globalUserCount = 0;
+      let globalBuiltinCount = 0;
+      const allScanRoots = [
+        ...roots.user.map((d) => ({ dir: d, source: 'user' })),
+        ...roots.builtin.map((d) => ({ dir: d, source: 'builtin' }))
+      ];
+
+      const allFoundSkills = [];
+      for (const { dir, source: skillSource } of allScanRoots) {
+        let entries;
+        try {
+          entries = await fs.promises.readdir(dir, { withFileTypes: true });
+        } catch {
+          continue;
+        }
+
+        const dirResults = await Promise.all(
+          entries.map(async (entry) => {
+            const fullEntryPath = path.join(dir, entry.name);
+            let stat;
+            try {
+              stat = await fs.promises.stat(fullEntryPath);
+            } catch {
+              return null;
+            }
+            if (!stat.isDirectory()) return null;
+
+            let canonicalPath;
+            try {
+              canonicalPath = await fs.promises.realpath(fullEntryPath);
+            } catch {
+              canonicalPath = fullEntryPath;
+            }
+
+            const skillMdPath = path.join(fullEntryPath, 'SKILL.md');
+            let skillStat;
+            try {
+              skillStat = await fs.promises.stat(skillMdPath);
+            } catch {
+              return null;
+            }
+            if (!skillStat.isFile()) return null;
+
+            let content;
+            try {
+              content = await fs.promises.readFile(skillMdPath, 'utf8');
+            } catch {
+              return null;
+            }
+
+            const { name, description } = parseSkillFrontmatter(content, entry.name);
+            return {
+              canonicalPath,
+              skillItem: {
+                name,
+                slug: entry.name,
+                description,
+                source: skillSource,
+                sourceRoot: skillSource === 'user' ? (dirToSourceRoot.get(path.resolve(dir)) || 'skills') : null,
+                path: skillMdPath,
+                directory: fullEntryPath,
+                size: skillStat.size,
+                modified_at: skillStat.mtime.toISOString()
+              }
+            };
+          })
+        );
+
+        for (const item of dirResults) {
+          if (!item || visitedRealPaths.has(item.canonicalPath)) continue;
+          visitedRealPaths.add(item.canonicalPath);
+          if (item.skillItem.source === 'user') globalUserCount++;
+          else globalBuiltinCount++;
+          allFoundSkills.push(item.skillItem);
+        }
+      }
+
+      const result = { allFoundSkills, globalUserCount, globalBuiltinCount };
+      if (canUseCache) {
+        skillScanCache = result;
+        lastSkillScanTime = Date.now();
+      }
+      return result;
+    };
+
+    if (canUseCache) {
+      inFlightSkillScan = runScan().finally(() => {
+        inFlightSkillScan = null;
+      });
+      scanResult = await inFlightSkillScan;
+    } else {
+      scanResult = await runScan();
+    }
   }
 
-  // Filter by search query (case-insensitive substring match on name and description)
+  return filterAndPaginateSkills(scanResult, { source, search, sort, order, page, pageSize });
+}
+
+function filterAndPaginateSkills(
+  { allFoundSkills, globalUserCount, globalBuiltinCount },
+  { source = 'all', search = '', sort = 'name', order = 'asc', page = 1, pageSize = 20 }
+) {
+  let filtered = allFoundSkills;
+  if (source === 'user') {
+    filtered = filtered.filter((s) => s.source === 'user');
+  } else if (source === 'builtin') {
+    filtered = filtered.filter((s) => s.source === 'builtin');
+  }
+
   if (typeof search === 'string' && search.trim()) {
     const q = search.trim().toLowerCase();
-    filtered = filtered.filter(s => {
+    filtered = filtered.filter((s) => {
       const nameMatch = s.name && s.name.toLowerCase().includes(q);
       const descMatch = s.description && s.description.toLowerCase().includes(q);
       return nameMatch || descMatch;
     });
   }
 
-  // Sort
   const sortOrder = typeof order === 'string' && order.toLowerCase() === 'desc' ? -1 : 1;
-  filtered.sort((a, b) => {
+  filtered = [...filtered].sort((a, b) => {
     if (sort === 'size') {
       return (a.size - b.size) * sortOrder;
     }
@@ -363,17 +511,16 @@ export function listAllSkills(options = {}) {
       const timeB = new Date(b.modified_at).getTime();
       return (timeA - timeB) * sortOrder;
     }
-    // Default: sort by name
     return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) * sortOrder;
   });
 
-  // Paginate
   const total = filtered.length;
   const numPage = Math.max(1, parseInt(page, 10) || 1);
   const numPageSize = Math.max(1, parseInt(pageSize, 10) || 20);
   const totalPages = Math.ceil(total / numPageSize) || 1;
   const startIndex = (numPage - 1) * numPageSize;
   const paginatedData = filtered.slice(startIndex, startIndex + numPageSize);
+  const hasMore = numPage * numPageSize < total;
 
   return {
     data: paginatedData,
@@ -381,7 +528,9 @@ export function listAllSkills(options = {}) {
       page: numPage,
       pageSize: numPageSize,
       total,
-      totalPages
+      totalPages,
+      hasMore,
+      nextPage: hasMore ? numPage + 1 : null
     },
     stats: {
       total: allFoundSkills.length,

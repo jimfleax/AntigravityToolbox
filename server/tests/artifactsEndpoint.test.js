@@ -109,6 +109,32 @@ describe('Artifacts API Endpoints (/api/artifacts, /api/artifacts/content, /api/
       expect(nonExistent.status).toBe(200);
       expect(nonExistent.body.data.length).toBe(0);
     });
+
+    it('includes hasMore and nextPage for infinite scroll pagination', async () => {
+      const page1 = await authed.get('/api/artifacts?page=1&pageSize=1');
+      expect(page1.status).toBe(200);
+      expect(page1.body.data).toHaveLength(1);
+      expect(page1.body.pagination).toMatchObject({
+        page: 1,
+        pageSize: 1,
+        total: 2,
+        totalPages: 2,
+        hasMore: true,
+        nextPage: 2
+      });
+
+      const page2 = await authed.get('/api/artifacts?page=2&pageSize=1');
+      expect(page2.status).toBe(200);
+      expect(page2.body.data).toHaveLength(1);
+      expect(page2.body.pagination).toMatchObject({
+        page: 2,
+        pageSize: 1,
+        total: 2,
+        totalPages: 2,
+        hasMore: false,
+        nextPage: null
+      });
+    });
   });
 
   describe('GET /api/artifacts/content', () => {

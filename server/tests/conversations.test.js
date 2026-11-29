@@ -129,4 +129,24 @@ describe('Conversations API Integration Tests', () => {
     expect(Array.isArray(res.body.projects)).toBe(true);
     expect(res.body.total).toBeGreaterThan(0);
   });
+
+  it('GET /api/projects supports server-side pagination and search for infinite scroll', async () => {
+    const page1 = await authed.get('/api/projects?page=1&pageSize=1');
+    expect(page1.status).toBe(200);
+    expect(page1.body.projects).toHaveLength(1);
+    expect(page1.body.pagination).toMatchObject({
+      page: 1,
+      pageSize: 1
+    });
+    expect(typeof page1.body.pagination.hasMore).toBe('boolean');
+
+    if (page1.body.pagination.total > 1) {
+      expect(page1.body.pagination.hasMore).toBe(true);
+      expect(page1.body.pagination.nextPage).toBe(2);
+    }
+
+    const filtered = await authed.get('/api/projects?page=1&pageSize=10&search=EmitDocs');
+    expect(filtered.status).toBe(200);
+    expect(filtered.body.projects.some((p) => p.name === 'EmitDocs')).toBe(true);
+  });
 });

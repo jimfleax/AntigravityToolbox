@@ -23,6 +23,22 @@ export class ErrorBoundary extends React.Component {
     this.setState({ errorInfo });
   }
 
+  componentDidUpdate(prevProps) {
+    if (this.state.hasError && this.props.resetKeys && prevProps.resetKeys) {
+      const changed =
+        this.props.resetKeys.length !== prevProps.resetKeys.length ||
+        this.props.resetKeys.some((item, idx) => !Object.is(item, prevProps.resetKeys[idx]));
+      if (changed) {
+        this.setState({ hasError: false, error: null, errorInfo: null });
+      }
+    }
+  }
+
+  handleReset = () => {
+    this.props.onReset?.();
+    this.setState({ hasError: false, error: null, errorInfo: null });
+  };
+
   handleReload = () => {
     window.location.reload();
   };
@@ -43,6 +59,26 @@ export class ErrorBoundary extends React.Component {
     if (this.state.hasError) {
       if (this.props.fallback) {
         return this.props.fallback;
+      }
+
+      if (this.props.variant === 'inline') {
+        return (
+          <Card className="p-6 bg-card border border-border-subtle shadow-sm rounded-xl flex flex-col items-center text-center">
+            <div className="w-10 h-10 rounded-xl bg-presence-destructive/10 border border-presence-destructive/20 flex items-center justify-center mb-3 text-presence-destructive">
+              <AlertCircle className="w-5 h-5" />
+            </div>
+            <h2 className="text-sm font-semibold text-text-main mb-1">
+              {this.props.title || 'Failed to load section'}
+            </h2>
+            <p className="text-xs text-text-muted mb-4 max-w-md">
+              {this.state.error?.message || 'An unexpected error occurred while loading this data.'}
+            </p>
+            <Button variant="outline" size="sm" onClick={this.handleReset} className="gap-1.5 h-8 text-xs">
+              <RotateCcw className="w-3.5 h-3.5" />
+              Retry
+            </Button>
+          </Card>
+        );
       }
 
       return (

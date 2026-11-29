@@ -1,9 +1,11 @@
 import * as React from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useSuspenseInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchConversations } from '../api/conversations.js';
 import { launchConversation } from '../api/operations.js';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
+import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
+import { InfiniteScrollSentinel } from '../components/common/InfiniteScrollSentinel.jsx';
 import { useToast } from '../components/ui/toast.jsx';
 import { useSettings } from '../hooks/useSettings.js';
 import { useDebouncedSearch } from '../hooks/useDebouncedSearch.js';
@@ -17,7 +19,6 @@ import {
 } from '../components/ui/select.jsx';
 import { DeleteModal } from '../components/modals/DeleteModal.jsx';
 import { Button } from '../components/ui/button.jsx';
-import { PaginationControls } from '../components/ui/pagination.jsx';
 import { ConversationCard } from '../components/conversations/ConversationCard.jsx';
 import { ProjectsView } from '../components/conversations/ProjectsView.jsx';
 import {
@@ -28,9 +29,93 @@ import {
 } from 'lucide-react';
 import { cn } from '../lib/utils.js';
 
+function ConversationsFeed({
+  filterParams,
+  hasActiveFilters,
+  clearAllFilters,
+  onOpenConversation,
+  onCopyId,
+  onCopyResume,
+  onLaunchTerminal,
+  onBackupConversation,
+  onDeleteConversation,
+  launchingId
+}) {
+  const {
+    data,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    isFetching
+  } = useSuspenseInfiniteQuery({
+    queryKey: ['conversations', filterParams],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchConversations({ ...filterParams, page: pageParam }),
+    getNextPageParam: (lastPage) => {
+      const pag = lastPage?.pagination;
+      if (!pag) return undefined;
+      if (pag.hasMore) return (pag.page || 1) + 1;
+      if (pag.page && pag.totalPages && pag.page < pag.totalPages) return pag.page + 1;
+      return undefined;
+    }
+  });
+
+  const conversations = React.useMemo(
+    () => (data?.pages || []).flatMap((p) => p.data || []),
+    [data]
+  );
+  const totalCount = data?.pages?.[0]?.pagination?.total ?? conversations.length;
+
+  if (conversations.length === 0) {
+    return (
+      <PageLayout.EmptyState
+        icon={MessageSquare}
+        title="No Conversations Found"
+        description={
+          hasActiveFilters
+            ? 'No conversations match the currently applied filters. Try adjusting or clearing search terms.'
+            : 'No Antigravity conversations cataloged in database.'
+        }
+        actionLabel={hasActiveFilters ? 'Clear All Filters' : undefined}
+        onAction={clearAllFilters}
+      />
+    );
+  }
+
+  return (
+    <>
+      <div className={cn('space-y-3 transition-opacity duration-150', isFetching && !isFetchingNextPage && 'opacity-70')}>
+        {conversations.map((conv) => (
+          <ConversationCard
+            key={conv.conversation_id}
+            conversation={conv}
+            onClick={onOpenConversation}
+            onCopyId={onCopyId}
+            onCopyResume={onCopyResume}
+            onLaunchTerminal={onLaunchTerminal}
+            onBackup={onBackupConversation}
+            onDelete={onDeleteConversation}
+            launching={launchingId === conv.conversation_id}
+          />
+        ))}
+      </div>
+
+      <InfiniteScrollSentinel
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        fetchNextPage={fetchNextPage}
+        totalLoaded={conversations.length}
+        totalCount={totalCount}
+        itemLabel="conversations"
+      />
+    </>
+  );
+}
+
 export function ConversationsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { showSuccess, showError } = useToast();
   const copyToClipboard = useClipboardAction();
 
@@ -46,8 +131,7 @@ export function ConversationsPage() {
   // ----------------------------------------------------
   // CONVERSATIONS VIEW STATE & FILTERS
   // ----------------------------------------------------
-  const page = Number(searchParams.get('page')) || 1;
-  const pageSize = Number(searchParams.get('pageSize')) || 15;
+  const pageSize = Number(searchParams.get('pageSize')) || settings?.pageSize || 15;
   const search = searchParams.get('search') || '';
   const project = searchParams.get('project') || '';
   const source = searchParams.get('source') || '';
@@ -64,9 +148,7 @@ export function ConversationsPage() {
       } else {
         next.delete(key);
       }
-      if (key !== 'page') {
-        next.set('page', '1');
-      }
+      next.delete('page');
       setSearchParams(next);
     },
     [searchParams, setSearchParams]
@@ -78,19 +160,18 @@ export function ConversationsPage() {
     (val) => setFilter('search', val)
   );
 
-  const clearAllFilters = () => {
+  const clearAllFilters = React.useCallback(() => {
     setSearchInput('');
     const next = new URLSearchParams();
     if (viewMode === 'projects') {
       next.set('view', 'projects');
     }
     setSearchParams(next);
-  };
+  }, [setSearchInput, viewMode, setSearchParams]);
 
-  // Construct API params for conversations feed
-  const queryParams = React.useMemo(() => {
-    const params = {
-      page,
+  // Construct API params for conversations infinite feed
+  const filterParams = React.useMemo(
+    () => ({
       pageSize,
       sort,
       order,
@@ -99,46 +180,50 @@ export function ConversationsPage() {
       source: source || undefined,
       status: status || undefined,
       nesting: nesting || undefined
-    };
-    return params;
-  }, [page, pageSize, sort, order, search, project, source, status, nesting]);
+    }),
+    [pageSize, sort, order, search, project, source, status, nesting]
+  );
 
-  const {
-    data: convData,
-    isLoading: convLoading,
-    isFetching: convFetching,
-    isPlaceholderData: convPlaceholder,
-    refetch: refetchConversations
-  } = useQuery({
-    queryKey: ['conversations', queryParams],
-    queryFn: () => fetchConversations(queryParams),
-    placeholderData: keepPreviousData
-  });
+  const handleOpenConversation = React.useCallback(
+    (conv) => navigate(`/conversations/${conv.conversation_id}`),
+    [navigate]
+  );
 
-  const conversations = convData?.data || [];
-  const pagination = convData?.pagination || { total: 0, page: 1, pageSize: 15, totalPages: 1 };
+  const handleBackupConversation = React.useCallback(
+    (conv) => {
+      const appDir = conv.app_data_dir || (conv.source === 'ide' ? 'antigravity' : 'antigravity-cli');
+      navigate(`/sync?preselect=${encodeURIComponent(`chat:${appDir}:${conv.conversation_id}`)}`);
+    },
+    [navigate]
+  );
 
-  const handleLaunchTerminal = async (id, e) => {
-    if (e) e.stopPropagation();
-    try {
-      setLaunchingId(id);
-      await launchConversation(id);
-      showSuccess('Launched session in terminal', `Conversation: ${id.slice(0, 8)}...`);
-    } catch (err) {
-      showError('Failed to launch terminal', err.message);
-    } finally {
-      setLaunchingId(null);
-    }
-  };
+  const handleDeleteConversation = React.useCallback((conv) => setDeleteTarget(conv), []);
 
-  const handleCopyId = (id) => {
-    copyToClipboard(id, 'Conversation ID copied');
-  };
+  const handleLaunchTerminal = React.useCallback(
+    async (id, e) => {
+      if (e) e.stopPropagation();
+      try {
+        setLaunchingId(id);
+        await launchConversation(id);
+        showSuccess('Launched session in terminal', `Conversation: ${id.slice(0, 8)}...`);
+      } catch (err) {
+        showError('Failed to launch terminal', err.message);
+      } finally {
+        setLaunchingId(null);
+      }
+    },
+    [showSuccess, showError]
+  );
 
-  const handleCopyResume = (id) => {
-    const cmd = `antigravity --resume ${id}`;
-    copyToClipboard(cmd, 'Resume command copied');
-  };
+  const handleCopyId = React.useCallback(
+    (id) => copyToClipboard(id, 'Conversation ID copied'),
+    [copyToClipboard]
+  );
+
+  const handleCopyResume = React.useCallback(
+    (id) => copyToClipboard(`antigravity --resume ${id}`, 'Resume command copied'),
+    [copyToClipboard]
+  );
 
   const hasActiveConversationFilters = Boolean(
     search || (project && project !== 'all') || (source && source !== 'all') ||
@@ -354,53 +439,25 @@ export function ConversationsPage() {
             <PageLayout.FilterChips chips={conversationFilterChips} onClearAll={clearAllFilters} />
           </PageLayout.Toolbar>
 
-          {/* Conversations Feed */}
-          {convLoading ? (
-            <PageLayout.SkeletonGrid variant="rows" count={5} />
-          ) : conversations.length === 0 ? (
-            <PageLayout.EmptyState
-              icon={MessageSquare}
-              title="No Conversations Found"
-              description={
-                hasActiveConversationFilters
-                  ? 'No conversations match the currently applied filters. Try adjusting or clearing search terms.'
-                  : 'No Antigravity conversations cataloged in database.'
-              }
-              actionLabel={hasActiveConversationFilters ? 'Clear All Filters' : undefined}
-              onAction={clearAllFilters}
+          {/* Conversations Feed (Suspense + Infinite Scroll) */}
+          <AsyncBoundary
+            fallback={<PageLayout.SkeletonGrid variant="rows" count={5} />}
+            errorTitle="Failed to load conversations"
+            resetKeys={[filterParams]}
+          >
+            <ConversationsFeed
+              filterParams={filterParams}
+              hasActiveFilters={hasActiveConversationFilters}
+              clearAllFilters={clearAllFilters}
+              onOpenConversation={handleOpenConversation}
+              onCopyId={handleCopyId}
+              onCopyResume={handleCopyResume}
+              onLaunchTerminal={handleLaunchTerminal}
+              onBackupConversation={handleBackupConversation}
+              onDeleteConversation={handleDeleteConversation}
+              launchingId={launchingId}
             />
-          ) : (
-            <div className={cn('space-y-3 transition-opacity duration-150', convPlaceholder && convFetching && 'opacity-60 pointer-events-none')}>
-              {conversations.map((conv) => (
-                <ConversationCard
-                  key={conv.conversation_id}
-                  conversation={conv}
-                  onClick={() => navigate(`/conversations/${conv.conversation_id}`)}
-                  onCopyId={handleCopyId}
-                  onCopyResume={handleCopyResume}
-                  onLaunchTerminal={handleLaunchTerminal}
-                  onBackup={(c) => {
-                    const appDir = c.app_data_dir || (c.source === 'ide' ? 'antigravity' : 'antigravity-cli');
-                    navigate(`/sync?preselect=${encodeURIComponent(`chat:${appDir}:${c.conversation_id}`)}`);
-                  }}
-                  onDelete={(c) => setDeleteTarget(c)}
-                  launching={launchingId === conv.conversation_id}
-                />
-              ))}
-            </div>
-          )}
-
-          {/* Conversations Pagination Controls */}
-          {pagination.total > 0 && (
-            <PaginationControls
-              page={page}
-              totalPages={pagination.totalPages}
-              total={pagination.total}
-              pageSize={pageSize}
-              onPageChange={(p) => setFilter('page', String(p))}
-              onPageSizeChange={(size) => setFilter('pageSize', String(size))}
-            />
-          )}
+          </AsyncBoundary>
         </>
       ) : (
         /* PROJECTS VIEW (DECOMPOSED) */
@@ -421,7 +478,7 @@ export function ConversationsPage() {
         conversation={deleteTarget}
         onSuccess={() => {
           setDeleteTarget(null);
-          refetchConversations();
+          queryClient.invalidateQueries({ queryKey: ['conversations'] });
         }}
       />
     </PageLayout>

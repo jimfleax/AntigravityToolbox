@@ -184,7 +184,7 @@ export const ExchangeCard = React.memo(function ExchangeCard({
             {/* Activity Box Header / Toggle Button */}
             <button
               type="button"
-              onClick={onToggleExpand}
+              onClick={() => onToggleExpand?.(id)}
               className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-medium text-text-main hover:bg-surface-hover/70 transition-colors cursor-pointer select-none"
               aria-expanded={isExpanded}
             >

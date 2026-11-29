@@ -331,14 +331,31 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
     return true;
   });
 
+  const estimatedTotalBytes =
+    filteredChats.reduce((s, c) => s + Number(c.estimatedBytes || 0), 0) +
+    filteredArtifacts.reduce((s, a) => s + Number(a.size || 0), 0) +
+    filteredSkills.reduce((s, sk) => s + Number(sk.size || 0), 0);
+
+  const summary = {
+    chats: filteredChats.length,
+    artifacts: filteredArtifacts.length,
+    skills: filteredSkills.length,
+    estimatedTotalBytes
+  };
+
+  if (query.summaryOnly === '1' || query.summaryOnly === 'true') {
+    return {
+      chats: [],
+      artifacts: [],
+      skills: [],
+      summary
+    };
+  }
+
   return {
     chats: filteredChats,
     artifacts: filteredArtifacts,
     skills: filteredSkills,
-    summary: {
-      chats: filteredChats.length,
-      artifacts: filteredArtifacts.length,
-      skills: filteredSkills.length
-    }
+    summary
   };
 }

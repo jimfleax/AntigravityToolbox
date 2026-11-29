@@ -42,11 +42,13 @@ const MIME_TYPES = {
 
 let scanCache = null;
 let lastScanTime = 0;
-const CACHE_TTL_MS = 3000;
+let inFlightArtifactScan = null;
+const CACHE_TTL_MS = 5000;
 
 export function clearArtifactCache() {
   scanCache = null;
   lastScanTime = 0;
+  inFlightArtifactScan = null;
 }
 
 /**
@@ -658,6 +660,268 @@ export function listAllArtifacts(db, options = {}) {
     }
   }
 
+  return filterAndPaginateArtifacts(rawList, {
+    project,
+    conversationId,
+    category,
+    search,
+    sort,
+    order,
+    page,
+    pageSize
+  });
+}
+
+function buildConversationLookupMap(db, rootDir, paths, projectsJson) {
+  const convMap = new Map();
+  const activeDb = getSafeDb(db, rootDir);
+  if (!activeDb) return { convMap, activeDb: null };
+
+  try {
+    const rows = activeDb.prepare(`
+      SELECT conversation_id, title, preview, workspace_uris, project_id, app_data_dir, nesting_depth, parent_conversation_id, agent_name
+      FROM conversation_summaries
+    `).all();
+
+    const rootWorkspaces = new Map();
+    const rootTitles = new Map();
+
+    for (const r of rows) {
+      if (r.nesting_depth === 0) {
+        const ws = resolveWorkspacePath(r.workspace_uris);
+        if (ws) rootWorkspaces.set(r.conversation_id, ws);
+        if (r.title) rootTitles.set(r.conversation_id, r.title);
+      }
+    }
+
+    for (const r of rows) {
+      let wsPath = resolveWorkspacePath(r.workspace_uris);
+      if ((!wsPath || wsPath.includes('/worktrees/') || wsPath.includes('/brain/')) && r.parent_conversation_id) {
+        const parentWs = rootWorkspaces.get(r.parent_conversation_id);
+        if (parentWs) wsPath = parentWs;
+      }
+      const projName = resolveProjectName(wsPath, r.project_id, projectsJson);
+
+      let title = r.title || r.preview;
+      if (!title && r.parent_conversation_id) {
+        const parentTitle = rootTitles.get(r.parent_conversation_id);
+        if (parentTitle) {
+          title = r.agent_name ? `${parentTitle} (${r.agent_name})` : parentTitle;
+        }
+      }
+
+      convMap.set(r.conversation_id, {
+        conversation_id: r.conversation_id,
+        conversation_title: title || 'Untitled Conversation',
+        project_name: projName,
+        project_id: r.project_id,
+        workspace_path: wsPath || '',
+        app_data_dir: r.app_data_dir || 'antigravity-cli'
+      });
+    }
+  } catch (err) {
+    console.warn('[artifactService] Failed to query conversation_summaries:', err.message);
+  }
+  return { convMap, activeDb };
+}
+
+async function readSafeCompanionMetadataAsync(metaPath, allowedRoots) {
+  try {
+    const safeMetaPath = assertCanonicalContainment(metaPath, allowedRoots, {
+      lexicalErrorCode: 'FORBIDDEN_PATH',
+      notFoundCode: 'METADATA_NOT_FOUND'
+    });
+    const raw = await fs.promises.readFile(safeMetaPath, 'utf8');
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+async function scanSingleBrainDirAsync(brainRoot, appDataDir, ent, convMap, activeDb, paths) {
+  const items = [];
+  if (!ent.isDirectory() || ent.name.startsWith('.')) return items;
+
+  const cid = ent.name;
+  const convDir = path.join(brainRoot, cid);
+  let fallbackMeta = null;
+  if (!convMap.has(cid)) {
+    try {
+      fallbackMeta = getConversationMeta(activeDb, cid, paths);
+    } catch {
+      // Skip unsafe fallback
+    }
+  }
+  const meta = convMap.get(cid) || fallbackMeta || {
+    conversation_id: cid,
+    conversation_title: 'Untitled Conversation',
+    project_name: 'Unknown',
+    project_id: '',
+    workspace_path: '',
+    app_data_dir: appDataDir
+  };
+
+  let files;
+  try {
+    files = await fs.promises.readdir(convDir, { withFileTypes: true });
+  } catch {
+    return items;
+  }
+
+  for (const fileEnt of files) {
+    if (fileEnt.name.startsWith('.')) continue;
+
+    if (fileEnt.isDirectory() && fileEnt.name === 'scratch') {
+      const scratchDir = path.join(convDir, 'scratch');
+      let scratchFiles = [];
+      try {
+        scratchFiles = await fs.promises.readdir(scratchDir, { withFileTypes: true });
+      } catch {}
+
+      for (const sf of scratchFiles) {
+        if (sf.isFile() && !sf.name.startsWith('.')) {
+          const rawFilePath = path.join(scratchDir, sf.name);
+          try {
+            const filePath = assertCanonicalContainment(rawFilePath, [convDir]);
+            const stat = await fs.promises.stat(filePath);
+            items.push({
+              name: sf.name,
+              path: filePath,
+              relative_path: path.join('scratch', sf.name),
+              category: 'scratch',
+              size: stat.size,
+              modified_at: stat.mtime.toISOString(),
+              extension: path.extname(sf.name).replace('.', '').toLowerCase(),
+              metadata: null,
+              ...meta
+            });
+          } catch {}
+        }
+      }
+      continue;
+    }
+
+    if (fileEnt.isFile() && !fileEnt.name.endsWith('.metadata.json')) {
+      const rawFilePath = path.join(convDir, fileEnt.name);
+      try {
+        const filePath = assertCanonicalContainment(rawFilePath, [convDir]);
+        const stat = await fs.promises.stat(filePath);
+        const metaPath = path.join(convDir, `${fileEnt.name}.metadata.json`);
+        const fileMeta = await readSafeCompanionMetadataAsync(metaPath, [convDir]);
+        const ext = path.extname(fileEnt.name).replace('.', '').toLowerCase();
+        items.push({
+          name: fileEnt.name,
+          path: filePath,
+          relative_path: fileEnt.name,
+          category: categorizeFile(fileEnt.name, false),
+          size: stat.size,
+          modified_at: stat.mtime.toISOString(),
+          extension: ext,
+          metadata: fileMeta,
+          ...meta
+        });
+      } catch {}
+    }
+  }
+
+  return items;
+}
+
+/**
+ * Asynchronous, non-blocking artifact catalog scan with single-flight dedupe and TTL cache.
+ */
+export async function listAllArtifactsAsync(db, options = {}) {
+  const {
+    project,
+    conversationId,
+    category = 'all',
+    search,
+    sort = 'modified_at',
+    order = 'desc',
+    page = 1,
+    pageSize = 24,
+    rootDir
+  } = options;
+
+  const now = Date.now();
+  let rawList;
+
+  if (!rootDir && scanCache && now - lastScanTime < CACHE_TTL_MS) {
+    rawList = scanCache;
+  } else if (!rootDir && inFlightArtifactScan) {
+    rawList = await inFlightArtifactScan;
+  } else {
+    const runScan = async () => {
+      const paths = getAntigravityPaths(rootDir);
+      const projectsJson = loadProjectsJson(paths.projectsJson);
+      const { convMap, activeDb } = buildConversationLookupMap(db, rootDir, paths, projectsJson);
+
+      const brainRoots = [
+        { dir: paths.cli.brainDir, app_data_dir: 'antigravity-cli' },
+        { dir: paths.ide.brainDir, app_data_dir: 'antigravity' }
+      ];
+
+      const collected = [];
+      const SCAN_CONCURRENCY = 16;
+
+      for (const { dir: brainRoot, app_data_dir } of brainRoots) {
+        let convDirs;
+        try {
+          convDirs = await fs.promises.readdir(brainRoot, { withFileTypes: true });
+        } catch {
+          continue;
+        }
+
+        for (let i = 0; i < convDirs.length; i += SCAN_CONCURRENCY) {
+          const chunk = convDirs.slice(i, i + SCAN_CONCURRENCY);
+          const chunkResults = await Promise.all(
+            chunk.map((ent) => scanSingleBrainDirAsync(brainRoot, app_data_dir, ent, convMap, activeDb, paths))
+          );
+          for (const sub of chunkResults) {
+            collected.push(...sub);
+          }
+        }
+      }
+
+      if (!rootDir && activeDb) {
+        scanCache = collected;
+        lastScanTime = Date.now();
+      }
+      return collected;
+    };
+
+    if (!rootDir) {
+      inFlightArtifactScan = runScan().finally(() => {
+        inFlightArtifactScan = null;
+      });
+      rawList = await inFlightArtifactScan;
+    } else {
+      rawList = await runScan();
+    }
+  }
+
+  return filterAndPaginateArtifacts(rawList, {
+    project,
+    conversationId,
+    category,
+    search,
+    sort,
+    order,
+    page,
+    pageSize
+  });
+}
+
+function filterAndPaginateArtifacts(rawList, {
+  project,
+  conversationId,
+  category = 'all',
+  search,
+  sort = 'modified_at',
+  order = 'desc',
+  page = 1,
+  pageSize = 24
+}) {
   // 3. Compute overall Category Stats breakdown
   const categoryStats = {
     plan: 0,
@@ -705,7 +969,7 @@ export function listAllArtifacts(db, options = {}) {
 
   // 5. Apply Sorting
   const isAsc = String(order).toLowerCase() === 'asc';
-  filtered.sort((a, b) => {
+  filtered = [...filtered].sort((a, b) => {
     let cmp;
     if (sort === 'name') {
       cmp = a.name.localeCompare(b.name);
@@ -726,6 +990,8 @@ export function listAllArtifacts(db, options = {}) {
   const pSize = Math.max(1, parseInt(pageSize, 10) || 24);
   const offset = (p - 1) * pSize;
   const pagedData = filtered.slice(offset, offset + pSize);
+  const totalPages = Math.max(1, Math.ceil(total / pSize));
+  const hasMore = p * pSize < total;
 
   return {
     data: pagedData,
@@ -733,7 +999,9 @@ export function listAllArtifacts(db, options = {}) {
       total,
       page: p,
       pageSize: pSize,
-      totalPages: Math.max(1, Math.ceil(total / pSize))
+      totalPages,
+      hasMore,
+      nextPage: hasMore ? p + 1 : null
     },
     stats: {
       total: rawList.length,

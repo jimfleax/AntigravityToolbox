@@ -533,6 +533,14 @@ describe('Phase 3 Backup Engine, Packager, Sync Routes & Scheduler', () => {
       expect(badMdSkill.name).toBe('bad-md-skill');
       expect(badMdSkill.description).toBe('');
 
+      const summaryRes = await agent.get('/api/sync/inventory?summaryOnly=1');
+      expect(summaryRes.status).toBe(200);
+      expect(summaryRes.body.chats).toEqual([]);
+      expect(summaryRes.body.artifacts).toEqual([]);
+      expect(summaryRes.body.skills).toEqual([]);
+      expect(summaryRes.body.summary.chats).toBeGreaterThan(0);
+      expect(summaryRes.body.summary.estimatedTotalBytes).toBeGreaterThan(0);
+
       // 3. entityKey selection with includeSubagents: true + artifactIds + GET /api/sync/config & snapshots
       const artifactItem = invRes.body.artifacts.find((a) => a.conversationId === 'chat-root' && a.relativePath === 'artifacts/plan.md');
       expect(artifactItem).toBeTruthy();

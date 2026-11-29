@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { MessageSquare, FileText, Sparkles, Search } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs.jsx';
 import { Input } from '../ui/input.jsx';
@@ -24,6 +25,145 @@ function SyncStatusBadge({ status }) {
     return <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-600 dark:text-amber-400">Modified</Badge>;
   }
   return <Badge variant="secondary" className="text-[10px]">Backed up</Badge>;
+}
+
+const ChatPickerRow = React.memo(function ChatPickerRow({ chat, isSelected, onToggle }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-hover/40">
+      <div className="flex items-center gap-3 min-w-0">
+        <Checkbox
+          checked={isSelected}
+          onCheckedChange={() => onToggle(chat.entityKey)}
+          aria-label={`Select chat ${chat.title}`}
+        />
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-text-main truncate">{chat.title}</p>
+          <p className="text-[11px] text-text-muted truncate">
+            {chat.projectName || 'No project'} · {chat.source.toUpperCase()} · {chat.stepCount} steps
+            {chat.subagentCount > 0 ? ` · ${chat.subagentCount} subagents` : ''} · {formatRelativeTime(chat.lastModifiedTime)}
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <span className="text-[11px] text-text-muted">{formatFileSize(chat.estimatedBytes || 0)}</span>
+        <SyncStatusBadge status={chat.syncStatus} />
+      </div>
+    </div>
+  );
+});
+
+const ArtifactPickerRow = React.memo(function ArtifactPickerRow({ artifact, isSelected, onToggle }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-hover/40">
+      <div className="flex items-center gap-3 min-w-0">
+        <Checkbox
+          checked={isSelected}
+          onCheckedChange={() => onToggle(artifact.entityKey)}
+          aria-label={`Select artifact ${artifact.name}`}
+        />
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-text-main truncate">{artifact.name}</p>
+          <p className="text-[11px] text-text-muted truncate">
+            {artifact.conversationTitle || artifact.conversationId} · {artifact.category} · {artifact.relativePath}
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <span className="text-[11px] text-text-muted">{formatFileSize(artifact.size || 0)}</span>
+        <SyncStatusBadge status={artifact.syncStatus} />
+      </div>
+    </div>
+  );
+});
+
+const SkillPickerRow = React.memo(function SkillPickerRow({ skill, isSelected, onToggle }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-hover/40">
+      <div className="flex items-center gap-3 min-w-0">
+        <Checkbox
+          checked={isSelected}
+          onCheckedChange={() => onToggle(skill.entityKey)}
+          aria-label={`Select skill ${skill.name}`}
+        />
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-text-main truncate">
+            {skill.name}
+            {skill.isSymlink ? ' (symlink)' : ''}
+          </p>
+          <p className="text-[11px] text-text-muted truncate">
+            {SKILL_ROOT_LABELS[skill.sourceRoot] || skill.sourceRoot} · {skill.fileCount ?? 0} files
+          </p>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <span className="text-[11px] text-text-muted">{formatFileSize(skill.size || 0)}</span>
+        <SyncStatusBadge status={skill.syncStatus} />
+      </div>
+    </div>
+  );
+});
+
+function VirtualizedPickerList({ items, isLoading, loadingText = 'Loading inventory...', emptyText, renderRow }) {
+  const scrollRef = React.useRef(null);
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 56,
+    overscan: 6,
+    initialRect: { width: 800, height: 288 }
+  });
+
+  const virtualItems = virtualizer.getVirtualItems();
+  const useFallbackWindow = items.length > 0 && virtualItems.length === 0;
+
+  return (
+    <div
+      ref={scrollRef}
+      className="max-h-72 overflow-y-auto rounded-lg border border-border-subtle"
+    >
+      {isLoading ? (
+        <div className="p-4 text-xs text-text-muted">{loadingText}</div>
+      ) : items.length === 0 ? (
+        <div className="p-4 text-xs text-text-muted">{emptyText}</div>
+      ) : useFallbackWindow ? (
+        <div className="divide-y divide-border-subtle">
+          {items.slice(0, 25).map((item) => (
+            <div key={item.entityKey}>{renderRow(item)}</div>
+          ))}
+        </div>
+      ) : (
+        <div
+          style={{
+            height: `${virtualizer.getTotalSize()}px`,
+            width: '100%',
+            position: 'relative'
+          }}
+        >
+          {virtualItems.map((virtualRow) => {
+            const item = items[virtualRow.index];
+            if (!item) return null;
+            return (
+              <div
+                key={item.entityKey}
+                ref={virtualizer.measureElement}
+                data-index={virtualRow.index}
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  transform: `translateY(${virtualRow.start}px)`
+                }}
+                className="border-b border-border-subtle last:border-b-0"
+              >
+                {renderRow(item)}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function SelectiveBackupPicker({
@@ -108,12 +248,35 @@ export function SelectiveBackupPicker({
     });
   }, [skills, q, skillRootFilter]);
 
-  function toggleItem(set, onChange, key) {
-    const next = new Set(set);
-    if (next.has(key)) next.delete(key);
-    else next.add(key);
-    onChange(next);
-  }
+  const toggleChat = React.useCallback(
+    (key) => {
+      const next = new Set(selectedChats);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      onChangeChats(next);
+    },
+    [selectedChats, onChangeChats]
+  );
+
+  const toggleArtifact = React.useCallback(
+    (key) => {
+      const next = new Set(selectedArtifacts);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      onChangeArtifacts(next);
+    },
+    [selectedArtifacts, onChangeArtifacts]
+  );
+
+  const toggleSkill = React.useCallback(
+    (key) => {
+      const next = new Set(selectedSkills);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      onChangeSkills(next);
+    },
+    [selectedSkills, onChangeSkills]
+  );
 
   function handleSelectAll() {
     onChangeChats(new Set(chats.map((c) => c.entityKey)));
@@ -282,39 +445,19 @@ export function SelectiveBackupPicker({
             </div>
           </div>
 
-          <div className="max-h-72 overflow-y-auto rounded-lg border border-border-subtle divide-y divide-border-subtle">
-            {isLoading ? (
-              <div className="p-4 text-xs text-text-muted">Loading inventory...</div>
-            ) : filteredChats.length === 0 ? (
-              <div className="p-4 text-xs text-text-muted">No matching chats found.</div>
-            ) : (
-              filteredChats.map((c) => (
-                <div
-                  key={c.entityKey}
-                  className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-hover/40"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Checkbox
-                      checked={selectedChats.has(c.entityKey)}
-                      onCheckedChange={() => toggleItem(selectedChats, onChangeChats, c.entityKey)}
-                      aria-label={`Select chat ${c.title}`}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-text-main truncate">{c.title}</p>
-                      <p className="text-[11px] text-text-muted truncate">
-                        {c.projectName || 'No project'} · {c.source.toUpperCase()} · {c.stepCount} steps
-                        {c.subagentCount > 0 ? ` · ${c.subagentCount} subagents` : ''} · {formatRelativeTime(c.lastModifiedTime)}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[11px] text-text-muted">{formatFileSize(c.estimatedBytes || 0)}</span>
-                    <SyncStatusBadge status={c.syncStatus} />
-                  </div>
-                </div>
-              ))
+          <VirtualizedPickerList
+            items={filteredChats}
+            isLoading={isLoading}
+            loadingText="Loading inventory..."
+            emptyText="No matching chats found."
+            renderRow={(c) => (
+              <ChatPickerRow
+                chat={c}
+                isSelected={selectedChats.has(c.entityKey)}
+                onToggle={toggleChat}
+              />
             )}
-          </div>
+          />
         </TabsContent>
 
         <TabsContent value="artifacts" className="space-y-3 pt-2">
@@ -332,36 +475,19 @@ export function SelectiveBackupPicker({
             </Select>
           </div>
 
-          <div className="max-h-72 overflow-y-auto rounded-lg border border-border-subtle divide-y divide-border-subtle">
-            {filteredArtifacts.length === 0 ? (
-              <div className="p-4 text-xs text-text-muted">No matching artifacts found.</div>
-            ) : (
-              filteredArtifacts.map((a) => (
-                <div
-                  key={a.entityKey}
-                  className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-hover/40"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Checkbox
-                      checked={selectedArtifacts.has(a.entityKey)}
-                      onCheckedChange={() => toggleItem(selectedArtifacts, onChangeArtifacts, a.entityKey)}
-                      aria-label={`Select artifact ${a.name}`}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-text-main truncate">{a.name}</p>
-                      <p className="text-[11px] text-text-muted truncate">
-                        {a.conversationTitle || a.conversationId} · {a.category} · {a.relativePath}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[11px] text-text-muted">{formatFileSize(a.size || 0)}</span>
-                    <SyncStatusBadge status={a.syncStatus} />
-                  </div>
-                </div>
-              ))
+          <VirtualizedPickerList
+            items={filteredArtifacts}
+            isLoading={isLoading}
+            loadingText="Loading inventory..."
+            emptyText="No matching artifacts found."
+            renderRow={(a) => (
+              <ArtifactPickerRow
+                artifact={a}
+                isSelected={selectedArtifacts.has(a.entityKey)}
+                onToggle={toggleArtifact}
+              />
             )}
-          </div>
+          />
         </TabsContent>
 
         <TabsContent value="skills" className="space-y-3 pt-2">
@@ -379,39 +505,19 @@ export function SelectiveBackupPicker({
             </Select>
           </div>
 
-          <div className="max-h-72 overflow-y-auto rounded-lg border border-border-subtle divide-y divide-border-subtle">
-            {filteredSkills.length === 0 ? (
-              <div className="p-4 text-xs text-text-muted">No matching skills found.</div>
-            ) : (
-              filteredSkills.map((s) => (
-                <div
-                  key={s.entityKey}
-                  className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-hover/40"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Checkbox
-                      checked={selectedSkills.has(s.entityKey)}
-                      onCheckedChange={() => toggleItem(selectedSkills, onChangeSkills, s.entityKey)}
-                      aria-label={`Select skill ${s.name}`}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-text-main truncate">
-                        {s.name}
-                        {s.isSymlink ? ' (symlink)' : ''}
-                      </p>
-                      <p className="text-[11px] text-text-muted truncate">
-                        {SKILL_ROOT_LABELS[s.sourceRoot] || s.sourceRoot} · {s.fileCount ?? 0} files
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[11px] text-text-muted">{formatFileSize(s.size || 0)}</span>
-                    <SyncStatusBadge status={s.syncStatus} />
-                  </div>
-                </div>
-              ))
+          <VirtualizedPickerList
+            items={filteredSkills}
+            isLoading={isLoading}
+            loadingText="Loading inventory..."
+            emptyText="No matching skills found."
+            renderRow={(s) => (
+              <SkillPickerRow
+                skill={s}
+                isSelected={selectedSkills.has(s.entityKey)}
+                onToggle={toggleSkill}
+              />
             )}
-          </div>
+          />
         </TabsContent>
       </Tabs>
 

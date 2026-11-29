@@ -1,22 +1,165 @@
 import * as React from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useSuspenseInfiniteQuery } from '@tanstack/react-query';
 import { fetchProjects } from '../../api/projects.js';
 import { PageLayout } from '../layout/PageLayout.jsx';
 import { ProjectCard } from '../projects/ProjectCard.jsx';
-import { PaginationControls } from '../ui/pagination.jsx';
+import { AsyncBoundary } from '../common/AsyncBoundary.jsx';
+import { InfiniteScrollSentinel } from '../common/InfiniteScrollSentinel.jsx';
 import { Button } from '../ui/button.jsx';
 import { useToast } from '../ui/toast.jsx';
 import { useDebouncedSearch } from '../../hooks/useDebouncedSearch.js';
 import { FolderGit2, GitBranch, RotateCcw } from 'lucide-react';
 import { cn } from '../../lib/utils.js';
 
+const PROJECTS_BATCH_SIZE = 12;
+
+function filterAndSortProjectsLocal(rawProjects, { search, activity, type, sort, order }) {
+  let result = [...rawProjects];
+
+  if (search) {
+    const q = search.toLowerCase();
+    result = result.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        (p.workspace_path && p.workspace_path.toLowerCase().includes(q)) ||
+        (p.project_id && p.project_id.toLowerCase().includes(q))
+    );
+  }
+
+  if (activity === 'active7d') {
+    const cutoff = Date.now() - 7 * 86400 * 1000;
+    result = result.filter((p) => p.last_activity && Date.parse(p.last_activity) >= cutoff);
+  } else if (activity === 'active30d') {
+    const cutoff = Date.now() - 30 * 86400 * 1000;
+    result = result.filter((p) => p.last_activity && Date.parse(p.last_activity) >= cutoff);
+  } else if (activity === 'highVolume') {
+    result = result.filter((p) => (p.conversation_count || 0) >= 10);
+  }
+
+  if (type === 'local') {
+    result = result.filter((p) => p.is_local_dir);
+  } else if (type === 'subagents') {
+    result = result.filter((p) => (p.subagent_count || 0) > 0);
+  } else if (type === 'roots') {
+    result = result.filter((p) => (p.root_count || 0) > 0 && (p.subagent_count || 0) === 0);
+  }
+
+  result.sort((a, b) => {
+    let cmp;
+    if (sort === 'last_activity') {
+      cmp = (Date.parse(a.last_activity || '') || 0) - (Date.parse(b.last_activity || '') || 0);
+    } else if (sort === 'name') {
+      cmp = a.name.localeCompare(b.name);
+    } else if (sort === 'root_count') {
+      cmp = (a.root_count || 0) - (b.root_count || 0);
+    } else if (sort === 'subagent_count') {
+      cmp = (a.subagent_count || 0) - (b.subagent_count || 0);
+    } else {
+      cmp = (a.conversation_count || 0) - (b.conversation_count || 0);
+    }
+    return order === 'desc' ? -cmp : cmp;
+  });
+
+  return result;
+}
+
+function ProjectsFeed({
+  filterParams,
+  hasActiveFilters,
+  clearAllFilters,
+  onSelectProject,
+  onCopyWorkspacePath
+}) {
+  const {
+    data,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage
+  } = useSuspenseInfiniteQuery({
+    queryKey: ['projects', filterParams],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) =>
+      fetchProjects({
+        page: pageParam,
+        pageSize: filterParams.pageSize,
+        search: filterParams.search || undefined,
+        sort: filterParams.sort,
+        order: filterParams.order,
+        activity: filterParams.activity !== 'all' ? filterParams.activity : undefined,
+        type: filterParams.type !== 'all' ? filterParams.type : undefined
+      }),
+    getNextPageParam: (lastPage) => {
+      const pag = lastPage?.pagination;
+      if (!pag) return undefined;
+      if (pag.hasMore) return (pag.page || 1) + 1;
+      if (pag.page && pag.totalPages && pag.page < pag.totalPages) return pag.page + 1;
+      return undefined;
+    }
+  });
+
+  const projects = React.useMemo(() => {
+    const pages = data?.pages || [];
+    // If server returned paginated payload, flatten directly; if unpaginated mock, filter/sort locally
+    if (pages[0]?.pagination) {
+      return pages.flatMap((p) => p.projects || []);
+    }
+    return filterAndSortProjectsLocal(pages[0]?.projects || [], filterParams);
+  }, [data, filterParams]);
+
+  const totalCount = data?.pages?.[0]?.pagination?.total ?? projects.length;
+
+  const handleSelectProjectObj = React.useCallback(
+    (name) => onSelectProject?.({ name }),
+    [onSelectProject]
+  );
+
+  if (projects.length === 0) {
+    return (
+      <PageLayout.EmptyState
+        icon={FolderGit2}
+        title="No Projects Found"
+        description={
+          hasActiveFilters
+            ? 'No projects match your active search terms or filter criteria. Try adjusting your query.'
+            : 'No workspace projects cataloged in database.'
+        }
+        actionLabel={hasActiveFilters ? 'Clear All Project Filters' : undefined}
+        onAction={clearAllFilters}
+      />
+    );
+  }
+
+  return (
+    <>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4.5">
+        {projects.map((proj) => (
+          <ProjectCard
+            key={proj.name}
+            project={proj}
+            onSelectProject={handleSelectProjectObj}
+            onCopyPath={onCopyWorkspacePath}
+          />
+        ))}
+      </div>
+
+      <InfiniteScrollSentinel
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        fetchNextPage={fetchNextPage}
+        totalLoaded={projects.length}
+        totalCount={totalCount}
+        itemLabel="projects"
+      />
+    </>
+  );
+}
+
 export function ProjectsView({ onSelectProject }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { showSuccess, showError } = useToast();
 
-  const pPage = Number(searchParams.get('pPage')) || 1;
-  const pPageSize = Number(searchParams.get('pPageSize')) || 12;
+  const pPageSize = Number(searchParams.get('pPageSize')) || PROJECTS_BATCH_SIZE;
   const pSearch = searchParams.get('pSearch') || '';
   const pSort = searchParams.get('pSort') || 'conversations';
   const pOrder = searchParams.get('pOrder') || 'desc';
@@ -31,9 +174,7 @@ export function ProjectsView({ onSelectProject }) {
       } else {
         next.delete(key);
       }
-      if (key !== 'pPage') {
-        next.set('pPage', '1');
-      }
+      next.delete('pPage');
       setSearchParams(next);
     },
     [searchParams, setSearchParams]
@@ -45,94 +186,46 @@ export function ProjectsView({ onSelectProject }) {
     (val) => setProjectFilter('pSearch', val)
   );
 
-  const clearAllProjectFilters = () => {
+  const clearAllProjectFilters = React.useCallback(() => {
     setProjectSearchInput('');
     const next = new URLSearchParams(searchParams);
     next.set('view', 'projects');
+    next.delete('pSearch');
+    next.delete('pActivity');
+    next.delete('pType');
+    next.delete('pSort');
+    next.delete('pOrder');
+    next.delete('pPage');
     setSearchParams(next);
-  };
+  }, [setProjectSearchInput, searchParams, setSearchParams]);
 
-  const { data: projectsData, isLoading: projectsLoading } = useQuery({
-    queryKey: ['projects'],
-    queryFn: fetchProjects
-  });
-
-  const rawProjects = projectsData?.projects || [];
-
-  const filteredProjects = React.useMemo(() => {
-    let result = [...rawProjects];
-
-    if (pSearch.trim()) {
-      const query = pSearch.trim().toLowerCase();
-      result = result.filter(
-        (p) =>
-          p.name.toLowerCase().includes(query) ||
-          p.workspace_path.toLowerCase().includes(query) ||
-          (p.project_id && p.project_id.toLowerCase().includes(query))
-      );
-    }
-
-    if (pActivity === 'active7d') {
-      const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-      result = result.filter(
-        (p) => p.last_activity && new Date(p.last_activity).getTime() >= sevenDaysAgo
-      );
-    } else if (pActivity === 'active30d') {
-      const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
-      result = result.filter(
-        (p) => p.last_activity && new Date(p.last_activity).getTime() >= thirtyDaysAgo
-      );
-    } else if (pActivity === 'highVolume') {
-      result = result.filter((p) => (p.conversation_count || 0) >= 10);
-    }
-
-    if (pType === 'local') {
-      result = result.filter((p) => p.is_local_dir);
-    } else if (pType === 'subagents') {
-      result = result.filter((p) => (p.subagent_count || 0) > 0);
-    } else if (pType === 'roots') {
-      result = result.filter((p) => (p.root_count || 0) > 0 && (p.subagent_count || 0) === 0);
-    }
-
-    result.sort((a, b) => {
-      let cmp;
-      if (pSort === 'last_activity') {
-        const timeA = a.last_activity ? new Date(a.last_activity).getTime() : 0;
-        const timeB = b.last_activity ? new Date(b.last_activity).getTime() : 0;
-        cmp = timeA - timeB;
-      } else if (pSort === 'name') {
-        cmp = a.name.localeCompare(b.name);
-      } else if (pSort === 'root_count') {
-        cmp = (a.root_count || 0) - (b.root_count || 0);
-      } else if (pSort === 'subagent_count') {
-        cmp = (a.subagent_count || 0) - (b.subagent_count || 0);
-      } else {
-        cmp = (a.conversation_count || 0) - (b.conversation_count || 0);
-      }
-      return pOrder === 'desc' ? -cmp : cmp;
-    });
-
-    return result;
-  }, [rawProjects, pSearch, pActivity, pType, pSort, pOrder]);
-
-  const projectTotalPages = Math.ceil(filteredProjects.length / pPageSize) || 1;
-  const paginatedProjects = React.useMemo(() => {
-    const start = (pPage - 1) * pPageSize;
-    return filteredProjects.slice(start, start + pPageSize);
-  }, [filteredProjects, pPage, pPageSize]);
+  const filterParams = React.useMemo(
+    () => ({
+      pageSize: pPageSize,
+      search: pSearch.trim(),
+      sort: pSort,
+      order: pOrder,
+      activity: pActivity,
+      type: pType
+    }),
+    [pPageSize, pSearch, pSort, pOrder, pActivity, pType]
+  );
 
   const hasActiveProjectFilters = Boolean(
     pSearch || (pActivity && pActivity !== 'all') || (pType && pType !== 'all') || pOrder === 'asc' || pSort !== 'conversations'
   );
 
-  const handleCopyWorkspacePath = async (pathStr) => {
-    try {
-      await navigator.clipboard.writeText(pathStr);
-      showSuccess('Workspace path copied', pathStr);
-    } catch {
-      showError('Failed to copy', pathStr);
-    }
-  };
+  const handleCopyWorkspacePath = React.useCallback(
+    async (pathStr) => {
+      try {
+        await navigator.clipboard.writeText(pathStr);
+        showSuccess('Workspace path copied', pathStr);
+      } catch {
+        showError('Failed to copy', pathStr);
+      }
+    },
+    [showSuccess, showError]
+  );
 
   const activeChips = React.useMemo(() => {
     const chips = [];
@@ -187,7 +280,6 @@ export function ProjectsView({ onSelectProject }) {
 
   return (
     <>
-      {/* PROJECTS CONTROL PANEL */}
       <PageLayout.Toolbar>
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           <PageLayout.SearchInput
@@ -215,7 +307,6 @@ export function ProjectsView({ onSelectProject }) {
           />
         </div>
 
-        {/* Project Activity & Structure Filters */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border-subtle/60">
           <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs">
             <div className="flex items-center gap-1.5">
@@ -295,47 +386,19 @@ export function ProjectsView({ onSelectProject }) {
         <PageLayout.FilterChips chips={activeChips} onClearAll={clearAllProjectFilters} />
       </PageLayout.Toolbar>
 
-      {/* Projects Grid */}
-      {projectsLoading ? (
-        <PageLayout.SkeletonGrid count={6} />
-      ) : filteredProjects.length === 0 ? (
-        <PageLayout.EmptyState
-          icon={FolderGit2}
-          title="No Projects Found"
-          description={
-            hasActiveProjectFilters
-              ? 'No projects match your active search terms or filter criteria. Try adjusting your query.'
-              : 'No workspace projects cataloged in database.'
-          }
-          actionLabel={hasActiveProjectFilters ? 'Clear All Project Filters' : undefined}
-          onAction={clearAllProjectFilters}
+      <AsyncBoundary
+        fallback={<PageLayout.SkeletonGrid count={6} />}
+        errorTitle="Failed to load projects"
+        resetKeys={[filterParams]}
+      >
+        <ProjectsFeed
+          filterParams={filterParams}
+          hasActiveFilters={hasActiveProjectFilters}
+          clearAllFilters={clearAllProjectFilters}
+          onSelectProject={onSelectProject}
+          onCopyWorkspacePath={handleCopyWorkspacePath}
         />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4.5">
-          {paginatedProjects.map((proj) => (
-            <ProjectCard
-              key={proj.name}
-              project={proj}
-              onSelectProject={onSelectProject}
-              onCopyPath={handleCopyWorkspacePath}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Projects Pagination */}
-      {filteredProjects.length > 0 && (
-        <PaginationControls
-          page={pPage}
-          totalPages={projectTotalPages}
-          total={filteredProjects.length}
-          pageSize={pPageSize}
-          pageSizeOptions={[12, 24, 48]}
-          itemLabel="projects"
-          onPageChange={(p) => setProjectFilter('pPage', String(p))}
-          onPageSizeChange={(size) => setProjectFilter('pPageSize', String(size))}
-        />
-      )}
+      </AsyncBoundary>
     </>
   );
 }

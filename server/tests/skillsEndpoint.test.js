@@ -116,6 +116,32 @@ description: Containerization and Docker Compose setup
       expect(res.body.data[1].name).toBe('docker-tools');
     });
 
+    it('includes hasMore and nextPage for infinite scroll pagination', async () => {
+      const page1 = await authed.get('/api/skills?page=1&pageSize=1');
+      expect(page1.status).toBe(200);
+      expect(page1.body.data).toHaveLength(1);
+      expect(page1.body.pagination).toMatchObject({
+        page: 1,
+        pageSize: 1,
+        total: 2,
+        totalPages: 2,
+        hasMore: true,
+        nextPage: 2
+      });
+
+      const page2 = await authed.get('/api/skills?page=2&pageSize=1');
+      expect(page2.status).toBe(200);
+      expect(page2.body.data).toHaveLength(1);
+      expect(page2.body.pagination).toMatchObject({
+        page: 2,
+        pageSize: 1,
+        total: 2,
+        totalPages: 2,
+        hasMore: false,
+        nextPage: null
+      });
+    });
+
     it('validates invalid page and pageSize parameters with 400', async () => {
       const res1 = await authed.get('/api/skills?page=0');
       expect(res1.status).toBe(400);

@@ -38,9 +38,13 @@ export const ConversationCard = React.memo(function ConversationCard({
   const timeAgo = formatRelativeTime(conversation.last_modified_time);
   const hasSubagents = conversation.subagent_count > 0;
 
+  const handleCardClick = () => {
+    onClick?.(conversation);
+  };
+
   return (
     <Card
-      onClick={onClick}
+      onClick={handleCardClick}
       className={cn(
         'p-5 hover:border-accent-blue/40 hover:shadow-md transition-all cursor-pointer group bg-card border border-border-subtle select-none',
         className

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useQuery, useSuspenseInfiniteQuery } from '@tanstack/react-query';
 import {
   fetchSkills,
   fetchSkillContent,
@@ -9,7 +9,8 @@ import {
 } from '../api/skills.js';
 import { SkillCard } from '../components/skills/SkillCard.jsx';
 import { SleekMarkdownReader } from '../components/artifacts/SleekMarkdownReader.jsx';
-import { PaginationControls } from '../components/ui/pagination.jsx';
+import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
+import { InfiniteScrollSentinel } from '../components/common/InfiniteScrollSentinel.jsx';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Dialog, DialogContent } from '../components/ui/dialog.jsx';
@@ -29,13 +30,207 @@ const SOURCE_TABS = [
   { id: 'builtin', label: 'Built-in Skills' }
 ];
 
+function SkillsBody({
+  filterParams,
+  viewMode,
+  hasActiveFilters,
+  clearAllFilters,
+  selectedSkill,
+  onSelectedSkillSync,
+  onSelectSkill,
+  modalSkill,
+  onCloseModal,
+  mergedReaderSkill,
+  readerExpanded,
+  onToggleExpand,
+  onOpenEditor,
+  onRevealFolder,
+  onCopyTrigger,
+  onCopyPath,
+  onBackupSkill,
+  onStatsUpdate
+}) {
+  const listScrollRef = React.useRef(null);
+
+  const {
+    data,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    isFetching
+  } = useSuspenseInfiniteQuery({
+    queryKey: ['skills', filterParams],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchSkills({ ...filterParams, page: pageParam }),
+    getNextPageParam: (lastPage) => {
+      const pag = lastPage?.pagination;
+      if (!pag) return undefined;
+      if (pag.hasMore) return pag.nextPage ?? (pag.page || 1) + 1;
+      if (pag.page && pag.totalPages && pag.page < pag.totalPages) return pag.page + 1;
+      return undefined;
+    }
+  });
+
+  const skills = React.useMemo(
+    () => (data?.pages || []).flatMap((p) => p.data || []),
+    [data]
+  );
+  const firstPage = data?.pages?.[0];
+  const totalCount = firstPage?.pagination?.total ?? skills.length;
+  const firstPageStats = firstPage?.stats;
+
+  React.useEffect(() => {
+    if (firstPageStats) {
+      onStatsUpdate(firstPageStats);
+    }
+  }, [firstPageStats, onStatsUpdate]);
+
+  React.useEffect(() => {
+    if (viewMode === 'split' && skills.length > 0 && !selectedSkill) {
+      onSelectedSkillSync(skills[0]);
+    }
+  }, [skills, viewMode, selectedSkill, onSelectedSkillSync]);
+
+  if (skills.length === 0) {
+    return (
+      <PageLayout.EmptyState
+        icon={Sparkles}
+        title="No skills found"
+        description={
+          hasActiveFilters
+            ? 'No skills match the current filter or search criteria. Try adjusting your query or resetting filters.'
+            : 'No skills found in your global or built-in directories.'
+        }
+        actionLabel={hasActiveFilters ? 'Reset Filters' : undefined}
+        onAction={clearAllFilters}
+      />
+    );
+  }
+
+  if (viewMode === 'split') {
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left Column: Skills Cards List */}
+        <div
+          className={cn(
+            'space-y-3 transition-all',
+            readerExpanded ? 'hidden' : 'lg:col-span-5'
+          )}
+        >
+          <div
+            ref={listScrollRef}
+            className={cn(
+              'space-y-3 max-h-[calc(100vh-210px)] overflow-y-auto pr-1 transition-opacity duration-150',
+              isFetching && !isFetchingNextPage && 'opacity-70'
+            )}
+          >
+            {skills.map((sk) => (
+              <SkillCard
+                key={sk.path}
+                skill={sk}
+                isSelected={Boolean(selectedSkill && selectedSkill.path === sk.path)}
+                onSelect={onSelectSkill}
+                onOpenEditor={onOpenEditor}
+                onRevealFolder={onRevealFolder}
+                onCopyTrigger={onCopyTrigger}
+                onCopyPath={onCopyPath}
+                onBackup={onBackupSkill}
+              />
+            ))}
+
+            <InfiniteScrollSentinel
+              hasNextPage={hasNextPage}
+              isFetchingNextPage={isFetchingNextPage}
+              fetchNextPage={fetchNextPage}
+              totalLoaded={skills.length}
+              totalCount={totalCount}
+              itemLabel="skills"
+              rootRef={listScrollRef}
+            />
+          </div>
+        </div>
+
+        {/* Right Column: Sticky SleekMarkdownReader */}
+        <div
+          className={cn(
+            'transition-all',
+            readerExpanded ? 'lg:col-span-12' : 'lg:col-span-7',
+            'h-[calc(100vh-210px)] sticky top-24'
+          )}
+        >
+          <SleekMarkdownReader
+            artifact={mergedReaderSkill}
+            isExpanded={readerExpanded}
+            onToggleExpand={onToggleExpand}
+            onOpenEditor={onOpenEditor}
+            onRevealFolder={onRevealFolder}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div
+        className={cn(
+          'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 transition-opacity duration-150',
+          isFetching && !isFetchingNextPage && 'opacity-70'
+        )}
+      >
+        {skills.map((sk) => (
+          <SkillCard
+            key={sk.path}
+            skill={sk}
+            isSelected={false}
+            onSelect={onSelectSkill}
+            onOpenEditor={onOpenEditor}
+            onRevealFolder={onRevealFolder}
+            onCopyTrigger={onCopyTrigger}
+            onCopyPath={onCopyPath}
+            onBackup={onBackupSkill}
+          />
+        ))}
+      </div>
+
+      <InfiniteScrollSentinel
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        fetchNextPage={fetchNextPage}
+        totalLoaded={skills.length}
+        totalCount={totalCount}
+        itemLabel="skills"
+      />
+
+      {/* Modal Reader Dialog for Grid View */}
+      <Dialog
+        open={Boolean(modalSkill)}
+        onOpenChange={(open) => !open && onCloseModal()}
+      >
+        <DialogContent
+          hideClose
+          className="max-w-5xl h-[85vh] p-0 overflow-hidden bg-transparent border-0 shadow-none"
+        >
+          {mergedReaderSkill && (
+            <SleekMarkdownReader
+              artifact={mergedReaderSkill}
+              onClose={onCloseModal}
+              onOpenEditor={onOpenEditor}
+              onRevealFolder={onRevealFolder}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
 export function SkillsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { showSuccess, showError } = useToast();
 
   // State from URL Search Params
-  const page = Number(searchParams.get('page')) || 1;
   const pageSize = Number(searchParams.get('pageSize')) || 24;
   const search = searchParams.get('search') || '';
   const source = searchParams.get('source') || 'all';
@@ -46,6 +241,7 @@ export function SkillsPage() {
   const [selectedSkill, setSelectedSkill] = React.useState(null);
   const [modalSkill, setModalSkill] = React.useState(null);
   const [readerExpanded, setReaderExpanded] = React.useState(false);
+  const [stats, setStats] = React.useState({ total: 0, userCount: 0, builtinCount: 0 });
 
   const setFilter = React.useCallback(
     (key, value) => {
@@ -55,9 +251,7 @@ export function SkillsPage() {
       } else {
         next.delete(key);
       }
-      if (key !== 'page') {
-        next.set('page', '1');
-      }
+      next.delete('page');
       setSearchParams(next);
     },
     [searchParams, setSearchParams]
@@ -67,46 +261,30 @@ export function SkillsPage() {
     setFilter('search', val);
   });
 
-  const clearAllFilters = () => {
+  const clearAllFilters = React.useCallback(() => {
     setSearchInput('');
     const next = new URLSearchParams();
     if (viewMode !== 'grid') {
       next.set('view', viewMode);
     }
     setSearchParams(next);
-  };
+  }, [setSearchInput, setSearchParams, viewMode]);
 
-  // ---------------- Data Query ----------------
-  const queryParams = {
-    page,
-    pageSize,
-    search: search.trim() || undefined,
-    source: source !== 'all' ? source : undefined,
-    sort,
-    order
-  };
+  // ---------------- Data Queries ----------------
+  const filterParams = React.useMemo(
+    () => ({
+      pageSize,
+      search: search.trim() || undefined,
+      source: source !== 'all' ? source : undefined,
+      sort,
+      order
+    }),
+    [pageSize, search, source, sort, order]
+  );
 
-  const {
-    data: skillsData,
-    isLoading: skillsLoading,
-    isFetching: skillsFetching,
-    isPlaceholderData: skillsPlaceholder
-  } = useQuery({
-    queryKey: ['skills', queryParams],
-    queryFn: () => fetchSkills(queryParams),
-    placeholderData: keepPreviousData
-  });
-
-  const skills = skillsData?.data || [];
-  const pagination = skillsData?.pagination || { total: 0, page: 1, pageSize: 24, totalPages: 1 };
-  const stats = skillsData?.stats || { total: 0, userCount: 0, builtinCount: 0 };
-
-  // Set initial selected skill in split view
   React.useEffect(() => {
-    if (viewMode === 'split' && skills.length > 0 && !selectedSkill) {
-      setSelectedSkill(skills[0]);
-    }
-  }, [skills, viewMode, selectedSkill]);
+    setSelectedSkill(null);
+  }, [filterParams]);
 
   const activeSkillForReader = viewMode === 'split' ? selectedSkill : modalSkill;
 
@@ -117,44 +295,63 @@ export function SkillsPage() {
     enabled: Boolean(activeSkillForReader?.path)
   });
 
-  const mergedReaderSkill = activeSkillForReader
-    ? { ...activeSkillForReader, ...(activeContentData || {}) }
-    : null;
+  const mergedReaderSkill = React.useMemo(
+    () => (activeSkillForReader ? { ...activeSkillForReader, ...(activeContentData || {}) } : null),
+    [activeSkillForReader, activeContentData]
+  );
 
-  const handleSelectSkill = (sk) => {
-    if (viewMode === 'split') {
-      setSelectedSkill(sk);
-    } else {
-      setModalSkill(sk);
-    }
-  };
+  const handleSelectSkill = React.useCallback(
+    (sk) => {
+      if (viewMode === 'split') {
+        setSelectedSkill(sk);
+      } else {
+        setModalSkill(sk);
+      }
+    },
+    [viewMode]
+  );
+
+  const handleCloseModal = React.useCallback(() => setModalSkill(null), []);
+  const handleToggleExpand = React.useCallback(() => setReaderExpanded((prev) => !prev), []);
 
   // Actions
-  const handleOpenEditor = async (sk) => {
-    try {
-      const res = await openSkillInEditor(sk.path);
-      showSuccess('Editor launched', res.message || `Opening ${sk.name} in code editor`);
-    } catch (err) {
-      showError('Failed to open editor', err.message || 'Error executing editor launch');
-    }
-  };
+  const handleOpenEditor = React.useCallback(
+    async (sk) => {
+      try {
+        const res = await openSkillInEditor(sk.path);
+        showSuccess('Editor launched', res.message || `Opening ${sk.name} in code editor`);
+      } catch (err) {
+        showError('Failed to open editor', err.message || 'Error executing editor launch');
+      }
+    },
+    [showSuccess, showError]
+  );
 
-  const handleRevealFolder = async (sk) => {
-    try {
-      const res = await revealSkillInFolder(sk.path);
-      showSuccess('Folder revealed', res.message || `Opened folder containing ${sk.name}`);
-    } catch (err) {
-      showError('Failed to reveal folder', err.message || 'Error opening file manager');
-    }
-  };
+  const handleRevealFolder = React.useCallback(
+    async (sk) => {
+      try {
+        const res = await revealSkillInFolder(sk.path);
+        showSuccess('Folder revealed', res.message || `Opened folder containing ${sk.name}`);
+      } catch (err) {
+        showError('Failed to reveal folder', err.message || 'Error opening file manager');
+      }
+    },
+    [showSuccess, showError]
+  );
 
-  const handleCopyTrigger = (trigger) => {
-    showSuccess('Slash command copied', trigger);
-  };
+  const handleCopyTrigger = React.useCallback(
+    (trigger) => {
+      showSuccess('Slash command copied', trigger);
+    },
+    [showSuccess]
+  );
 
-  const handleCopyPath = (path) => {
-    showSuccess('Skill path copied to clipboard', path);
-  };
+  const handleCopyPath = React.useCallback(
+    (path) => {
+      showSuccess('Skill path copied to clipboard', path);
+    },
+    [showSuccess]
+  );
 
   const hasActiveFilters = Boolean(
     search ||
@@ -163,43 +360,65 @@ export function SkillsPage() {
     sort !== 'name'
   );
 
-  const activeChips = [
-    search && {
-      id: 'search',
-      label: `Search: "${search}"`,
-      onRemove: () => {
-        setSearchInput('');
-        setFilter('search', '');
-      }
-    },
-    source !== 'all' && {
-      id: 'source',
-      label: `Source: ${source}`,
-      onRemove: () => setFilter('source', 'all')
-    },
-    (sort !== 'name' || order !== 'asc') && {
-      id: 'sort',
-      label: `Sort: ${sort} (${order})`,
-      onRemove: () => {
-        setFilter('sort', 'name');
-        setFilter('order', 'asc');
-      }
-    }
-  ].filter(Boolean);
+  const activeChips = React.useMemo(
+    () =>
+      [
+        search && {
+          id: 'search',
+          label: `Search: "${search}"`,
+          onRemove: () => {
+            setSearchInput('');
+            setFilter('search', '');
+          }
+        },
+        source !== 'all' && {
+          id: 'source',
+          label: `Source: ${source}`,
+          onRemove: () => setFilter('source', 'all')
+        },
+        (sort !== 'name' || order !== 'asc') && {
+          id: 'sort',
+          label: `Sort: ${sort} (${order})`,
+          onRemove: () => {
+            setFilter('sort', 'name');
+            setFilter('order', 'asc');
+          }
+        }
+      ].filter(Boolean),
+    [search, source, sort, order, setFilter, setSearchInput]
+  );
 
-  function handleBackupSkill(s) {
-    const sourceRoot =
-      s.sourceRoot ||
-      (s.source === 'config'
-        ? 'config-skills'
-        : s.source === 'agents'
-          ? 'agents-skills'
-          : s.source === 'ide'
-            ? 'ide-skills'
-            : 'skills');
-    const slug = s.slug || s.name;
-    navigate(`/sync?preselect=${encodeURIComponent(`skill:${sourceRoot}:${slug}`)}`);
-  }
+  const handleBackupSkill = React.useCallback(
+    (s) => {
+      const sourceRoot =
+        s.sourceRoot ||
+        (s.source === 'config'
+          ? 'config-skills'
+          : s.source === 'agents'
+            ? 'agents-skills'
+            : s.source === 'ide'
+              ? 'ide-skills'
+              : 'skills');
+      const slug = s.slug || s.name;
+      navigate(`/sync?preselect=${encodeURIComponent(`skill:${sourceRoot}:${slug}`)}`);
+    },
+    [navigate]
+  );
+
+  const filterPillItems = React.useMemo(
+    () =>
+      SOURCE_TABS.map((tab) => ({
+        id: tab.id,
+        label: tab.label,
+        count:
+          tab.id === 'all'
+            ? stats.total
+            : tab.id === 'user'
+            ? stats.userCount
+            : stats.builtinCount
+      })),
+    [stats]
+  );
 
   return (
     <PageLayout size="default">
@@ -224,16 +443,7 @@ export function SkillsPage() {
 
       {/* ---------------- 2. Source Category Filter Pills ---------------- */}
       <PageLayout.FilterPills
-        items={SOURCE_TABS.map((tab) => ({
-          id: tab.id,
-          label: tab.label,
-          count:
-            tab.id === 'all'
-              ? stats.total
-              : tab.id === 'user'
-              ? stats.userCount
-              : stats.builtinCount
-        }))}
+        items={filterPillItems}
         activeId={source}
         onChange={(id) => setFilter('source', id)}
       />
@@ -286,137 +496,32 @@ export function SkillsPage() {
       </PageLayout.Toolbar>
 
       {/* ---------------- 4. Main Body: Grid View vs Split View ---------------- */}
-      {skillsLoading ? (
-        <PageLayout.SkeletonGrid count={8} />
-      ) : skills.length === 0 ? (
-        <PageLayout.EmptyState
-          icon={Sparkles}
-          title="No skills found"
-          description={
-            hasActiveFilters
-              ? 'No skills match the current filter or search criteria. Try adjusting your query or resetting filters.'
-              : 'No skills found in your global or built-in directories.'
-          }
-          actionLabel={hasActiveFilters ? 'Reset Filters' : undefined}
-          onAction={clearAllFilters}
+      <AsyncBoundary
+        resetKeys={[filterParams, viewMode]}
+        errorTitle="Failed to load skills"
+        fallback={<PageLayout.SkeletonGrid count={8} />}
+      >
+        <SkillsBody
+          filterParams={filterParams}
+          viewMode={viewMode}
+          hasActiveFilters={hasActiveFilters}
+          clearAllFilters={clearAllFilters}
+          selectedSkill={selectedSkill}
+          onSelectedSkillSync={setSelectedSkill}
+          onSelectSkill={handleSelectSkill}
+          modalSkill={modalSkill}
+          onCloseModal={handleCloseModal}
+          mergedReaderSkill={mergedReaderSkill}
+          readerExpanded={readerExpanded}
+          onToggleExpand={handleToggleExpand}
+          onOpenEditor={handleOpenEditor}
+          onRevealFolder={handleRevealFolder}
+          onCopyTrigger={handleCopyTrigger}
+          onCopyPath={handleCopyPath}
+          onBackupSkill={handleBackupSkill}
+          onStatsUpdate={setStats}
         />
-      ) : viewMode === 'split' ? (
-        /* ---------------- SPLIT VIEW (Master-Detail) ---------------- */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left Column: Skills Cards List */}
-          <div
-            className={cn(
-              'space-y-3 transition-all',
-              readerExpanded ? 'hidden' : 'lg:col-span-5'
-            )}
-          >
-            <div className={cn('space-y-3 max-h-[calc(100vh-210px)] overflow-y-auto pr-1 transition-opacity duration-150', skillsPlaceholder && skillsFetching && 'opacity-60 pointer-events-none')}>
-              {skills.map((sk) => (
-                <SkillCard
-                  key={sk.path}
-                  skill={sk}
-                  isSelected={selectedSkill && selectedSkill.path === sk.path}
-                  onSelect={handleSelectSkill}
-                  onOpenEditor={handleOpenEditor}
-                  onRevealFolder={handleRevealFolder}
-                  onCopyTrigger={handleCopyTrigger}
-                  onCopyPath={handleCopyPath}
-                  onBackup={handleBackupSkill}
-                />
-              ))}
-            </div>
-
-            {/* Pagination Controls */}
-            {pagination.total > 0 && (
-              <div className="pt-3">
-                <PaginationControls
-                  compact
-                  page={page}
-                  totalPages={pagination.totalPages}
-                  total={pagination.total}
-                  pageSize={pageSize}
-                  itemLabel="skills"
-                  pageSizeOptions={[12, 24, 48, 96]}
-                  onPageChange={(p) => setFilter('page', String(p))}
-                  onPageSizeChange={(size) => setFilter('pageSize', String(size))}
-                />
-              </div>
-            )}
-          </div>
-
-          {/* Right Column: Sticky SleekMarkdownReader */}
-          <div
-            className={cn(
-              'transition-all',
-              readerExpanded ? 'lg:col-span-12' : 'lg:col-span-7',
-              'h-[calc(100vh-210px)] sticky top-24'
-            )}
-          >
-            <SleekMarkdownReader
-              artifact={mergedReaderSkill}
-              isExpanded={readerExpanded}
-              onToggleExpand={() => setReaderExpanded(!readerExpanded)}
-              onOpenEditor={handleOpenEditor}
-              onRevealFolder={handleRevealFolder}
-            />
-          </div>
-        </div>
-      ) : (
-        /* ---------------- GRID VIEW (Default) ---------------- */
-        <div className="space-y-6">
-          <div className={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 transition-opacity duration-150', skillsPlaceholder && skillsFetching && 'opacity-60 pointer-events-none')}>
-            {skills.map((sk) => (
-              <SkillCard
-                key={sk.path}
-                skill={sk}
-                isSelected={false}
-                onSelect={handleSelectSkill}
-                onOpenEditor={handleOpenEditor}
-                onRevealFolder={handleRevealFolder}
-                onCopyTrigger={handleCopyTrigger}
-                onCopyPath={handleCopyPath}
-                onBackup={handleBackupSkill}
-              />
-            ))}
-          </div>
-
-          {/* Pagination Controls */}
-          {pagination.total > 0 && (
-            <div className="pt-3">
-              <PaginationControls
-                page={page}
-                totalPages={pagination.totalPages}
-                total={pagination.total}
-                pageSize={pageSize}
-                itemLabel="skills"
-                pageSizeOptions={[12, 24, 48, 96]}
-                onPageChange={(p) => setFilter('page', String(p))}
-                onPageSizeChange={(size) => setFilter('pageSize', String(size))}
-              />
-            </div>
-          )}
-
-          {/* Modal Reader Dialog for Grid View */}
-          <Dialog
-            open={Boolean(modalSkill)}
-            onOpenChange={(open) => !open && setModalSkill(null)}
-          >
-            <DialogContent
-              hideClose
-              className="max-w-5xl h-[85vh] p-0 overflow-hidden bg-transparent border-0 shadow-none"
-            >
-              {mergedReaderSkill && (
-                <SleekMarkdownReader
-                  artifact={mergedReaderSkill}
-                  onClose={() => setModalSkill(null)}
-                  onOpenEditor={handleOpenEditor}
-                  onRevealFolder={handleRevealFolder}
-                />
-              )}
-            </DialogContent>
-          </Dialog>
-        </div>
-      )}
+      </AsyncBoundary>
     </PageLayout>
   );
 }

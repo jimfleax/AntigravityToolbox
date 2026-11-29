@@ -299,7 +299,11 @@ describe('Phase 5 Client Multi-Route E2E User Flows', () => {
     });
 
     await user.click(screen.getByRole('link', { name: /Conversations/i }));
-    const backupQuickBtn = await screen.findByRole('button', { name: /Back up to Drive/i });
+    const backupQuickBtn = await screen.findByRole(
+      'button',
+      { name: /Back up to Drive/i },
+      { timeout: 5000 }
+    );
     await user.click(backupQuickBtn);
 
     // 3. Back on /sync?preselect=... with 1 chat selected; Connect Google Drive

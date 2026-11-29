@@ -1,5 +1,5 @@
 import {
-  listAllSkills,
+  listAllSkillsAsync,
   getSkillContent as getSkillContentService,
   openSkillInEditor as openSkillInEditorService,
   revealSkillInFolder as revealSkillInFolderService
@@ -11,17 +11,17 @@ import {
 } from '../utils/httpError.js';
 
 /**
- * Handles listing all skills across user and built-in directories.
+ * Handles listing all skills across user and built-in directories asynchronously.
  * GET /api/skills
  */
-export function listSkills(req, res, next) {
+export async function listSkills(req, res, next) {
   try {
     const paging = validatePaginationQuery(req, res, { defaultPage: 1, defaultPageSize: 20, maxPageSize: 100 });
     if (!paging) return;
 
     const { source, search, sort, order } = req.query;
 
-    const result = listAllSkills({
+    const result = await listAllSkillsAsync({
       source: normalizeQueryString(source, 'source'),
       search: normalizeQueryString(search, 'search'),
       sort: normalizeQueryString(sort, 'sort'),

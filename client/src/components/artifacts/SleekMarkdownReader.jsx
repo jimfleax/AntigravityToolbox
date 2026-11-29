@@ -209,8 +209,20 @@ const LinkRenderer = ({ href, children, ...props }) => (
 );
 
 const REMARK_PLUGINS = [remarkGfm];
+const READER_MARKDOWN_COMPONENTS = {
+  code: ReaderCodeBlock,
+  blockquote: ReaderBlockquote,
+  h1: Heading1,
+  h2: Heading2,
+  h3: Heading3,
+  h4: Heading4,
+  table: TableRenderer,
+  th: ThRenderer,
+  td: TdRenderer,
+  a: LinkRenderer
+};
 
-export function SleekMarkdownReader({
+export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
   artifact,
   onClose,
   isExpanded = false,
@@ -243,11 +255,14 @@ export function SleekMarkdownReader({
 
   const isLoading = isArtifactLoading || isSkillLoading;
 
-  const activeArtifact = {
-    ...artifact,
-    ...(artifactContentData || {}),
-    ...(skillContentData || {})
-  };
+  const activeArtifact = React.useMemo(
+    () => ({
+      ...artifact,
+      ...(artifactContentData || {}),
+      ...(skillContentData || {})
+    }),
+    [artifact, artifactContentData, skillContentData]
+  );
 
   const rawContent = activeArtifact.content || '';
   const isImage = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp'].includes(
@@ -750,18 +765,7 @@ export function SleekMarkdownReader({
           <div className="max-w-3xl mx-auto prose prose-sm max-w-none text-text-main leading-relaxed">
             <ReactMarkdown
               remarkPlugins={REMARK_PLUGINS}
-              components={{
-                code: ReaderCodeBlock,
-                blockquote: ReaderBlockquote,
-                h1: Heading1,
-                h2: Heading2,
-                h3: Heading3,
-                h4: Heading4,
-                table: TableRenderer,
-                th: ThRenderer,
-                td: TdRenderer,
-                a: LinkRenderer
-              }}
+              components={READER_MARKDOWN_COMPONENTS}
             >
               {rawContent || '*Empty file*'}
             </ReactMarkdown>
@@ -770,6 +774,6 @@ export function SleekMarkdownReader({
       </div>
     </div>
   );
-}
+});
 
 export default SleekMarkdownReader;

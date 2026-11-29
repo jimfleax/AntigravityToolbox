@@ -2,9 +2,13 @@ import * as React from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar.jsx';
 import { TitleBar } from './TitleBar.jsx';
-import { SearchModal } from '../modals/SearchModal.jsx';
 import { ToastProvider } from '../ui/toast.jsx';
 import { PageSkeleton } from '../common/PageSkeleton.jsx';
+import { AsyncBoundary } from '../common/AsyncBoundary.jsx';
+
+const SearchModal = React.lazy(() =>
+  import('../modals/SearchModal.jsx').then((m) => ({ default: m.default ?? m.SearchModal }))
+);
 
 export function AppLayout() {
   const [searchOpen, setSearchOpen] = React.useState(false);
@@ -31,14 +35,18 @@ export function AppLayout() {
 
           <div className="flex-1 flex flex-col min-w-0">
             <main className="flex-1 w-full p-4 sm:p-6 md:p-8">
-              <React.Suspense fallback={<PageSkeleton />}>
+              <AsyncBoundary variant="page" fallback={<PageSkeleton />}>
                 <Outlet />
-              </React.Suspense>
+              </AsyncBoundary>
             </main>
           </div>
         </div>
 
-        <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+        {searchOpen && (
+          <React.Suspense fallback={null}>
+            <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+          </React.Suspense>
+        )}
       </div>
     </ToastProvider>
   );

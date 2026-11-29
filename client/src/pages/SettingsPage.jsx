@@ -2,17 +2,42 @@ import * as React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
+import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
 import { Button } from '../components/ui/button.jsx';
+import { Card } from '../components/ui/card.jsx';
+import { Skeleton } from '../components/ui/skeleton.jsx';
 import { useToast } from '../components/ui/toast.jsx';
 import { useSettings } from '../hooks/useSettings.js';
 import { cn } from '../lib/utils.js';
 
-import { TerminalSettingsTab } from '../components/settings/TerminalSettingsTab.jsx';
-import { StorageBreakdownTab } from '../components/settings/StorageBreakdownTab.jsx';
-import { StorageMaintenanceTab } from '../components/settings/StorageMaintenanceTab.jsx';
-import { ReadingDefaultsTab } from '../components/settings/ReadingDefaultsTab.jsx';
-import { PollingPerformanceTab } from '../components/settings/PollingPerformanceTab.jsx';
-import { CloudAuthSettingsTab } from '../components/settings/CloudAuthSettingsTab.jsx';
+const LazyTerminalSettingsTab = React.lazy(() =>
+  import('../components/settings/TerminalSettingsTab.jsx').then((m) => ({ default: m.TerminalSettingsTab }))
+);
+const LazyStorageBreakdownTab = React.lazy(() =>
+  import('../components/settings/StorageBreakdownTab.jsx').then((m) => ({ default: m.StorageBreakdownTab }))
+);
+const LazyStorageMaintenanceTab = React.lazy(() =>
+  import('../components/settings/StorageMaintenanceTab.jsx').then((m) => ({ default: m.StorageMaintenanceTab }))
+);
+const LazyReadingDefaultsTab = React.lazy(() =>
+  import('../components/settings/ReadingDefaultsTab.jsx').then((m) => ({ default: m.ReadingDefaultsTab }))
+);
+const LazyPollingPerformanceTab = React.lazy(() =>
+  import('../components/settings/PollingPerformanceTab.jsx').then((m) => ({ default: m.PollingPerformanceTab }))
+);
+const LazyCloudAuthSettingsTab = React.lazy(() =>
+  import('../components/settings/CloudAuthSettingsTab.jsx').then((m) => ({ default: m.CloudAuthSettingsTab }))
+);
+
+function SettingsTabSkeleton() {
+  return (
+    <Card className="p-6 space-y-4 bg-card border border-border-subtle">
+      <Skeleton className="h-5 w-48" />
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-16 w-full" />
+    </Card>
+  );
+}
 
 import {
   Settings,
@@ -128,22 +153,28 @@ export function SettingsPage() {
 
       {/* 3. Animated Tab Content Panels */}
       <div className="min-h-[420px]">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-          >
-            {activeTab === 'terminal' && <TerminalSettingsTab />}
-            {activeTab === 'storage' && <StorageBreakdownTab />}
-            {activeTab === 'database' && <StorageMaintenanceTab />}
-            {activeTab === 'reading' && <ReadingDefaultsTab />}
-            {activeTab === 'polling' && <PollingPerformanceTab />}
-            {activeTab === 'cloud' && <CloudAuthSettingsTab />}
-          </motion.div>
-        </AnimatePresence>
+        <AsyncBoundary
+          resetKeys={[activeTab]}
+          errorTitle="Failed to load settings section"
+          fallback={<SettingsTabSkeleton />}
+        >
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+            >
+              {activeTab === 'terminal' && <LazyTerminalSettingsTab />}
+              {activeTab === 'storage' && <LazyStorageBreakdownTab />}
+              {activeTab === 'database' && <LazyStorageMaintenanceTab />}
+              {activeTab === 'reading' && <LazyReadingDefaultsTab />}
+              {activeTab === 'polling' && <LazyPollingPerformanceTab />}
+              {activeTab === 'cloud' && <LazyCloudAuthSettingsTab />}
+            </motion.div>
+          </AnimatePresence>
+        </AsyncBoundary>
       </div>
 
       {/* 4. Bottom Global Actions Footer */}

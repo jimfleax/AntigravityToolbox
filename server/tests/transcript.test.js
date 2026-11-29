@@ -1,11 +1,12 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {
   cleanUserPrompt,
   structureTurns,
-  getConversationTranscript
+  getConversationTranscript,
+  clearTranscriptCache
 } from '../src/services/transcriptService.js';
 import {
   getConversationArtifacts
@@ -326,6 +327,117 @@ describe('Transcript & Artifact Services', () => {
       const docRes = getConversationArtifacts(convId, { category: 'document', rootDir: tempDir });
       expect(docRes.total).toBe(1);
       expect(docRes.artifacts[0].name).toBe('notes.txt');
+    });
+  });
+
+  describe('Transcript Streaming Hydration, Cache, and Pagination', () => {
+    it('returns pagination metadata with hasMore and nextOffset for chunked turn reads', async () => {
+      clearTranscriptCache();
+      const convId = 'conv-paginated-turns';
+      const logsDir = path.join(cliBrainDir, convId, '.system_generated', 'logs');
+      fs.mkdirSync(logsDir, { recursive: true });
+
+      const lines = [
+        JSON.stringify({ step_index: 0, type: 'USER_INPUT', timestamp: '2026-11-29T10:00:00Z', content: 'Turn 1 prompt' }),
+        JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', timestamp: '2026-11-29T10:00:05Z', content: 'Turn 1 answer' }),
+        JSON.stringify({ step_index: 2, type: 'USER_INPUT', timestamp: '2026-11-29T10:01:00Z', content: 'Turn 2 prompt' }),
+        JSON.stringify({ step_index: 3, type: 'PLANNER_RESPONSE', timestamp: '2026-11-29T10:01:05Z', content: 'Turn 2 answer' })
+      ].join('\n');
+      fs.writeFileSync(path.join(logsDir, 'transcript.jsonl'), lines);
+
+      const page1 = await getConversationTranscript(convId, { rootDir: tempDir, limit: 2, offset: 0 });
+      expect(page1.turns).toHaveLength(2);
+      expect(page1.total_turns).toBe(4);
+      expect(page1.pagination).toEqual({
+        offset: 0,
+        limit: 2,
+        total: 4,
+        hasMore: true,
+        nextOffset: 2
+      });
+
+      const page2 = await getConversationTranscript(convId, { rootDir: tempDir, limit: 2, offset: 2 });
+      expect(page2.turns).toHaveLength(2);
+      expect(page2.turns[0].clean_prompt).toBe('Turn 2 prompt');
+      expect(page2.pagination).toEqual({
+        offset: 2,
+        limit: 2,
+        total: 4,
+        hasMore: false,
+        nextOffset: null
+      });
+    });
+
+    it('hydrates truncated fields by streaming transcript_full.jsonl without synchronous full-file readFileSync', async () => {
+      clearTranscriptCache();
+      const convId = 'conv-streaming-hydration';
+      const logsDir = path.join(cliBrainDir, convId, '.system_generated', 'logs');
+      fs.mkdirSync(logsDir, { recursive: true });
+
+      const compactPath = path.join(logsDir, 'transcript.jsonl');
+      const fullPath = path.join(logsDir, 'transcript_full.jsonl');
+
+      fs.writeFileSync(
+        compactPath,
+        [
+          JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: 'Ask question' }),
+          JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', content: 'short...', truncated_fields: ['content'] })
+        ].join('\n')
+      );
+      fs.writeFileSync(
+        fullPath,
+        [
+          JSON.stringify({ step_index: 0, type: 'USER_INPUT', content: 'Ask question' }),
+          JSON.stringify({ step_index: 1, type: 'PLANNER_RESPONSE', content: 'hydrated full content from stream' })
+        ].join('\n')
+      );
+
+      const readSpy = vi.spyOn(fs, 'readFileSync');
+      try {
+        const res = await getConversationTranscript(convId, { rootDir: tempDir });
+        expect(res.turns[1].content).toBe('hydrated full content from stream');
+        const fullReadCalls = readSpy.mock.calls.filter(([target]) => String(target).includes('transcript_full.jsonl'));
+        expect(fullReadCalls).toHaveLength(0);
+      } finally {
+        readSpy.mockRestore();
+      }
+    });
+
+    it('reuses LRU cache on identical file mtime and invalidates on file update', async () => {
+      clearTranscriptCache();
+      const convId = 'conv-cache-test';
+      const logsDir = path.join(cliBrainDir, convId, '.system_generated', 'logs');
+      fs.mkdirSync(logsDir, { recursive: true });
+
+      const compactPath = path.join(logsDir, 'transcript.jsonl');
+      fs.writeFileSync(
+        compactPath,
+        JSON.stringify({ step_index: 0, type: 'USER_INPUT', timestamp: '2026-11-29T10:00:00Z', content: 'Initial prompt' }) + '\n'
+      );
+
+      const first = await getConversationTranscript(convId, { rootDir: tempDir });
+      expect(first.total_turns).toBe(1);
+
+      const createStreamSpy = vi.spyOn(fs, 'createReadStream');
+      try {
+        const cached = await getConversationTranscript(convId, { rootDir: tempDir });
+        expect(cached.turns[0].clean_prompt).toBe('Initial prompt');
+        expect(createStreamSpy).not.toHaveBeenCalled();
+      } finally {
+        createStreamSpy.mockRestore();
+      }
+
+      // Append a new turn and bump mtime explicitly to invalidate cache key
+      fs.appendFileSync(
+        compactPath,
+        JSON.stringify({ step_index: 1, type: 'USER_INPUT', timestamp: '2026-11-29T10:02:00Z', content: 'Second prompt' }) + '\n'
+      );
+      const future = new Date(Date.now() + 5000);
+      fs.utimesSync(compactPath, future, future);
+
+      const updated = await getConversationTranscript(convId, { rootDir: tempDir });
+      expect(updated.total_turns).toBe(2);
+      expect(updated.turns[1].clean_prompt).toBe('Second prompt');
     });
   });
 });
