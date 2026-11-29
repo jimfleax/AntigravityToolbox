@@ -309,7 +309,7 @@ export function SyncPage() {
               ...(passphrase ? { passphrase } : {})
             }
           : {
-              selectionMode: 'custom',
+              selectionMode: 'selected',
               chatIds: Array.from(selectedChats),
               artifactIds: Array.from(selectedArtifacts),
               skillKeys: Array.from(selectedSkills),

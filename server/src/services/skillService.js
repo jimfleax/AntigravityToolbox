@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { assertCanonicalContainment, isPathWithinRoots } from '../utils/pathSecurity.js';
 import { createHttpError } from '../utils/httpError.js';
 import { spawnDetachedProcess } from '../utils/commandSecurity.js';
+import { getBackupSkillRoots } from '../config/paths.js';
 
 export const ALLOWED_EDITORS = new Set([
   'code',
@@ -242,6 +243,9 @@ export function listAllSkills(options = {}) {
 
   const roots = getAllowedSkillRoots(options);
   const visitedRealPaths = new Set();
+  const dirToSourceRoot = new Map(
+    getBackupSkillRoots({ rootDir: options.rootDir }).map(({ sourceRoot, dir }) => [path.resolve(dir), sourceRoot])
+  );
 
   let globalUserCount = 0;
   let globalBuiltinCount = 0;
@@ -310,8 +314,10 @@ export function listAllSkills(options = {}) {
 
       const skillItem = {
         name,
+        slug: entry.name,
         description,
         source: skillSource,
+        sourceRoot: skillSource === 'user' ? (dirToSourceRoot.get(path.resolve(dir)) || 'skills') : null,
         path: skillMdPath,
         directory: fullEntryPath,
         size: skillStat.size,

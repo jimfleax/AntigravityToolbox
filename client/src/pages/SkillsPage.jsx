@@ -187,6 +187,20 @@ export function SkillsPage() {
     }
   ].filter(Boolean);
 
+  function handleBackupSkill(s) {
+    const sourceRoot =
+      s.sourceRoot ||
+      (s.source === 'config'
+        ? 'config-skills'
+        : s.source === 'agents'
+          ? 'agents-skills'
+          : s.source === 'ide'
+            ? 'ide-skills'
+            : 'skills');
+    const slug = s.slug || s.name;
+    navigate(`/sync?preselect=${encodeURIComponent(`skill:${sourceRoot}:${slug}`)}`);
+  }
+
   return (
     <PageLayout size="default">
       {/* ---------------- 1. Header with View Switcher ---------------- */}
@@ -307,11 +321,7 @@ export function SkillsPage() {
                   onRevealFolder={handleRevealFolder}
                   onCopyTrigger={handleCopyTrigger}
                   onCopyPath={handleCopyPath}
-                  onBackup={(s) => {
-                    const sourceRoot = s.sourceRoot || (s.source === 'config' ? 'config-skills' : s.source === 'agents' ? 'agents-skills' : s.source === 'ide' ? 'ide-skills' : 'skills');
-                    const slug = s.slug || s.name;
-                    navigate(`/sync?preselect=${encodeURIComponent(`skill:${sourceRoot}:${slug}`)}`);
-                  }}
+                  onBackup={handleBackupSkill}
                 />
               ))}
             </div>
@@ -365,11 +375,7 @@ export function SkillsPage() {
                 onRevealFolder={handleRevealFolder}
                 onCopyTrigger={handleCopyTrigger}
                 onCopyPath={handleCopyPath}
-                onBackup={(s) => {
-                  const sourceRoot = s.sourceRoot || (s.source === 'config' ? 'config-skills' : s.source === 'agents' ? 'agents-skills' : s.source === 'ide' ? 'ide-skills' : 'skills');
-                  const slug = s.slug || s.name;
-                  navigate(`/sync?preselect=${encodeURIComponent(`skill:${sourceRoot}:${slug}`)}`);
-                }}
+                onBackup={handleBackupSkill}
               />
             ))}
           </div>

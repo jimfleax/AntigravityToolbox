@@ -210,7 +210,8 @@ describe('Phase 5 Client Multi-Route E2E User Flows', () => {
                 entityType: 'chat',
                 entityKey: 'antigravity-cli:conv-e2e-1',
                 title: 'E2E Conversation',
-                backup: { stepCount: 10, lastModifiedTime: '2026-11-29T10:05:00.000Z' },
+                stepCount: 10,
+                lastModifiedTime: '2026-11-29T10:05:00.000Z',
                 local: { stepCount: 8, lastModifiedTime: '2026-11-29T09:00:00.000Z' }
               }
             ],

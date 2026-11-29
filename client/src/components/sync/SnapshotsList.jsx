@@ -214,7 +214,7 @@ export function SnapshotsList({
                                   <Badge variant="outline" className="text-[10px]">{item.entityType}</Badge>
                                 </div>
                                 <span className="text-[11px] text-text-muted shrink-0">
-                                  {formatFileSize(item.bundleBytes || item.size || 0)}
+                                  {formatFileSize(item.archiveBytes ?? item.uncompressedBytes ?? item.bundleBytes ?? item.size ?? 0)}
                                 </span>
                               </div>
                             ))}
@@ -225,7 +225,7 @@ export function SnapshotsList({
                               disabled={selectedSet.size === 0 || !networkOnline}
                               onClick={() =>
                                 onRestoreSnapshot?.(snap, {
-                                  selectionMode: 'custom',
+                                  selectionMode: 'selected',
                                   entityKeys: Array.from(selectedSet)
                                 })
                               }

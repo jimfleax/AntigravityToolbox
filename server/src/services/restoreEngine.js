@@ -49,7 +49,7 @@ import { clearStorageCache } from './systemService.js';
 
 const MAX_ENTITY_KEYS = 10_000;
 const VALID_CONFLICT_POLICIES = new Set(['skip', 'overwrite_newer', 'force']);
-const VALID_ITEM_OVERRIDES = new Set(['skip', 'overwrite', 'force']);
+const VALID_ITEM_OVERRIDES = new Set(['skip', 'overwrite', 'overwrite_newer', 'force']);
 
 function assertDriveConnected(hubDb, ownerId) {
   const userRow = hubDb.get('SELECT drive_refresh_token_enc FROM users WHERE owner_id = ?', ownerId);
@@ -113,7 +113,7 @@ export function validateRestoreExecuteInput(body = {}) {
         throw createHttpError(
           400,
           'VALIDATION_ERROR',
-          `Invalid itemOverrides value "${v}" for "${k}"; expected 'skip', 'overwrite', or 'force'`
+          `Invalid itemOverrides value "${v}" for "${k}"; expected 'skip', 'overwrite', 'overwrite_newer', or 'force'`
         );
       }
       normalizedOverrides[k] = v;

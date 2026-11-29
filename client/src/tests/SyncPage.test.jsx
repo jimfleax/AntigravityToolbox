@@ -449,7 +449,7 @@ describe('SyncPage & Cloud Sync Hub', () => {
       expect(startBackupMock).toHaveBeenCalledTimes(1);
     });
     const body = JSON.parse(startBackupMock.mock.calls[0][1].body);
-    expect(body.selectionMode).toBe('custom');
+    expect(body.selectionMode).toBe('selected');
     expect(body.chatIds).toEqual(['antigravity-cli:c1']);
     expect(body.skillKeys).toEqual(['config-skills:my-skill']);
   }, 15000);

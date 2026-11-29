@@ -61,14 +61,15 @@ describe('RestorePreviewModal & PathRemapperPanel', () => {
         summary: { newCount: 1, conflictCount: 1, blockedCount: 1, orphanedSubagentCount: 1 },
         items: {
           new: [
-            { entityType: 'chat', entityKey: 'antigravity-cli:new-1', title: 'New Chat', size: 1024 }
+            { entityType: 'chat', entityKey: 'antigravity-cli:new-1', title: 'New Chat', archiveBytes: 1024 }
           ],
           conflicts: [
             {
               entityType: 'chat',
               entityKey: 'antigravity-cli:conf-1',
               title: 'Conflicting Chat',
-              backup: { stepCount: 20, lastModifiedTime: '2026-11-29T11:00:00.000Z' },
+              stepCount: 20,
+              lastModifiedTime: '2026-11-29T11:00:00.000Z',
               local: { stepCount: 15, lastModifiedTime: '2026-11-29T09:00:00.000Z' }
             }
           ],
@@ -76,7 +77,13 @@ describe('RestorePreviewModal & PathRemapperPanel', () => {
             { entityType: 'chat', entityKey: 'antigravity-cli:lock-1', title: 'Locked Chat', pid: 9912 }
           ],
           orphanedSubagents: [
-            { entityType: 'chat', entityKey: 'antigravity-cli:sub-1', title: 'Orphaned Subagent', parentEntityKey: 'antigravity-cli:parent-1' }
+            {
+              entityType: 'chat',
+              entityKey: 'antigravity-cli:sub-1',
+              title: 'Orphaned Subagent',
+              appDataDir: 'antigravity-cli',
+              parentConversationId: 'parent-1'
+            }
           ]
         },
         warnings: [{ code: 'ORPHANED_SUBAGENT_PARENT', message: 'Parent chat not selected' }],
@@ -117,6 +124,7 @@ describe('RestorePreviewModal & PathRemapperPanel', () => {
     await waitFor(() => {
       expect(screen.getByText('New Chat')).toBeInTheDocument();
       expect(screen.getByText('Conflicting Chat')).toBeInTheDocument();
+      expect(screen.getByText(/Backup: 20 steps/i)).toBeInTheDocument();
       expect(screen.getByText('Locked Chat')).toBeInTheDocument();
       expect(screen.getByText(/PID 9912/i)).toBeInTheDocument();
       expect(screen.getByText(/Stage 3 rollback/i)).toBeInTheDocument();

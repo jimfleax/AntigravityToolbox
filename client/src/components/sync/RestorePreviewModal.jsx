@@ -47,13 +47,13 @@ export function RestorePreviewModal({
       setPassphraseError(null);
 
       const combinedKeys = Array.from(new Set([...(entityKeys || []), ...extraKeys]));
-      const effectiveMode = combinedKeys.length > 0 && selectionMode === 'custom' ? 'custom' : selectionMode;
+      const effectiveMode = combinedKeys.length > 0 ? 'selected' : selectionMode;
 
       try {
         const res = await previewRestore({
           snapshotId: snapshot.snapshotId,
           selectionMode: effectiveMode,
-          entityKeys: effectiveMode === 'custom' ? combinedKeys : undefined,
+          entityKeys: effectiveMode === 'selected' ? combinedKeys : undefined,
           conflictPolicy,
           passphrase: passOverride ?? (isEncrypted ? passphrase : undefined)
         });
@@ -121,7 +121,10 @@ export function RestorePreviewModal({
 
   async function handleIncludeOrphanedParents() {
     const parentKeys = (plan?.items?.orphanedSubagents || [])
-      .map((item) => item.parentEntityKey)
+      .map((item) =>
+        item.parentEntityKey ||
+        (item.parentConversationId ? `${item.appDataDir || 'antigravity-cli'}:${item.parentConversationId}` : null)
+      )
       .filter(Boolean);
     const nextExtra = Array.from(new Set([...extraEntityKeys, ...parentKeys]));
     setExtraEntityKeys(nextExtra);
@@ -270,7 +273,9 @@ export function RestorePreviewModal({
                   {newItems.map((item) => (
                     <div key={item.entityKey} className="flex items-center justify-between px-3 py-1.5 text-xs">
                       <span className="truncate font-medium text-text-main">{item.title || item.name || item.entityKey}</span>
-                      <span className="text-[11px] text-text-muted shrink-0">{formatFileSize(item.size || 0)}</span>
+                      <span className="text-[11px] text-text-muted shrink-0">
+                        {formatFileSize(item.archiveBytes ?? item.uncompressedBytes ?? item.bundleBytes ?? item.size ?? 0)}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -302,7 +307,7 @@ export function RestorePreviewModal({
                       <div className="min-w-0">
                         <p className="font-medium text-text-main truncate">{item.title || item.name || item.entityKey}</p>
                         <p className="text-[11px] text-text-muted">
-                          Backup: {item.backup?.stepCount ?? '?'} steps ({formatDate(item.backup?.lastModifiedTime) || 'unknown'}) · Local: {item.local?.stepCount ?? '?'} steps ({formatDate(item.local?.lastModifiedTime) || 'unknown'})
+                          Backup: {item.stepCount ?? item.backup?.stepCount ?? '?'} steps ({formatDate(item.lastModifiedTime ?? item.backup?.lastModifiedTime) || 'unknown'}) · Local: {item.local?.stepCount ?? '?'} steps ({formatDate(item.local?.lastModifiedTime) || 'unknown'})
                         </p>
                       </div>
                       <Select
@@ -317,7 +322,7 @@ export function RestorePreviewModal({
                         <SelectContent>
                           <SelectItem value="inherit">Use Global</SelectItem>
                           <SelectItem value="skip">Skip</SelectItem>
-                          <SelectItem value="overwrite">Overwrite Newer</SelectItem>
+                          <SelectItem value="overwrite_newer">Overwrite Newer</SelectItem>
                           <SelectItem value="force">Force</SelectItem>
                         </SelectContent>
                       </Select>
