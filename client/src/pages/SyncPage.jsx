@@ -2,13 +2,22 @@ import * as React from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Cloud, Lock, UploadCloud, DownloadCloud, History } from 'lucide-react';
+import { Cloud, Lock, UploadCloud, DownloadCloud, History, AlertTriangle } from 'lucide-react';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { Card, CardContent } from '../components/ui/card.jsx';
 import { Switch } from '../components/ui/switch.jsx';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.jsx';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '../components/ui/dialog.jsx';
+import { formatFileSize } from '../lib/formatters.js';
 import { useToast } from '../components/ui/toast.jsx';
 import { useAuth } from '../hooks/useAuth.jsx';
 import { useSyncJobProgress } from '../hooks/useSyncJobProgress.js';
@@ -88,6 +97,7 @@ export function SyncPage() {
   const [activeJobMeta, setActiveJobMeta] = React.useState(null);
   const [startingBackup, setStartingBackup] = React.useState(false);
   const [cancellingJob, setCancellingJob] = React.useState(false);
+  const [confirmUploadOpen, setConfirmUploadOpen] = React.useState(false);
 
   const [restoreTarget, setRestoreTarget] = React.useState(null);
 
@@ -332,7 +342,52 @@ export function SyncPage() {
     }
   }
 
+  const uploadPreview = React.useMemo(() => {
+    const inv = inventoryQuery.data;
+    const allChats = inv?.chats || [];
+    const allArtifacts = inv?.artifacts || [];
+    const allSkills = inv?.skills || [];
+
+    if (selectionMode === 'all') {
+      const chatBytes = allChats.reduce((sum, c) => sum + Number(c.estimatedBytes || 0), 0);
+      const artBytes = allArtifacts.reduce((sum, a) => sum + Number(a.size || 0), 0);
+      const skillBytes = allSkills.reduce((sum, s) => sum + Number(s.size || 0), 0);
+      return {
+        estimatedBytes: chatBytes + artBytes + skillBytes,
+        chatsCount: allChats.length || inv?.summary?.chats || 0,
+        artifactsCount: allArtifacts.length || inv?.summary?.artifacts || 0,
+        skillsCount: allSkills.length || inv?.summary?.skills || 0
+      };
+    }
+
+    const chatBytes = allChats
+      .filter((c) => selectedChats.has(c.entityKey))
+      .reduce((sum, c) => sum + Number(c.estimatedBytes || 0), 0);
+    const artBytes = allArtifacts
+      .filter((a) => selectedArtifacts.has(a.entityKey))
+      .reduce((sum, a) => sum + Number(a.size || 0), 0);
+    const skillBytes = allSkills
+      .filter((s) => selectedSkills.has(s.entityKey))
+      .reduce((sum, s) => sum + Number(s.size || 0), 0);
+
+    return {
+      estimatedBytes: chatBytes + artBytes + skillBytes,
+      chatsCount: selectedChats.size,
+      artifactsCount: selectedArtifacts.size,
+      skillsCount: selectedSkills.size
+    };
+  }, [inventoryQuery.data, selectionMode, selectedChats, selectedArtifacts, selectedSkills]);
+
+  const driveQuota = driveStatusQuery.data?.quota || null;
+  const hasNumericRemaining = driveQuota && driveQuota.limit !== null && driveQuota.remaining !== null && driveQuota.remaining !== undefined;
+  const exceedsDriveSpace = hasNumericRemaining && uploadPreview.estimatedBytes > Number(driveQuota.remaining);
+
   async function handleStartBackupClick() {
+    setConfirmUploadOpen(true);
+  }
+
+  async function handleConfirmUpload() {
+    setConfirmUploadOpen(false);
     if (syncConfig.encryptionEnabled && !syncConfig.hasRememberedPassphrase) {
       setPassphraseDialogMode('unlock_backup');
       return;
@@ -593,6 +648,73 @@ export function SyncPage() {
           setActiveJobMeta({ jobId, type: 'restore', restoreId });
         }}
       />
+
+      <Dialog open={confirmUploadOpen} onOpenChange={setConfirmUploadOpen}>
+        <DialogContent className="sm:max-w-md border-border-subtle bg-card">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-text-main">
+              <UploadCloud className="h-4 w-4 text-accent-blue" />
+              Confirm Backup Upload
+            </DialogTitle>
+            <DialogDescription className="text-xs text-text-muted">
+              Review the estimated upload size and remaining Google Drive storage before starting.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-1 text-xs">
+            <div className="rounded-xl border border-border-subtle bg-surface-hover/50 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-text-muted">Selection</span>
+                <span className="font-medium text-text-main">
+                  {uploadPreview.chatsCount} chats · {uploadPreview.artifactsCount} artifacts · {uploadPreview.skillsCount} skills
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-text-muted">Estimated Upload Size</span>
+                <Badge variant="secondary" className="font-mono text-xs">
+                  {formatFileSize(uploadPreview.estimatedBytes)}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-text-muted">Remaining Drive Space</span>
+                <Badge variant="outline" className="font-mono text-xs">
+                  {driveQuota?.limit === null
+                    ? 'Unlimited (Google Workspace)'
+                    : hasNumericRemaining
+                      ? formatFileSize(driveQuota.remaining)
+                      : 'Unknown'}
+                </Badge>
+              </div>
+            </div>
+
+            {exceedsDriveSpace && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-presence-destructive-border bg-presence-destructive-surface p-3 text-presence-destructive"
+              >
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>
+                  Estimated upload size ({formatFileSize(uploadPreview.estimatedBytes)}) exceeds remaining Drive space ({formatFileSize(driveQuota.remaining)}).
+                </span>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setConfirmUploadOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleConfirmUpload}
+              disabled={startingBackup}
+            >
+              {startingBackup ? 'Starting...' : 'Confirm & Upload'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </PageLayout>
   );
 }

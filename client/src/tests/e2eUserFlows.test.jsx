@@ -314,8 +314,10 @@ describe('Phase 5 Client Multi-Route E2E User Flows', () => {
       expect(screen.getByRole('button', { name: /Start Backup/i })).toBeEnabled();
     });
 
-    // 4. Start Backup -> SSE completes
+    // 4. Start Backup -> Confirm Upload Size & Drive Space -> SSE completes
     await user.click(screen.getByRole('button', { name: /Start Backup/i }));
+    const confirmUploadBtn = await screen.findByRole('button', { name: /Confirm & Upload/i });
+    await user.click(confirmUploadBtn);
     await waitFor(() => {
       expect(screen.getByText(/Backup Job/i)).toBeInTheDocument();
       expect(screen.getAllByText(/Completed/i).length).toBeGreaterThan(0);

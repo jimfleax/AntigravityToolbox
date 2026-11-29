@@ -130,4 +130,19 @@ describe('SQLite Connection Manager (server/src/db/connection.js)', () => {
     const aborted = writableDb.get('SELECT * FROM test_items WHERE id = ?', 'item-tx-3');
     expect(aborted).toBeUndefined();
   });
+
+  it('should read 64-bit SQLite integers exceeding Number.MAX_SAFE_INTEGER without overflowing', async () => {
+    const writableDb = getWritableDb({ path: tempDbPath, driver: 'node:sqlite' });
+    writableDb.exec('CREATE TABLE IF NOT EXISTS bigint_items (id TEXT PRIMARY KEY, ns INTEGER)');
+    writableDb.run('INSERT OR REPLACE INTO bigint_items (id, ns) VALUES (?, ?)', 'ns-1', 1795971766316694975n);
+
+    const rowGet = writableDb.get('SELECT id, ns FROM bigint_items WHERE id = ?', 'ns-1');
+    const rowsAll = writableDb.all('SELECT id, ns FROM bigint_items WHERE id = ?', 'ns-1');
+    const rowPrep = writableDb.prepare('SELECT id, ns FROM bigint_items WHERE id = ?').get('ns-1');
+
+    expect(rowGet.ns).toBe('1795971766316694975');
+    expect(rowsAll[0].ns).toBe('1795971766316694975');
+    expect(rowPrep.ns).toBe('1795971766316694975');
+    expect(() => JSON.stringify(rowGet)).not.toThrow();
+  });
 });

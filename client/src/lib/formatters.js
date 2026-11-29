@@ -87,13 +87,15 @@ export function formatDuration(ms) {
 
 /**
  * Formats file size in bytes into human-readable string (e.g., "420 B", "24.5 KB", "1.2 MB").
- * @param {number} bytes
+ * Accepts number, bigint, or numeric string safely.
+ * @param {number | bigint | string} bytes
  * @returns {string}
  */
 export function formatFileSize(bytes) {
-  if (typeof bytes !== 'number' || isNaN(bytes) || bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB'];
-  let size = bytes;
+  const numeric = typeof bytes === 'bigint' ? Number(bytes) : typeof bytes === 'string' ? Number(bytes) : bytes;
+  if (typeof numeric !== 'number' || isNaN(numeric) || numeric <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let size = numeric;
   let unitIndex = 0;
   while (size >= 1024 && unitIndex < units.length - 1) {
     size /= 1024;

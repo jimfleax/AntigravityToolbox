@@ -446,6 +446,13 @@ describe('SyncPage & Cloud Sync Hub', () => {
     await user.click(screen.getByRole('button', { name: /Start Backup/i }));
 
     await waitFor(() => {
+      expect(screen.getByText('Confirm Backup Upload')).toBeInTheDocument();
+      expect(screen.getByText('Estimated Upload Size')).toBeInTheDocument();
+      expect(screen.getByText('Remaining Drive Space')).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: /Confirm & Upload/i }));
+
+    await waitFor(() => {
       expect(startBackupMock).toHaveBeenCalledTimes(1);
     });
     const body = JSON.parse(startBackupMock.mock.calls[0][1].body);
@@ -554,6 +561,10 @@ describe('SyncPage & Cloud Sync Hub', () => {
     });
 
     await user.click(screen.getByRole('button', { name: /Start Backup/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Confirm & Upload/i })).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: /Confirm & Upload/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Cancel Safely/i })).toBeInTheDocument();

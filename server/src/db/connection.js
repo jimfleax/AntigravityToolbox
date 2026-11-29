@@ -18,6 +18,47 @@ try {
   // node:sqlite unavailable
 }
 
+const MIN_SAFE_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
+const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
+/**
+ * Normalizes a SQLite column value returned with `setReadBigInts(true)`.
+ * Safe-range integers become JS `number`; 64-bit integers exceeding
+ * `Number.MAX_SAFE_INTEGER` (e.g. nanosecond timestamps) become exact decimal strings
+ * so `JSON.stringify` and JS callers never overflow or throw.
+ */
+function normalizeSqliteValue(value) {
+  if (typeof value === 'bigint') {
+    if (value >= MIN_SAFE_BIGINT && value <= MAX_SAFE_BIGINT) {
+      return Number(value);
+    }
+    return value.toString();
+  }
+  return value;
+}
+
+function normalizeSqliteRow(row) {
+  if (!row || typeof row !== 'object') {
+    return normalizeSqliteValue(row);
+  }
+  if (Array.isArray(row)) {
+    return row.map(normalizeSqliteValue);
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(row)) {
+    out[k] = normalizeSqliteValue(v);
+  }
+  return out;
+}
+
+function prepareNodeSqliteStmt(rawDb, sql) {
+  const stmt = rawDb.prepare(sql);
+  if (typeof stmt.setReadBigInts === 'function') {
+    stmt.setReadBigInts(true);
+  }
+  return stmt;
+}
+
 /**
  * Normalizes query parameters for positional or named arguments.
  */
@@ -56,43 +97,57 @@ export class SqliteDatabaseWrapper {
   }
 
   prepare(sql) {
-    const stmt = this._db.prepare(sql);
     if (this._driver === 'better-sqlite3') {
-      return stmt;
+      return this._db.prepare(sql);
     }
+    const stmt = prepareNodeSqliteStmt(this._db, sql);
     // node:sqlite compatibility wrapper for stmt.all / stmt.get / stmt.run
     return {
       all: (...args) => {
         const norm = normalizeParams(args);
-        return Array.isArray(norm) ? stmt.all(...norm) : stmt.all(norm);
+        const rows = Array.isArray(norm) ? stmt.all(...norm) : stmt.all(norm);
+        return rows.map(normalizeSqliteRow);
       },
       get: (...args) => {
         const norm = normalizeParams(args);
-        return Array.isArray(norm) ? stmt.get(...norm) : stmt.get(norm);
+        const row = Array.isArray(norm) ? stmt.get(...norm) : stmt.get(norm);
+        return row === undefined ? undefined : normalizeSqliteRow(row);
       },
       run: (...args) => {
         const norm = normalizeParams(args);
-        return Array.isArray(norm) ? stmt.run(...norm) : stmt.run(norm);
+        const res = Array.isArray(norm) ? stmt.run(...norm) : stmt.run(norm);
+        return res ? normalizeSqliteRow(res) : res;
       }
     };
   }
 
   all(sql, ...params) {
     const norm = normalizeParams(params);
-    const stmt = this._db.prepare(sql);
-    return Array.isArray(norm) ? stmt.all(...norm) : stmt.all(norm);
+    if (this._driver === 'better-sqlite3') {
+      const stmt = this._db.prepare(sql);
+      return Array.isArray(norm) ? stmt.all(...norm) : stmt.all(norm);
+    }
+    const stmt = prepareNodeSqliteStmt(this._db, sql);
+    const rows = Array.isArray(norm) ? stmt.all(...norm) : stmt.all(norm);
+    return rows.map(normalizeSqliteRow);
   }
 
   get(sql, ...params) {
     const norm = normalizeParams(params);
-    const stmt = this._db.prepare(sql);
-    return Array.isArray(norm) ? stmt.get(...norm) : stmt.get(norm);
+    if (this._driver === 'better-sqlite3') {
+      const stmt = this._db.prepare(sql);
+      return Array.isArray(norm) ? stmt.get(...norm) : stmt.get(norm);
+    }
+    const stmt = prepareNodeSqliteStmt(this._db, sql);
+    const row = Array.isArray(norm) ? stmt.get(...norm) : stmt.get(norm);
+    return row === undefined ? undefined : normalizeSqliteRow(row);
   }
 
   run(sql, ...params) {
     const norm = normalizeParams(params);
     const stmt = this._db.prepare(sql);
-    return Array.isArray(norm) ? stmt.run(...norm) : stmt.run(norm);
+    const res = Array.isArray(norm) ? stmt.run(...norm) : stmt.run(norm);
+    return this._driver === 'node:sqlite' && res ? normalizeSqliteRow(res) : res;
   }
 
   exec(sql) {

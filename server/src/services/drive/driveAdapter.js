@@ -596,11 +596,18 @@ export function createDriveStorageAdapter({
       drive.about.get({ fields: 'storageQuota(limit,usage,usageInDrive,usageInDriveTrash)' })
     );
     const sq = aboutRes?.data?.storageQuota || {};
-    const limit = sq.limit !== undefined && sq.limit !== null ? Number(sq.limit) : null;
-    const usedInDrive = Number(sq.usageInDrive ?? sq.usage ?? 0);
-    const remaining = limit !== null ? Math.max(0, limit - usedInDrive) : null;
+    const toSafeQuotaNumber = (bigVal) =>
+      bigVal <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(bigVal) : Number(bigVal);
+    const hasLimit = sq.limit !== undefined && sq.limit !== null && String(sq.limit).trim() !== '';
+    const limitBig = hasLimit ? BigInt(String(sq.limit).trim()) : null;
+    const usageRaw = sq.usageInDrive ?? sq.usage ?? 0;
+    const usedBig = BigInt(String(usageRaw || 0).trim() || '0');
+    const remainingBig = limitBig !== null ? (limitBig > usedBig ? limitBig - usedBig : 0n) : null;
+    const limit = limitBig !== null ? toSafeQuotaNumber(limitBig) : null;
+    const usedInDrive = toSafeQuotaNumber(usedBig);
+    const remaining = remainingBig !== null ? toSafeQuotaNumber(remainingBig) : null;
 
-    let usedByApp = 0;
+    let usedByAppBig = 0n;
     try {
       let pageToken;
       do {
@@ -614,13 +621,16 @@ export function createDriveStorageAdapter({
           })
         );
         for (const f of appFilesRes?.data?.files || []) {
-          usedByApp += Number(f.size || 0);
+          if (f.size !== undefined && f.size !== null) {
+            usedByAppBig += BigInt(String(f.size));
+          }
         }
         pageToken = appFilesRes?.data?.nextPageToken || null;
       } while (pageToken);
     } catch {
-      usedByApp = 0;
+      usedByAppBig = 0n;
     }
+    const usedByApp = toSafeQuotaNumber(usedByAppBig);
 
     return {
       usedInDrive,
