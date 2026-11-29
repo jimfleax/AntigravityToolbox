@@ -404,3 +404,58 @@ export function closeAllConnections() {
   cachedWritableDbs.clear();
   injectedDbInstance = null;
 }
+
+/**
+ * Performs an online WAL-safe SQLite backup from srcPath (or an existing dbWrapper) to destPath,
+ * and validates the resulting database with PRAGMA quick_check === 'ok'.
+ * @param {{ dbWrapper?: SqliteDatabaseWrapper, srcPath?: string, destPath: string }} options
+ * @returns {Promise<{ destPath: string, quickCheck: string }>}
+ */
+export async function onlineBackupSqlite({ dbWrapper, srcPath, destPath }) {
+  if (!destPath) {
+    throw new Error('onlineBackupSqlite requires destPath');
+  }
+  fs.mkdirSync(path.dirname(destPath), { recursive: true });
+  if (fs.existsSync(destPath)) {
+    fs.rmSync(destPath, { force: true });
+  }
+
+  let ownWrapper = false;
+  let wrapper = dbWrapper;
+  if (!wrapper) {
+    if (!srcPath) {
+      throw new Error('onlineBackupSqlite requires either dbWrapper or srcPath');
+    }
+    wrapper = createConnection({ path: srcPath, readonly: true });
+    ownWrapper = true;
+  }
+
+  try {
+    if (wrapper.driver === 'better-sqlite3' && typeof wrapper.raw?.backup === 'function') {
+      await wrapper.raw.backup(destPath);
+    } else {
+      const escapedDest = destPath.replace(/'/g, "''");
+      wrapper.exec(`VACUUM INTO '${escapedDest}';`);
+    }
+  } finally {
+    if (ownWrapper) {
+      try {
+        wrapper.close();
+      } catch {}
+    }
+  }
+
+  const verifyConn = createConnection({ path: destPath, readonly: true });
+  try {
+    const rows = verifyConn.pragma('quick_check');
+    const result = Array.isArray(rows) && rows[0] ? Object.values(rows[0])[0] : null;
+    if (result !== 'ok') {
+      throw new Error(`SQLite quick_check failed for backup at "${destPath}": ${result}`);
+    }
+    return { destPath, quickCheck: result };
+  } finally {
+    try {
+      verifyConn.close();
+    } catch {}
+  }
+}

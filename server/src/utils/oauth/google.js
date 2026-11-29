@@ -27,6 +27,8 @@ export class TokenRevokedError extends Error {
     this.name = 'TokenRevokedError';
     this.code = 'TOKEN_REVOKED';
     this.status = 401;
+    this.ownerId = details.ownerId ?? null;
+    this.cause = details.cause;
     this.details = details;
   }
 }
@@ -155,6 +157,15 @@ export async function buildGoogleAuthClient({ clientId, clientSecret, redirectUr
   return new google.auth.OAuth2(clientId, clientSecret || undefined, redirectUri);
 }
 
+export const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+
+export function hasDriveFileScope(scopeStr) {
+  if (typeof scopeStr !== 'string' || !scopeStr.trim()) {
+    return false;
+  }
+  return scopeStr.trim().split(/\s+/).includes(DRIVE_FILE_SCOPE);
+}
+
 export function buildGoogleAuthUrl({
   clientId,
   redirectUri,
@@ -163,7 +174,8 @@ export function buildGoogleAuthUrl({
   scopes = ['openid', 'email', 'profile'],
   accessType = 'online',
   prompt = 'select_account',
-  includeGrantedScopes
+  includeGrantedScopes,
+  loginHint
 }) {
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   url.searchParams.set('client_id', clientId);
@@ -177,6 +189,9 @@ export function buildGoogleAuthUrl({
   url.searchParams.set('code_challenge_method', 'S256');
   if (includeGrantedScopes !== undefined) {
     url.searchParams.set('include_granted_scopes', String(Boolean(includeGrantedScopes)));
+  }
+  if (loginHint) {
+    url.searchParams.set('login_hint', String(loginHint));
   }
   return url.toString();
 }
@@ -241,6 +256,25 @@ export function createDefaultOAuthProvider() {
         picture: typeof body.picture === 'string' ? body.picture : '',
         emailVerified: Boolean(body.email_verified)
       };
+    },
+
+    async revokeToken({ token, clientSecret }) {
+      if (!token) return { ok: true };
+      const params = new URLSearchParams({ token });
+      let res;
+      try {
+        res = await fetch('https://oauth2.googleapis.com/revoke', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: params.toString()
+        });
+      } catch (err) {
+        throw new Error(redactSecrets(err, [token, clientSecret]), { cause: err });
+      }
+      if (!res.ok) {
+        throw new Error(`Token revocation failed (HTTP ${res.status})`);
+      }
+      return { ok: true };
     }
   };
 }

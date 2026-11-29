@@ -7,11 +7,16 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import apiRouter from './routes/api.js';
 import authRouter from './routes/authRoutes.js';
+import { createIntegrationRouter } from './routes/integrationRoutes.js';
+import { createSyncRouter } from './routes/syncRoutes.js';
 import { authMiddleware } from './middleware/authMiddleware.js';
 import { getHubDb, openHubDb } from './db/hubConnection.js';
 import { createSecretStore } from './utils/secretStore.js';
-import { redactSecrets } from './utils/oauth/google.js';
+import { TokenRevokedError, redactSecrets } from './utils/oauth/google.js';
 import { sendApiError } from './utils/httpError.js';
+import { createSyncJobManager } from './services/drive/syncJobManager.js';
+import { createHubDriveCredentialProvider, createDriveStorageAdapter } from './services/drive/driveAdapter.js';
+import { startBackupScheduler } from './services/drive/backupScheduler.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -115,6 +120,47 @@ export function createApp(dependencies = {}) {
     }
   }
 
+  function resolveDriveAdapter(req) {
+    if (req.app.locals.driveAdapter !== undefined) {
+      return req.app.locals.driveAdapter;
+    }
+    if (!req.app.locals._defaultDriveAdapter) {
+      const credentialProvider = createHubDriveCredentialProvider({
+        hubDb: req.app.locals.hubDb,
+        secretStore: req.app.locals.secretStore
+      });
+      req.app.locals._defaultDriveAdapter = createDriveStorageAdapter({
+        credentialProvider,
+        hubDb: req.app.locals.hubDb,
+        secretStore: req.app.locals.secretStore,
+        env: req.app.locals.env || process.env
+      });
+    }
+    return req.app.locals._defaultDriveAdapter;
+  }
+
+  app.locals.syncJobManager = dependencies.syncJobManager || createSyncJobManager({
+    hubDb: app.locals.hubDb
+  });
+
+  if (!isVitest && dependencies.enableScheduler === true) {
+    const schedulerAdapter = app.locals.driveAdapter || createDriveStorageAdapter({
+      credentialProvider: createHubDriveCredentialProvider({
+        hubDb: app.locals.hubDb,
+        secretStore: app.locals.secretStore
+      }),
+      hubDb: app.locals.hubDb,
+      secretStore: app.locals.secretStore,
+      env: app.locals.env || process.env
+    });
+    startBackupScheduler({
+      hubDb: app.locals.hubDb,
+      secretStore: app.locals.secretStore,
+      driveAdapter: schedulerAdapter,
+      rootDir: app.locals.rootDir
+    });
+  }
+
   app.use(cors({
     origin: (origin, callback) => {
       if (origin === undefined || isLoopbackOrigin(origin)) {
@@ -160,8 +206,10 @@ export function createApp(dependencies = {}) {
     });
   });
 
-  // 2. Mount Auth & API routers
+  // 2. Mount Auth, Integration, Sync & API routers
   app.use('/api/auth', authRouter);
+  app.use('/api/integrations', createIntegrationRouter({ resolveDriveAdapter }));
+  app.use('/api', createSyncRouter({ resolveDriveAdapter }));
   app.use('/api', apiRouter);
 
   // 3. API 404 Guard: Ensure unknown /api or /api/* routes return JSON 404, never index.html
@@ -193,6 +241,24 @@ export function createApp(dependencies = {}) {
   app.use((err, req, res, next) => {
     if (res.headersSent) {
       return next(err);
+    }
+    if (err instanceof TokenRevokedError) {
+      const targetOwnerId = err.ownerId || req.ownerId;
+      if (targetOwnerId && req.app.locals.hubDb && typeof req.app.locals.hubDb.run === 'function') {
+        try {
+          req.app.locals.hubDb.run(
+            'UPDATE users SET drive_refresh_token_enc = NULL, drive_folder_id = NULL, drive_connected_at = NULL, updated_at = ? WHERE owner_id = ?',
+            new Date().toISOString(),
+            targetOwnerId
+          );
+        } catch {}
+      }
+      return sendApiError(
+        res,
+        401,
+        'INTEGRATION_ERROR',
+        'Google Drive authorization was revoked or expired. Please reconnect Drive.'
+      );
     }
     const status = err.status || 500;
     const safeMessage = status >= 500
