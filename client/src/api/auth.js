@@ -97,10 +97,11 @@ export function pollElectronAuthTx(txId, txSecret, { signal } = {}) {
   });
 }
 
-export function claimElectronAuthTx(txId, txSecret) {
+export function claimElectronAuthTx(txId, txSecret, { signal } = {}) {
   return apiClient(`/api/auth/tx/${encodeURIComponent(txId)}/claim`, {
     method: 'POST',
     body: { txSecret },
+    signal,
     skipAuthRedirect: true
   });
 }

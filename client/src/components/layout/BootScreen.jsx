@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useIsFetching } from '@tanstack/react-query';
 import { TypewriterEffectSmooth } from '@/components/ui/typewriter-effect';
@@ -8,8 +9,9 @@ export function BootScreen() {
   const [isBooting, setIsBooting] = React.useState(true);
   const [typewriterDone, setTypewriterDone] = React.useState(false);
   const [readyToDismiss, setReadyToDismiss] = React.useState(false);
+  const location = useLocation();
   const { authenticated, isLoading: isAuthLoading } = useAuth();
-  const authFetching = useIsFetching({ queryKey: ['auth'] });
+  const authFetching = useIsFetching({ queryKey: ['auth', 'session'] });
   const totalFetching = useIsFetching();
   const framerReduceMotion = useReducedMotion();
   const shouldReduceMotion = Boolean(
@@ -17,8 +19,7 @@ export function BootScreen() {
       (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)
   );
 
-  const isUnauthenticatedGate =
-    !authenticated || (typeof window !== 'undefined' && window.location.pathname.startsWith('/signin'));
+  const isUnauthenticatedGate = !authenticated || location.pathname.startsWith('/signin');
   const activeFetching = isUnauthenticatedGate ? (isAuthLoading ? 1 : authFetching) : totalFetching;
 
   // 0. Dismiss typewriter wait immediately under prefers-reduced-motion
@@ -29,12 +30,12 @@ export function BootScreen() {
     }
   }, [shouldReduceMotion]);
 
-  // 1. Once the typewriter finishes, wait 0.3s before allowing fade out
+  // 1. Once the typewriter finishes, wait briefly before allowing fade out
   React.useEffect(() => {
     if (typewriterDone && !readyToDismiss) {
       const waitTimer = setTimeout(() => {
         setReadyToDismiss(true);
-      }, 300);
+      }, 200);
       return () => clearTimeout(waitTimer);
     }
   }, [typewriterDone, readyToDismiss]);
@@ -43,13 +44,13 @@ export function BootScreen() {
   React.useEffect(() => {
     const typingFallbackTimer = setTimeout(() => {
       setTypewriterDone(true);
-    }, 1500);
+    }, 1100);
 
     const safetyTimer = setTimeout(
       () => {
         setIsBooting(false);
       },
-      isUnauthenticatedGate ? 1850 : 4500
+      isUnauthenticatedGate ? 1700 : 4500
     );
 
     return () => {
@@ -77,7 +78,7 @@ export function BootScreen() {
           initial={{ opacity: 1 }}
           exit={{
             opacity: 0,
-            transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
+            transition: { duration: shouldReduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }
           }}
           className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white overflow-hidden select-none"
           aria-live="polite"

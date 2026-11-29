@@ -6,7 +6,9 @@ import {
   getAuthToken,
   clearAuthToken,
   registerAuthHandlers,
-  resetAuthClientState
+  resetAuthClientState,
+  parseValidLoopbackPort,
+  getInitialApiBase
 } from '../api/client.js';
 import { sanitizeRedirectPath } from '../api/auth.js';
 
@@ -164,5 +166,45 @@ describe('authClient & redirect sanitization', () => {
     expect(sanitizeRedirectPath('/conversations?page=2&project=Hub#top')).toBe(
       '/conversations?page=2&project=Hub#top'
     );
+  });
+
+  it('validates loopback port in ?apiPort= and window.__ELECTRON_PORT__ to block Open Redirects', () => {
+    expect(parseValidLoopbackPort('34567')).toBe(34567);
+    expect(parseValidLoopbackPort('1')).toBe(1);
+    expect(parseValidLoopbackPort('65535')).toBe(65535);
+    expect(parseValidLoopbackPort('3001@evil.example')).toBeNull();
+    expect(parseValidLoopbackPort('0')).toBeNull();
+    expect(parseValidLoopbackPort('65536')).toBeNull();
+    expect(parseValidLoopbackPort('-1')).toBeNull();
+    expect(parseValidLoopbackPort('abc')).toBeNull();
+    expect(parseValidLoopbackPort('')).toBeNull();
+
+    const originalLocation = window.location;
+    const originalElectronPort = window.__ELECTRON_PORT__;
+
+    try {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: { ...originalLocation, search: '?apiPort=3001@evil.example' }
+      });
+      window.__ELECTRON_PORT__ = '3001@evil.example';
+      expect(getInitialApiBase()).toBe('');
+
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: { ...originalLocation, search: '?apiPort=34567' }
+      });
+      expect(getInitialApiBase()).toBe('http://127.0.0.1:34567');
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation
+      });
+      if (originalElectronPort !== undefined) {
+        window.__ELECTRON_PORT__ = originalElectronPort;
+      } else {
+        delete window.__ELECTRON_PORT__;
+      }
+    }
   });
 });

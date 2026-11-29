@@ -107,10 +107,7 @@ describe('BootScreen & Sidebar', () => {
     );
 
     await waitFor(() => {
-      const logo = screen.queryByAltText('Antigravity Logo');
-    if (logo) {
-      expect(logo.closest('[aria-busy]')).toHaveAttribute('aria-busy', 'false');
-    }
+      expect(screen.queryByAltText('Antigravity Logo')).not.toBeInTheDocument();
     });
   });
 
@@ -205,5 +202,82 @@ describe('BootScreen & Sidebar', () => {
       expect(signOutSpy).toHaveBeenCalledTimes(1);
       expect(screen.getByTestId('signin-route')).toBeInTheDocument();
     });
+  });
+
+  it('reacts to dynamic sync activeJob updates and handles signOut failure without unhandled rejection', async () => {
+    globalThis.fetch = vi.fn(async (url, options = {}) => {
+      const urlStr = String(url);
+      if (urlStr.includes('/api/auth/session')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            authenticated: true,
+            offlineGrace: false,
+            user: { ownerId: 'u1', email: 'ada@example.com', name: 'Ada Lovelace', picture: '' },
+            driveConnected: true
+          })
+        };
+      }
+      if (urlStr.includes('/api/auth/config')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: async () => ({ configured: true })
+        };
+      }
+      if (urlStr.includes('/api/auth/signout') && options.method === 'POST') {
+        return {
+          ok: false,
+          status: 500,
+          statusText: 'Internal Server Error',
+          headers: { get: () => 'application/json' },
+          json: async () => ({ error: { message: 'Revoke failed', code: 'INTERNAL_ERROR' } })
+        };
+      }
+      return {
+        ok: false,
+        status: 404,
+        headers: { get: () => 'application/json' },
+        json: async () => ({ error: 'Not found' })
+      };
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } }
+    });
+    const user = userEvent.setup();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={['/']}>
+            <AuthProvider>
+              <Routes>
+                <Route path="/" element={<Sidebar />} />
+                <Route path="/signin" element={<div data-testid="signin-route">SignIn</div>} />
+              </Routes>
+            </AuthProvider>
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
+
+    // Dynamically mark sync job active after AuthProvider & Sidebar mounted
+    queryClient.setQueryData(['sync', 'activeJob'], { active: true });
+
+    const signOutBtn = screen.getByRole('button', { name: /sign out/i });
+    await user.click(signOutBtn);
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/active sync job/i);
+    await user.click(screen.getByRole('button', { name: /sign out anyway/i }));
+
+    // Failed signout keeps user on '/' and shows destructive error toast
+    expect(await screen.findByText('Sign out failed')).toBeInTheDocument();
+    expect(screen.queryByTestId('signin-route')).not.toBeInTheDocument();
   });
 });

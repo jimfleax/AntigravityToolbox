@@ -24,21 +24,40 @@ export function buildQueryString(params = {}) {
   return query ? `?${query}` : '';
 }
 
-function getInitialApiBase() {
+/**
+ * Parses and validates a loopback TCP port number (1..65535).
+ * @param {unknown} rawPort
+ * @returns {number | null}
+ */
+export function parseValidLoopbackPort(rawPort) {
+  if (rawPort === null || rawPort === undefined) return null;
+  const str = String(rawPort).trim();
+  if (!/^\d{1,5}$/.test(str)) return null;
+  const port = Number(str);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+  return port;
+}
+
+/**
+ * Resolves the initial API base URL from window globals or validated ?apiPort query parameter.
+ * @returns {string}
+ */
+export function getInitialApiBase() {
   if (typeof window === 'undefined') return '';
   if (window.__API_BASE__) return window.__API_BASE__;
 
   // Check URL query parameters (e.g. ?apiPort=34567 passed in dev mode)
   try {
     const urlParams = new URLSearchParams(window.location.search);
-    const apiPort = urlParams.get('apiPort');
-    if (apiPort) {
+    const apiPort = parseValidLoopbackPort(urlParams.get('apiPort'));
+    if (apiPort !== null) {
       return `http://127.0.0.1:${apiPort}`;
     }
   } catch {}
 
-  if (window.__ELECTRON_PORT__) {
-    return `http://127.0.0.1:${window.__ELECTRON_PORT__}`;
+  const electronPort = parseValidLoopbackPort(window.__ELECTRON_PORT__);
+  if (electronPort !== null) {
+    return `http://127.0.0.1:${electronPort}`;
   }
 
   return import.meta.env?.VITE_API_BASE_URL || '';
@@ -124,7 +143,9 @@ export function resetAuthClientState() {
 }
 
 function shouldHandleUnauthorized(endpoint, skipAuthRedirect) {
-  return !skipAuthRedirect && typeof endpoint === 'string' && !endpoint.startsWith('/api/auth/');
+  if (skipAuthRedirect || typeof endpoint !== 'string') return false;
+  const normalized = endpoint.replace(/^\/+/, '/');
+  return !normalized.startsWith('/api/auth/');
 }
 
 function handleUnauthorizedResponse(endpoint) {

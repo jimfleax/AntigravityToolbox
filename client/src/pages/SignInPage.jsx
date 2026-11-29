@@ -36,6 +36,19 @@ const GENERIC_SIGNIN_ERROR = 'Unable to complete Google sign-in. Please try agai
 const POLL_INTERVAL_MS = 750;
 const MAX_POLL_WAIT_MS = 180_000;
 
+function isAllowedGoogleAuthUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+  try {
+    return new URL(rawUrl).origin === 'https://accounts.google.com';
+  } catch {
+    return false;
+  }
+}
+
+function isOpenExternalFailure(res) {
+  return res === false || (res !== null && typeof res === 'object' && res.success === false);
+}
+
 function GoogleLogoIcon() {
   return (
     <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -61,13 +74,14 @@ function GoogleLogoIcon() {
 
 export function SignInPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { authenticated, authConfig, applyClaimedSession, saveOAuthConfig } = useAuth();
 
   const rawError = searchParams.get('error');
   const safeRedirect = sanitizeRedirectPath(searchParams.get('redirect'));
 
   const [isWebRedirecting, setIsWebRedirecting] = React.useState(false);
+  const [isCreatingElectronTx, setIsCreatingElectronTx] = React.useState(false);
   const [electronTx, setElectronTx] = React.useState(null);
   const [localErrorCode, setLocalErrorCode] = React.useState(null);
   const [localErrorMessage, setLocalErrorMessage] = React.useState('');
@@ -110,7 +124,9 @@ export function SignInPage() {
   const resolvedErrorMessage = localErrorMessage
     ? localErrorMessage
     : activeErrorCode
-      ? (SIGNIN_ERROR_MESSAGES[activeErrorCode] ?? GENERIC_SIGNIN_ERROR)
+      ? Object.hasOwn(SIGNIN_ERROR_MESSAGES, activeErrorCode)
+        ? SIGNIN_ERROR_MESSAGES[activeErrorCode]
+        : GENERIC_SIGNIN_ERROR
       : authConfig?.configured === false
         ? SIGNIN_ERROR_MESSAGES.oauth_not_configured
         : '';
@@ -119,7 +135,7 @@ export function SignInPage() {
     activeErrorCode === 'oauth_not_configured' || authConfig?.configured === false;
 
   const isElectron = typeof window !== 'undefined' && Boolean(window.electronAPI?.isElectron);
-  const isBusy = isWebRedirecting || Boolean(electronTx);
+  const isBusy = isWebRedirecting || isCreatingElectronTx || Boolean(electronTx);
 
   const handleCancelElectron = () => {
     const activeTx = electronTx;
@@ -130,9 +146,22 @@ export function SignInPage() {
     }
   };
 
-  const handleReopenBrowser = () => {
-    if (electronTx?.authUrl && window.electronAPI?.openExternal) {
-      window.electronAPI.openExternal(electronTx.authUrl);
+  const handleReopenBrowser = async () => {
+    if (!electronTx?.authUrl || !window.electronAPI?.openExternal) return;
+    if (!isAllowedGoogleAuthUrl(electronTx.authUrl)) {
+      setLocalErrorCode(null);
+      setLocalErrorMessage('Blocked invalid Google authorization URL.');
+      return;
+    }
+    try {
+      const openRes = await window.electronAPI.openExternal(electronTx.authUrl);
+      if (isOpenExternalFailure(openRes)) {
+        setLocalErrorCode(null);
+        setLocalErrorMessage(openRes?.error || 'Could not open system browser for Google sign-in.');
+      }
+    } catch (err) {
+      setLocalErrorCode(null);
+      setLocalErrorMessage(err?.message || 'Could not open system browser for Google sign-in.');
     }
   };
 
@@ -163,10 +192,16 @@ export function SignInPage() {
 
         if (statusRes.status === 'completed') {
           clearElectronTimers();
-          const claimed = await claimElectronAuthTx(tx.txId, tx.txSecret);
-          applyClaimedSession(claimed);
-          setElectronTx(null);
+          const claimController = new AbortController();
+          abortControllerRef.current = claimController;
+          const claimed = await claimElectronAuthTx(tx.txId, tx.txSecret, {
+            signal: claimController.signal
+          });
+          if (claimController.signal.aborted) return;
           await window.electronAPI?.focusWindow?.();
+          if (claimController.signal.aborted) return;
+          setElectronTx(null);
+          applyClaimedSession(claimed);
           navigate(safeRedirect, { replace: true });
           return;
         }
@@ -196,15 +231,33 @@ export function SignInPage() {
     setLocalErrorMessage('');
 
     if (isElectron) {
+      if (isCreatingElectronTx || electronTx) return;
+      setIsCreatingElectronTx(true);
       try {
         const tx = await createElectronAuthTx({ redirectTo: safeRedirect });
+        if (!isAllowedGoogleAuthUrl(tx?.authUrl)) {
+          cancelElectronAuthTx(tx.txId, tx.txSecret).catch(() => {});
+          setElectronTx(null);
+          setLocalErrorCode(null);
+          setLocalErrorMessage('Blocked invalid Google authorization URL.');
+          return;
+        }
+        const openRes = await window.electronAPI?.openExternal?.(tx.authUrl);
+        if (isOpenExternalFailure(openRes)) {
+          cancelElectronAuthTx(tx.txId, tx.txSecret).catch(() => {});
+          setElectronTx(null);
+          setLocalErrorCode(null);
+          setLocalErrorMessage(openRes?.error || 'Could not open system browser for Google sign-in.');
+          return;
+        }
         setElectronTx(tx);
-        await window.electronAPI?.openExternal?.(tx.authUrl);
         startElectronPolling(tx);
       } catch (err) {
         setElectronTx(null);
         setLocalErrorCode(null);
         setLocalErrorMessage(err?.message || GENERIC_SIGNIN_ERROR);
+      } finally {
+        setIsCreatingElectronTx(false);
       }
       return;
     }
@@ -228,9 +281,15 @@ export function SignInPage() {
         clientId: trimmedId,
         clientSecret: clientSecretInput.trim() || undefined
       });
+      setClientSecretInput('');
       setShowConfigForm(false);
       setLocalErrorCode(null);
       setLocalErrorMessage('');
+      if (searchParams.get('error') === 'oauth_not_configured') {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete('error');
+        setSearchParams(nextParams, { replace: true });
+      }
     } catch (err) {
       setConfigError(err?.message || 'Failed to save Google OAuth credentials.');
     } finally {
@@ -344,7 +403,11 @@ export function SignInPage() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => setShowConfigForm(false)}
+                    onClick={() => {
+                      setShowConfigForm(false);
+                      setClientSecretInput('');
+                      setConfigError('');
+                    }}
                   >
                     Cancel
                   </Button>

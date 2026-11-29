@@ -11,6 +11,7 @@ import {
   buildGoogleAuthUrl,
   redactSecrets
 } from '../utils/oauth/google.js';
+import { isLoopbackOrigin } from '../app.js';
 
 export const SESSION_COOKIE_NAME = 'agy_session';
 export const OAUTH_STATE_COOKIE_NAME = 'agy_oauth_state';
@@ -59,14 +60,14 @@ export function buildLoopbackCallbackUri(req) {
 
 export function resolveFrontendOrigin(req) {
   const origin = typeof req.headers?.origin === 'string' ? req.headers.origin : '';
-  if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(origin)) {
+  if (isLoopbackOrigin(origin)) {
     return origin;
   }
   const referer = typeof req.headers?.referer === 'string' ? req.headers.referer : '';
   if (referer) {
     try {
       const refOrigin = new URL(referer).origin;
-      if (/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(refOrigin)) {
+      if (isLoopbackOrigin(refOrigin)) {
         return refOrigin;
       }
     } catch {

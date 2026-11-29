@@ -90,6 +90,8 @@ export function Sidebar({ onOpenSearch }) {
     setIsSigningOut(true);
     try {
       await signOut();
+    } catch {
+      // Error toast is handled by AuthProvider.signOut
     } finally {
       setIsSigningOut(false);
     }
@@ -99,6 +101,8 @@ export function Sidebar({ onOpenSearch }) {
     setIsSigningOut(true);
     try {
       await signOut();
+    } catch {
+      // Error toast is handled by AuthProvider.signOut
     } finally {
       setIsSigningOut(false);
       setConfirmSignOutOpen(false);

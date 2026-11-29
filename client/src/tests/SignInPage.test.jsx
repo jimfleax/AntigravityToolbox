@@ -155,6 +155,25 @@ describe('SignInPage', () => {
     expect(redirectSpy.mock.calls[0][0]).toContain('/api/auth/google?redirectTo=%2Fsync&mode=web');
   });
 
+  it('supports {Space} keyboard activation in Web mode', async () => {
+    globalThis.fetch = mockFetchHandlers();
+    const redirectSpy = vi.fn();
+    setBrowserRedirectHandler(redirectSpy);
+
+    const user = userEvent.setup();
+    renderSignIn('/signin?redirect=%2Fconversations');
+
+    const button = await screen.findByRole('button', { name: /continue with google/i });
+    button.focus();
+    expect(button).toHaveFocus();
+
+    await user.keyboard(' ');
+
+    expect(button).toBeDisabled();
+    expect(redirectSpy).toHaveBeenCalledTimes(1);
+    expect(redirectSpy.mock.calls[0][0]).toContain('/api/auth/google?redirectTo=%2Fconversations&mode=web');
+  });
+
   it.each(Object.entries(SIGNIN_ERROR_MESSAGES))(
     'maps ?error=%s to a user-safe destructive alert',
     async (code, expectedMessage) => {
@@ -166,20 +185,30 @@ describe('SignInPage', () => {
     }
   );
 
-  it('maps unknown ?error= values to a generic safe message without reflecting raw input', async () => {
+  it('maps unknown ?error= values and Object.prototype keys to a generic safe message without reflecting raw input', async () => {
     globalThis.fetch = mockFetchHandlers();
-    renderSignIn('/signin?error=raw_xss_%3Cscript%3Ealert(1)%3C%2Fscript%3E');
+    const xssView = renderSignIn('/signin?error=raw_xss_%3Cscript%3Ealert(1)%3C%2Fscript%3E');
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(/unable to complete google sign-in/i);
     expect(alert.textContent).not.toContain('alert(1)');
     expect(alert.textContent).not.toContain('raw_xss');
+    xssView.unmount();
+
+    for (const protoKey of ['toString', 'constructor']) {
+      const view = renderSignIn(`/signin?error=${protoKey}`);
+      const protoAlert = await screen.findByRole('alert');
+      expect(protoAlert).toHaveTextContent(/unable to complete google sign-in/i);
+      view.unmount();
+    }
   });
 
   it('shows OAuth setup form when oauth_not_configured and submits POST /api/auth/config', async () => {
+    let isConfigured = false;
     const configPostSpy = vi.fn(async (_url, options) => {
       const parsed = JSON.parse(options.body);
       expect(parsed.clientId).toBe('123-abc.apps.googleusercontent.com');
+      isConfigured = true;
       return {
         ok: true,
         status: 200,
@@ -198,8 +227,8 @@ describe('SignInPage', () => {
         status: 200,
         headers: { get: () => 'application/json' },
         json: async () => ({
-          configured: false,
-          credentialSource: 'none',
+          configured: isConfigured,
+          credentialSource: isConfigured ? 'settings' : 'none',
           electronLoopback: true
         })
       }),
@@ -217,13 +246,19 @@ describe('SignInPage', () => {
 
     const clientIdInput = screen.getByLabelText(/google client id/i);
     await user.type(clientIdInput, '123-abc.apps.googleusercontent.com');
+    const clientSecretInput = screen.getByLabelText(/google client secret/i);
+    await user.type(clientSecretInput, 'super-secret-value');
 
     const saveBtn = screen.getByRole('button', { name: /save credentials/i });
     await user.click(saveBtn);
 
     await waitFor(() => {
       expect(configPostSpy).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
+
+    // Re-opening form shows clientSecret was cleared
+    expect(screen.queryByLabelText(/google client secret/i)).not.toBeInTheDocument();
   });
 
   it('renders TitleBar and supports Electron handshake: openExternal, Re-open Browser, Cancel, and poll->claim->focusWindow', async () => {
@@ -362,5 +397,66 @@ describe('SignInPage', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(/timed out/i);
     expect(screen.getByRole('button', { name: /continue with google/i })).not.toBeDisabled();
+  });
+
+  it('handles Electron openExternal failure and polling status: failed', async () => {
+    const openExternal = vi
+      .fn()
+      .mockResolvedValueOnce({ success: false, error: 'Browser launch failed' })
+      .mockResolvedValueOnce({ success: true });
+    window.electronAPI = {
+      isElectron: true,
+      openExternal
+    };
+
+    const txCancelSpy = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ status: 'cancelled' })
+    }));
+
+    globalThis.fetch = mockFetchHandlers({
+      txCreate: async () => ({
+        ok: true,
+        status: 201,
+        headers: { get: () => 'application/json' },
+        json: async () => ({
+          txId: 'tx-fail',
+          txSecret: 'sec-fail',
+          authUrl: 'https://accounts.google.com/o/oauth2/v2/auth?mock=fail',
+          expiresAt: new Date(Date.now() + 180_000).toISOString()
+        })
+      }),
+      txPoll: async () => ({
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        json: async () => ({ status: 'failed', errorCode: 'auth_failed_token' })
+      }),
+      txCancel: txCancelSpy
+    });
+
+    const user = userEvent.setup();
+    renderSignIn('/signin');
+
+    const signInBtn = await screen.findByRole('button', { name: /continue with google/i });
+    await user.click(signInBtn);
+
+    // 1. openExternal failure shows error alert and does not enter waiting state
+    expect(await screen.findByRole('alert')).toHaveTextContent('Browser launch failed');
+    expect(screen.queryByText(/waiting for google sign-in/i)).not.toBeInTheDocument();
+    expect(txCancelSpy).toHaveBeenCalledTimes(1);
+
+    // 2. Second attempt succeeds opening external browser, then polling returns status: 'failed'
+    await user.click(signInBtn);
+
+    await waitFor(
+      () => {
+        expect(screen.getByRole('alert')).toHaveTextContent(SIGNIN_ERROR_MESSAGES.auth_failed_token);
+      },
+      { timeout: 3000 }
+    );
+    expect(signInBtn).not.toBeDisabled();
   });
 });
