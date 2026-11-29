@@ -7,8 +7,8 @@ export const badgeVariants = cva(
     variants: {
       variant: {
         default: 'bg-accent-blue-surface text-accent-blue border border-accent-blue-border',
-        secondary: 'bg-surface-hover text-text-muted border border-border-subtle',
-        outline: 'border border-border-subtle text-text-muted bg-card',
+        secondary: 'bg-accent-purple-surface/80 text-accent-purple border border-accent-purple-border',
+        outline: 'border border-accent-blue-border text-accent-blue bg-accent-blue-surface/35',
         success: 'bg-presence-active-surface text-presence-active border border-presence-active-border',
         warning: 'bg-presence-warning-surface text-presence-warning border border-presence-warning-border',
         destructive: 'bg-presence-destructive-surface text-presence-destructive border border-presence-destructive-border',

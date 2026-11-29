@@ -39,6 +39,7 @@ import { BackupProgressPanel } from '../components/sync/BackupProgressPanel.jsx'
 import { SnapshotsList } from '../components/sync/SnapshotsList.jsx';
 import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
+import { TableRowsSkeleton } from '../components/common/Skeletons.jsx';
 
 const LazyRestorePreviewModal = React.lazy(() =>
   import('../components/sync/RestorePreviewModal.jsx').then((m) => ({ default: m.RestorePreviewModal }))
@@ -478,10 +479,10 @@ export function SyncPage() {
       )}
 
       {/* Unified Mode & Sync Controls Header Strip */}
-      <div className="rounded-xl border border-border-subtle bg-card p-2 sm:px-3 sm:py-2.5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="rounded-xl border border-accent-blue-border/85 bg-gradient-to-r from-white via-white to-accent-blue-surface/35 p-2 sm:px-3 sm:py-2.5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           {/* Segmented Mode Pill */}
-          <div className="inline-flex rounded-lg border border-border-subtle bg-surface-hover p-1">
+          <div className="inline-flex rounded-lg border border-accent-blue-border/80 bg-accent-blue-surface/60 p-1">
             {MODE_TABS.map((tab) => {
               const Icon = tab.icon;
               const active = mode === tab.id;
@@ -490,14 +491,14 @@ export function SyncPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setMode(tab.id)}
-                  className={`relative flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                    active ? 'text-text-main' : 'text-text-muted hover:text-text-main'
+                  className={`relative flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    active ? 'text-white' : 'text-accent-blue/80 hover:text-accent-blue'
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId={prefersReducedMotion ? undefined : 'sync-mode-pill'}
-                      className="absolute inset-0 rounded-md bg-card shadow-sm border border-border-subtle"
+                      className="absolute inset-0 rounded-md bg-gradient-to-r from-google-blue to-accent-blue shadow-sm"
                       transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', bounce: 0.2, duration: 0.35 }}
                     />
                   )}
@@ -533,9 +534,9 @@ export function SyncPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 xl:justify-end">
-          <div className="flex items-center gap-2 rounded-lg border border-border-subtle bg-canvas/60 px-2.5 py-1">
-            <Lock className="h-3.5 w-3.5 text-text-muted" />
-            <label htmlFor="sync-encryption-switch" className="text-xs text-text-muted cursor-pointer">
+          <div className="flex items-center gap-2 rounded-lg border border-accent-purple-border/80 bg-accent-purple-surface/35 px-2.5 py-1">
+            <Lock className="h-3.5 w-3.5 text-accent-purple" />
+            <label htmlFor="sync-encryption-switch" className="text-xs font-medium text-accent-purple cursor-pointer">
               Encrypt Backups
             </label>
             <Switch
@@ -557,9 +558,9 @@ export function SyncPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs text-text-muted">Schedule:</span>
+            <span className="text-xs font-medium text-accent-blue">Schedule:</span>
             <Select value={syncConfig.scheduleMode} onValueChange={handleScheduleChange}>
-              <SelectTrigger className="h-8 w-[140px] text-xs bg-canvas/60" aria-label="Auto-backup schedule">
+              <SelectTrigger className="h-8 w-[140px] text-xs bg-accent-blue-surface/25" aria-label="Auto-backup schedule">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -577,24 +578,26 @@ export function SyncPage() {
       {mode === 'backup' && (
         <div className="space-y-4">
           {selectionMode === 'all' ? (
-            <Card className="border-border-subtle bg-card shadow-xs">
+            <Card accent="blue" className="shadow-xs">
               <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-accent-blue" />
+                    <span className="h-2 w-2 rounded-full bg-google-blue" />
                     <h3 className="text-sm font-semibold text-text-main">Full Workspace Backup</h3>
                   </div>
-                  <p className="text-xs text-text-muted">
-                    {inventoryQuery.data
-                      ? `${inventoryQuery.data.summary.chats} chats · ${inventoryQuery.data.summary.artifacts} artifacts · ${inventoryQuery.data.summary.skills} skills · ~${formatFileSize(uploadPreview.estimatedBytes)}`
-                      : 'Loading workspace inventory...'}
-                  </p>
+                  <div className="text-xs text-text-muted">
+                    {inventoryQuery.data ? (
+                      `${inventoryQuery.data.summary.chats} chats · ${inventoryQuery.data.summary.artifacts} artifacts · ${inventoryQuery.data.summary.skills} skills · ~${formatFileSize(uploadPreview.estimatedBytes)}`
+                    ) : (
+                      <Skeleton className="inline-block h-4 w-64 align-middle" />
+                    )}
+                  </div>
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     {[
-                      { id: 'needs_backup', label: 'Filter: Needs Backup' },
-                      { id: 'modified_only', label: 'Modified Only' },
-                      { id: 'past_7d', label: 'Past 7 Days' },
-                      { id: 'large', label: 'Large (> 1 MB)' }
+                      { id: 'needs_backup', label: 'Filter: Needs Backup', pillClass: 'border-accent-blue-border bg-accent-blue-surface/65 text-accent-blue hover:bg-accent-blue-surface' },
+                      { id: 'modified_only', label: 'Modified Only', pillClass: 'border-presence-warning-border bg-presence-warning-surface/75 text-presence-warning hover:bg-presence-warning-surface' },
+                      { id: 'past_7d', label: 'Past 7 Days', pillClass: 'border-accent-purple-border bg-accent-purple-surface/65 text-accent-purple hover:bg-accent-purple-surface' },
+                      { id: 'large', label: 'Large (> 1 MB)', pillClass: 'border-presence-active-border bg-presence-active-surface/70 text-presence-active hover:bg-presence-active-surface' }
                     ].map((preset) => (
                       <button
                         key={preset.id}
@@ -603,7 +606,7 @@ export function SyncPage() {
                           setPickerPreset({ id: preset.id, seq: Date.now() });
                           setSelectionMode('custom');
                         }}
-                        className="rounded-full border border-border-subtle bg-canvas px-2.5 py-1 text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover cursor-pointer transition-colors"
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${preset.pillClass}`}
                       >
                         {preset.label}
                       </button>
@@ -614,7 +617,7 @@ export function SyncPage() {
                         setPickerPreset(null);
                         setSelectionMode('custom');
                       }}
-                      className="rounded-full border border-accent-blue-border bg-accent-blue-surface/60 px-2.5 py-1 text-[11px] font-medium text-accent-blue hover:bg-accent-blue-surface cursor-pointer transition-colors"
+                      className="rounded-full border border-google-blue bg-gradient-to-r from-google-blue to-accent-blue px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90 cursor-pointer transition-opacity shadow-2xs"
                     >
                       Browse All Items →
                     </button>
@@ -667,10 +670,15 @@ export function SyncPage() {
       {mode === 'history' && (
         <AsyncBoundary
           errorTitle="Failed to load restore history"
-          fallback={<Skeleton className="h-48 w-full rounded-xl" />}
+          fallback={
+            <Card className="overflow-hidden border border-border-subtle bg-card">
+              <TableRowsSkeleton rows={4} columns={4} />
+            </Card>
+          }
         >
           <LazyRestoreHistoryTable
             jobs={restoreJobsQuery.data?.jobs || []}
+            isLoading={restoreJobsQuery.isLoading}
             onRolledBack={async () => {
               showSuccess('Rollback completed', 'Local files and database restored.');
               await invalidatePostRestore();

@@ -8,16 +8,25 @@ import {
   getDriveStatus,
   disconnectDrive
 } from '../services/drive/driveIntegrationService.js';
-import { createDefaultOAuthProvider, escapeHtml, renderElectronOAuthHtml } from '../utils/oauth/google.js';
+import { createDefaultOAuthProvider, renderElectronOAuthHtml } from '../utils/oauth/google.js';
 
 function renderElectronDriveCallbackHtml({ success, user, errorCode }) {
   const title = success ? 'Google Drive Connected' : 'Google Drive Connection Failed';
   const heading = success ? 'Google Drive Connected to Antigravity Toolbox' : 'Could Not Connect Google Drive';
   const detail = success
-    ? `Connected Google Drive for ${escapeHtml(user?.name || user?.email || 'User')}. You may close this browser tab and return to the app.`
-    : `Error code: ${escapeHtml(errorCode || 'drive_failed_state')}. Please return to Antigravity Toolbox and try again.`;
+    ? 'Google Drive backup & restore is now enabled for your account. Return to Antigravity Toolbox to continue.'
+    : 'Google Drive authorization did not complete. Please return to Antigravity Toolbox and try again.';
 
-  return renderElectronOAuthHtml({ success, title, heading, detail });
+  return renderElectronOAuthHtml({
+    success,
+    flow: 'drive',
+    title,
+    heading,
+    detail,
+    user,
+    errorCode: success ? null : errorCode || 'drive_failed_state',
+    badgeText: success ? 'Drive Connected' : 'Connection Failed'
+  });
 }
 
 export function createIntegrationRouter({ resolveDriveAdapter } = {}) {
@@ -117,7 +126,7 @@ export function createIntegrationRouter({ resolveDriveAdapter } = {}) {
       }
 
       if (result.kind === 'electron_html') {
-        res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+        res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
         return res.status(result.status).type('html').send(renderElectronDriveCallbackHtml(result));
       }
 

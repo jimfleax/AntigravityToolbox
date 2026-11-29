@@ -14,6 +14,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card.jsx';
+import { TableRowsSkeleton } from '../common/Skeletons.jsx';
 import { Button } from '../ui/button.jsx';
 import { Badge } from '../ui/badge.jsx';
 import { Checkbox } from '../ui/checkbox.jsx';
@@ -142,12 +143,12 @@ export function SnapshotsList({
   return (
     <div className="space-y-3">
       {/* Unified Header & Filters Toolbar */}
-      <div className="rounded-xl border border-border-subtle bg-card p-3 shadow-xs space-y-2.5">
+      <div className="rounded-xl border border-accent-blue-border/85 bg-gradient-to-r from-white via-white to-accent-blue-surface/30 p-3 shadow-xs space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-accent-blue" />
+            <span className="h-2 w-2 rounded-full bg-google-blue" />
             <h3 className="text-sm font-semibold text-text-main">Remote Drive Snapshots</h3>
-            <span className="inline-flex items-center rounded-full border border-border-subtle bg-canvas px-2 py-0.5 text-[11px] font-mono text-text-muted">
+            <span className="inline-flex items-center rounded-full border border-accent-blue-border bg-accent-blue-surface/65 px-2 py-0.5 text-[11px] font-mono text-accent-blue font-semibold">
               {filteredSnapshots.length} of {snapshots.length}
             </span>
           </div>
@@ -158,14 +159,14 @@ export function SnapshotsList({
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border-subtle/60">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-accent-blue-border/55">
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-text-muted" />
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-accent-blue" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search snapshots by ID, host machine, or date..."
-              className="pl-8 pr-7 h-8 text-xs bg-canvas/50"
+              className="pl-8 pr-7 h-8 text-xs bg-accent-blue-surface/20"
             />
             {searchQuery && (
               <button
@@ -257,7 +258,11 @@ export function SnapshotsList({
         </div>
       )}
 
-      {snapshots.length === 0 ? (
+      {isLoading && snapshots.length === 0 ? (
+        <div className="rounded-xl border border-accent-blue-border/85 bg-card shadow-xs overflow-hidden">
+          <TableRowsSkeleton rows={4} columns={4} />
+        </div>
+      ) : snapshots.length === 0 ? (
         <Card className="border-dashed border-border-subtle bg-card">
           <CardContent className="p-6 text-center text-xs text-text-muted">
             No snapshots found on Google Drive yet. Create your first backup from the Backup Now tab.
@@ -282,8 +287,8 @@ export function SnapshotsList({
           </CardContent>
         </Card>
       ) : (
-        <div className="rounded-xl border border-border-subtle bg-card shadow-xs overflow-hidden">
-          <div className="hidden md:grid grid-cols-12 items-center gap-2 px-4 py-2 bg-canvas border-b border-border-subtle text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+        <div className="rounded-xl border border-accent-blue-border/85 bg-card shadow-xs overflow-hidden">
+          <div className="hidden md:grid grid-cols-12 items-center gap-2 px-4 py-2 bg-gradient-to-r from-accent-blue-surface/55 via-accent-purple-surface/25 to-white border-b border-accent-blue-border/75 text-[11px] font-semibold text-accent-blue uppercase tracking-wider">
             <div className="col-span-4">Snapshot & Host</div>
             <div className="col-span-2">Security</div>
             <div className="col-span-3">Contents & Size</div>
@@ -317,7 +322,7 @@ export function SnapshotsList({
                         <span className="text-xs font-semibold text-text-main">
                           {formatDate(snap.createdAt) || snap.snapshotId}
                         </span>
-                        <span className="font-mono text-[10px] text-text-muted bg-canvas border border-border-subtle rounded px-1.5 py-0.5 truncate max-w-[130px]">
+                        <span className="font-mono text-[10px] text-accent-blue bg-accent-blue-surface/60 border border-accent-blue-border rounded px-1.5 py-0.5 truncate max-w-[130px]">
                           {snap.snapshotId}
                         </span>
                       </div>

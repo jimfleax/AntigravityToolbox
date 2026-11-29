@@ -5,6 +5,7 @@ import { fetchConversations } from '../api/conversations.js';
 import { launchConversation } from '../api/operations.js';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
+import { ConversationListSkeleton } from '../components/common/Skeletons.jsx';
 import { InfiniteScrollSentinel } from '../components/common/InfiniteScrollSentinel.jsx';
 import { useToast } from '../components/ui/toast.jsx';
 import { useSettings } from '../hooks/useSettings.js';
@@ -346,11 +347,11 @@ export function ConversationsPage() {
             </div>
 
             {/* Row 2: Status & Nesting Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border-subtle/60">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-accent-blue-border/60">
               <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-text-muted font-medium text-[11px]">Status:</span>
-                  <div className="inline-flex p-0.5 rounded-lg bg-surface-hover border border-border-subtle/70">
+                  <span className="text-accent-blue font-semibold text-[11px]">Status:</span>
+                  <div className="inline-flex p-0.5 rounded-lg bg-accent-blue-surface/60 border border-accent-blue-border/80">
                     {[
                       { id: 'all', label: 'All' },
                       { id: 'running', label: 'Running' },
@@ -367,8 +368,8 @@ export function ConversationsPage() {
                           className={cn(
                             'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
                             isActive
-                              ? 'bg-card text-text-main shadow-xs font-semibold'
-                              : 'text-text-muted hover:text-text-main hover:bg-card/60'
+                              ? 'bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-xs font-semibold'
+                              : 'text-accent-blue/80 hover:text-accent-blue hover:bg-white/75'
                           )}
                         >
                           <span>{item.label}</span>
@@ -379,8 +380,8 @@ export function ConversationsPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="text-text-muted font-medium text-[11px]">Structure:</span>
-                  <div className="inline-flex p-0.5 rounded-lg bg-surface-hover border border-border-subtle/70">
+                  <span className="text-accent-purple font-semibold text-[11px]">Structure:</span>
+                  <div className="inline-flex p-0.5 rounded-lg bg-accent-purple-surface/55 border border-accent-purple-border/80">
                     {[
                       { id: 'all', label: 'All' },
                       { id: 'root', label: 'Root Sessions' },
@@ -396,11 +397,13 @@ export function ConversationsPage() {
                           className={cn(
                             'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
                             isActive
-                              ? 'bg-card text-text-main shadow-xs font-semibold'
-                              : 'text-text-muted hover:text-text-main hover:bg-card/60'
+                              ? 'bg-accent-purple text-white shadow-xs font-semibold'
+                              : 'text-accent-purple/85 hover:text-accent-purple hover:bg-white/75'
                           )}
                         >
-                          {IconComp && <IconComp className="h-3 w-3 text-accent-purple" />}
+                          {IconComp && (
+                            <IconComp className={cn('h-3 w-3', isActive ? 'text-white' : 'text-accent-purple')} />
+                          )}
                           <span>{item.label}</span>
                         </button>
                       );
@@ -409,7 +412,7 @@ export function ConversationsPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="text-text-muted font-medium text-[11px]">Source:</span>
+                  <span className="text-accent-blue font-semibold text-[11px]">Source:</span>
                   <Select value={source || 'all'} onValueChange={(val) => setFilter('source', val)}>
                     <SelectTrigger className="h-7 w-[130px] px-2 py-0 text-[11px]">
                       <SelectValue placeholder="All Sources" />
@@ -441,7 +444,7 @@ export function ConversationsPage() {
 
           {/* Conversations Feed (Suspense + Infinite Scroll) */}
           <AsyncBoundary
-            fallback={<PageLayout.SkeletonGrid variant="rows" count={5} />}
+            fallback={<ConversationListSkeleton count={5} />}
             errorTitle="Failed to load conversations"
             resetKeys={[filterParams]}
           >

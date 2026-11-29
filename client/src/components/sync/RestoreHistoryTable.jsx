@@ -4,6 +4,7 @@ import { Card, CardContent } from '../ui/card.jsx';
 import { Button } from '../ui/button.jsx';
 import { Badge } from '../ui/badge.jsx';
 import { Input } from '../ui/input.jsx';
+import { TableRowsSkeleton } from '../common/Skeletons.jsx';
 import {
   Dialog,
   DialogContent,
@@ -18,6 +19,7 @@ import { rollbackRestoreJob } from '../../api/sync.js';
 
 export function RestoreHistoryTable({
   jobs = [],
+  isLoading = false,
   onRolledBack
 }) {
   const [confirmTarget, setConfirmTarget] = React.useState(null);
@@ -77,13 +79,13 @@ export function RestoreHistoryTable({
   }
 
   return (
-    <Card className="border-border-subtle bg-card shadow-xs overflow-hidden">
-      <div className="p-3.5 border-b border-border-subtle space-y-2.5">
+    <Card accent="green" className="shadow-xs overflow-hidden">
+      <div className="p-3.5 border-b border-presence-active-border/60 bg-gradient-to-r from-presence-active-surface/40 via-white to-accent-blue-surface/25 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-presence-active" />
             <h3 className="text-sm font-semibold text-text-main">Restore History</h3>
-            <span className="inline-flex items-center rounded-full border border-border-subtle bg-canvas px-2 py-0.5 text-[11px] font-mono text-text-muted">
+            <span className="inline-flex items-center rounded-full border border-presence-active-border bg-presence-active-surface px-2 py-0.5 text-[11px] font-mono text-presence-active font-semibold">
               {filteredJobs.length} of {jobs.length}
             </span>
           </div>
@@ -94,8 +96,8 @@ export function RestoreHistoryTable({
             className={cn(
               'rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors',
               rollbackOnly
-                ? 'border-accent-blue bg-accent-blue-surface text-accent-blue'
-                : 'border-border-subtle bg-card text-text-muted hover:text-text-main'
+                ? 'border-accent-blue bg-accent-blue text-white shadow-2xs'
+                : 'border-accent-blue-border bg-accent-blue-surface/45 text-accent-blue hover:bg-accent-blue-surface'
             )}
           >
             Rollback Ready Only
@@ -104,12 +106,12 @@ export function RestoreHistoryTable({
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-text-muted" />
+            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-accent-blue" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter by snapshot or restore ID..."
-              className="pl-8 pr-7 h-8 text-xs bg-canvas/50"
+              className="pl-8 pr-7 h-8 text-xs bg-white/90"
             />
             {searchQuery && (
               <button
@@ -180,7 +182,9 @@ export function RestoreHistoryTable({
           </div>
         )}
 
-        {jobs.length === 0 ? (
+        {isLoading && jobs.length === 0 ? (
+          <TableRowsSkeleton rows={4} columns={4} />
+        ) : jobs.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-muted">No restore operations recorded yet.</p>
         ) : filteredJobs.length === 0 ? (
           <div className="p-6 text-center text-xs text-text-muted space-y-2">

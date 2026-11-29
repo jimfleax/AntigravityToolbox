@@ -57,7 +57,7 @@ export function BackupProgressPanel({
   const isRestoreComplete = job.type === 'restore' && job.status === 'completed' && job.result;
 
   return (
-    <Card className="border-border-subtle bg-card">
+    <Card accent={isRunning ? 'blue' : job.status === 'completed' ? 'green' : 'red'}>
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-sm flex items-center gap-2">

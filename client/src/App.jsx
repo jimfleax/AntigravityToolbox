@@ -10,15 +10,16 @@ import { AppLayout } from './components/layout/AppLayout.jsx';
 import { BootScreen } from './components/layout/BootScreen.jsx';
 import { ErrorBoundary } from './components/common/ErrorBoundary.jsx';
 import { PageSkeleton } from './components/common/PageSkeleton.jsx';
+import { routeLoaders } from './lib/routePreload.js';
 
-const SignInPage = React.lazy(() => import('./pages/SignInPage.jsx').then(m => ({ default: m.default ?? m.SignInPage })));
-const HomePage = React.lazy(() => import('./pages/HomePage.jsx').then(m => ({ default: m.default ?? m.HomePage })));
-const ConversationsPage = React.lazy(() => import('./pages/ConversationsPage.jsx').then(m => ({ default: m.default ?? m.ConversationsPage })));
-const ArtifactsPage = React.lazy(() => import('./pages/ArtifactsPage.jsx').then(m => ({ default: m.default ?? m.ArtifactsPage })));
-const SkillsPage = React.lazy(() => import('./pages/SkillsPage.jsx').then(m => ({ default: m.default ?? m.SkillsPage })));
-const TranscriptPage = React.lazy(() => import('./pages/TranscriptPage.jsx').then(m => ({ default: m.default ?? m.TranscriptPage })));
-const SyncPage = React.lazy(() => import('./pages/SyncPage.jsx').then(m => ({ default: m.default ?? m.SyncPage })));
-const SettingsPage = React.lazy(() => import('./pages/SettingsPage.jsx').then(m => ({ default: m.default ?? m.SettingsPage })));
+const SignInPage = React.lazy(routeLoaders['/signin']);
+const HomePage = React.lazy(routeLoaders['/']);
+const ConversationsPage = React.lazy(routeLoaders['/conversations']);
+const ArtifactsPage = React.lazy(routeLoaders['/artifacts']);
+const SkillsPage = React.lazy(routeLoaders['/skills']);
+const TranscriptPage = React.lazy(routeLoaders['/transcript']);
+const SyncPage = React.lazy(routeLoaders['/sync']);
+const SettingsPage = React.lazy(routeLoaders['/settings']);
 
 function AppQueryProvider({ children }) {
   const { settings } = useSettings();
@@ -58,7 +59,7 @@ export function AppRoutes() {
         element={
           <React.Suspense
             fallback={
-              <div className="min-h-screen bg-canvas p-6">
+              <div className="h-screen overflow-y-auto bg-canvas p-6">
                 <PageSkeleton />
               </div>
             }

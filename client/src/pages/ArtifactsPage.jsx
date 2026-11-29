@@ -7,7 +7,9 @@ import { fetchConversations } from '../api/conversations.js';
 import { ArtifactCard } from '../components/artifacts/ArtifactCard.jsx';
 import { SleekMarkdownReader } from '../components/artifacts/SleekMarkdownReader.jsx';
 import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
+import { EntityGridSkeleton, SplitReaderSkeleton } from '../components/common/Skeletons.jsx';
 import { InfiniteScrollSentinel } from '../components/common/InfiniteScrollSentinel.jsx';
+import { ScrollTopFade, useScrollRefState } from '../components/common/ScrollTopFade.jsx';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Dialog, DialogContent } from '../components/ui/dialog.jsx';
@@ -38,12 +40,54 @@ import {
 } from 'lucide-react';
 
 const CATEGORY_TABS = [
-  { id: 'all', label: 'All Artifacts', icon: Layers },
-  { id: 'plan', label: 'Plans & Specs', icon: ClipboardList },
-  { id: 'document', label: 'Markdown', icon: MarkdownIcon },
-  { id: 'code', label: 'Code', icon: Code2 },
-  { id: 'scratch', label: 'Scratch', icon: Terminal },
-  { id: 'image', label: 'Images', icon: ImageIcon }
+  {
+    id: 'all',
+    label: 'All Artifacts',
+    icon: Layers,
+    activeClass: 'bg-gradient-to-r from-google-blue to-accent-blue text-white border-google-blue shadow-xs',
+    inactiveClass: 'bg-accent-blue-surface/45 text-accent-blue border-accent-blue-border hover:bg-accent-blue-surface/85',
+    iconClass: 'text-accent-blue'
+  },
+  {
+    id: 'plan',
+    label: 'Plans & Specs',
+    icon: ClipboardList,
+    activeClass: 'bg-accent-purple text-white border-accent-purple shadow-xs',
+    inactiveClass: 'bg-accent-purple-surface/50 text-accent-purple border-accent-purple-border hover:bg-accent-purple-surface/85',
+    iconClass: 'text-accent-purple'
+  },
+  {
+    id: 'document',
+    label: 'Markdown',
+    icon: MarkdownIcon,
+    activeClass: 'bg-gradient-to-r from-google-blue to-accent-blue text-white border-google-blue shadow-xs',
+    inactiveClass: 'bg-accent-blue-surface/45 text-accent-blue border-accent-blue-border hover:bg-accent-blue-surface/85',
+    iconClass: 'text-accent-blue'
+  },
+  {
+    id: 'code',
+    label: 'Code',
+    icon: Code2,
+    activeClass: 'bg-presence-active text-white border-presence-active shadow-xs',
+    inactiveClass: 'bg-presence-active-surface/55 text-presence-active border-presence-active-border hover:bg-presence-active-surface/90',
+    iconClass: 'text-presence-active'
+  },
+  {
+    id: 'scratch',
+    label: 'Scratch',
+    icon: Terminal,
+    activeClass: 'bg-presence-warning text-white border-presence-warning shadow-xs',
+    inactiveClass: 'bg-presence-warning-surface/65 text-presence-warning border-presence-warning-border hover:bg-presence-warning-surface',
+    iconClass: 'text-presence-warning'
+  },
+  {
+    id: 'image',
+    label: 'Images',
+    icon: ImageIcon,
+    activeClass: 'bg-presence-destructive text-white border-presence-destructive shadow-xs',
+    inactiveClass: 'bg-presence-destructive-surface/55 text-presence-destructive border-presence-destructive-border hover:bg-presence-destructive-surface/90',
+    iconClass: 'text-presence-destructive'
+  }
 ];
 
 function ArtifactsBody({
@@ -64,7 +108,11 @@ function ArtifactsBody({
   onFilterConversation,
   onStatsUpdate
 }) {
-  const listScrollRef = React.useRef(null);
+  const {
+    ref: listScrollRef,
+    setRef: setListScrollRef,
+    isScrolled: isListScrolled
+  } = useScrollRefState(2);
 
   const {
     data,
@@ -131,40 +179,47 @@ function ArtifactsBody({
             readerExpanded ? 'hidden' : 'lg:col-span-5'
           )}
         >
-          <div
-            ref={listScrollRef}
-            className={cn(
-              'space-y-3 max-h-[calc(100vh-210px)] overflow-y-auto pr-1 transition-opacity duration-150',
-              isFetching && !isFetchingNextPage && 'opacity-70'
-            )}
-          >
-            {artifacts.map((art) => (
-              <ArtifactCard
-                key={`${art.conversation_id}-${art.relative_path || art.name}`}
-                artifact={art}
-                isSelected={Boolean(
-                  selectedArtifact &&
-                  selectedArtifact.conversation_id === art.conversation_id &&
-                  (selectedArtifact.relative_path === art.relative_path ||
-                    selectedArtifact.name === art.name)
-                )}
-                onSelect={onSelectArtifact}
-                onCopyPath={onCopyPath}
-                onBackup={onBackupArtifact}
-                onFilterProject={onFilterProject}
-                _onFilterConversation={onFilterConversation}
-              />
-            ))}
-
-            <InfiniteScrollSentinel
-              hasNextPage={hasNextPage}
-              isFetchingNextPage={isFetchingNextPage}
-              fetchNextPage={fetchNextPage}
-              totalLoaded={artifacts.length}
-              totalCount={totalCount}
-              itemLabel="artifacts"
-              rootRef={listScrollRef}
+          <div className="relative">
+            <ScrollTopFade
+              sticky={false}
+              visible={isListScrolled}
+              className="right-1.5"
             />
+            <div
+              ref={setListScrollRef}
+              className={cn(
+                'space-y-3 max-h-[calc(100vh-210px)] overflow-y-auto pr-1 transition-opacity duration-150',
+                isFetching && !isFetchingNextPage && 'opacity-70'
+              )}
+            >
+              {artifacts.map((art) => (
+                <ArtifactCard
+                  key={`${art.conversation_id}-${art.relative_path || art.name}`}
+                  artifact={art}
+                  isSelected={Boolean(
+                    selectedArtifact &&
+                    selectedArtifact.conversation_id === art.conversation_id &&
+                    (selectedArtifact.relative_path === art.relative_path ||
+                      selectedArtifact.name === art.name)
+                  )}
+                  onSelect={onSelectArtifact}
+                  onCopyPath={onCopyPath}
+                  onBackup={onBackupArtifact}
+                  onFilterProject={onFilterProject}
+                  _onFilterConversation={onFilterConversation}
+                />
+              ))}
+
+              <InfiniteScrollSentinel
+                hasNextPage={hasNextPage}
+                isFetchingNextPage={isFetchingNextPage}
+                fetchNextPage={fetchNextPage}
+                totalLoaded={artifacts.length}
+                totalCount={totalCount}
+                itemLabel="artifacts"
+                rootRef={listScrollRef}
+              />
+            </div>
           </div>
         </div>
 
@@ -173,7 +228,7 @@ function ArtifactsBody({
           className={cn(
             'transition-all',
             readerExpanded ? 'lg:col-span-12' : 'lg:col-span-7',
-            'h-[calc(100vh-210px)] sticky top-24'
+            'h-[calc(100vh-210px)] sticky top-28'
           )}
         >
           <SleekMarkdownReader
@@ -408,9 +463,7 @@ export function ArtifactsPage() {
   const filterPillItems = React.useMemo(
     () =>
       CATEGORY_TABS.map((tab) => ({
-        id: tab.id,
-        label: tab.label,
-        icon: tab.icon,
+        ...tab,
         count: tab.id === 'all' ? stats.total : stats.categories?.[tab.id] || 0
       })),
     [stats]
@@ -472,9 +525,9 @@ export function ArtifactsPage() {
                   if (conversationId) setFilter('conversationId', '');
                 }}
               >
-                <SelectTrigger className="h-9 text-xs bg-card border-border-subtle text-text-main rounded-lg shadow-xs cursor-pointer">
+                <SelectTrigger className="h-9 text-xs bg-accent-blue-surface/20 border-accent-blue-border/85 text-text-main rounded-lg shadow-xs cursor-pointer">
                   <div className="flex items-center gap-1.5 truncate">
-                    <FolderGit2 className="h-3.5 w-3.5 text-text-muted shrink-0" />
+                    <FolderGit2 className="h-3.5 w-3.5 text-accent-blue shrink-0" />
                     <SelectValue placeholder="All Projects" />
                   </div>
                 </SelectTrigger>
@@ -496,9 +549,9 @@ export function ArtifactsPage() {
                   value={conversationId}
                   onValueChange={(val) => setFilter('conversationId', val)}
                 >
-                  <SelectTrigger className="h-9 text-xs bg-card border-border-subtle text-text-main rounded-lg shadow-xs cursor-pointer">
+                  <SelectTrigger className="h-9 text-xs bg-accent-purple-surface/20 border-accent-purple-border/85 text-text-main rounded-lg shadow-xs cursor-pointer">
                     <div className="flex items-center gap-1.5 truncate">
-                      <MessageSquare className="h-3.5 w-3.5 text-text-muted shrink-0" />
+                      <MessageSquare className="h-3.5 w-3.5 text-accent-purple shrink-0" />
                       <SelectValue placeholder="All Conversations" />
                     </div>
                   </SelectTrigger>
@@ -551,7 +604,13 @@ export function ArtifactsPage() {
       <AsyncBoundary
         resetKeys={[filterParams, viewMode]}
         errorTitle="Failed to load artifacts"
-        fallback={<PageLayout.SkeletonGrid count={6} />}
+        fallback={
+          viewMode === 'split' ? (
+            <SplitReaderSkeleton listCount={5} label="Loading artifacts" />
+          ) : (
+            <EntityGridSkeleton count={8} label="Loading artifacts" />
+          )
+        }
       >
         <ArtifactsBody
           filterParams={filterParams}

@@ -192,6 +192,27 @@ export function createFakeDriveAdapter() {
       return out.sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime));
     },
 
+    async listManagedFiles(ownerId, { kind = 'bundle' } = {}) {
+      assertOnlineAndValid(ownerId);
+      const out = [];
+      for (const f of files.values()) {
+        if (!f.trashed && f.appProperties?.hubManaged === 'true' && (!kind || f.appProperties?.kind === kind)) {
+          if (!f.ownerId || f.ownerId === ownerId) {
+            out.push({
+              id: f.id,
+              name: f.name,
+              size: String(f.size),
+              md5Checksum: 'fake-md5',
+              trashed: f.trashed,
+              appProperties: { ...f.appProperties },
+              modifiedTime: f.modifiedTime
+            });
+          }
+        }
+      }
+      return out;
+    },
+
     async getFileMetadata(ownerId, fileId) {
       assertOnlineAndValid(ownerId);
       const entry = files.get(fileId);

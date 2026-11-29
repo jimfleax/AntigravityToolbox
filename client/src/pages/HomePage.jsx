@@ -6,6 +6,7 @@ import { formatDate, getDynamicGreeting } from '../lib/formatters.js';
 import { Card } from '../components/ui/card.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
+import { ConversationListSkeleton } from '../components/common/Skeletons.jsx';
 import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
 import { useToast } from '../components/ui/toast.jsx';
 import { CardSpotlight } from '../components/ui/CardSpotlight.jsx';
@@ -63,16 +64,7 @@ function HomeKpiSkeleton() {
 }
 
 function HomeRecentSkeleton() {
-  return (
-    <div className="space-y-3">
-      {[1, 2, 3].map((i) => (
-        <Card key={i} className="p-4 space-y-3">
-          <Skeleton className="h-5 w-1/3" />
-          <Skeleton className="h-4 w-2/3" />
-        </Card>
-      ))}
-    </div>
-  );
+  return <ConversationListSkeleton count={4} />;
 }
 
 function HomeKpiGrid({ animationsEnabled, onNavigate }) {
@@ -261,8 +253,10 @@ function HomeRecentFeed({
 
   if (displayedChats.length === 0) {
     return (
-      <Card className="p-8 text-center bg-card border border-border-subtle">
-        <MessageSquare className="h-10 w-10 text-text-muted mx-auto mb-2" />
+      <Card accent="blue" className="p-8 text-center">
+        <div className="w-12 h-12 rounded-2xl bg-accent-blue-surface text-accent-blue border border-accent-blue-border mx-auto mb-3 flex items-center justify-center">
+          <MessageSquare className="h-6 w-6" />
+        </div>
         <h3 className="text-sm font-semibold text-text-main">No Recent Conversations</h3>
         <p className="text-xs text-text-muted mt-1 max-w-sm mx-auto">
           No conversations have been recorded or modified in the last 7 days.
@@ -287,9 +281,9 @@ function HomeRecentFeed({
       {recentChats.length > INITIAL_RECENT_LIMIT && (
         <div className="pt-2 flex justify-center">
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={onToggleShowAll}
-            className="gap-2 text-xs text-text-main hover:text-text-main border-border-subtle hover:bg-surface-hover font-medium cursor-pointer"
+            className="gap-2 text-xs font-semibold cursor-pointer"
           >
             {showAllRecent ? (
               <>
@@ -408,7 +402,7 @@ export function HomePage() {
         <Button
           onClick={() => navigate('/conversations')}
           variant="secondary"
-          className="self-start md:self-auto gap-2 text-xs shadow-xs shrink-0 cursor-pointer"
+          className="self-start md:self-auto gap-2 text-xs font-semibold shrink-0 cursor-pointer"
         >
           <MessageSquare className="h-4 w-4 text-accent-blue" />
           <span>Browse All Sessions</span>
@@ -438,13 +432,13 @@ export function HomePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <h2 className="text-base font-semibold text-text-main">Recent Activity</h2>
-            <span className="text-xs font-mono font-medium text-text-muted">
+            <span className="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-accent-blue-surface/70 text-accent-blue border border-accent-blue-border/80">
               Past 7 days
             </span>
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="inline-flex p-0.5 rounded-lg bg-surface-hover border border-border-subtle/70 text-xs">
+            <div className="inline-flex p-0.5 rounded-lg bg-accent-blue-surface/65 border border-accent-blue-border/85 text-xs">
               {NESTING_FILTERS.map((item) => {
                 const isActive = recentNesting === item.id;
                 const IconComp = item.icon;
@@ -456,11 +450,13 @@ export function HomePage() {
                     className={cn(
                       'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
                       isActive
-                        ? 'bg-card text-text-main shadow-xs font-semibold'
-                        : 'text-text-muted hover:text-text-main hover:bg-card/60'
+                        ? 'bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-xs font-semibold'
+                        : 'text-accent-blue/80 hover:text-accent-blue hover:bg-white/70'
                     )}
                   >
-                    {IconComp && <IconComp className="h-3 w-3 text-accent-purple" />}
+                    {IconComp && (
+                      <IconComp className={cn('h-3 w-3', isActive ? 'text-white' : 'text-accent-purple')} />
+                    )}
                     <span>{item.label}</span>
                   </button>
                 );

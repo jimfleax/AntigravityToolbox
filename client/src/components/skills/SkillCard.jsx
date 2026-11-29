@@ -68,6 +68,7 @@ export const SkillCard = React.memo(function SkillCard({
 
   return (
     <EntityCard
+      accent={isBuiltin ? 'green' : 'purple'}
       isSelected={isSelected}
       onClick={() => onSelect && onSelect(skill)}
     >
@@ -80,6 +81,7 @@ export const SkillCard = React.memo(function SkillCard({
               : 'bg-accent-purple-surface text-accent-purple border-accent-purple-border'
           }
           title={skill.name}
+          titleHoverClassName={isBuiltin ? 'group-hover:text-presence-active' : 'group-hover:text-accent-purple'}
           badges={
             <Badge
               className={cn(
@@ -100,6 +102,7 @@ export const SkillCard = React.memo(function SkillCard({
       </div>
 
       <EntityCard.Footer
+        className={isBuiltin ? 'border-t-presence-active-border/60' : 'border-t-accent-purple-border/55'}
         metaItems={[
           skill.modified_at ? `Updated ${formatRelativeTime(skill.modified_at)}` : 'Skill'
         ]}

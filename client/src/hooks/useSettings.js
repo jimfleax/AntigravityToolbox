@@ -1,6 +1,13 @@
 import * as React from 'react';
 
 export const SETTINGS_STORAGE_KEY = 'agy_settings';
+const SETTINGS_CHANGE_EVENT = 'agy:settings-changed';
+
+function emitSettingsChange(nextSettings) {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent(SETTINGS_CHANGE_EVENT, { detail: nextSettings }));
+  }
+}
 
 export const DEFAULT_CLIENT_SETTINGS = Object.freeze({
   defaultLandingPage: '/', // '/' | '/conversations'
@@ -85,7 +92,7 @@ export function importSettingsJson(jsonStr) {
 export function useSettings() {
   const [settings, setSettings] = React.useState(getStoredSettings);
 
-  // Sync across tabs via window 'storage' event
+  // Sync across tabs via 'storage' and across mounted hooks in the same tab via custom event
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -100,33 +107,37 @@ export function useSettings() {
       }
     };
 
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, []);
-
-  const updateSetting = React.useCallback((key, val) => {
-    setSettings((prev) => {
-      const next = { ...prev, [key]: val };
-      try {
-        window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // ignore quota/private browsing errors
+    const handleLocalSync = (event) => {
+      if (event?.detail && typeof event.detail === 'object') {
+        setSettings(event.detail);
       }
-      return next;
-    });
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(SETTINGS_CHANGE_EVENT, handleLocalSync);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(SETTINGS_CHANGE_EVENT, handleLocalSync);
+    };
   }, []);
 
   const updateSettings = React.useCallback((partial) => {
-    setSettings((prev) => {
-      const next = { ...prev, ...partial };
-      try {
-        window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
+    const next = { ...getStoredSettings(), ...partial };
+    try {
+      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore quota/private browsing errors
+    }
+    setSettings(next);
+    emitSettingsChange(next);
   }, []);
+
+  const updateSetting = React.useCallback(
+    (key, val) => {
+      updateSettings({ [key]: val });
+    },
+    [updateSettings]
+  );
 
   const resetDefaults = React.useCallback(() => {
     try {
@@ -135,6 +146,7 @@ export function useSettings() {
       // ignore
     }
     setSettings(DEFAULT_CLIENT_SETTINGS);
+    emitSettingsChange(DEFAULT_CLIENT_SETTINGS);
   }, []);
 
   const handleExport = React.useCallback(() => {
@@ -145,6 +157,7 @@ export function useSettings() {
     const res = importSettingsJson(jsonStr);
     if (res.success && res.settings) {
       setSettings(res.settings);
+      emitSettingsChange(res.settings);
     }
     return res;
   }, []);

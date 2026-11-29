@@ -5,6 +5,34 @@ import { useToast } from '../ui/toast.jsx';
 import { cn } from '../../lib/utils.js';
 import { Copy, Check } from 'lucide-react';
 
+const SECTION_ACCENT_MAP = {
+  'accent-blue': {
+    accent: 'blue',
+    headerBg: 'border-b border-accent-blue-border/60 bg-gradient-to-r from-accent-blue-surface/40 via-white/60 to-transparent mb-4',
+    divider: 'divide-accent-blue-border/45'
+  },
+  'accent-purple': {
+    accent: 'purple',
+    headerBg: 'border-b border-accent-purple-border/60 bg-gradient-to-r from-accent-purple-surface/40 via-white/60 to-transparent mb-4',
+    divider: 'divide-accent-purple-border/45'
+  },
+  'presence-active': {
+    accent: 'green',
+    headerBg: 'border-b border-presence-active-border/65 bg-gradient-to-r from-presence-active-surface/45 via-white/60 to-transparent mb-4',
+    divider: 'divide-presence-active-border/50'
+  },
+  'presence-warning': {
+    accent: 'amber',
+    headerBg: 'border-b border-presence-warning-border/75 bg-gradient-to-r from-presence-warning-surface/50 via-white/60 to-transparent mb-4',
+    divider: 'divide-presence-warning-border/55'
+  },
+  'presence-destructive': {
+    accent: 'red',
+    headerBg: 'border-b border-presence-destructive-border/65 bg-gradient-to-r from-presence-destructive-surface/45 via-white/60 to-transparent mb-4',
+    divider: 'divide-presence-destructive-border/50'
+  }
+};
+
 /**
  * Standardized Settings Section Container.
  * Provides a consistent card header with themed icon badge, title, description, and optional right badge/action.
@@ -20,9 +48,11 @@ export function SettingsSection({
   children,
   className
 }) {
+  const sectionTheme = SECTION_ACCENT_MAP[iconColor] || SECTION_ACCENT_MAP['accent-blue'];
+
   return (
-    <Card className={cn('bg-card border-border-subtle shadow-xs', className)}>
-      <CardHeader className="pb-4">
+    <Card accent={sectionTheme.accent} className={cn('shadow-xs overflow-hidden', className)}>
+      <CardHeader className={cn('pb-4', sectionTheme.headerBg)}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             {Icon && (

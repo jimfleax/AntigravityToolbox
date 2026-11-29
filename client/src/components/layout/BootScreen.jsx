@@ -5,7 +5,7 @@ import { useIsFetching } from '@tanstack/react-query';
 import { TypewriterEffectSmooth } from '@/components/ui/typewriter-effect';
 import { useAuth } from '../../hooks/useAuth.jsx';
 
-export function BootScreen() {
+function BootScreenOverlay({ onDismissed }) {
   const [isBooting, setIsBooting] = React.useState(true);
   const [typewriterDone, setTypewriterDone] = React.useState(false);
   const [readyToDismiss, setReadyToDismiss] = React.useState(false);
@@ -66,12 +66,23 @@ export function BootScreen() {
     }
   }, [readyToDismiss, activeFetching]);
 
+  // 4. Unmount BootScreenOverlay after exit animation finishes so hooks stop subscribing
+  React.useEffect(() => {
+    if (isBooting) return undefined;
+    if (shouldReduceMotion) {
+      onDismissed();
+      return undefined;
+    }
+    const unmountTimer = setTimeout(onDismissed, 600);
+    return () => clearTimeout(unmountTimer);
+  }, [isBooting, shouldReduceMotion, onDismissed]);
+
   if (!isBooting && shouldReduceMotion) {
     return null;
   }
 
   return (
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={onDismissed}>
       {isBooting && (
         <motion.div
           key="app-boot-screen"
@@ -237,6 +248,17 @@ export function BootScreen() {
       )}
     </AnimatePresence>
   );
+}
+
+export function BootScreen() {
+  const [dismissed, setDismissed] = React.useState(false);
+  const handleDismissed = React.useCallback(() => setDismissed(true), []);
+
+  if (dismissed) {
+    return null;
+  }
+
+  return <BootScreenOverlay onDismissed={handleDismissed} />;
 }
 
 export default BootScreen;

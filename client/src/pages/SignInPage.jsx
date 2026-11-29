@@ -298,18 +298,24 @@ export function SignInPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-canvas text-text-main font-sans">
+    <div className="h-screen overflow-hidden flex flex-col bg-canvas text-text-main font-sans">
       <TitleBar />
 
       <main
-        className="flex-1 flex items-center justify-center p-4"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex items-center justify-center p-4"
         style={{
           backgroundImage:
-            'radial-gradient(circle at 20% 20%, rgba(66, 133, 244, 0.06), transparent 45%), radial-gradient(circle at 80% 80%, rgba(52, 168, 83, 0.04), transparent 45%)'
+            'radial-gradient(circle at 20% 20%, rgba(66, 133, 244, 0.14), transparent 45%), radial-gradient(circle at 80% 80%, rgba(52, 168, 83, 0.1), transparent 45%), radial-gradient(circle at 80% 20%, rgba(251, 188, 5, 0.08), transparent 40%)'
         }}
       >
-        <CardSpotlight className="max-w-md w-full mx-4 rounded-2xl shadow-sm border-border-subtle">
-          <Card className="glass-panel border-0 shadow-none p-8 rounded-2xl space-y-6">
+        <CardSpotlight className="max-w-md w-full mx-4 my-auto rounded-2xl shadow-[0_12px_36px_-10px_rgba(66,133,244,0.22)] border-accent-blue-border">
+          <div
+            className="h-1.5 w-full"
+            style={{
+              backgroundImage: 'linear-gradient(90deg, #4285F4 0%, #EA4335 33%, #FBBC05 66%, #34A853 100%)'
+            }}
+          />
+          <Card accent="none" className="glass-panel border-0 shadow-none p-8 rounded-t-none rounded-b-2xl space-y-6">
             {/* Top: App Icon & App Name */}
             <div className="flex flex-col items-center text-center space-y-3">
               <img
@@ -321,7 +327,7 @@ export function SignInPage() {
                 <h1 className="font-sans font-bold text-2xl tracking-tight text-text-main">
                   Antigravity Toolbox
                 </h1>
-                <Badge variant="secondary">v1</Badge>
+                <Badge variant="default">v1</Badge>
               </div>
             </div>
 
@@ -427,7 +433,7 @@ export function SignInPage() {
                 onClick={handleGoogleSignIn}
                 disabled={isBusy}
                 aria-busy={isBusy}
-                className="w-full h-11 justify-center gap-3 bg-card hover:bg-surface-hover border-border-subtle text-text-main font-medium shadow-xs focus-visible:ring-2"
+                className="w-full h-11 justify-center gap-3 bg-white hover:bg-accent-blue-surface/65 border-accent-blue-border text-text-main font-medium shadow-xs focus-visible:ring-2"
               >
                 {isWebRedirecting ? (
                   <>

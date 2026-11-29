@@ -1,6 +1,5 @@
 import * as React from 'react';
 import { NavLink } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   LayoutDashboard,
   MessageSquare,
@@ -14,6 +13,8 @@ import {
 } from 'lucide-react';
 import { cn } from '../../lib/utils.js';
 import { useAuth } from '../../hooks/useAuth.jsx';
+import { useSettings } from '../../hooks/useSettings.js';
+import { preloadRoute } from '../../lib/routePreload.js';
 import { Button } from '../ui/button.jsx';
 import {
   Dialog,
@@ -24,6 +25,69 @@ import {
   DialogTitle
 } from '../ui/dialog.jsx';
 
+const NAV_ITEMS = [
+  {
+    to: '/',
+    label: 'Home',
+    icon: LayoutDashboard,
+    end: true,
+    activeText: 'text-accent-blue',
+    activePill: 'bg-accent-blue-surface border-accent-blue-border',
+    iconColor: 'text-accent-blue',
+    hoverBg: 'hover:bg-accent-blue-surface/45'
+  },
+  {
+    to: '/conversations',
+    label: 'Conversations',
+    icon: MessageSquare,
+    badge: null,
+    activeText: 'text-accent-blue',
+    activePill: 'bg-accent-blue-surface border-accent-blue-border',
+    iconColor: 'text-google-blue',
+    hoverBg: 'hover:bg-accent-blue-surface/45'
+  },
+  {
+    to: '/artifacts',
+    label: 'Artifacts',
+    icon: Layers,
+    badge: null,
+    activeText: 'text-accent-purple',
+    activePill: 'bg-accent-purple-surface border-accent-purple-border',
+    iconColor: 'text-accent-purple',
+    hoverBg: 'hover:bg-accent-purple-surface/45'
+  },
+  {
+    to: '/skills',
+    label: 'Skills',
+    icon: Sparkles,
+    badge: null,
+    activeText: 'text-presence-warning',
+    activePill: 'bg-presence-warning-surface border-presence-warning-border',
+    iconColor: 'text-presence-warning',
+    hoverBg: 'hover:bg-presence-warning-surface/50'
+  },
+  {
+    to: '/sync',
+    label: 'Cloud Sync',
+    icon: RefreshCw,
+    badge: null,
+    activeText: 'text-presence-active',
+    activePill: 'bg-presence-active-surface border-presence-active-border',
+    iconColor: 'text-presence-active',
+    hoverBg: 'hover:bg-presence-active-surface/50'
+  },
+  {
+    to: '/settings',
+    label: 'Settings',
+    icon: Settings,
+    badge: null,
+    activeText: 'text-accent-blue',
+    activePill: 'bg-accent-blue-surface border-accent-blue-border',
+    iconColor: 'text-accent-blue',
+    hoverBg: 'hover:bg-accent-blue-surface/45'
+  }
+];
+
 function getInitials(name, email) {
   const source = (name || email || 'U').trim();
   const parts = source.split(/\s+/).filter(Boolean);
@@ -33,8 +97,10 @@ function getInitials(name, email) {
   return source.slice(0, 2).toUpperCase();
 }
 
-export function Sidebar({ onOpenSearch }) {
+export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
   const { user, driveConnected, offlineGrace, hasActiveSyncJob, signOut } = useAuth();
+  const { settings } = useSettings();
+  const animationsEnabled = settings?.animationsEnabled ?? true;
   const [avatarError, setAvatarError] = React.useState(false);
   const [confirmSignOutOpen, setConfirmSignOutOpen] = React.useState(false);
   const [isSigningOut, setIsSigningOut] = React.useState(false);
@@ -43,46 +109,7 @@ export function Sidebar({ onOpenSearch }) {
     setAvatarError(false);
   }, [user?.picture]);
 
-  const navItems = [
-    {
-      to: '/',
-      label: 'Home',
-      icon: LayoutDashboard,
-      end: true
-    },
-    {
-      to: '/conversations',
-      label: 'Conversations',
-      icon: MessageSquare,
-      badge: null
-    },
-    {
-      to: '/artifacts',
-      label: 'Artifacts',
-      icon: Layers,
-      badge: null
-    },
-    {
-      to: '/skills',
-      label: 'Skills',
-      icon: Sparkles,
-      badge: null
-    },
-    {
-      to: '/sync',
-      label: 'Cloud Sync',
-      icon: RefreshCw,
-      badge: null
-    },
-    {
-      to: '/settings',
-      label: 'Settings',
-      icon: Settings,
-      badge: null
-    }
-  ];
-
-  const handleSignOutClick = async () => {
+  const handleSignOutClick = React.useCallback(async () => {
     if (hasActiveSyncJob) {
       setConfirmSignOutOpen(true);
       return;
@@ -95,9 +122,9 @@ export function Sidebar({ onOpenSearch }) {
     } finally {
       setIsSigningOut(false);
     }
-  };
+  }, [hasActiveSyncJob, signOut]);
 
-  const handleConfirmSignOut = async () => {
+  const handleConfirmSignOut = React.useCallback(async () => {
     setIsSigningOut(true);
     try {
       await signOut();
@@ -107,18 +134,21 @@ export function Sidebar({ onOpenSearch }) {
       setIsSigningOut(false);
       setConfirmSignOutOpen(false);
     }
-  };
+  }, [signOut]);
 
   const displayName = user?.name || user?.email || 'Signed-in User';
 
   return (
-    <aside className="w-64 border-r border-border-subtle bg-card flex flex-col shrink-0 h-screen sticky top-0 select-none shadow-xs">
+    <aside className="w-64 border-r border-accent-blue-border/75 bg-gradient-to-b from-white via-white to-accent-blue-surface/25 flex flex-col shrink-0 h-full overflow-hidden select-none shadow-xs [contain:layout_style_paint]">
       {/* Brand Header */}
-      <div className="h-16 flex items-center gap-3 px-5 border-b border-border-subtle">
+      <div className="h-16 shrink-0 flex items-center gap-3 px-5 border-b border-accent-blue-border/60 bg-gradient-to-r from-accent-blue-surface/30 via-white to-accent-purple-surface/20">
         <div className="relative">
           <img
             src="/icon-192x192.png"
             alt="Antigravity Logo"
+            width={32}
+            height={32}
+            decoding="async"
             className="h-8 w-8 object-contain rounded-md"
           />
         </div>
@@ -126,70 +156,79 @@ export function Sidebar({ onOpenSearch }) {
           <div className="flex items-center gap-1.5">
             <span className="font-semibold text-sm tracking-tight text-text-main">Antigravity Toolbox</span>
           </div>
-          <p className="text-[11px] text-text-muted font-normal">v1</p>
+          <p className="text-[11px] text-accent-blue font-medium">v1</p>
         </div>
       </div>
 
       {/* Navigation */}
-      <div className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
-        <div className="px-3 pb-2 text-[10px] font-bold text-text-muted uppercase tracking-wider">
+      <div className="flex-1 min-h-0 py-4 px-3 space-y-1 overflow-y-auto">
+        <div className="px-3 pb-2 text-[10px] font-bold text-accent-blue/80 uppercase tracking-wider">
           Navigation
         </div>
 
         {onOpenSearch && (
           <button
+            type="button"
             onClick={onOpenSearch}
-            className="w-full flex items-center justify-between px-3 py-2 mb-1 rounded-lg text-sm font-medium transition-all text-text-main hover:text-text-main hover:bg-surface-hover group cursor-pointer"
+            className="w-full flex items-center justify-between px-3 py-2 mb-2 rounded-lg text-sm font-medium transition-colors bg-accent-blue-surface/50 border border-accent-blue-border/70 text-accent-blue hover:bg-accent-blue-surface group cursor-pointer shadow-2xs"
           >
             <div className="flex items-center gap-3">
-              <Search className="h-4 w-4 shrink-0 text-text-muted group-hover:text-accent-blue transition-transform group-hover:scale-105" />
+              <Search
+                className={cn(
+                  'h-4 w-4 shrink-0 text-accent-blue',
+                  animationsEnabled && 'transition-transform group-hover:scale-105 motion-reduce:transition-none'
+                )}
+              />
               <span>Search</span>
             </div>
-            <kbd className="inline-flex items-center gap-1 rounded border border-border-subtle bg-card px-1.5 py-0.5 font-mono text-[10px] text-text-muted shadow-xs">
+            <kbd className="inline-flex items-center gap-1 rounded border border-accent-blue-border bg-white px-1.5 py-0.5 font-mono text-[10px] text-accent-blue shadow-2xs">
               ⌘K
             </kbd>
           </button>
         )}
 
-        {navItems.map((item) => {
+        {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.end}
+              onMouseEnter={() => preloadRoute(item.to)}
+              onFocus={() => preloadRoute(item.to)}
               className={({ isActive }) =>
                 cn(
                   'relative flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors group',
                   isActive
-                    ? 'text-accent-blue font-semibold'
-                    : 'text-text-main hover:text-text-main hover:bg-surface-hover'
+                    ? item.activeText
+                    : cn('text-text-main hover:text-text-main', item.hoverBg)
                 )
               }
             >
               {({ isActive }) => (
                 <>
-                  {isActive && (
-                    <motion.div
-                      layoutId="sidebarActiveIndicator"
-                      className="absolute inset-0 rounded-lg bg-accent-blue-surface border border-accent-blue-border"
-                      transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-                    />
-                  )}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'pointer-events-none absolute inset-0 rounded-lg border shadow-2xs',
+                      animationsEnabled && 'transition-opacity duration-150 ease-out motion-reduce:transition-none',
+                      item.activePill,
+                      isActive ? 'opacity-100' : 'opacity-0'
+                    )}
+                  />
                   <div className="relative z-10 flex items-center gap-3">
                     <Icon
                       className={cn(
-                        'h-4 w-4 shrink-0 transition-transform group-hover:scale-105',
-                        isActive
-                          ? 'text-accent-blue'
-                          : 'text-text-muted group-hover:text-text-main'
+                        'h-4 w-4 shrink-0',
+                        animationsEnabled && 'transition-transform group-hover:scale-105 motion-reduce:transition-none',
+                        isActive ? item.iconColor : cn(item.iconColor, 'opacity-75 group-hover:opacity-100')
                       )}
                     />
                     <span>{item.label}</span>
                   </div>
 
                   {item.badge && (
-                    <span className="relative z-10 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-surface-hover text-text-main">
+                    <span className="relative z-10 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-accent-blue-surface text-accent-blue">
                       {item.badge}
                     </span>
                   )}
@@ -201,7 +240,7 @@ export function Sidebar({ onOpenSearch }) {
       </div>
 
       {/* Footer User & Drive Status */}
-      <div className="p-3 border-t border-border-subtle space-y-2.5 text-xs text-text-muted">
+      <div className="shrink-0 p-3 border-t border-accent-blue-border/60 space-y-2.5 text-xs text-text-muted">
         {offlineGrace && (
           <div
             role="status"
@@ -213,7 +252,7 @@ export function Sidebar({ onOpenSearch }) {
         )}
 
         {user ? (
-          <div className="space-y-2">
+          <div className="space-y-2 rounded-xl border border-accent-blue-border/65 bg-accent-blue-surface/30 p-2.5">
             <div className="flex items-center gap-2.5 px-1">
               {user.picture && !avatarError ? (
                 <img
@@ -306,4 +345,4 @@ export function Sidebar({ onOpenSearch }) {
       </Dialog>
     </aside>
   );
-}
+});

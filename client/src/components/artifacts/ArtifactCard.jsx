@@ -18,6 +18,9 @@ import {
 const CATEGORY_CONFIG = {
   plan: {
     label: 'Plan',
+    accent: 'purple',
+    titleHover: 'group-hover:text-accent-purple',
+    footerBorder: 'border-t-accent-purple-border/55',
     icon: ClipboardList,
     bg: 'bg-accent-purple-surface',
     text: 'text-accent-purple',
@@ -25,6 +28,9 @@ const CATEGORY_CONFIG = {
   },
   code: {
     label: 'Code',
+    accent: 'green',
+    titleHover: 'group-hover:text-presence-active',
+    footerBorder: 'border-t-presence-active-border/60',
     icon: Code2,
     bg: 'bg-presence-active-surface',
     text: 'text-presence-active',
@@ -32,6 +38,9 @@ const CATEGORY_CONFIG = {
   },
   image: {
     label: 'Image',
+    accent: 'red',
+    titleHover: 'group-hover:text-presence-destructive',
+    footerBorder: 'border-t-presence-destructive-border/55',
     icon: ImageIcon,
     bg: 'bg-presence-destructive-surface',
     text: 'text-presence-destructive',
@@ -39,13 +48,19 @@ const CATEGORY_CONFIG = {
   },
   scratch: {
     label: 'Scratch',
+    accent: 'amber',
+    titleHover: 'group-hover:text-presence-warning',
+    footerBorder: 'border-t-presence-warning-border/60',
     icon: Terminal,
-    bg: 'bg-surface-hover',
-    text: 'text-text-muted',
-    border: 'border-border-subtle'
+    bg: 'bg-presence-warning-surface',
+    text: 'text-presence-warning',
+    border: 'border-presence-warning-border'
   },
   document: {
     label: 'MD',
+    accent: 'blue',
+    titleHover: 'group-hover:text-accent-blue',
+    footerBorder: 'border-t-accent-blue-border/55',
     icon: MarkdownIcon,
     bg: 'bg-accent-blue-surface',
     text: 'text-accent-blue',
@@ -106,6 +121,7 @@ export const ArtifactCard = React.memo(function ArtifactCard({
 
   return (
     <EntityCard
+      accent={categoryConfig.accent}
       isSelected={isSelected}
       onClick={() => onSelect && onSelect(artifact)}
     >
@@ -114,6 +130,7 @@ export const ArtifactCard = React.memo(function ArtifactCard({
           icon={CategoryIcon}
           iconClassName={cn(categoryConfig.bg, categoryConfig.text, categoryConfig.border)}
           title={artifact.name}
+          titleHoverClassName={categoryConfig.titleHover}
           badges={
             <>
               {metadata.requestFeedback && (
@@ -144,6 +161,7 @@ export const ArtifactCard = React.memo(function ArtifactCard({
       </div>
 
       <EntityCard.Footer
+        className={categoryConfig.footerBorder}
         metaItems={metaItems}
         actions={
           (onCopyPath || onBackup) && (

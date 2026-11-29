@@ -10,7 +10,9 @@ import {
 import { SkillCard } from '../components/skills/SkillCard.jsx';
 import { SleekMarkdownReader } from '../components/artifacts/SleekMarkdownReader.jsx';
 import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
+import { EntityGridSkeleton, SplitReaderSkeleton } from '../components/common/Skeletons.jsx';
 import { InfiniteScrollSentinel } from '../components/common/InfiniteScrollSentinel.jsx';
+import { ScrollTopFade, useScrollRefState } from '../components/common/ScrollTopFade.jsx';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Dialog, DialogContent } from '../components/ui/dialog.jsx';
@@ -25,9 +27,24 @@ import {
 } from 'lucide-react';
 
 const SOURCE_TABS = [
-  { id: 'all', label: 'All Skills' },
-  { id: 'user', label: 'User Skills' },
-  { id: 'builtin', label: 'Built-in Skills' }
+  {
+    id: 'all',
+    label: 'All Skills',
+    activeClass: 'bg-gradient-to-r from-google-blue to-accent-blue text-white border-google-blue shadow-xs',
+    inactiveClass: 'bg-accent-blue-surface/45 text-accent-blue border-accent-blue-border hover:bg-accent-blue-surface/85'
+  },
+  {
+    id: 'user',
+    label: 'User Skills',
+    activeClass: 'bg-accent-purple text-white border-accent-purple shadow-xs',
+    inactiveClass: 'bg-accent-purple-surface/50 text-accent-purple border-accent-purple-border hover:bg-accent-purple-surface/85'
+  },
+  {
+    id: 'builtin',
+    label: 'Built-in Skills',
+    activeClass: 'bg-presence-active text-white border-presence-active shadow-xs',
+    inactiveClass: 'bg-presence-active-surface/55 text-presence-active border-presence-active-border hover:bg-presence-active-surface/90'
+  }
 ];
 
 function SkillsBody({
@@ -50,7 +67,11 @@ function SkillsBody({
   onBackupSkill,
   onStatsUpdate
 }) {
-  const listScrollRef = React.useRef(null);
+  const {
+    ref: listScrollRef,
+    setRef: setListScrollRef,
+    isScrolled: isListScrolled
+  } = useScrollRefState(2);
 
   const {
     data,
@@ -117,36 +138,43 @@ function SkillsBody({
             readerExpanded ? 'hidden' : 'lg:col-span-5'
           )}
         >
-          <div
-            ref={listScrollRef}
-            className={cn(
-              'space-y-3 max-h-[calc(100vh-210px)] overflow-y-auto pr-1 transition-opacity duration-150',
-              isFetching && !isFetchingNextPage && 'opacity-70'
-            )}
-          >
-            {skills.map((sk) => (
-              <SkillCard
-                key={sk.path}
-                skill={sk}
-                isSelected={Boolean(selectedSkill && selectedSkill.path === sk.path)}
-                onSelect={onSelectSkill}
-                onOpenEditor={onOpenEditor}
-                onRevealFolder={onRevealFolder}
-                onCopyTrigger={onCopyTrigger}
-                onCopyPath={onCopyPath}
-                onBackup={onBackupSkill}
-              />
-            ))}
-
-            <InfiniteScrollSentinel
-              hasNextPage={hasNextPage}
-              isFetchingNextPage={isFetchingNextPage}
-              fetchNextPage={fetchNextPage}
-              totalLoaded={skills.length}
-              totalCount={totalCount}
-              itemLabel="skills"
-              rootRef={listScrollRef}
+          <div className="relative">
+            <ScrollTopFade
+              sticky={false}
+              visible={isListScrolled}
+              className="right-1.5"
             />
+            <div
+              ref={setListScrollRef}
+              className={cn(
+                'space-y-3 max-h-[calc(100vh-210px)] overflow-y-auto pr-1 transition-opacity duration-150',
+                isFetching && !isFetchingNextPage && 'opacity-70'
+              )}
+            >
+              {skills.map((sk) => (
+                <SkillCard
+                  key={sk.path}
+                  skill={sk}
+                  isSelected={Boolean(selectedSkill && selectedSkill.path === sk.path)}
+                  onSelect={onSelectSkill}
+                  onOpenEditor={onOpenEditor}
+                  onRevealFolder={onRevealFolder}
+                  onCopyTrigger={onCopyTrigger}
+                  onCopyPath={onCopyPath}
+                  onBackup={onBackupSkill}
+                />
+              ))}
+
+              <InfiniteScrollSentinel
+                hasNextPage={hasNextPage}
+                isFetchingNextPage={isFetchingNextPage}
+                fetchNextPage={fetchNextPage}
+                totalLoaded={skills.length}
+                totalCount={totalCount}
+                itemLabel="skills"
+                rootRef={listScrollRef}
+              />
+            </div>
           </div>
         </div>
 
@@ -155,7 +183,7 @@ function SkillsBody({
           className={cn(
             'transition-all',
             readerExpanded ? 'lg:col-span-12' : 'lg:col-span-7',
-            'h-[calc(100vh-210px)] sticky top-24'
+            'h-[calc(100vh-210px)] sticky top-28'
           )}
         >
           <SleekMarkdownReader
@@ -408,8 +436,7 @@ export function SkillsPage() {
   const filterPillItems = React.useMemo(
     () =>
       SOURCE_TABS.map((tab) => ({
-        id: tab.id,
-        label: tab.label,
+        ...tab,
         count:
           tab.id === 'all'
             ? stats.total
@@ -499,7 +526,13 @@ export function SkillsPage() {
       <AsyncBoundary
         resetKeys={[filterParams, viewMode]}
         errorTitle="Failed to load skills"
-        fallback={<PageLayout.SkeletonGrid count={8} />}
+        fallback={
+          viewMode === 'split' ? (
+            <SplitReaderSkeleton listCount={5} label="Loading skills" />
+          ) : (
+            <EntityGridSkeleton count={8} label="Loading skills" />
+          )
+        }
       >
         <SkillsBody
           filterParams={filterParams}

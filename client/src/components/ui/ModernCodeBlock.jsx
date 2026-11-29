@@ -79,12 +79,12 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
   return (
     <div
       className={cn(
-        'relative my-3 rounded-xl border border-border-subtle bg-canvas overflow-hidden shadow-xs group',
+        'relative my-3 rounded-xl border border-accent-blue-border/85 bg-gradient-to-b from-accent-blue-surface/20 to-white overflow-hidden shadow-xs group',
         className
       )}
     >
       {/* Top Header Bar */}
-      <div className="flex items-center justify-between px-3.5 py-2 bg-surface-hover/70 border-b border-border-subtle text-xs">
+      <div className="flex items-center justify-between px-3.5 py-2 bg-gradient-to-r from-accent-blue-surface/65 to-accent-purple-surface/35 border-b border-accent-blue-border/75 text-xs">
         <div className="flex items-center gap-2">
           {filename ? (
             <span className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-text-main">
@@ -92,7 +92,7 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
               <span>{filename}</span>
             </span>
           ) : (
-            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-card border border-border-subtle text-accent-blue">
+            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-white border border-accent-blue-border text-accent-blue shadow-2xs">
               {language}
             </span>
           )}
@@ -101,7 +101,7 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
         <button
           type="button"
           onClick={handleCopy}
-          className="flex items-center gap-1 text-[11px] font-medium text-text-muted hover:text-text-main transition-colors cursor-pointer"
+          className="flex items-center gap-1 text-[11px] font-medium text-accent-blue/80 hover:text-accent-blue transition-colors cursor-pointer"
         >
           {copied ? (
             <Check className="h-3 w-3 text-presence-active" />
@@ -128,11 +128,11 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
 
         {/* Gradient Mask & Expand Button */}
         {needsCollapse && !isExpanded && (
-          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-canvas to-transparent flex items-end justify-center pb-2 pointer-events-auto">
+          <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white via-white/85 to-transparent flex items-end justify-center pb-2 pointer-events-auto">
             <button
               type="button"
               onClick={() => setIsExpanded(true)}
-              className="flex items-center gap-1 px-3 py-1 text-[11px] font-medium text-text-main bg-card rounded-md border border-border-subtle shadow-xs hover:bg-surface-hover transition-colors cursor-pointer"
+              className="flex items-center gap-1 px-3 py-1 text-[11px] font-semibold text-accent-blue bg-accent-blue-surface rounded-md border border-accent-blue-border shadow-xs hover:bg-accent-blue-border/50 transition-colors cursor-pointer"
             >
               <ChevronDown className="h-3 w-3" />
               <span>Expand code</span>
@@ -143,11 +143,11 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
 
       {/* Collapse button when expanded */}
       {needsCollapse && isExpanded && (
-        <div className="flex justify-center py-1.5 bg-surface-hover/50 border-t border-border-subtle">
+        <div className="flex justify-center py-1.5 bg-accent-blue-surface/40 border-t border-accent-blue-border/60">
           <button
             type="button"
             onClick={() => setIsExpanded(false)}
-            className="flex items-center gap-1 px-3 py-0.5 text-[11px] font-medium text-text-muted hover:text-text-main transition-colors cursor-pointer"
+            className="flex items-center gap-1 px-3 py-0.5 text-[11px] font-medium text-accent-blue hover:text-accent-blue-hover transition-colors cursor-pointer"
           >
             <ChevronUp className="h-3 w-3" />
             <span>Collapse code</span>

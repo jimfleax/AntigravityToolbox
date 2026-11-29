@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { getAntigravityPaths, getBackupSkillRoots } from '../../config/paths.js';
@@ -6,19 +7,61 @@ import { createConnection, onlineBackupSqlite } from '../../db/connection.js';
 import { categorizeFile } from '../artifactService.js';
 import { parseSkillFrontmatter } from '../skillService.js';
 import { parseWorkspaceUris, loadProjectsMap, resolveProjectName } from '../projectService.js';
-import { collectDirectoryEntries } from './bundlePackager.js';
+import { shouldExcludeFromBundle } from './bundlePackager.js';
 import {
   assertCanonicalContainment,
   isPathWithinRoots,
   isValidConversationId
 } from '../../utils/pathSecurity.js';
 
-function safeFileSize(filePath) {
+async function safeFileSize(filePath) {
   try {
-    return fs.statSync(filePath).size;
+    return (await fsp.stat(filePath)).size;
   } catch {
     return 0;
   }
+}
+
+async function countDirectoryFilesAndBytes(rootDir) {
+  let fileCount = 0;
+  let size = 0;
+
+  async function walk(currentDir) {
+    let entries;
+    try {
+      entries = await fsp.readdir(currentDir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+
+    for (const entry of entries) {
+      const fullPath = path.join(currentDir, entry.name);
+      const relPosix = path.relative(rootDir, fullPath).split(path.sep).join('/');
+      if (shouldExcludeFromBundle(relPosix, fullPath)) {
+        continue;
+      }
+
+      let lstat;
+      try {
+        lstat = await fsp.lstat(fullPath);
+      } catch {
+        continue;
+      }
+
+      if (lstat.isSymbolicLink()) continue;
+      if (lstat.isDirectory()) {
+        await walk(fullPath);
+        continue;
+      }
+      if (lstat.isFile()) {
+        fileCount++;
+        size += Number(lstat.size) || 0;
+      }
+    }
+  }
+
+  await walk(rootDir);
+  return { fileCount, size };
 }
 
 function computeSyncStatus(cacheEntry, modifiedAt) {
@@ -32,11 +75,15 @@ function computeSyncStatus(cacheEntry, modifiedAt) {
   return 'backed_up';
 }
 
-function scanBrainArtifactsForDir(brainRoot, appDataDir, cacheMap) {
+async function scanBrainArtifactsForDir(brainRoot, appDataDir, cacheMap) {
   const items = [];
-  if (!fs.existsSync(brainRoot)) return items;
+  let convEntries;
+  try {
+    convEntries = await fsp.readdir(brainRoot, { withFileTypes: true });
+  } catch {
+    return items;
+  }
 
-  const convEntries = fs.readdirSync(brainRoot, { withFileTypes: true });
   for (const convEntry of convEntries) {
     if (!convEntry.isDirectory()) continue;
     const conversationId = convEntry.name;
@@ -49,25 +96,36 @@ function scanBrainArtifactsForDir(brainRoot, appDataDir, cacheMap) {
       continue;
     }
 
-    function walk(dir) {
-      const entries = fs.readdirSync(dir, { withFileTypes: true });
+    async function walk(dir) {
+      let entries;
+      try {
+        entries = await fsp.readdir(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+
       for (const entry of entries) {
         const fullPath = path.join(dir, entry.name);
         const relPosix = path.relative(convBrainDir, fullPath).split(path.sep).join('/');
         if (relPosix === '.system_generated' || relPosix.startsWith('.system_generated/')) continue;
         if (entry.name.endsWith('.metadata.json') || entry.name.endsWith('.db-wal') || entry.name.endsWith('.db-shm')) continue;
 
-        const lstat = fs.lstatSync(fullPath);
+        let lstat;
+        try {
+          lstat = await fsp.lstat(fullPath);
+        } catch {
+          continue;
+        }
         if (lstat.isSymbolicLink()) {
           try {
-            const real = fs.realpathSync(fullPath);
+            const real = await fsp.realpath(fullPath);
             if (!isPathWithinRoots(real, [canonicalRoot])) continue;
           } catch {
             continue;
           }
         }
         if (lstat.isDirectory()) {
-          walk(fullPath);
+          await walk(fullPath);
           continue;
         }
         if (lstat.isFile()) {
@@ -90,7 +148,7 @@ function scanBrainArtifactsForDir(brainRoot, appDataDir, cacheMap) {
       }
     }
 
-    walk(convBrainDir);
+    await walk(convBrainDir);
   }
   return items;
 }
@@ -165,49 +223,59 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
       } catch {}
     }
     if (tempSnapshotDir) {
-      fs.rmSync(tempSnapshotDir, { recursive: true, force: true });
+      await fsp.rm(tempSnapshotDir, { recursive: true, force: true });
     }
   }
 
-  if (fs.existsSync(paths.ide.conversationsDir)) {
-    for (const entry of fs.readdirSync(paths.ide.conversationsDir, { withFileTypes: true })) {
-      if (!entry.isFile() || !entry.name.endsWith('.pb')) continue;
-      const conversationId = entry.name.slice(0, -3);
-      if (!isValidConversationId(conversationId)) continue;
-      const pbPath = path.join(paths.ide.conversationsDir, entry.name);
-      try {
-        assertCanonicalContainment(pbPath, [paths.ide.conversationsDir]);
-      } catch {
-        continue;
-      }
-      const entityKey = `antigravity:${conversationId}`;
-      if (seenChatKeys.has(entityKey)) continue;
-      const stat = fs.statSync(pbPath);
-      const modifiedAt = stat.mtime.toISOString();
-      const cacheEntry = cacheMap.get(`chat:${entityKey}`);
-      chats.push({
-        entityType: 'chat',
-        entityKey,
-        conversationId,
-        appDataDir: 'antigravity',
-        title: conversationId,
-        parentConversationId: '',
-        nestingDepth: 0,
-        stepCount: 0,
-        lastModifiedTime: modifiedAt,
-        workspaceUris: [],
-        projectName: '',
-        source: 'ide',
-        syncStatus: computeSyncStatus(cacheEntry, modifiedAt)
-      });
+  let ideEntries;
+  try {
+    ideEntries = await fsp.readdir(paths.ide.conversationsDir, { withFileTypes: true });
+  } catch {
+    ideEntries = [];
+  }
+  for (const entry of ideEntries) {
+    if (!entry.isFile() || !entry.name.endsWith('.pb')) continue;
+    const conversationId = entry.name.slice(0, -3);
+    if (!isValidConversationId(conversationId)) continue;
+    const pbPath = path.join(paths.ide.conversationsDir, entry.name);
+    try {
+      assertCanonicalContainment(pbPath, [paths.ide.conversationsDir]);
+    } catch {
+      continue;
     }
+    const entityKey = `antigravity:${conversationId}`;
+    if (seenChatKeys.has(entityKey)) continue;
+    let stat;
+    try {
+      stat = await fsp.stat(pbPath);
+    } catch {
+      continue;
+    }
+    const modifiedAt = stat.mtime.toISOString();
+    const cacheEntry = cacheMap.get(`chat:${entityKey}`);
+    chats.push({
+      entityType: 'chat',
+      entityKey,
+      conversationId,
+      appDataDir: 'antigravity',
+      title: conversationId,
+      parentConversationId: '',
+      nestingDepth: 0,
+      stepCount: 0,
+      lastModifiedTime: modifiedAt,
+      workspaceUris: [],
+      projectName: '',
+      source: 'ide',
+      syncStatus: computeSyncStatus(cacheEntry, modifiedAt)
+    });
   }
 
   // 2. Artifacts
-  const artifacts = [
-    ...scanBrainArtifactsForDir(paths.cli.brainDir, 'antigravity-cli', cacheMap),
-    ...scanBrainArtifactsForDir(paths.ide.brainDir, 'antigravity', cacheMap)
-  ];
+  const [cliArtifacts, ideArtifacts] = await Promise.all([
+    scanBrainArtifactsForDir(paths.cli.brainDir, 'antigravity-cli', cacheMap),
+    scanBrainArtifactsForDir(paths.ide.brainDir, 'antigravity', cacheMap)
+  ]);
+  const artifacts = [...cliArtifacts, ...ideArtifacts];
 
   const chatTitleMap = new Map();
   const chatProjectMap = new Map();
@@ -231,28 +299,42 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
     artifactBytesByChat.set(chatKey, (artifactBytesByChat.get(chatKey) || 0) + (Number(art.size) || 0));
   }
 
-  for (const chat of chats) {
-    const dirPaths = chat.appDataDir === 'antigravity' ? paths.ide : paths.cli;
-    const pbBytes = safeFileSize(path.join(dirPaths.conversationsDir, `${chat.conversationId}.pb`));
-    const annBytes = dirPaths.annotationsDir ? safeFileSize(path.join(dirPaths.annotationsDir, `${chat.conversationId}.pbtxt`)) : 0;
-    const impBytes = dirPaths.implicitDir ? safeFileSize(path.join(dirPaths.implicitDir, `${chat.conversationId}.pb`)) : 0;
-    const artBytes = artifactBytesByChat.get(chat.entityKey) || 0;
-    chat.subagentCount = subagentCounts.get(chat.conversationId) || 0;
-    chat.estimatedBytes = pbBytes + annBytes + impBytes + artBytes;
-  }
+  await Promise.all(
+    chats.map(async (chat) => {
+      const dirPaths = chat.appDataDir === 'antigravity' ? paths.ide : paths.cli;
+      const [pbBytes, annBytes, impBytes] = await Promise.all([
+        safeFileSize(path.join(dirPaths.conversationsDir, `${chat.conversationId}.pb`)),
+        dirPaths.annotationsDir
+          ? safeFileSize(path.join(dirPaths.annotationsDir, `${chat.conversationId}.pbtxt`))
+          : Promise.resolve(0),
+        dirPaths.implicitDir
+          ? safeFileSize(path.join(dirPaths.implicitDir, `${chat.conversationId}.pb`))
+          : Promise.resolve(0)
+      ]);
+      const artBytes = artifactBytesByChat.get(chat.entityKey) || 0;
+      chat.subagentCount = subagentCounts.get(chat.conversationId) || 0;
+      chat.estimatedBytes = pbBytes + annBytes + impBytes + artBytes;
+    })
+  );
 
   // 3. Skills (all 4 user roots, excluding builtin/skills/)
   const skills = [];
   for (const rootInfo of getBackupSkillRoots({ rootDir })) {
-    if (!fs.existsSync(rootInfo.dir)) continue;
-    const entries = fs.readdirSync(rootInfo.dir, { withFileTypes: true });
+    let entries;
+    try {
+      entries = await fsp.readdir(rootInfo.dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
     for (const entry of entries) {
       if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
       const skillDir = path.join(rootInfo.dir, entry.name);
       let canonicalSkillDir;
+      let skillDirStat;
       try {
         canonicalSkillDir = assertCanonicalContainment(skillDir, [rootInfo.dir]);
-        if (!fs.statSync(canonicalSkillDir).isDirectory()) continue;
+        skillDirStat = await fsp.stat(canonicalSkillDir);
+        if (!skillDirStat.isDirectory()) continue;
       } catch {
         continue;
       }
@@ -262,7 +344,7 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
       let symlinkTarget = null;
       if (isSymlink) {
         try {
-          symlinkTarget = fs.readlinkSync(skillDir);
+          symlinkTarget = await fsp.readlink(skillDir);
         } catch {
           symlinkTarget = null;
         }
@@ -270,13 +352,13 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
       const skillMdPath = path.join(canonicalSkillDir, 'SKILL.md');
       let name = slug;
       let description = '';
-      let modifiedAt = fs.statSync(canonicalSkillDir).mtime.toISOString();
+      let modifiedAt = skillDirStat.mtime.toISOString();
       try {
         const canonicalSkillMd = assertCanonicalContainment(skillMdPath, [canonicalSkillDir]);
-        const lstatMd = fs.lstatSync(canonicalSkillMd);
+        const lstatMd = await fsp.lstat(canonicalSkillMd);
         if (lstatMd.isFile()) {
           modifiedAt = lstatMd.mtime.toISOString();
-          const parsed = parseSkillFrontmatter(fs.readFileSync(canonicalSkillMd, 'utf8'));
+          const parsed = parseSkillFrontmatter(await fsp.readFile(canonicalSkillMd, 'utf8'));
           name = parsed.name || slug;
           description = parsed.description || '';
         }
@@ -286,11 +368,9 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
       let fileCount = 0;
       let size = 0;
       try {
-        const collected = collectDirectoryEntries(canonicalSkillDir, {
-          allowedRoots: [canonicalSkillDir, rootInfo.dir]
-        });
-        fileCount = collected.files.length;
-        size = collected.files.reduce((sum, f) => sum + (Number(f.size) || 0), 0);
+        const stats = await countDirectoryFilesAndBytes(canonicalSkillDir);
+        fileCount = stats.fileCount;
+        size = stats.size;
       } catch {
         // ignore stat errors
       }

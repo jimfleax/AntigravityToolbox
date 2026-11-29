@@ -125,8 +125,8 @@ export function CloudAuthSettingsTab() {
 
   return (
     <div className="space-y-4">
-      <Card className="border-border-subtle bg-card">
-        <CardHeader className="pb-3">
+      <Card accent="blue">
+        <CardHeader className="pb-3 border-b border-accent-blue-border/55 bg-gradient-to-r from-accent-blue-surface/40 via-white/60 to-transparent mb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm flex items-center gap-2">
@@ -186,10 +186,10 @@ export function CloudAuthSettingsTab() {
         </CardContent>
       </Card>
 
-      <Card className="border-border-subtle bg-card">
-        <CardHeader className="pb-3">
+      <Card accent="purple">
+        <CardHeader className="pb-3 border-b border-accent-purple-border/55 bg-gradient-to-r from-accent-purple-surface/40 via-white/60 to-transparent mb-4">
           <CardTitle className="text-sm flex items-center gap-2">
-            <Cloud className="h-4 w-4 text-accent-blue" />
+            <Cloud className="h-4 w-4 text-accent-purple" />
             Rollback Snapshot Retention
           </CardTitle>
           <CardDescription className="text-xs mt-0.5">

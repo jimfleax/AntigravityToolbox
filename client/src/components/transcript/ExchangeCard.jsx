@@ -111,12 +111,12 @@ export const ExchangeCard = React.memo(function ExchangeCard({
     <div
       id={id || `exchange-${exchange_index}`}
       className={cn(
-        'rounded-xl border border-border-subtle bg-card shadow-sm overflow-hidden transition-all scroll-mt-6',
+        'rounded-xl border border-accent-blue-border/85 bg-card shadow-[0_3px_14px_-5px_rgba(66,133,244,0.14)] overflow-hidden transition-all scroll-mt-6',
         className
       )}
     >
       {/* Exchange Header Bar */}
-      <div className="flex items-center justify-between px-5 py-2.5 bg-canvas border-b border-border-subtle text-xs">
+      <div className="flex items-center justify-between px-5 py-2.5 bg-gradient-to-r from-accent-blue-surface/50 via-accent-purple-surface/25 to-white border-b border-accent-blue-border/70 text-xs">
         <div className="flex items-center gap-2.5">
           <span className="font-mono font-bold text-text-main text-[13px]">
             Exchange #{exchange_index}
@@ -180,12 +180,12 @@ export const ExchangeCard = React.memo(function ExchangeCard({
 
         {/* Agent Activity Box (Collapsible) */}
         {hasActivity && (
-          <div className="rounded-lg border border-border-subtle bg-surface-hover/30 overflow-hidden transition-all">
+          <div className="rounded-lg border border-accent-purple-border/80 bg-accent-purple-surface/25 overflow-hidden transition-all">
             {/* Activity Box Header / Toggle Button */}
             <button
               type="button"
               onClick={() => onToggleExpand?.(id)}
-              className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-medium text-text-main hover:bg-surface-hover/70 transition-colors cursor-pointer select-none"
+              className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-medium text-text-main hover:bg-accent-purple-surface/45 transition-colors cursor-pointer select-none"
               aria-expanded={isExpanded}
             >
               <div className="flex items-center gap-2">
@@ -196,7 +196,7 @@ export const ExchangeCard = React.memo(function ExchangeCard({
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5 text-text-muted text-[11px]">
+              <div className="flex items-center gap-1.5 text-accent-purple text-[11px] font-semibold">
                 <span>{isExpanded ? 'Hide Activity' : 'Show Activity'}</span>
                 {isExpanded ? (
                   <ChevronUp className="h-3.5 w-3.5" />
@@ -208,7 +208,7 @@ export const ExchangeCard = React.memo(function ExchangeCard({
 
             {/* Expanded Activity Content */}
             {isExpanded && (
-              <div className="p-4 pt-2 space-y-3 border-t border-border-subtle bg-card">
+              <div className="p-4 pt-2 space-y-3 border-t border-accent-purple-border/60 bg-white/90">
                 {/* Thinking Process using ThoughtLine */}
                 {hasThinking && (
                   <ThoughtLine thinking={thinkingList} />

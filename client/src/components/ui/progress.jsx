@@ -20,14 +20,14 @@ const Progress = React.forwardRef(function Progress(
       aria-valuemax={safeMax}
       aria-valuenow={Math.round(clampedValue)}
       className={cn(
-        'relative h-2 w-full overflow-hidden rounded-full bg-surface-hover',
+        'relative h-2 w-full overflow-hidden rounded-full bg-accent-blue-surface border border-accent-blue-border/50',
         className
       )}
       {...props}
     >
       <div
         className={cn(
-          'h-full rounded-full bg-accent-blue transition-all duration-300',
+          'h-full rounded-full bg-gradient-to-r from-google-blue via-accent-blue to-accent-purple transition-all duration-300',
           indicatorClassName
         )}
         style={{ width: `${pct}%` }}

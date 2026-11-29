@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Cloud, CloudOff, ExternalLink, RefreshCw, ShieldAlert, Unplug } from 'lucide-react';
 import { Card, CardContent } from '../ui/card.jsx';
 import { Button } from '../ui/button.jsx';
+import { Skeleton } from '../ui/skeleton.jsx';
 import { Badge } from '../ui/badge.jsx';
 import { Progress } from '../ui/progress.jsx';
 import {
@@ -157,7 +158,10 @@ export function DriveStatusCard({
   const quotaPct = hasNumericLimit ? Math.min(100, Math.round((quota.usedInDrive / quota.limit) * 100)) : 0;
 
   return (
-    <Card className="border-border-subtle bg-card shadow-xs">
+    <Card
+      accent={integrationRevoked ? 'red' : connected ? 'green' : 'blue'}
+      className="shadow-xs"
+    >
       <CardContent className="p-3.5 sm:px-4 sm:py-3 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Left: Drive Identity + Scope Trust Line */}
@@ -168,7 +172,7 @@ export function DriveStatusCard({
                   ? 'border-presence-destructive-border bg-presence-destructive-surface text-presence-destructive'
                   : connected
                     ? 'border-presence-active-border bg-presence-active-surface text-presence-active'
-                    : 'border-border-subtle bg-surface-hover text-text-muted'
+                    : 'border-accent-blue-border bg-accent-blue-surface text-accent-blue'
               }`}
             >
               {integrationRevoked ? (
@@ -185,7 +189,9 @@ export function DriveStatusCard({
                 <span className="text-sm font-semibold text-text-main">
                   Google Drive Backup Storage
                 </span>
-                {integrationRevoked ? (
+                {isLoading && !driveStatus ? (
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                ) : integrationRevoked ? (
                   <Badge variant="destructive" className="text-[11px] h-5">
                     Revoked
                   </Badge>
@@ -202,22 +208,24 @@ export function DriveStatusCard({
                   </Badge>
                 )}
                 {user?.email && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-hover px-2.5 py-0.5 text-[11px] text-text-muted">
-                    <span className="h-1.5 w-1.5 rounded-full bg-accent-blue" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-blue-border bg-accent-blue-surface/55 px-2.5 py-0.5 text-[11px] text-accent-blue font-medium">
+                    <span className="h-1.5 w-1.5 rounded-full bg-google-blue" />
                     <span className="truncate max-w-[180px]">{user.email}</span>
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-text-muted mt-0.5">
-                Uses least-privilege <code className="font-mono text-[10px]">drive.file</code> scope — only files created by Antigravity Toolbox are accessible.
-              </p>
             </div>
           </div>
 
           {/* Right: Compact Connected Quota Meter + Actions OR Connect Action */}
-          {connected && (
+          {isLoading && !driveStatus ? (
+            <div className="flex flex-wrap items-center gap-3 lg:justify-end" aria-hidden="true">
+              <Skeleton className="h-10 w-52 rounded-lg" />
+              <Skeleton className="h-8 w-28 rounded-md" />
+            </div>
+          ) : connected && (
             <div className="flex flex-wrap items-center gap-3 lg:justify-end">
-              <div className="flex flex-col gap-1 min-w-[210px] rounded-lg border border-border-subtle bg-canvas px-3 py-1.5">
+              <div className="flex flex-col gap-1 min-w-[210px] rounded-lg border border-accent-blue-border/80 bg-accent-blue-surface/40 px-3 py-1.5">
                 <div className="flex items-center justify-between gap-3 text-[11px]">
                   <span className="font-medium text-text-main">
                     {quota
@@ -290,7 +298,7 @@ export function DriveStatusCard({
         )}
 
         {!connected && !integrationRevoked && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface-hover/50 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent-blue-border/80 bg-accent-blue-surface/40 px-3.5 py-2.5">
             <p className="text-xs text-text-muted max-w-xl">
               Connect your Google Drive account to store encrypted or standard snapshots of your conversations, artifacts, and custom skills.
             </p>

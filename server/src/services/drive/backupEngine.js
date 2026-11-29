@@ -886,12 +886,38 @@ export async function verifySnapshot({ driveAdapter, ownerId, snapshotId }) {
     }
   }
 
+  const metaByFileId = new Map();
+  if (uniqueById.size > 10 && typeof driveAdapter.listManagedFiles === 'function') {
+    const managedFiles = await driveAdapter.listManagedFiles(ownerId, { kind: 'bundle' });
+    for (const file of managedFiles || []) {
+      if (file?.id) {
+        metaByFileId.set(file.id, file);
+      }
+    }
+  }
+
+  const remainingIds = [];
+  for (const driveFileId of uniqueById.keys()) {
+    if (!metaByFileId.has(driveFileId)) {
+      remainingIds.push(driveFileId);
+    }
+  }
+
+  const VERIFY_CONCURRENCY = 10;
+  for (let i = 0; i < remainingIds.length; i += VERIFY_CONCURRENCY) {
+    const chunk = remainingIds.slice(i, i + VERIFY_CONCURRENCY);
+    const metas = await Promise.all(chunk.map((id) => driveAdapter.getFileMetadata(ownerId, id)));
+    for (let j = 0; j < chunk.length; j += 1) {
+      metaByFileId.set(chunk[j], metas[j]);
+    }
+  }
+
   const missing = [];
   const mismatched = [];
   let validFiles = 0;
 
   for (const [driveFileId, item] of uniqueById.entries()) {
-    const meta = await driveAdapter.getFileMetadata(ownerId, driveFileId);
+    const meta = metaByFileId.get(driveFileId);
     if (!meta || meta.trashed) {
       missing.push({ driveFileId, entityKey: item.entityKey });
       continue;

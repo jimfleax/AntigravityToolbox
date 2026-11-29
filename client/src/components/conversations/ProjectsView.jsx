@@ -5,6 +5,7 @@ import { fetchProjects } from '../../api/projects.js';
 import { PageLayout } from '../layout/PageLayout.jsx';
 import { ProjectCard } from '../projects/ProjectCard.jsx';
 import { AsyncBoundary } from '../common/AsyncBoundary.jsx';
+import { ProjectGridSkeleton } from '../common/Skeletons.jsx';
 import { InfiniteScrollSentinel } from '../common/InfiniteScrollSentinel.jsx';
 import { Button } from '../ui/button.jsx';
 import { useToast } from '../ui/toast.jsx';
@@ -307,11 +308,11 @@ export function ProjectsView({ onSelectProject }) {
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border-subtle/60">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-accent-blue-border/60">
           <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs">
             <div className="flex items-center gap-1.5">
-              <span className="text-text-muted font-medium text-[11px]">Activity:</span>
-              <div className="inline-flex p-0.5 rounded-lg bg-surface-hover border border-border-subtle/70">
+              <span className="text-presence-active font-semibold text-[11px]">Activity:</span>
+              <div className="inline-flex p-0.5 rounded-lg bg-presence-active-surface/60 border border-presence-active-border/80">
                 {[
                   { id: 'all', label: 'All' },
                   { id: 'active7d', label: 'Past 7 Days' },
@@ -327,8 +328,8 @@ export function ProjectsView({ onSelectProject }) {
                       className={cn(
                         'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
                         isActive
-                          ? 'bg-card text-text-main shadow-xs font-semibold'
-                          : 'text-text-muted hover:text-text-main hover:bg-card/60'
+                          ? 'bg-presence-active text-white shadow-xs font-semibold'
+                          : 'text-presence-active/85 hover:text-presence-active hover:bg-white/75'
                       )}
                     >
                       <span>{item.label}</span>
@@ -339,8 +340,8 @@ export function ProjectsView({ onSelectProject }) {
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="text-text-muted font-medium text-[11px]">Type:</span>
-              <div className="inline-flex p-0.5 rounded-lg bg-surface-hover border border-border-subtle/70">
+              <span className="text-accent-purple font-semibold text-[11px]">Type:</span>
+              <div className="inline-flex p-0.5 rounded-lg bg-accent-purple-surface/55 border border-accent-purple-border/80">
                 {[
                   { id: 'all', label: 'All' },
                   { id: 'local', label: 'Local Repos' },
@@ -357,11 +358,13 @@ export function ProjectsView({ onSelectProject }) {
                       className={cn(
                         'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
                         isActive
-                          ? 'bg-card text-text-main shadow-xs font-semibold'
-                          : 'text-text-muted hover:text-text-main hover:bg-card/60'
+                          ? 'bg-accent-purple text-white shadow-xs font-semibold'
+                          : 'text-accent-purple/85 hover:text-accent-purple hover:bg-white/75'
                       )}
                     >
-                      {IconComp && <IconComp className="h-3 w-3 text-accent-purple" />}
+                      {IconComp && (
+                        <IconComp className={cn('h-3 w-3', isActive ? 'text-white' : 'text-accent-purple')} />
+                      )}
                       <span>{item.label}</span>
                     </button>
                   );
@@ -387,7 +390,7 @@ export function ProjectsView({ onSelectProject }) {
       </PageLayout.Toolbar>
 
       <AsyncBoundary
-        fallback={<PageLayout.SkeletonGrid count={6} />}
+        fallback={<ProjectGridSkeleton count={6} />}
         errorTitle="Failed to load projects"
         resetKeys={[filterParams]}
       >

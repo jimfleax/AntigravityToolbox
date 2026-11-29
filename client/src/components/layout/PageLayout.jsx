@@ -1,5 +1,7 @@
+import * as React from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '../../lib/utils.js';
+import { useMainScrollRef } from './AppLayout.jsx';
 import { Card } from '../ui/card.jsx';
 import { Button } from '../ui/button.jsx';
 import { Skeleton } from '../ui/skeleton.jsx';
@@ -36,7 +38,7 @@ export function PageLayout({
   return (
     <div
       className={cn(
-        'space-y-6 pb-12 font-sans text-text-main',
+        'min-w-0 space-y-6 pb-12 font-sans text-text-main',
         sizeClasses[size] || sizeClasses.default,
         className
       )}
@@ -108,7 +110,7 @@ function PageViewToggle({
   return (
     <div
       className={cn(
-        'relative inline-flex p-1 rounded-xl bg-surface-hover border border-border-subtle shadow-xs',
+        'relative inline-flex p-1 rounded-xl bg-accent-blue-surface/65 border border-accent-blue-border/90 shadow-xs',
         className
       )}
       {...props}
@@ -127,15 +129,15 @@ function PageViewToggle({
             className={cn(
               'relative flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer select-none',
               isActive
-                ? 'text-accent-blue font-bold'
-                : 'text-text-muted hover:text-text-main'
+                ? 'text-white font-bold'
+                : 'text-accent-blue/80 hover:text-accent-blue'
             )}
             aria-pressed={isActive}
           >
             {isActive && (
               <motion.div
                 layoutId={layoutId}
-                className="absolute inset-0 rounded-lg bg-card shadow-xs border border-border-subtle/50"
+                className="absolute inset-0 rounded-lg bg-gradient-to-r from-google-blue to-accent-blue shadow-xs"
                 transition={{ type: 'spring', stiffness: 400, damping: 30 }}
               />
             )}
@@ -148,8 +150,8 @@ function PageViewToggle({
                 className={cn(
                   'relative z-10 px-1.5 py-0.5 rounded-full text-[10px] font-mono leading-none transition-colors',
                   isActive
-                    ? 'bg-accent-blue-surface text-accent-blue font-bold'
-                    : 'bg-card/80 text-text-muted'
+                    ? 'bg-white/25 text-white font-bold'
+                    : 'bg-white/85 text-accent-blue border border-accent-blue-border/60'
                 )}
               >
                 {opt.count}
@@ -192,15 +194,15 @@ function PageFilterPills({
             className={cn(
               'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border shadow-2xs select-none',
               isActive
-                ? 'bg-accent-blue text-white border-accent-blue shadow-xs'
-                : 'bg-card text-text-muted border-border-subtle hover:text-text-main hover:bg-surface-hover'
+                ? item.activeClass || 'bg-gradient-to-r from-google-blue to-accent-blue text-white border-google-blue shadow-xs'
+                : item.inactiveClass || 'bg-accent-blue-surface/35 text-accent-blue/90 border-accent-blue-border/80 hover:bg-accent-blue-surface/75 hover:text-accent-blue'
             )}
           >
             {Icon && (
               <Icon
                 className={cn(
                   'h-3.5 w-3.5 shrink-0',
-                  isActive ? 'text-white' : 'text-text-muted'
+                  isActive ? 'text-white' : item.iconClass || 'text-accent-blue'
                 )}
               />
             )}
@@ -211,7 +213,7 @@ function PageFilterPills({
                   'px-1.5 py-0.2 rounded-full text-[10px] font-mono',
                   isActive
                     ? 'bg-white/20 text-white font-bold'
-                    : 'bg-surface-hover text-text-muted'
+                    : 'bg-white/90 text-accent-blue border border-accent-blue-border/50'
                 )}
               >
                 {item.count}
@@ -226,6 +228,7 @@ function PageFilterPills({
 
 /**
  * PageLayout.Toolbar: Sticky glassmorphic filter and action toolbar.
+ * Floats slightly below the top edge when scrolled so list items remain visible behind and above it.
  */
 function PageToolbar({
   children,
@@ -233,11 +236,52 @@ function PageToolbar({
   className,
   ...props
 }) {
+  const mainScrollRef = useMainScrollRef();
+  const toolbarRef = React.useRef(null);
+  const [isFloating, setIsFloating] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!sticky) {
+      setIsFloating(false);
+      return;
+    }
+
+    const scrollEl = mainScrollRef?.current;
+    if (!scrollEl) return;
+
+    const updateFloating = () => {
+      const el = toolbarRef.current;
+      if (!el) return;
+      if (scrollEl.scrollTop <= 2) {
+        setIsFloating(false);
+        return;
+      }
+      const containerTop = scrollEl.getBoundingClientRect().top;
+      const toolbarTop = el.getBoundingClientRect().top;
+      // Toolbar sticks at top-4/top-5 (16px-20px); treat <= 28px from container top as floating
+      const stuck = toolbarTop - containerTop <= 28;
+      setIsFloating((prev) => (prev === stuck ? prev : stuck));
+    };
+
+    updateFloating();
+    scrollEl.addEventListener('scroll', updateFloating, { passive: true });
+    window.addEventListener('resize', updateFloating, { passive: true });
+    return () => {
+      scrollEl.removeEventListener('scroll', updateFloating);
+      window.removeEventListener('resize', updateFloating);
+    };
+  }, [sticky, mainScrollRef]);
+
   return (
     <div
+      ref={toolbarRef}
+      data-floating={sticky && isFloating ? 'true' : 'false'}
       className={cn(
-        'rounded-xl border border-border-subtle bg-card/95 backdrop-blur-md p-3.5 sm:p-4 shadow-sm space-y-3',
-        sticky && 'sticky top-0 z-20',
+        'rounded-xl border backdrop-blur-md p-3.5 sm:p-4 space-y-3 transition-[box-shadow,border-color] duration-200 motion-reduce:transition-none',
+        sticky && isFloating
+          ? 'border-accent-blue-border bg-gradient-to-r from-white/75 via-white/72 to-accent-blue-surface/40 shadow-[0_12px_32px_-8px_rgba(26,115,232,0.22),0_4px_12px_-4px_rgba(15,23,42,0.08)] ring-1 ring-white/70'
+          : 'border-accent-blue-border/85 bg-gradient-to-r from-white/92 via-white/90 to-accent-blue-surface/35 shadow-[0_4px_16px_-6px_rgba(66,133,244,0.14)]',
+        sticky && 'sticky top-4 sm:top-5 z-30',
         className
       )}
       {...props}
@@ -260,13 +304,13 @@ function PageSearchInput({
 }) {
   return (
     <div className={cn('relative flex-1', className)}>
-      <Search className="absolute left-3 top-2.5 h-4 w-4 text-text-muted pointer-events-none" />
+      <Search className="absolute left-3 top-2.5 h-4 w-4 text-accent-blue pointer-events-none" />
       <input
         type="text"
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full pl-9 pr-8 h-9 text-xs bg-card border border-border-subtle text-text-main placeholder:text-text-muted rounded-lg shadow-xs focus:outline-none focus:border-accent-blue focus:ring-1 focus:ring-accent-blue/30 transition-all font-sans"
+        className="w-full pl-9 pr-8 h-9 text-xs bg-accent-blue-surface/25 border border-accent-blue-border/85 text-text-main placeholder:text-text-muted rounded-lg shadow-xs focus:outline-none focus:bg-white focus:border-google-blue focus:ring-2 focus:ring-google-blue/25 transition-all font-sans"
         {...props}
       />
       {value && (
@@ -348,14 +392,15 @@ function PageEmptyState({
 }) {
   return (
     <Card
+      accent="blue"
       className={cn(
-        'p-12 text-center bg-card border border-border-subtle shadow-xs',
+        'p-12 text-center shadow-xs',
         className
       )}
       {...props}
     >
       {Icon && (
-        <div className="w-12 h-12 rounded-2xl bg-surface-hover text-text-muted mx-auto mb-3 flex items-center justify-center border border-border-subtle">
+        <div className="w-12 h-12 rounded-2xl bg-accent-blue-surface text-accent-blue mx-auto mb-3 flex items-center justify-center border border-accent-blue-border shadow-2xs">
           <Icon className="h-6 w-6" />
         </div>
       )}

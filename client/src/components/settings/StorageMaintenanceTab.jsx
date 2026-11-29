@@ -15,6 +15,7 @@ import {
 } from './SettingsPrimitives.jsx';
 import { Button } from '../ui/button.jsx';
 import { useToast } from '../ui/toast.jsx';
+import { Skeleton } from '../ui/skeleton.jsx';
 import {
   Database,
   HardDrive,
@@ -158,12 +159,12 @@ export function StorageMaintenanceTab() {
         <SettingsStatGroup>
           <SettingsStat
             label="Total Conversations"
-            value={isLoading ? '...' : (database.total_conversations?.toLocaleString() ?? 0)}
+            value={isLoading ? <Skeleton className="inline-block h-6 w-16 align-middle" /> : (database.total_conversations?.toLocaleString() ?? 0)}
             subtext="Indexed metadata records"
           />
           <SettingsStat
             label="Database File Size"
-            value={isLoading ? '...' : (database.size_formatted || '0 B')}
+            value={isLoading ? <Skeleton className="inline-block h-6 w-20 align-middle" /> : (database.size_formatted || '0 B')}
             subtext="conversation_summaries.db"
           />
           <SettingsStat

@@ -19,6 +19,7 @@ import { SettingsPathRow } from './SettingsPrimitives.jsx';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../ui/card.jsx';
 import { Button } from '../ui/button.jsx';
 import { Badge } from '../ui/badge.jsx';
+import { Skeleton } from '../ui/skeleton.jsx';
 import { useToast } from '../ui/toast.jsx';
 import { cn } from '../../lib/utils.js';
 import {
@@ -154,7 +155,7 @@ export function StorageBreakdownTab() {
   return (
     <div className="space-y-6">
       {/* 1. Quick Storage Actions Toolbar */}
-      <Card className="bg-card border-border-subtle shadow-xs">
+      <Card accent="green" className="shadow-xs">
         <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-presence-active-surface border border-presence-active-border">
@@ -222,7 +223,7 @@ export function StorageBreakdownTab() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Recharts Donut & Interactive Legend */}
         <div className="lg:col-span-5 space-y-4">
-          <Card className="bg-card border-border-subtle shadow-xs h-full flex flex-col justify-between">
+          <Card accent="blue" className="shadow-xs h-full flex flex-col justify-between">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <div>
@@ -239,9 +240,15 @@ export function StorageBreakdownTab() {
 
             <CardContent className="pt-2 flex-1 flex flex-col items-center justify-center">
               {isLoading ? (
-                <div className="h-64 flex flex-col items-center justify-center gap-2 text-text-muted text-xs">
-                  <RefreshCw className="h-6 w-6 animate-spin text-accent-blue" />
-                  <span>Scanning ~/.gemini directory tree...</span>
+                <div className="w-full space-y-5 py-2" role="status" aria-label="Loading storage breakdown">
+                  <div className="h-56 flex items-center justify-center">
+                    <div className="h-44 w-44 rounded-full border-[22px] border-surface-hover animate-pulse" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[1, 2, 3, 4].map((i) => (
+                      <Skeleton key={i} className="h-9 w-full rounded-lg" />
+                    ))}
+                  </div>
                 </div>
               ) : isError ? (
                 <div className="h-64 flex flex-col items-center justify-center gap-2 text-presence-destructive text-xs">
@@ -301,7 +308,7 @@ export function StorageBreakdownTab() {
               )}
 
               {/* Color-Coded Legend Grid */}
-              <div className="w-full mt-4 pt-4 border-t border-border-subtle grid grid-cols-2 gap-2 text-xs">
+              <div className="w-full mt-4 pt-4 border-t border-accent-blue-border/50 grid grid-cols-2 gap-2 text-xs">
                 {categories.map((cat) => {
                   const isCatActive = cat.id === activeCategory?.id;
                   const dotColor = CATEGORY_COLORS[cat.id] || '#6366f1';
@@ -311,11 +318,20 @@ export function StorageBreakdownTab() {
                       key={cat.id}
                       type="button"
                       onClick={() => setSelectedId(cat.id)}
+                      style={
+                        isCatActive
+                          ? {
+                              backgroundColor: `${dotColor}18`,
+                              borderColor: `${dotColor}75`
+                            }
+                          : {
+                              backgroundColor: `${dotColor}0a`,
+                              borderColor: `${dotColor}30`
+                            }
+                      }
                       className={cn(
                         'flex items-center justify-between p-2 rounded-lg border text-left transition-all cursor-pointer',
-                        isCatActive
-                          ? 'bg-surface-hover border-accent-blue/40 shadow-xs'
-                          : 'bg-canvas/50 border-border-subtle/50 hover:bg-surface-hover/50'
+                        isCatActive ? 'shadow-xs font-semibold' : 'hover:opacity-90'
                       )}
                     >
                       <div className="flex items-center gap-2 min-w-0">
@@ -340,7 +356,34 @@ export function StorageBreakdownTab() {
 
         {/* Right Column: Master-Detail Category Inspector */}
         <div className="lg:col-span-7">
-          <Card className="bg-card border-border-subtle shadow-xs h-full flex flex-col justify-between">
+          {isLoading ? (
+            <Card accent="purple" className="shadow-xs h-full p-6 space-y-5" aria-hidden="true">
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-10 w-10 rounded-xl shrink-0" />
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-4 w-36 rounded" />
+                    <Skeleton className="h-3 w-44 rounded" />
+                  </div>
+                </div>
+                <div className="space-y-1.5 text-right">
+                  <Skeleton className="h-6 w-20 rounded ml-auto" />
+                  <Skeleton className="h-3 w-14 rounded ml-auto" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Skeleton className="h-3.5 w-full rounded" />
+                <Skeleton className="h-3.5 w-4/5 rounded" />
+              </div>
+              <Skeleton className="h-12 w-full rounded-lg" />
+              <div className="flex flex-wrap gap-2 pt-2">
+                <Skeleton className="h-8 w-28 rounded-md" />
+                <Skeleton className="h-8 w-28 rounded-md" />
+                <Skeleton className="h-8 w-24 rounded-md" />
+              </div>
+            </Card>
+          ) : (
+          <Card accent="purple" className="shadow-xs h-full flex flex-col justify-between">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3 min-w-0">
@@ -508,6 +551,7 @@ export function StorageBreakdownTab() {
               </div>
             </CardContent>
           </Card>
+          )}
         </div>
       </div>
 

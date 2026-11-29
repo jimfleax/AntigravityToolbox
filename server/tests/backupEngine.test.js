@@ -10,6 +10,7 @@ import { createFakeDriveAdapter } from '../src/services/drive/fakeDriveAdapter.j
 import { encrypt, decryptFileAes256Gcm } from '../src/utils/crypto.js';
 import { computeDeterministicContentSha256 } from '../src/services/drive/bundlePackager.js';
 import { isBackupScheduleDue, runScheduledBackupsOnce } from '../src/services/drive/backupScheduler.js';
+import { verifySnapshot } from '../src/services/drive/backupEngine.js';
 
 function createRichFixtureGeminiRoot(tmpRoot) {
   const cliDir = path.join(tmpRoot, 'antigravity-cli');
@@ -635,5 +636,64 @@ describe('Phase 3 Backup Engine, Packager, Sync Routes & Scheduler', () => {
 
     expect(isBackupScheduleDue({ schedule_mode: 'on_launch' }, Date.now(), { isLaunch: false })).toBe(false);
     expect(isBackupScheduleDue({ schedule_mode: 'on_launch' }, Date.now(), { isLaunch: true })).toBe(true);
+  });
+
+  it('verifySnapshot batches >10 files via listManagedFiles and falls back to getFileMetadata only for unreturned IDs', async () => {
+    const items = Array.from({ length: 15 }, (_, idx) => ({
+      entityKey: `chat-${idx}`,
+      driveFileId: `file-${idx}`,
+      archiveBytes: 100 + idx
+    }));
+    const manifestJson = JSON.stringify({ snapshotId: 'snap-batch', items });
+
+    let listManagedCalls = 0;
+    const getMetaCalls = [];
+    const mockDrive = {
+      async listManifests() {
+        return [{ id: 'manifest-1', appProperties: { snapshotId: 'snap-batch' } }];
+      },
+      async downloadStream() {
+        const { Readable } = await import('node:stream');
+        return Readable.from([manifestJson]);
+      },
+      async listManagedFiles() {
+        listManagedCalls += 1;
+        // Return 13 valid files, 1 size-mismatched (file-13), and omit file-14 (simulating deleted/trashed)
+        return items.slice(0, 14).map((item, idx) => ({
+          id: item.driveFileId,
+          size: idx === 13 ? '999' : String(item.archiveBytes),
+          trashed: false
+        }));
+      },
+      async getFileMetadata(_ownerId, fileId) {
+        getMetaCalls.push(fileId);
+        return null;
+      }
+    };
+
+    const res = await verifySnapshot({
+      driveAdapter: mockDrive,
+      ownerId: 'owner-batch',
+      snapshotId: 'snap-batch'
+    });
+
+    expect(listManagedCalls).toBe(1);
+    expect(getMetaCalls).toEqual(['file-14']);
+    expect(res).toEqual({
+      snapshotId: 'snap-batch',
+      verified: false,
+      totalItems: 15,
+      checkedFiles: 15,
+      validFiles: 13,
+      missing: [{ driveFileId: 'file-14', entityKey: 'chat-14' }],
+      mismatched: [
+        {
+          driveFileId: 'file-13',
+          entityKey: 'chat-13',
+          expectedBytes: 113,
+          actualBytes: 999
+        }
+      ]
+    });
   });
 });

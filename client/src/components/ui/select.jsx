@@ -33,8 +33,8 @@ export const SelectTrigger = React.forwardRef(({ className, children, ...props }
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      'flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-border-subtle bg-card px-3 py-1.5 text-xs text-text-main shadow-xs transition-colors',
-      'hover:bg-surface-hover hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent-blue/30 focus:border-accent-blue',
+      'flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-accent-blue-border/85 bg-white px-3 py-1.5 text-xs text-text-main shadow-xs transition-colors',
+      'hover:bg-accent-blue-surface/40 hover:border-google-blue/50 focus:outline-none focus:ring-2 focus:ring-accent-blue/30 focus:border-accent-blue',
       'disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-text-muted [&>span]:line-clamp-1 cursor-pointer select-none',
       className
     )}
@@ -42,7 +42,7 @@ export const SelectTrigger = React.forwardRef(({ className, children, ...props }
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-3.5 w-3.5 text-text-muted shrink-0 transition-transform duration-200" />
+      <ChevronDown className="h-3.5 w-3.5 text-accent-blue shrink-0 transition-transform duration-200" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));

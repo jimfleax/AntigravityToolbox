@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
 import { Button } from '../components/ui/button.jsx';
@@ -31,11 +31,31 @@ const LazyCloudAuthSettingsTab = React.lazy(() =>
 
 function SettingsTabSkeleton() {
   return (
-    <Card className="p-6 space-y-4 bg-card border border-border-subtle">
-      <Skeleton className="h-5 w-48" />
-      <Skeleton className="h-24 w-full" />
-      <Skeleton className="h-16 w-full" />
-    </Card>
+    <div className="space-y-6" role="status" aria-label="Loading settings section">
+      <Card className="p-6 space-y-5 bg-card border border-border-subtle">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <Skeleton className="h-9 w-9 rounded-xl shrink-0" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-4 w-44 rounded" />
+              <Skeleton className="h-3 w-64 sm:w-80 rounded" />
+            </div>
+          </div>
+          <Skeleton className="h-5 w-20 rounded-full shrink-0" />
+        </div>
+        <div className="divide-y divide-border-subtle/50 space-y-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="pt-3 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1.5 flex-1">
+                <Skeleton className="h-3.5 w-40 rounded" />
+                <Skeleton className="h-3 w-64 rounded" />
+              </div>
+              <Skeleton className="h-8 w-28 rounded-lg shrink-0" />
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
   );
 }
 
@@ -119,7 +139,7 @@ export function SettingsPage() {
       />
 
       {/* 2. Standardized Category Sliding Pill Bar */}
-      <div className="relative inline-flex p-1 rounded-xl bg-surface-hover border border-border-subtle shadow-xs w-full overflow-x-auto scrollbar-none">
+      <div className="relative flex p-1 rounded-xl bg-accent-blue-surface/65 border border-accent-blue-border/85 shadow-xs w-full overflow-x-auto scrollbar-none">
         {SETTINGS_TABS.map((tab) => {
           const isActive = activeTab === tab.id;
           const Icon = tab.icon;
@@ -130,17 +150,17 @@ export function SettingsPage() {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'relative flex-1 min-w-[120px] flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer select-none whitespace-nowrap',
+                'relative flex-auto shrink-0 min-w-[120px] flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer select-none whitespace-nowrap',
                 isActive
-                  ? 'text-accent-blue font-bold'
-                  : 'text-text-muted hover:text-text-main'
+                  ? 'text-white font-bold'
+                  : 'text-accent-blue/80 hover:text-accent-blue'
               )}
               aria-pressed={isActive}
             >
               {isActive && (
                 <motion.div
                   layoutId="settingsActiveTabPill"
-                  className="absolute inset-0 rounded-lg bg-card shadow-xs border border-border-subtle/50"
+                  className="absolute inset-0 rounded-lg bg-gradient-to-r from-google-blue to-accent-blue shadow-xs"
                   transition={{ type: 'spring', stiffness: 400, damping: 30 }}
                 />
               )}
@@ -158,27 +178,24 @@ export function SettingsPage() {
           errorTitle="Failed to load settings section"
           fallback={<SettingsTabSkeleton />}
         >
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.18, ease: 'easeOut' }}
-            >
-              {activeTab === 'terminal' && <LazyTerminalSettingsTab />}
-              {activeTab === 'storage' && <LazyStorageBreakdownTab />}
-              {activeTab === 'database' && <LazyStorageMaintenanceTab />}
-              {activeTab === 'reading' && <LazyReadingDefaultsTab />}
-              {activeTab === 'polling' && <LazyPollingPerformanceTab />}
-              {activeTab === 'cloud' && <LazyCloudAuthSettingsTab />}
-            </motion.div>
-          </AnimatePresence>
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.14, ease: 'easeOut' }}
+          >
+            {activeTab === 'terminal' && <LazyTerminalSettingsTab />}
+            {activeTab === 'storage' && <LazyStorageBreakdownTab />}
+            {activeTab === 'database' && <LazyStorageMaintenanceTab />}
+            {activeTab === 'reading' && <LazyReadingDefaultsTab />}
+            {activeTab === 'polling' && <LazyPollingPerformanceTab />}
+            {activeTab === 'cloud' && <LazyCloudAuthSettingsTab />}
+          </motion.div>
         </AsyncBoundary>
       </div>
 
       {/* 4. Bottom Global Actions Footer */}
-      <div className="p-4 rounded-xl bg-card border border-border-subtle shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+      <div className="p-4 rounded-xl bg-gradient-to-r from-white via-white to-accent-blue-surface/35 border border-accent-blue-border/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
         <Button
           type="button"
           variant="outline"

@@ -6,6 +6,7 @@ import {
   DialogContent,
   DialogTitle
 } from '../ui/dialog.jsx';
+import { Skeleton } from '../ui/skeleton.jsx';
 import { Search, Loader2, MessageSquare, FolderGit2, GitBranch } from 'lucide-react';
 import { searchConversations } from '../../api/search.js';
 import { formatRelativeTime } from '../../lib/formatters.js';
@@ -177,10 +178,10 @@ export function SearchModal({ isOpen, onClose }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl p-0 overflow-hidden bg-card border-border-subtle shadow-2xl">
+      <DialogContent className="max-w-2xl p-0 overflow-hidden bg-card border-accent-blue-border shadow-2xl">
         <DialogTitle className="sr-only">Search Conversations</DialogTitle>
-        <div className="flex items-center border-b border-border-subtle px-4 py-3 gap-3 bg-canvas">
-          <Search className="h-5 w-5 text-text-muted shrink-0" />
+        <div className="flex items-center border-b border-accent-blue-border/80 px-4 py-3 gap-3 bg-gradient-to-r from-accent-blue-surface/55 via-white to-accent-purple-surface/30">
+          <Search className="h-5 w-5 text-accent-blue shrink-0" />
           <input
             type="text"
             placeholder="Search all conversations, turns, and code (FTS5)..."
@@ -190,16 +191,16 @@ export function SearchModal({ isOpen, onClose }) {
             autoFocus
           />
           {showSpinner && <Loader2 className="h-4 w-4 animate-spin text-accent-blue shrink-0" />}
-          <kbd className="hidden sm:inline-flex h-5 items-center gap-1 rounded border border-border-subtle bg-card px-1.5 font-mono text-[10px] font-medium text-text-muted shadow-xs">
+          <kbd className="hidden sm:inline-flex h-5 items-center gap-1 rounded border border-accent-blue-border bg-white px-1.5 font-mono text-[10px] font-medium text-accent-blue shadow-xs">
             ESC
           </kbd>
         </div>
 
         {/* Filter Controls Bar */}
-        <div className="flex items-center justify-between px-4 py-2 bg-canvas/60 border-b border-border-subtle/60 text-xs">
+        <div className="flex items-center justify-between px-4 py-2 bg-accent-blue-surface/25 border-b border-accent-blue-border/60 text-xs">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-text-muted font-medium">Type:</span>
-            <div className="inline-flex p-0.5 rounded-lg bg-surface-hover border border-border-subtle/70">
+            <span className="text-[11px] text-accent-blue font-semibold">Type:</span>
+            <div className="inline-flex p-0.5 rounded-lg bg-accent-blue-surface/60 border border-accent-blue-border/80">
               {NESTING_OPTIONS.map((item) => {
                 const isActive = nesting === item.id;
                 const IconComp = item.icon;
@@ -211,11 +212,13 @@ export function SearchModal({ isOpen, onClose }) {
                     className={cn(
                       'px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1',
                       isActive
-                        ? 'bg-card text-text-main shadow-xs font-semibold'
-                        : 'text-text-muted hover:text-text-main hover:bg-card/60'
+                        ? 'bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-xs font-semibold'
+                        : 'text-accent-blue/80 hover:text-accent-blue hover:bg-white/75'
                     )}
                   >
-                    {IconComp && <IconComp className="h-3 w-3 text-accent-purple" />}
+                    {IconComp && (
+                      <IconComp className={cn('h-3 w-3', isActive ? 'text-white' : 'text-accent-purple')} />
+                    )}
                     <span>{item.label}</span>
                   </button>
                 );
@@ -223,7 +226,7 @@ export function SearchModal({ isOpen, onClose }) {
             </div>
           </div>
           {results.length > 0 && (
-            <span className="text-[11px] text-text-muted font-mono">
+            <span className="text-[11px] text-accent-blue font-mono font-medium">
               {results.length} of {totalCount} {totalCount === 1 ? 'match' : 'matches'}
             </span>
           )}
@@ -236,9 +239,17 @@ export function SearchModal({ isOpen, onClose }) {
               Type keywords or phrases to search indexed conversations across all workspaces.
             </div>
           ) : (isLoading && results.length === 0) || !debouncedQuery ? (
-            <div className="p-8 text-center text-xs text-text-muted flex items-center justify-center gap-2">
-              <Loader2 className="h-4 w-4 animate-spin text-accent-blue" />
-              <span>Searching SQLite FTS5 index...</span>
+            <div className="divide-y divide-border-subtle/60" role="status" aria-label="Searching conversations">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Skeleton className="h-4 w-48 sm:w-64 rounded" />
+                    <Skeleton className="h-4 w-16 rounded-full" />
+                  </div>
+                  <Skeleton className="h-3.5 w-full rounded" />
+                  <Skeleton className="h-3 w-1/3 rounded" />
+                </div>
+              ))}
             </div>
           ) : results.length === 0 ? (
             <div className="p-8 text-center text-xs text-text-muted">

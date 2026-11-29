@@ -18,12 +18,15 @@ import {
   getExportUrl
 } from '../api/operations.js';
 import { formatDate } from '../lib/formatters.js';
+import { cn } from '../lib/utils.js';
 import { groupTurnsIntoExchanges } from '../utils/transcriptGrouping.js';
 
 import { Card } from '../components/ui/card.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
+import { TranscriptHeaderSkeleton, TranscriptExchangesSkeleton } from '../components/common/Skeletons.jsx';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
+import { useMainScrollRef } from '../components/layout/AppLayout.jsx';
 import {
   Accordion,
   AccordionItem,
@@ -39,7 +42,7 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs.jsx';
 import { useToast } from '../components/ui/toast.jsx';
 import { useSettings } from '../hooks/useSettings.js';
-import { useWindowVirtualizer } from '@tanstack/react-virtual';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { DeleteModal } from '../components/modals/DeleteModal.jsx';
 import { ArtifactPreviewModal } from '../components/modals/ArtifactPreviewModal.jsx';
 import { ExchangeCard } from '../components/transcript/ExchangeCard.jsx';
@@ -173,24 +176,40 @@ const RawTurnCard = React.memo(function RawTurnCard({ turn, index }) {
   return (
     <div
       id={`turn-${turnNum}`}
-      className="rounded-xl border border-border-subtle bg-card shadow-sm overflow-hidden transition-all scroll-mt-4"
+      className={cn(
+        'rounded-xl border bg-card shadow-sm overflow-hidden transition-all scroll-mt-4',
+        isUser
+          ? 'border-accent-blue-border/85'
+          : isAssistant
+            ? 'border-presence-active-border/85'
+            : 'border-accent-purple-border/85'
+      )}
     >
       {/* Turn Header */}
-      <div className="flex items-center justify-between px-5 py-2.5 bg-canvas border-b border-border-subtle text-xs">
+      <div
+        className={cn(
+          'flex items-center justify-between px-5 py-2.5 border-b text-xs',
+          isUser
+            ? 'bg-accent-blue-surface/45 border-accent-blue-border/70'
+            : isAssistant
+              ? 'bg-presence-active-surface/45 border-presence-active-border/70'
+              : 'bg-accent-purple-surface/45 border-accent-purple-border/70'
+        )}
+      >
         <div className="flex items-center gap-2">
           <span className="font-mono font-bold text-text-main">Turn #{turnNum}</span>
           {isUser && (
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-blue-50 text-accent-blue border border-accent-blue-border">
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-accent-blue-surface text-accent-blue border border-accent-blue-border">
               User
             </span>
           )}
           {isAssistant && (
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-emerald-50 text-presence-active border border-presence-active-border">
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-presence-active-surface text-presence-active border border-presence-active-border">
               Assistant
             </span>
           )}
           {isSystem && (
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-surface-hover text-text-muted border border-border-subtle">
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-accent-purple-surface text-accent-purple border border-accent-purple-border">
               System
             </span>
           )}
@@ -259,24 +278,24 @@ const RawTurnCard = React.memo(function RawTurnCard({ turn, index }) {
               {toolCalls.map((tc, tcIdx) => (
                 <div
                   key={tc.id || tcIdx}
-                  className="rounded-lg border border-border-subtle bg-canvas p-3 text-xs font-mono shadow-xs"
+                  className="rounded-lg border border-accent-blue-border/80 bg-accent-blue-surface/25 p-3 text-xs font-mono shadow-xs"
                 >
                   <div className="flex items-center justify-between font-semibold text-text-main mb-1.5">
                     <span className="text-accent-blue flex items-center gap-1.5">
                       <Wrench className="h-3.5 w-3.5 text-accent-blue shrink-0" />
                       <span>{tc.tool_name}</span>
                     </span>
-                    <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-surface-hover text-text-main">
+                    <span className="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded bg-presence-active-surface text-presence-active border border-presence-active-border">
                       {tc.status || 'executed'}
                     </span>
                   </div>
 
                   {tc.arguments !== null && tc.arguments !== undefined && (
                     <div className="mt-1">
-                      <span className="text-[10px] text-text-muted uppercase font-semibold font-sans">
+                      <span className="text-[10px] text-accent-blue uppercase font-semibold font-sans">
                         Input Arguments:
                       </span>
-                      <pre className="mt-0.5 p-2 rounded bg-card border border-border-subtle text-[11px] overflow-x-auto text-text-main">
+                      <pre className="mt-0.5 p-2 rounded bg-white border border-accent-blue-border/70 text-[11px] overflow-x-auto text-text-main">
                         {typeof tc.arguments === 'string'
                           ? tc.arguments
                           : JSON.stringify(tc.arguments, null, 2)}
@@ -286,10 +305,10 @@ const RawTurnCard = React.memo(function RawTurnCard({ turn, index }) {
 
                   {tc.output !== null && tc.output !== undefined && tc.output !== '' && (
                     <div className="mt-2">
-                      <span className="text-[10px] text-text-muted uppercase font-semibold font-sans">
+                      <span className="text-[10px] text-presence-active uppercase font-semibold font-sans">
                         Output Result:
                       </span>
-                      <pre className="mt-0.5 p-2 rounded bg-card border border-border-subtle text-[11px] overflow-x-auto text-text-main max-h-48">
+                      <pre className="mt-0.5 p-2 rounded bg-white border border-presence-active-border/70 text-[11px] overflow-x-auto text-text-main max-h-48">
                         {typeof tc.output === 'string'
                           ? tc.output
                           : JSON.stringify(tc.output, null, 2)}
@@ -437,17 +456,28 @@ export function TranscriptPage() {
     });
   }, [exchanges, searchQuery]);
 
+  const scrollContainerRef = useMainScrollRef();
+  const getScrollElement = React.useCallback(
+    () =>
+      scrollContainerRef?.current ||
+      (typeof document !== 'undefined' ? document.getElementById('app-main-scroll') : null) ||
+      (typeof document !== 'undefined' ? document.documentElement : null),
+    [scrollContainerRef]
+  );
+
   const parentRef = React.useRef(null);
-  const virtualizer = useWindowVirtualizer({
+  const virtualizer = useVirtualizer({
     count: viewMode === 'conversational' ? filteredExchanges.length : 0,
+    getScrollElement,
     estimateSize: () => 320,
     overscan: 3,
     scrollMargin: parentRef.current?.offsetTop ?? 0
   });
 
   const rawParentRef = React.useRef(null);
-  const rawVirtualizer = useWindowVirtualizer({
+  const rawVirtualizer = useVirtualizer({
     count: viewMode === 'raw' ? turns.length : 0,
+    getScrollElement,
     estimateSize: () => 280,
     overscan: 3,
     scrollMargin: rawParentRef.current?.offsetTop ?? 0
@@ -544,19 +574,33 @@ export function TranscriptPage() {
   );
 
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const el = getScrollElement();
+    el?.scrollTo?.({ top: 0, behavior: 'smooth' });
   };
 
   const scrollToBottom = () => {
-    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    const el = getScrollElement();
+    if (el?.scrollTo) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    }
   };
 
   if (convLoading && !convData) {
     return (
       <PageLayout size="default">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-24 w-full" />
-        <PageLayout.SkeletonGrid variant="rows" count={3} />
+        <TranscriptHeaderSkeleton />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-8">
+            <TranscriptExchangesSkeleton count={3} />
+          </div>
+          <div className="hidden lg:block lg:col-span-4">
+            <Card className="p-4 space-y-3 bg-card border border-border-subtle">
+              <Skeleton className="h-5 w-32 rounded" />
+              <Skeleton className="h-24 w-full rounded-lg" />
+              <Skeleton className="h-24 w-full rounded-lg" />
+            </Card>
+          </div>
+        </div>
       </PageLayout>
     );
   }
@@ -564,14 +608,14 @@ export function TranscriptPage() {
   return (
     <PageLayout size="default" className="pb-20">
       {/* Top Header / Action Bar */}
-      <div className="rounded-xl border border-border-subtle bg-card p-5 shadow-sm space-y-4">
+      <div className="rounded-xl border border-accent-blue-border/85 bg-gradient-to-br from-white via-white to-accent-blue-surface/35 p-5 shadow-[0_4px_16px_-6px_rgba(66,133,244,0.14)] space-y-4">
         {/* Navigation row */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => navigate('/conversations')}
-            className="text-xs text-text-muted hover:text-text-main gap-1.5 self-start h-8 px-2.5"
+            className="text-xs text-accent-blue hover:text-accent-blue-hover gap-1.5 self-start h-8 px-2.5"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Back to Conversations</span>
@@ -594,7 +638,7 @@ export function TranscriptPage() {
             )}
 
             {conversation.status && conversation.status !== 'CASCADE_RUN_STATUS_RUNNING' && (
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-surface-hover text-text-muted border border-border-subtle">
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-accent-purple-surface text-accent-purple border border-accent-purple-border">
                 {conversation.status}
               </span>
             )}
@@ -649,24 +693,24 @@ export function TranscriptPage() {
 
         {/* Summary metrics badge bar if summary exists */}
         {summary && (summary.tool_calls_count > 0 || summary.total_input_tokens > 0) && (
-          <div className="flex items-center gap-4 text-xs font-mono text-text-muted bg-[#f8f9fa] border border-border-subtle rounded-lg px-3 py-2 flex-wrap">
+          <div className="flex items-center gap-4 text-xs font-mono text-text-muted bg-gradient-to-r from-accent-blue-surface/55 via-accent-purple-surface/35 to-presence-active-surface/40 border border-accent-blue-border/80 rounded-lg px-3 py-2 flex-wrap">
             {summary.user_messages_count > 0 && (
-              <span><b className="text-text-main">{summary.user_messages_count}</b> User {summary.user_messages_count === 1 ? 'Prompt' : 'Prompts'}</span>
+              <span><b className="text-accent-blue">{summary.user_messages_count}</b> User {summary.user_messages_count === 1 ? 'Prompt' : 'Prompts'}</span>
             )}
             {summary.assistant_messages_count > 0 && (
-              <span>• <b className="text-text-main">{summary.assistant_messages_count}</b> Assistant Turns</span>
+              <span>• <b className="text-presence-active">{summary.assistant_messages_count}</b> Assistant Turns</span>
             )}
             {summary.tool_calls_count > 0 && (
-              <span>• <b className="text-text-main">{summary.tool_calls_count}</b> Tool Executions</span>
+              <span>• <b className="text-accent-purple">{summary.tool_calls_count}</b> Tool Executions</span>
             )}
             {(summary.total_input_tokens > 0 || summary.total_output_tokens > 0) && (
-              <span>• <b className="text-text-main">{Math.round((summary.total_input_tokens + summary.total_output_tokens) / 1000).toLocaleString()}k</b> Tokens</span>
+              <span>• <b className="text-presence-warning">{Math.round((summary.total_input_tokens + summary.total_output_tokens) / 1000).toLocaleString()}k</b> Tokens</span>
             )}
           </div>
         )}
 
         {/* Action Buttons Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border-subtle">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-accent-blue-border/60">
           <div className="flex items-center gap-2 flex-wrap">
             {/* Copy ID */}
             <Button variant="outline" size="sm" onClick={handleCopyId} className="h-8 text-xs gap-1.5 font-medium">
@@ -752,21 +796,25 @@ export function TranscriptPage() {
       </div>
 
       {/* Global View Mode & Filter Controls Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl border border-border-subtle bg-card shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl border border-accent-blue-border/85 bg-gradient-to-r from-white via-white to-accent-blue-surface/30 shadow-xs">
         {/* Left: View Mode Toggle Tabs */}
-        <div className="flex items-center gap-1.5 bg-surface-hover p-1 rounded-lg border border-border-subtle">
+        <div className="flex items-center gap-1.5 bg-accent-blue-surface/60 p-1 rounded-lg border border-accent-blue-border/80">
           <button
             type="button"
             onClick={() => setViewMode('conversational')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
               viewMode === 'conversational'
-                ? 'bg-card text-accent-blue shadow-xs font-semibold'
-                : 'text-text-muted hover:text-text-main'
+                ? 'bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-xs font-semibold'
+                : 'text-accent-blue/85 hover:text-accent-blue hover:bg-white/70'
             }`}
           >
             <MessageSquare className="h-3.5 w-3.5" />
             <span>Conversational</span>
-            <span className="ml-1 text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-surface-hover text-text-muted">
+            <span className={`ml-1 text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+              viewMode === 'conversational'
+                ? 'bg-white/25 text-white'
+                : 'bg-white/85 text-accent-blue'
+            }`}>
               {exchanges.length}
             </span>
           </button>
@@ -776,13 +824,17 @@ export function TranscriptPage() {
             onClick={() => setViewMode('raw')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
               viewMode === 'raw'
-                ? 'bg-card text-accent-blue shadow-xs font-semibold'
-                : 'text-text-muted hover:text-text-main'
+                ? 'bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-xs font-semibold'
+                : 'text-accent-blue/85 hover:text-accent-blue hover:bg-white/70'
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
             <span>Raw Steps</span>
-            <span className="ml-1 text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-surface-hover text-text-muted">
+            <span className={`ml-1 text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+              viewMode === 'raw'
+                ? 'bg-white/25 text-white'
+                : 'bg-white/85 text-accent-blue'
+            }`}>
               {turns.length}
             </span>
           </button>
@@ -793,13 +845,13 @@ export function TranscriptPage() {
           <div className="flex items-center gap-2 flex-1 sm:justify-end">
             {/* Search Filter Input */}
             <div className="relative flex-1 sm:max-w-xs">
-              <Search className="h-3.5 w-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="h-3.5 w-3.5 text-accent-blue absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter exchanges & tools..."
-                className="w-full pl-8 pr-7 py-1 text-xs rounded-md border border-border-subtle bg-canvas text-text-main placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-accent-blue"
+                className="w-full pl-8 pr-7 py-1 text-xs rounded-md border border-accent-blue-border/85 bg-accent-blue-surface/20 text-text-main placeholder:text-text-muted focus:outline-none focus:bg-white focus:ring-2 focus:ring-accent-blue/30"
               />
               {searchQuery && (
                 <button
@@ -840,14 +892,7 @@ export function TranscriptPage() {
         {/* Main Stream Column */}
         <div className={drawerOpen ? 'lg:col-span-8 space-y-6' : 'lg:col-span-12 space-y-6'}>
           {transcriptLoading ? (
-            <div className="space-y-4">
-              {[1, 2, 3].map((i) => (
-                <Card key={i} className="p-5 space-y-3 bg-card border border-border-subtle">
-                  <Skeleton className="h-6 w-1/4" />
-                  <Skeleton className="h-16 w-full" />
-                </Card>
-              ))}
-            </div>
+            <TranscriptExchangesSkeleton count={3} />
           ) : turns.length === 0 ? (
             <Card className="p-12 text-center bg-card border border-border-subtle">
               <MessageSquareDashed className="h-10 w-10 text-text-muted mx-auto mb-3" />
@@ -988,7 +1033,7 @@ export function TranscriptPage() {
         {/* Right Drawer: Artifacts & Subagent Tree */}
         {drawerOpen && (
           <div className="lg:col-span-4 sticky top-4 space-y-4">
-            <Card className="p-4 bg-card border border-border-subtle shadow-sm">
+            <Card accent="purple" className="p-4 shadow-sm">
               <Tabs defaultValue="artifacts" className="w-full">
                 <TabsList className="w-full grid grid-cols-2">
                   <TabsTrigger value="artifacts" className="text-xs gap-1.5 font-medium">
@@ -1013,17 +1058,17 @@ export function TranscriptPage() {
                         <div
                           key={idx}
                           onClick={() => setActiveArtifact({ ...art, conversation_id: id })}
-                          className="flex items-center justify-between p-2.5 rounded-lg border border-border-subtle bg-canvas hover:bg-surface-hover hover:border-border-subtle/80 transition-all cursor-pointer text-xs group"
+                          className="flex items-center justify-between p-2.5 rounded-lg border border-accent-blue-border/75 bg-accent-blue-surface/25 hover:bg-accent-blue-surface/55 hover:border-google-blue/60 transition-all cursor-pointer text-xs group"
                         >
                           <div className="min-w-0 flex-1 pr-2">
                             <p className="font-semibold text-text-main group-hover:text-accent-blue transition-colors truncate">
                               {art.name}
                             </p>
-                            <span className="text-[10px] text-text-muted font-mono font-medium">
+                            <span className="text-[10px] text-accent-blue/80 font-mono font-medium">
                               {art.category || 'file'} • {art.size ? `${Math.round(art.size / 1024)} KB` : 'file'}
                             </span>
                           </div>
-                          <ExternalLink className="h-3.5 w-3.5 text-text-muted group-hover:text-text-main shrink-0" />
+                          <ExternalLink className="h-3.5 w-3.5 text-accent-blue/70 group-hover:text-accent-blue shrink-0" />
                         </div>
                       ))}
                     </div>
@@ -1037,7 +1082,7 @@ export function TranscriptPage() {
                       No parent-child subagent delegations recorded.
                     </div>
                   ) : (
-                    <div className="p-2 rounded-lg border border-border-subtle bg-canvas max-h-[70vh] overflow-y-auto">
+                    <div className="p-2.5 rounded-lg border border-accent-purple-border/80 bg-accent-purple-surface/25 max-h-[70vh] overflow-y-auto">
                       <TreeNode node={tree} currentId={id} />
                     </div>
                   )}
@@ -1053,7 +1098,7 @@ export function TranscriptPage() {
         {viewMode === 'conversational' && exchanges.length > 0 ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-10 px-3.5 rounded-full text-xs font-mono gap-1.5 bg-card/95 backdrop-blur-md border-border-subtle shadow-lg text-text-main hover:text-accent-blue font-semibold cursor-pointer">
+              <Button variant="outline" size="sm" className="h-10 px-3.5 rounded-full text-xs font-mono gap-1.5 bg-white/95 backdrop-blur-md border-accent-blue-border shadow-[0_6px_20px_-4px_rgba(26,115,232,0.22)] text-accent-blue hover:bg-accent-blue-surface font-semibold cursor-pointer">
                 <span>Jump ({exchanges.length})</span>
                 <ChevronUp className="h-3 w-3" />
               </Button>
@@ -1069,7 +1114,7 @@ export function TranscriptPage() {
         ) : turns.length > 0 ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-10 px-3.5 rounded-full text-xs font-mono gap-1.5 bg-card/95 backdrop-blur-md border-border-subtle shadow-lg text-text-main hover:text-accent-blue font-semibold cursor-pointer">
+              <Button variant="outline" size="sm" className="h-10 px-3.5 rounded-full text-xs font-mono gap-1.5 bg-white/95 backdrop-blur-md border-accent-blue-border shadow-[0_6px_20px_-4px_rgba(26,115,232,0.22)] text-accent-blue hover:bg-accent-blue-surface font-semibold cursor-pointer">
                 <span>Jump ({turns.length})</span>
                 <ChevronUp className="h-3 w-3" />
               </Button>
@@ -1084,7 +1129,7 @@ export function TranscriptPage() {
           </DropdownMenu>
         ) : null}
 
-        <div className="flex items-center gap-1 bg-card/95 backdrop-blur-md border border-border-subtle shadow-lg rounded-full px-2 py-1.5">
+        <div className="flex items-center gap-1 bg-white/95 backdrop-blur-md border border-accent-blue-border shadow-[0_6px_20px_-4px_rgba(26,115,232,0.22)] rounded-full px-2 py-1.5">
           <Button
             variant="ghost"
             size="icon"

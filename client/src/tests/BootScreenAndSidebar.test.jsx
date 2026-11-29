@@ -6,7 +6,9 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { BootScreen } from '../components/layout/BootScreen.jsx';
 import { Sidebar } from '../components/layout/Sidebar.jsx';
 import { AuthProvider } from '../hooks/useAuth.jsx';
+import { useSettings } from '../hooks/useSettings.js';
 import { ToastProvider } from '../components/ui/toast.jsx';
+import * as routePreload from '../lib/routePreload.js';
 
 function UnrelatedFetchingProbe() {
   useQuery({
@@ -279,5 +281,70 @@ describe('BootScreen & Sidebar', () => {
     // Failed signout keeps user on '/' and shows destructive error toast
     expect(await screen.findByText('Sign out failed')).toBeInTheDocument();
     expect(screen.queryByTestId('signin-route')).not.toBeInTheDocument();
+  });
+
+  it('Sidebar preloads route chunks on hover/focus and syncs animationsEnabled in the same tab', async () => {
+    window.localStorage.clear();
+    const preloadSpy = vi.spyOn(routePreload, 'preloadRoute').mockImplementation(() => {});
+
+    globalThis.fetch = vi.fn(async (url) => {
+      if (String(url).includes('/api/auth/session')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'application/json' },
+          json: async () => ({
+            authenticated: true,
+            offlineGrace: false,
+            user: { ownerId: 'u1', email: 'ada@example.com', name: 'Ada Lovelace', picture: '' },
+            driveConnected: false
+          })
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: () => 'application/json' },
+        json: async () => ({ configured: true })
+      };
+    });
+
+    function SettingsToggleProbe() {
+      const { updateSetting } = useSettings();
+      return (
+        <button type="button" onClick={() => updateSetting('animationsEnabled', false)}>
+          Disable Animations
+        </button>
+      );
+    }
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } }
+    });
+    const user = userEvent.setup();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={['/']}>
+            <AuthProvider>
+              <SettingsToggleProbe />
+              <Sidebar />
+            </AuthProvider>
+          </MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>
+    );
+
+    const conversationsLink = screen.getByRole('link', { name: /conversations/i });
+    await user.hover(conversationsLink);
+    expect(preloadSpy).toHaveBeenCalledWith('/conversations');
+
+    const homeLink = screen.getByRole('link', { name: /^home$/i });
+    const homeIndicator = homeLink.querySelector('span[aria-hidden="true"]');
+    expect(homeIndicator.className).toContain('transition-opacity');
+
+    await user.click(screen.getByRole('button', { name: /disable animations/i }));
+    expect(homeIndicator.className).not.toContain('transition-opacity');
   });
 });

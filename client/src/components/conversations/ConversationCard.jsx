@@ -14,6 +14,33 @@ import {
 } from 'lucide-react';
 import { cn } from '../../lib/utils.js';
 
+const CONVERSATION_ACCENTS = {
+  active: {
+    card: 'border-presence-active-border border-l-4 border-l-google-green bg-gradient-to-br from-white via-white to-presence-active-surface/45 hover:border-google-green/70 hover:shadow-[0_6px_20px_-6px_rgba(52,168,83,0.22)]',
+    prompt: 'bg-presence-active-surface/50 border-presence-active-border border-l-3 border-l-google-green',
+    titleHover: 'group-hover:text-presence-active',
+    divider: 'border-presence-active-border/60'
+  },
+  subagent: {
+    card: 'border-accent-purple-border border-l-4 border-l-accent-purple bg-gradient-to-br from-white via-white to-accent-purple-surface/45 hover:border-accent-purple/70 hover:shadow-[0_6px_20px_-6px_rgba(132,48,206,0.22)]',
+    prompt: 'bg-accent-purple-surface/50 border-accent-purple-border border-l-3 border-l-accent-purple',
+    titleHover: 'group-hover:text-accent-purple',
+    divider: 'border-accent-purple-border/60'
+  },
+  ide: {
+    card: 'border-accent-blue-border border-l-4 border-l-google-blue bg-gradient-to-br from-white via-white to-accent-blue-surface/40 hover:border-google-blue/70 hover:shadow-[0_6px_20px_-6px_rgba(66,133,244,0.22)]',
+    prompt: 'bg-accent-blue-surface/50 border-accent-blue-border border-l-3 border-l-google-blue',
+    titleHover: 'group-hover:text-accent-blue',
+    divider: 'border-accent-blue-border/60'
+  },
+  cli: {
+    card: 'border-accent-blue-border border-l-4 border-l-accent-blue bg-gradient-to-br from-white via-accent-blue-surface/15 to-accent-purple-surface/25 hover:border-accent-blue/70 hover:shadow-[0_6px_20px_-6px_rgba(26,115,232,0.22)]',
+    prompt: 'bg-accent-blue-surface/45 border-accent-blue-border border-l-3 border-l-accent-blue',
+    titleHover: 'group-hover:text-accent-blue',
+    divider: 'border-accent-blue-border/60'
+  }
+};
+
 /**
  * Standardized ConversationCard component used across HomePage and ConversationsPage.
  * Eliminates ~130 lines of duplicate JSX and styles.
@@ -37,6 +64,13 @@ export const ConversationCard = React.memo(function ConversationCard({
   const projectName = conversation.project_name || 'Global';
   const timeAgo = formatRelativeTime(conversation.last_modified_time);
   const hasSubagents = conversation.subagent_count > 0;
+  const accentTheme = isLocked
+    ? CONVERSATION_ACCENTS.active
+    : conversation.parent_id
+      ? CONVERSATION_ACCENTS.subagent
+      : conversation.source === 'ide'
+        ? CONVERSATION_ACCENTS.ide
+        : CONVERSATION_ACCENTS.cli;
 
   const handleCardClick = () => {
     onClick?.(conversation);
@@ -44,9 +78,11 @@ export const ConversationCard = React.memo(function ConversationCard({
 
   return (
     <Card
+      accent="none"
       onClick={handleCardClick}
       className={cn(
-        'p-5 hover:border-accent-blue/40 hover:shadow-md transition-all cursor-pointer group bg-card border border-border-subtle select-none',
+        'p-5 hover:shadow-md transition-all cursor-pointer group border select-none',
+        accentTheme.card,
         className
       )}
     >
@@ -54,7 +90,7 @@ export const ConversationCard = React.memo(function ConversationCard({
         <div className="min-w-0 flex-1">
           {/* Header with Title and Relevant Status Badges */}
           <div className="flex items-center gap-2 flex-wrap mb-1">
-            <h3 className="text-base font-semibold text-text-main group-hover:text-accent-blue transition-colors truncate">
+            <h3 className={cn('text-base font-semibold text-text-main transition-colors truncate', accentTheme.titleHover)}>
               {conversation.title || 'Untitled Session'}
             </h3>
 
@@ -75,7 +111,7 @@ export const ConversationCard = React.memo(function ConversationCard({
 
           {/* First user prompt preview */}
           {conversation.first_user_prompt && (
-            <p className="text-xs text-text-main line-clamp-2 my-2 italic bg-canvas p-2.5 rounded-lg border border-border-subtle">
+            <p className={cn('text-xs text-text-main line-clamp-2 my-2 italic p-2.5 rounded-lg border', accentTheme.prompt)}>
               "{conversation.first_user_prompt}"
             </p>
           )}
@@ -91,7 +127,9 @@ export const ConversationCard = React.memo(function ConversationCard({
               {stepCount} {stepCount === 1 ? 'turn' : 'turns'}
             </span>
             <span>•</span>
-            <span className="uppercase">{conversation.source === 'ide' ? 'IDE' : 'CLI'}</span>
+            <span className="uppercase px-1.5 py-0.5 rounded text-[10px] font-bold bg-accent-purple-surface/70 text-accent-purple border border-accent-purple-border">
+              {conversation.source === 'ide' ? 'IDE' : 'CLI'}
+            </span>
             <span>•</span>
             <span className="font-mono">
               ID: {conversation.conversation_id.slice(0, 8)}...
@@ -112,7 +150,7 @@ export const ConversationCard = React.memo(function ConversationCard({
         </div>
 
         {/* Actions Column */}
-        <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-border-subtle">
+        <div className={cn('flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0', accentTheme.divider)}>
           <div className="flex items-center gap-1">
             {onCopyId && (
               <Button

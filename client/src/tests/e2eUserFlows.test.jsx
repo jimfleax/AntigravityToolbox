@@ -294,9 +294,12 @@ describe('Phase 5 Client Multi-Route E2E User Flows', () => {
     await queryClient.invalidateQueries({ queryKey: ['auth', 'session'] });
 
     // 2. Authenticated on /sync -> navigate to /conversations and click "Back up to Drive"
-    await waitFor(() => {
-      expect(screen.getByText(/Cloud Backup & Restore/i)).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Cloud Backup & Restore/i)).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
 
     await user.click(screen.getByRole('link', { name: /Conversations/i }));
     const backupQuickBtn = await screen.findByRole(

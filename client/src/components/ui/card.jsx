@@ -1,11 +1,21 @@
 import * as React from 'react';
 import { cn } from '../../lib/utils.js';
 
-export const Card = React.forwardRef(({ className, ...props }, ref) => (
+const CARD_ACCENTS = {
+  none: 'border-border-subtle bg-card',
+  blue: 'border-accent-blue-border/85 bg-gradient-to-br from-white via-white to-accent-blue-surface/30 shadow-[0_2px_12px_-4px_rgba(26,115,232,0.12)]',
+  purple: 'border-accent-purple-border/85 bg-gradient-to-br from-white via-white to-accent-purple-surface/30 shadow-[0_2px_12px_-4px_rgba(132,48,206,0.12)]',
+  green: 'border-presence-active-border/90 bg-gradient-to-br from-white via-white to-presence-active-surface/35 shadow-[0_2px_12px_-4px_rgba(19,115,51,0.12)]',
+  amber: 'border-presence-warning-border/90 bg-gradient-to-br from-white via-white to-presence-warning-surface/35 shadow-[0_2px_12px_-4px_rgba(176,96,0,0.12)]',
+  red: 'border-presence-destructive-border/90 bg-gradient-to-br from-white via-white to-presence-destructive-surface/30 shadow-[0_2px_12px_-4px_rgba(197,34,31,0.12)]'
+};
+
+export const Card = React.forwardRef(({ className, accent = 'blue', ...props }, ref) => (
   <div
     ref={ref}
     className={cn(
-      'rounded-xl border border-border-subtle bg-card text-text-main shadow-sm transition-all',
+      'rounded-xl border text-text-main shadow-sm transition-all',
+      CARD_ACCENTS[accent] || CARD_ACCENTS.blue,
       className
     )}
     {...props}

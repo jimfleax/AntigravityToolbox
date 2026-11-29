@@ -345,8 +345,8 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
 
   if (!artifact) {
     return (
-      <div className="h-full flex flex-col items-center justify-center p-8 text-center bg-card rounded-2xl border border-border-subtle">
-        <div className="w-12 h-12 rounded-2xl bg-surface-hover flex items-center justify-center text-text-muted mb-3">
+      <div className="h-full flex flex-col items-center justify-center p-8 text-center bg-gradient-to-br from-white via-white to-accent-blue-surface/40 rounded-2xl border border-accent-blue-border/85 shadow-xs">
+        <div className="w-12 h-12 rounded-2xl bg-accent-blue-surface border border-accent-blue-border flex items-center justify-center text-accent-blue mb-3 shadow-2xs">
           <FileText className="h-6 w-6" />
         </div>
         <h3 className="font-bold text-sm text-text-main">No item selected</h3>
@@ -364,9 +364,9 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
     : (activeArtifact.category || (activeArtifact.extension ? `.${activeArtifact.extension}` : null));
 
   return (
-    <div className="h-full flex flex-col bg-card rounded-2xl border border-border-subtle shadow-xs overflow-hidden select-text">
+    <div className="h-full flex flex-col bg-card rounded-2xl border border-accent-blue-border/85 shadow-[0_4px_20px_-6px_rgba(66,133,244,0.16)] overflow-hidden select-text">
       {/* ---------------- Compact Reader Header Bar ---------------- */}
-      <div className="px-3.5 py-2.5 border-b border-border-subtle bg-card/90 backdrop-blur-md space-y-2 shrink-0">
+      <div className="px-3.5 py-2.5 border-b border-accent-blue-border/75 bg-gradient-to-r from-accent-blue-surface/45 via-white to-accent-purple-surface/25 backdrop-blur-md space-y-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <div className={cn(
@@ -403,7 +403,7 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
                     ? (activeArtifact.source === 'builtin'
                         ? 'bg-presence-active-surface text-presence-active border-presence-active-border'
                         : 'bg-accent-purple-surface text-accent-purple border-accent-purple-border')
-                    : 'bg-surface-hover text-text-muted border-border-subtle'
+                    : 'bg-accent-blue-surface text-accent-blue border-accent-blue-border'
                 )}
               >
                 {typeLabel}
@@ -538,7 +538,7 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
       </div>
 
       {/* ---------------- Reader Scrollable Body ---------------- */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-canvas/40">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-gradient-to-b from-accent-blue-surface/10 to-white">
         {isLoading ? (
           <div className="space-y-4 max-w-3xl mx-auto py-6">
             <Skeleton className="h-8 w-3/4 rounded-lg" />
@@ -552,10 +552,10 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
           <div className="max-w-2xl mx-auto space-y-5 py-1 text-xs">
             {activeArtifact.metadata?.summary && (
               <section className="space-y-1.5">
-                <h3 className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                <h3 className="text-[10px] font-bold uppercase tracking-wider text-accent-blue">
                   Summary
                 </h3>
-                <p className="text-xs text-text-main leading-relaxed bg-card p-3 rounded-xl border border-border-subtle">
+                <p className="text-xs text-text-main leading-relaxed bg-gradient-to-br from-white to-accent-blue-surface/30 p-3 rounded-xl border border-accent-blue-border/80">
                   {activeArtifact.metadata.summary}
                 </p>
               </section>
@@ -567,10 +567,10 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
               activeArtifact.metadata?.userFacing ||
               activeArtifact.metadata?.requestFeedback) && (
               <section className="space-y-1.5">
-                <h3 className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                <h3 className="text-[10px] font-bold uppercase tracking-wider text-accent-purple">
                   Origin
                 </h3>
-                <div className="bg-card rounded-xl border border-border-subtle divide-y divide-border-subtle/60">
+                <div className="bg-gradient-to-br from-white to-accent-purple-surface/25 rounded-xl border border-accent-purple-border/80 divide-y divide-accent-purple-border/50">
                   {activeArtifact.project_name && (
                     <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                       <span className="text-text-muted flex items-center gap-1.5 shrink-0">
@@ -643,10 +643,10 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
             )}
 
             <section className="space-y-1.5">
-              <h3 className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+              <h3 className="text-[10px] font-bold uppercase tracking-wider text-accent-blue">
                 File Details
               </h3>
-              <div className="bg-card rounded-xl border border-border-subtle divide-y divide-border-subtle/60">
+              <div className="bg-gradient-to-br from-white to-accent-blue-surface/25 rounded-xl border border-accent-blue-border/80 divide-y divide-accent-blue-border/50">
                 {displayPath && (
                   <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                     <span className="text-text-muted flex items-center gap-1.5 shrink-0">
@@ -718,7 +718,7 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
         ) : isImage ? (
           /* Image Artifact Viewer */
           <div className="h-full flex flex-col items-center justify-center p-6 text-center">
-            <div className="p-3 bg-card rounded-2xl border border-border-subtle shadow-md max-w-full overflow-hidden">
+            <div className="p-3 bg-white rounded-2xl border border-accent-blue-border shadow-md max-w-full overflow-hidden">
               <img
                 src={getArtifactRawUrl(activeArtifact.conversation_id, activeArtifact.relative_path)}
                 alt={activeArtifact.name}
@@ -729,11 +729,11 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
         ) : effectiveTab === 'outline' ? (
           /* Table of Contents Outline */
           <div className="max-w-2xl mx-auto py-2">
-            <h3 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-4 flex items-center gap-2">
+            <h3 className="text-xs font-bold text-accent-blue uppercase tracking-wider mb-4 flex items-center gap-2">
               <ListTree className="h-4 w-4 text-accent-blue" />
               <span>Table of Contents</span>
             </h3>
-            <div className="space-y-1.5 border-l-2 border-border-subtle pl-4">
+            <div className="space-y-1.5 border-l-2 border-accent-blue-border pl-4">
               {outline.map((item, idx) => (
                 <button
                   key={idx}

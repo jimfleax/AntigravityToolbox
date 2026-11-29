@@ -550,6 +550,33 @@ export function createDriveStorageAdapter({
     return files;
   }
 
+  async function listManagedFiles(ownerId, { kind = 'bundle' } = {}) {
+    const { drive } = await getDriveClient(ownerId);
+    const files = [];
+    let pageToken;
+    const qParts = ["appProperties has { key='hubManaged' and value='true' }", 'trashed = false'];
+    if (kind) {
+      qParts.push(`appProperties has { key='kind' and value='${kind}' }`);
+    }
+    const q = qParts.join(' and ');
+    do {
+      const res = await withDriveRetry(ownerId, () =>
+        drive.files.list({
+          q,
+          spaces: 'drive',
+          pageSize: 1000,
+          ...(pageToken ? { pageToken } : {}),
+          fields: 'nextPageToken,files(id,name,size,md5Checksum,trashed,appProperties,modifiedTime)'
+        })
+      );
+      if (Array.isArray(res?.data?.files)) {
+        files.push(...res.data.files);
+      }
+      pageToken = res?.data?.nextPageToken || null;
+    } while (pageToken);
+    return files;
+  }
+
   async function getFileMetadata(ownerId, fileId) {
     const { drive } = await getDriveClient(ownerId);
     try {
@@ -646,6 +673,7 @@ export function createDriveStorageAdapter({
     uploadBundle,
     downloadStream,
     listManifests,
+    listManagedFiles,
     getFileMetadata,
     verifyFileExists,
     deleteFiles,

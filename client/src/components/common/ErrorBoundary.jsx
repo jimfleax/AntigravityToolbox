@@ -82,8 +82,8 @@ export class ErrorBoundary extends React.Component {
       }
 
       return (
-        <div className="min-h-screen bg-canvas text-text-main flex items-center justify-center p-6 select-none font-sans">
-          <Card className="max-w-lg w-full p-8 bg-card border border-border-subtle shadow-lg rounded-2xl flex flex-col items-center text-center">
+        <div className="h-screen overflow-y-auto bg-canvas text-text-main flex items-center justify-center p-6 select-none font-sans">
+          <Card className="max-w-lg w-full my-auto p-8 bg-card border border-border-subtle shadow-lg rounded-2xl flex flex-col items-center text-center">
             <div className="w-14 h-14 rounded-2xl bg-presence-destructive/10 border border-presence-destructive/20 flex items-center justify-center mb-5 text-presence-destructive">
               <AlertCircle className="w-7 h-7" />
             </div>

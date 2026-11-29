@@ -41,11 +41,11 @@ export function HeroSearchInput({
     <form
       onSubmit={handleSubmit}
       className={cn(
-        'relative w-full flex items-center rounded-2xl bg-card border border-border-subtle shadow-xs hover:border-accent-blue/40 focus-within:border-accent-blue focus-within:ring-2 focus-within:ring-accent-blue/20 transition-all duration-200 px-4 h-12',
+        'relative w-full flex items-center rounded-2xl bg-gradient-to-r from-white via-white to-accent-blue-surface/40 border border-accent-blue-border shadow-[0_4px_16px_-6px_rgba(66,133,244,0.2)] hover:border-google-blue/60 focus-within:border-google-blue focus-within:ring-2 focus-within:ring-google-blue/25 transition-all duration-200 px-4 h-12',
         className
       )}
     >
-      <Search className="w-5 h-5 text-text-muted shrink-0 mr-3 pointer-events-none" />
+      <Search className="w-5 h-5 text-accent-blue shrink-0 mr-3 pointer-events-none" />
 
       <div className="relative flex-1 h-full flex items-center">
         <input

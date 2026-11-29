@@ -19,7 +19,6 @@ import { extractRequestToken, requireAuth } from '../middleware/authMiddleware.j
 import {
   resolveGoogleOAuthConfig,
   createDefaultOAuthProvider,
-  escapeHtml,
   renderElectronOAuthHtml
 } from '../utils/oauth/google.js';
 import { sendApiError } from '../utils/httpError.js';
@@ -28,10 +27,19 @@ function renderElectronCallbackHtml({ success, user, errorCode }) {
   const title = success ? 'Sign-in Complete' : 'Sign-in Failed';
   const heading = success ? 'Signed in to Antigravity Toolbox' : 'Google Sign-in Could Not Complete';
   const detail = success
-    ? `Authenticated as ${escapeHtml(user?.name || user?.email || 'User')} (${escapeHtml(user?.email || '')}). You may close this browser tab and return to the app.`
-    : `Error code: ${escapeHtml(errorCode || 'auth_failed_state')}. Please return to Antigravity Toolbox and try again.`;
+    ? 'Your Google account is now authenticated. Return to the Antigravity Toolbox app to continue.'
+    : 'Google sign-in did not finish. Please return to Antigravity Toolbox and try again.';
 
-  return renderElectronOAuthHtml({ success, title, heading, detail });
+  return renderElectronOAuthHtml({
+    success,
+    flow: 'signin',
+    title,
+    heading,
+    detail,
+    user,
+    errorCode: success ? null : errorCode || 'auth_failed_state',
+    badgeText: success ? 'Sign-in Complete' : 'Sign-in Failed'
+  });
 }
 
 export function createAuthRouter() {
@@ -222,7 +230,7 @@ export function createAuthRouter() {
       }
 
       if (result.kind === 'electron_html') {
-        res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+        res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
         return res.status(result.status).type('html').send(renderElectronCallbackHtml(result));
       }
 

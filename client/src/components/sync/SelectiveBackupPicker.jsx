@@ -19,6 +19,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs.jsx';
 import { Input } from '../ui/input.jsx';
 import { Button } from '../ui/button.jsx';
+import { Skeleton } from '../ui/skeleton.jsx';
 import { Badge } from '../ui/badge.jsx';
 import { Checkbox } from '../ui/checkbox.jsx';
 import { Switch } from '../ui/switch.jsx';
@@ -157,7 +158,7 @@ const InventoryTableRow = React.memo(function InventoryTableRow({
           onCheckedChange={() => onToggleItem(item)}
           aria-label={`${ariaPrefix} ${item.title}`}
         />
-        <span className="hidden md:inline-block shrink-0 font-mono text-[10px] text-text-muted bg-canvas border border-border-subtle rounded px-1.5 py-0.5">
+        <span className="hidden md:inline-block shrink-0 font-mono text-[10px] text-accent-blue bg-accent-blue-surface/65 border border-accent-blue-border rounded px-1.5 py-0.5">
           {item.shortKey}
         </span>
         <div className="min-w-0 flex-1">
@@ -180,7 +181,7 @@ const InventoryTableRow = React.memo(function InventoryTableRow({
       {visibleCols.project && (
         <div className="hidden sm:flex sm:col-span-2 items-center min-w-0">
           {item.projectName ? (
-            <span className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-canvas px-2 py-0.5 text-[11px] text-text-main truncate max-w-full">
+            <span className="inline-flex items-center gap-1 rounded-md border border-accent-blue-border bg-accent-blue-surface/65 px-2 py-0.5 text-[11px] text-accent-blue font-medium truncate max-w-full">
               <FolderGit2 className="h-3 w-3 text-accent-blue shrink-0" />
               <span className="truncate">{item.projectName}</span>
             </span>
@@ -491,7 +492,7 @@ export function SelectiveBackupPicker({
       {/* Row 1: Entity Scope Tabs & Smart Preset Pills */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="h-9 bg-surface-hover/80 border border-border-subtle">
+          <TabsList className="h-9">
             <TabsTrigger value="all" className="gap-1.5 text-xs">
               <Layers className="h-3.5 w-3.5" />
               All Items ({normalized.all.length})
@@ -539,8 +540,8 @@ export function SelectiveBackupPicker({
               className={cn(
                 'rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer',
                 preset.active
-                  ? 'border-accent-blue bg-accent-blue-surface text-accent-blue'
-                  : 'border-border-subtle bg-card text-text-muted hover:text-text-main hover:bg-surface-hover'
+                  ? 'border-google-blue bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-2xs'
+                  : 'border-accent-blue-border/80 bg-accent-blue-surface/40 text-accent-blue hover:bg-accent-blue-surface'
               )}
             >
               {preset.label}
@@ -550,15 +551,15 @@ export function SelectiveBackupPicker({
       </div>
 
       {/* Row 2: Unified Search + Group / Sort / View / Filter / Subagents + Bulk Bar */}
-      <div className="rounded-xl border border-border-subtle bg-card p-2.5 shadow-xs space-y-2.5">
+      <div className="rounded-xl border border-accent-blue-border/85 bg-gradient-to-r from-white via-white to-accent-blue-surface/25 p-2.5 shadow-xs space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="relative flex-1 min-w-[220px]">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-text-muted" />
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-accent-blue" />
             <Input
               value={filters.searchQuery}
               onChange={(e) => setFilters((p) => ({ ...p, searchQuery: e.target.value }))}
               placeholder="Filter chats, artifacts, or skills..."
-              className="pl-8 pr-7 h-9 text-xs bg-canvas/50"
+              className="pl-8 pr-7 h-9 text-xs bg-accent-blue-surface/20"
             />
             {filters.searchQuery && (
               <button
@@ -1022,9 +1023,9 @@ export function SelectiveBackupPicker({
       )}
 
       {/* Row 3: Dribbble-Inspired Grouped Inventory Table */}
-      <div className="rounded-xl border border-border-subtle bg-card shadow-xs overflow-hidden">
+      <div className="rounded-xl border border-accent-blue-border/85 bg-card shadow-xs overflow-hidden">
         {/* Table Column Headers */}
-        <div className="grid grid-cols-12 items-center gap-2 px-3 py-2 bg-canvas border-b border-border-subtle text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+        <div className="grid grid-cols-12 items-center gap-2 px-3 py-2 bg-gradient-to-r from-accent-blue-surface/55 via-accent-purple-surface/25 to-white border-b border-accent-blue-border/75 text-[11px] font-semibold text-accent-blue uppercase tracking-wider">
           <div className="col-span-12 sm:col-span-5">Item</div>
           <div className="col-span-4 sm:col-span-2">Status</div>
           {visibleCols.project && <div className="hidden sm:block sm:col-span-2">Workspace</div>}
@@ -1037,7 +1038,28 @@ export function SelectiveBackupPicker({
         {/* Scrollable Virtualized Body */}
         <div ref={scrollRef} className="max-h-[440px] overflow-y-auto">
           {isLoading ? (
-            <div className="p-6 text-xs text-text-muted text-center">Loading inventory...</div>
+            <div className="divide-y divide-border-subtle/60" role="status" aria-label="Loading workspace inventory">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div key={idx} className="grid grid-cols-12 items-center gap-2 px-4 py-3">
+                  <div className="col-span-1 flex justify-center">
+                    <Skeleton className="h-4 w-4 rounded" />
+                  </div>
+                  <div className="col-span-6 sm:col-span-5 space-y-1.5">
+                    <Skeleton className="h-3.5 w-3/4 rounded" />
+                    <Skeleton className="h-3 w-1/2 rounded" />
+                  </div>
+                  <div className="hidden sm:block sm:col-span-2">
+                    <Skeleton className="h-4 w-20 rounded" />
+                  </div>
+                  <div className="hidden md:block md:col-span-1">
+                    <Skeleton className="h-3.5 w-12 rounded" />
+                  </div>
+                  <div className="col-span-5 sm:col-span-3 md:col-span-3 flex justify-end gap-1.5">
+                    <Skeleton className="h-5 w-16 rounded-full" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : flatRows.length === 0 ? (
             <div className="p-8 text-center space-y-2">
               <p className="text-xs font-medium text-text-main">No matching items found.</p>
@@ -1129,7 +1151,7 @@ export function SelectiveBackupPicker({
       </div>
 
       {/* Sticky Selection Bar */}
-      <div className="sticky bottom-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-card/95 backdrop-blur px-4 py-3 shadow-sm">
+      <div className="sticky bottom-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent-blue-border/90 bg-gradient-to-r from-white/95 via-white/95 to-accent-blue-surface/50 backdrop-blur px-4 py-3 shadow-[0_6px_20px_-6px_rgba(26,115,232,0.2)]">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <p className="font-medium text-text-main">
             {selectedChats.size} {chatPlural} · {selectedArtifacts.size} {artPlural} · {selectedSkills.size} {skillPlural} · Estimated ~{formatFileSize(estimatedBytes)}

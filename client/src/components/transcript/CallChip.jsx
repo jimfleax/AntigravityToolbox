@@ -95,8 +95,13 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
   return (
     <div
       className={cn(
-        'rounded-lg border border-border-subtle bg-canvas transition-all overflow-hidden',
-        isExpanded ? 'border-border shadow-xs' : 'hover:border-slate-300',
+        'rounded-lg border transition-all overflow-hidden',
+        isFailed
+          ? 'border-presence-destructive-border bg-presence-destructive-surface/25'
+          : isRunning
+            ? 'border-google-blue/60 bg-accent-blue-surface/35'
+            : 'border-accent-blue-border/80 bg-gradient-to-r from-accent-blue-surface/25 via-white to-white hover:border-google-blue/50',
+        isExpanded && 'shadow-xs',
         className
       )}
     >
@@ -166,18 +171,18 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="overflow-hidden border-t border-border-subtle bg-surface-hover/40 text-xs"
+            className="overflow-hidden border-t border-accent-blue-border/60 bg-accent-blue-surface/20 text-xs"
           >
             <div className="p-3 space-y-2.5">
               {/* Input Arguments */}
               {hasArgs ? (
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] font-medium text-text-muted">
+                  <div className="flex items-center justify-between text-[11px] font-medium text-accent-blue">
                     <span>Input Arguments</span>
                     <button
                       type="button"
                       onClick={handleCopyArgs}
-                      className="flex items-center gap-1 text-[11px] text-text-muted hover:text-text-main cursor-pointer"
+                      className="flex items-center gap-1 text-[11px] text-accent-blue/80 hover:text-accent-blue cursor-pointer"
                     >
                       {copiedArgs ? (
                         <Check className="h-3 w-3 text-presence-active" />
@@ -187,7 +192,7 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
                       <span>{copiedArgs ? 'Copied' : 'Copy'}</span>
                     </button>
                   </div>
-                  <pre className="p-2.5 rounded-md bg-card border border-border-subtle text-[11px] font-mono text-text-main overflow-x-auto leading-relaxed max-h-48 overflow-y-auto">
+                  <pre className="p-2.5 rounded-md bg-white border border-accent-blue-border/70 text-[11px] font-mono text-text-main overflow-x-auto leading-relaxed max-h-48 overflow-y-auto">
                     <code>{argsFormatted}</code>
                   </pre>
                 </div>
@@ -198,12 +203,12 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
               {/* Output Result */}
               {hasOutput ? (
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] font-medium text-text-muted">
+                  <div className="flex items-center justify-between text-[11px] font-medium text-presence-active">
                     <span>Output Result</span>
                     <button
                       type="button"
                       onClick={handleCopyOutput}
-                      className="flex items-center gap-1 text-[11px] text-text-muted hover:text-text-main cursor-pointer"
+                      className="flex items-center gap-1 text-[11px] text-presence-active/80 hover:text-presence-active cursor-pointer"
                     >
                       {copiedOutput ? (
                         <Check className="h-3 w-3 text-presence-active" />
@@ -213,7 +218,7 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
                       <span>{copiedOutput ? 'Copied' : 'Copy'}</span>
                     </button>
                   </div>
-                  <pre className="p-2.5 rounded-md bg-card border border-border-subtle text-[11px] font-mono text-text-main overflow-x-auto leading-relaxed max-h-64 overflow-y-auto">
+                  <pre className="p-2.5 rounded-md bg-white border border-presence-active-border/80 text-[11px] font-mono text-text-main overflow-x-auto leading-relaxed max-h-64 overflow-y-auto">
                     <code>{outputFormatted}</code>
                   </pre>
                 </div>

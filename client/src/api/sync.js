@@ -79,7 +79,8 @@ export function fetchSnapshotDetail(snapshotId) {
 export function verifySnapshot(snapshotId) {
   return apiClient(`/api/sync/snapshots/${encodeURIComponent(snapshotId)}/verify`, {
     method: 'POST',
-    body: {}
+    body: {},
+    timeout: 180000
   });
 }
 
