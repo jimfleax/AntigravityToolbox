@@ -544,6 +544,7 @@ describe('Phase 3 Backup Engine, Packager, Sync Routes & Scheduler', () => {
       // 3. entityKey selection with includeSubagents: true + artifactIds + GET /api/sync/config & snapshots
       const artifactItem = invRes.body.artifacts.find((a) => a.conversationId === 'chat-root' && a.relativePath === 'artifacts/plan.md');
       expect(artifactItem).toBeTruthy();
+      expect(artifactItem.projectName).toBe('proj-alpha');
 
       const selRes = await agent.post('/api/backups').send({
         selectionMode: 'selected',

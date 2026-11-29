@@ -592,4 +592,120 @@ describe('SyncPage & Cloud Sync Hub', () => {
       expect(screen.getByText(/File locked by PID 4242/i)).toBeInTheDocument();
     });
   });
+
+  it('supports grouped inventory table, smart presets, multi-facet Filter panel, Snapshots filters, and History filters', async () => {
+    globalThis.fetch = setupDefaultFetch({
+      connected: true,
+      snapshots: () =>
+        jsonResp(200, {
+          networkOnline: true,
+          snapshots: [
+            {
+              snapshotId: 'snap-enc-alpha',
+              createdAt: '2026-11-29T10:00:00.000Z',
+              machineName: 'workstation-1',
+              encrypted: true,
+              chatCount: 2,
+              artifactCount: 1,
+              skillCount: 0,
+              totalBytes: 4096
+            },
+            {
+              snapshotId: 'snap-std-beta',
+              createdAt: '2026-11-27T10:00:00.000Z',
+              machineName: 'laptop-2',
+              encrypted: false,
+              chatCount: 1,
+              artifactCount: 0,
+              skillCount: 1,
+              totalBytes: 1024
+            }
+          ]
+        }),
+      restoreJobs: () =>
+        jsonResp(200, {
+          jobs: [
+            {
+              restoreId: 'r1',
+              snapshotId: 'snap-enc-alpha',
+              conflictPolicy: 'overwrite_newer',
+              status: 'completed',
+              insertedCount: 2,
+              updatedCount: 0,
+              skippedCount: 0,
+              integrityStatus: 'ok',
+              canRollback: true,
+              createdAt: '2026-11-29T11:00:00.000Z'
+            },
+            {
+              restoreId: 'r2',
+              snapshotId: 'snap-std-beta',
+              conflictPolicy: 'skip_existing',
+              status: 'rolled_back',
+              insertedCount: 0,
+              updatedCount: 1,
+              skippedCount: 1,
+              integrityStatus: 'ok',
+              canRollback: false,
+              createdAt: '2026-11-28T11:00:00.000Z'
+            }
+          ]
+        })
+    });
+
+    const user = userEvent.setup();
+    renderSyncPage('/sync');
+
+    // Quick preset on Full Workspace Backup jumps straight into Custom Selection grouped table
+    const needsBackupJump = await screen.findByRole('button', { name: /Filter: Needs Backup/i });
+    await user.click(needsBackupJump);
+
+    await waitFor(() => {
+      expect(screen.getByText('Hub Refactor')).toBeInTheDocument();
+      expect(screen.getByText('IDE Debugging')).toBeInTheDocument();
+      expect(screen.getByText('plan.md')).toBeInTheDocument();
+      // Backed-up skill excluded by active Needs Backup preset
+      expect(screen.queryByText('my-skill')).not.toBeInTheDocument();
+    });
+
+    // Clear chips via Reset Filters -> all 3 groups (Never Backed Up, Modified, Backed Up) visible
+    await user.click(screen.getByRole('button', { name: /Reset Filters/i }));
+    await waitFor(() => {
+      expect(screen.getByText('my-skill')).toBeInTheDocument();
+    });
+
+    // Select an entire status group cleanly
+    await user.click(screen.getByRole('button', { name: /Select Group \(2\)/i }));
+    expect(screen.getByText(/1 chat · 1 artifact · 0 skills/i)).toBeInTheDocument();
+
+    // Open friendly multi-facet Filter panel & narrow by IDE source
+    await user.click(screen.getByRole('button', { name: /^Filter$/i }));
+    await user.click(screen.getByRole('button', { name: /^ide$/i }));
+    await waitFor(() => {
+      expect(screen.getByText('IDE Debugging')).toBeInTheDocument();
+      expect(screen.queryByText('Hub Refactor')).not.toBeInTheDocument();
+    });
+
+    // Snapshots tab filters
+    await user.click(screen.getByRole('button', { name: /Restore from Drive/i }));
+    await waitFor(() => {
+      expect(screen.getByText('snap-enc-alpha')).toBeInTheDocument();
+      expect(screen.getByText('snap-std-beta')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /^Encrypted$/i }));
+    expect(screen.getByText('snap-enc-alpha')).toBeInTheDocument();
+    expect(screen.queryByText('snap-std-beta')).not.toBeInTheDocument();
+
+    // History tab filters
+    await user.click(screen.getByRole('button', { name: /History & Schedule/i }));
+    await waitFor(() => {
+      expect(screen.getByText('snap-enc-alpha')).toBeInTheDocument();
+      expect(screen.getByText('snap-std-beta')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Rollback Ready Only/i }));
+    expect(screen.getByText('snap-enc-alpha')).toBeInTheDocument();
+    expect(screen.queryByText('snap-std-beta')).not.toBeInTheDocument();
+  });
 });

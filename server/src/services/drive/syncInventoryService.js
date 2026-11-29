@@ -210,9 +210,14 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
   ];
 
   const chatTitleMap = new Map();
+  const chatProjectMap = new Map();
   const subagentCounts = new Map();
   for (const chat of chats) {
-    chatTitleMap.set(`${chat.appDataDir}:${chat.conversationId}`, chat.title || chat.conversationId);
+    const key = `${chat.appDataDir}:${chat.conversationId}`;
+    chatTitleMap.set(key, chat.title || chat.conversationId);
+    if (chat.projectName) {
+      chatProjectMap.set(key, chat.projectName);
+    }
     if (chat.parentConversationId) {
       subagentCounts.set(chat.parentConversationId, (subagentCounts.get(chat.parentConversationId) || 0) + 1);
     }
@@ -220,8 +225,9 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
 
   const artifactBytesByChat = new Map();
   for (const art of artifacts) {
-    art.conversationTitle = chatTitleMap.get(`${art.appDataDir}:${art.conversationId}`) || art.conversationId;
     const chatKey = `${art.appDataDir}:${art.conversationId}`;
+    art.conversationTitle = chatTitleMap.get(chatKey) || art.conversationId;
+    art.projectName = chatProjectMap.get(chatKey) || '';
     artifactBytesByChat.set(chatKey, (artifactBytesByChat.get(chatKey) || 0) + (Number(art.size) || 0));
   }
 

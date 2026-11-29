@@ -102,6 +102,7 @@ export function SyncPage() {
   const [savingPassphrase, setSavingPassphrase] = React.useState(false);
 
   const [activeJobMeta, setActiveJobMeta] = React.useState(null);
+  const [pickerPreset, setPickerPreset] = React.useState(null);
   const [startingBackup, setStartingBackup] = React.useState(false);
   const [cancellingJob, setCancellingJob] = React.useState(false);
   const [confirmUploadOpen, setConfirmUploadOpen] = React.useState(false);
@@ -476,110 +477,148 @@ export function SyncPage() {
         />
       )}
 
-      {/* Segmented Mode Pill */}
-      <div className="inline-flex rounded-lg border border-border-subtle bg-surface-hover p-1">
-        {MODE_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const active = mode === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setMode(tab.id)}
-              className={`relative flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                active ? 'text-text-main' : 'text-text-muted hover:text-text-main'
-              }`}
-            >
-              {active && (
-                <motion.span
-                  layoutId={prefersReducedMotion ? undefined : 'sync-mode-pill'}
-                  className="absolute inset-0 rounded-md bg-card shadow-sm border border-border-subtle"
-                  transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', bounce: 0.2, duration: 0.35 }}
-                />
-              )}
-              <Icon className="relative z-10 h-3.5 w-3.5" />
-              <span className="relative z-10">{tab.label}</span>
-            </button>
-          );
-        })}
+      {/* Unified Mode & Sync Controls Header Strip */}
+      <div className="rounded-xl border border-border-subtle bg-card p-2 sm:px-3 sm:py-2.5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Segmented Mode Pill */}
+          <div className="inline-flex rounded-lg border border-border-subtle bg-surface-hover p-1">
+            {MODE_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const active = mode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setMode(tab.id)}
+                  className={`relative flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    active ? 'text-text-main' : 'text-text-muted hover:text-text-main'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId={prefersReducedMotion ? undefined : 'sync-mode-pill'}
+                      className="absolute inset-0 rounded-md bg-card shadow-sm border border-border-subtle"
+                      transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', bounce: 0.2, duration: 0.35 }}
+                    />
+                  )}
+                  <Icon className="relative z-10 h-3.5 w-3.5" />
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {mode === 'backup' && (
+            <div className="inline-flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 text-xs"
+                variant={selectionMode === 'all' ? 'default' : 'outline'}
+                onClick={() => setSelectionMode('all')}
+              >
+                Backup Everything
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 text-xs"
+                variant={selectionMode === 'custom' ? 'default' : 'outline'}
+                onClick={() => setSelectionMode('custom')}
+              >
+                Custom Selection
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 xl:justify-end">
+          <div className="flex items-center gap-2 rounded-lg border border-border-subtle bg-canvas/60 px-2.5 py-1">
+            <Lock className="h-3.5 w-3.5 text-text-muted" />
+            <label htmlFor="sync-encryption-switch" className="text-xs text-text-muted cursor-pointer">
+              Encrypt Backups
+            </label>
+            <Switch
+              id="sync-encryption-switch"
+              checked={syncConfig.encryptionEnabled}
+              onCheckedChange={handleEncryptionToggle}
+            />
+            {syncConfig.encryptionEnabled && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-6 px-2 text-[11px]"
+                onClick={() => setPassphraseDialogMode('setup')}
+              >
+                Change Passphrase
+              </Button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-text-muted">Schedule:</span>
+            <Select value={syncConfig.scheduleMode} onValueChange={handleScheduleChange}>
+              <SelectTrigger className="h-8 w-[140px] text-xs bg-canvas/60" aria-label="Auto-backup schedule">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="off">Manual Only</SelectItem>
+                <SelectItem value="on_launch">On Launch</SelectItem>
+                <SelectItem value="hourly">Hourly</SelectItem>
+                <SelectItem value="daily">Daily</SelectItem>
+                <SelectItem value="weekly">Weekly</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
       </div>
 
       {mode === 'backup' && (
         <div className="space-y-4">
-          <Card className="border-border-subtle bg-card">
-            <CardContent className="p-4 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={selectionMode === 'all' ? 'default' : 'outline'}
-                  onClick={() => setSelectionMode('all')}
-                >
-                  Backup Everything
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={selectionMode === 'custom' ? 'default' : 'outline'}
-                  onClick={() => setSelectionMode('custom')}
-                >
-                  Custom Selection
-                </Button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="flex items-center gap-2">
-                  <Lock className="h-3.5 w-3.5 text-text-muted" />
-                  <label htmlFor="sync-encryption-switch" className="text-xs text-text-muted">
-                    Encrypt Backups
-                  </label>
-                  <Switch
-                    id="sync-encryption-switch"
-                    checked={syncConfig.encryptionEnabled}
-                    onCheckedChange={handleEncryptionToggle}
-                  />
-                  {syncConfig.encryptionEnabled && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 text-[11px]"
-                      onClick={() => setPassphraseDialogMode('setup')}
-                    >
-                      Change Passphrase
-                    </Button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-text-muted">Schedule:</span>
-                  <Select value={syncConfig.scheduleMode} onValueChange={handleScheduleChange}>
-                    <SelectTrigger className="h-8 w-[140px] text-xs" aria-label="Auto-backup schedule">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="off">Manual Only</SelectItem>
-                      <SelectItem value="on_launch">On Launch</SelectItem>
-                      <SelectItem value="hourly">Hourly</SelectItem>
-                      <SelectItem value="daily">Daily</SelectItem>
-                      <SelectItem value="weekly">Weekly</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
           {selectionMode === 'all' ? (
-            <Card className="border-border-subtle bg-card">
-              <CardContent className="p-5 flex flex-wrap items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <h3 className="text-sm font-semibold text-text-main">Full Workspace Backup</h3>
+            <Card className="border-border-subtle bg-card shadow-xs">
+              <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-accent-blue" />
+                    <h3 className="text-sm font-semibold text-text-main">Full Workspace Backup</h3>
+                  </div>
                   <p className="text-xs text-text-muted">
                     {inventoryQuery.data
-                      ? `${inventoryQuery.data.summary.chats} chats · ${inventoryQuery.data.summary.artifacts} artifacts · ${inventoryQuery.data.summary.skills} skills`
+                      ? `${inventoryQuery.data.summary.chats} chats · ${inventoryQuery.data.summary.artifacts} artifacts · ${inventoryQuery.data.summary.skills} skills · ~${formatFileSize(uploadPreview.estimatedBytes)}`
                       : 'Loading workspace inventory...'}
                   </p>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {[
+                      { id: 'needs_backup', label: 'Filter: Needs Backup' },
+                      { id: 'modified_only', label: 'Modified Only' },
+                      { id: 'past_7d', label: 'Past 7 Days' },
+                      { id: 'large', label: 'Large (> 1 MB)' }
+                    ].map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          setPickerPreset({ id: preset.id, seq: Date.now() });
+                          setSelectionMode('custom');
+                        }}
+                        className="rounded-full border border-border-subtle bg-canvas px-2.5 py-1 text-[11px] font-medium text-text-muted hover:text-text-main hover:bg-surface-hover cursor-pointer transition-colors"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPickerPreset(null);
+                        setSelectionMode('custom');
+                      }}
+                      className="rounded-full border border-accent-blue-border bg-accent-blue-surface/60 px-2.5 py-1 text-[11px] font-medium text-accent-blue hover:bg-accent-blue-surface cursor-pointer transition-colors"
+                    >
+                      Browse All Items →
+                    </button>
+                  </div>
                 </div>
                 <Button
                   type="button"
@@ -598,6 +637,7 @@ export function SyncPage() {
               selectedArtifacts={selectedArtifacts}
               selectedSkills={selectedSkills}
               includeSubagents={syncConfig.includeSubagents}
+              initialPreset={pickerPreset}
               onIncludeSubagentsChange={handleIncludeSubagentsChange}
               onChangeChats={setSelectedChats}
               onChangeArtifacts={setSelectedArtifacts}

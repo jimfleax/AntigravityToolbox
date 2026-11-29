@@ -1,170 +1,227 @@
 import * as React from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { MessageSquare, FileText, Sparkles, Search } from 'lucide-react';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs.jsx';
+import {
+  MessageSquare,
+  FileText,
+  Sparkles,
+  Search,
+  Layers,
+  ChevronDown,
+  ChevronRight,
+  SlidersHorizontal,
+  ArrowUpDown,
+  LayoutList,
+  Check,
+  X,
+  FolderGit2,
+  RotateCcw
+} from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger } from '../ui/tabs.jsx';
 import { Input } from '../ui/input.jsx';
 import { Button } from '../ui/button.jsx';
 import { Badge } from '../ui/badge.jsx';
 import { Checkbox } from '../ui/checkbox.jsx';
 import { Switch } from '../ui/switch.jsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select.jsx';
-import { formatFileSize, formatRelativeTime } from '../../lib/formatters.js';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuCheckboxItem,
+  DropdownMenuLabel
+} from '../ui/dropdown-menu.jsx';
+import { formatDate, formatFileSize, formatRelativeTime } from '../../lib/formatters.js';
+import { cn } from '../../lib/utils.js';
+import {
+  SKILL_ROOT_LABELS,
+  SYNC_STATUS_META,
+  DATE_RANGE_OPTIONS,
+  SIZE_BRACKET_OPTIONS,
+  STEP_RANGE_OPTIONS,
+  HIERARCHY_OPTIONS,
+  DEFAULT_INVENTORY_FILTERS,
+  normalizeInventoryItems,
+  filterNormalizedItems,
+  sortNormalizedItems,
+  groupNormalizedItems
+} from './syncFilterUtils.js';
 
-export const SKILL_ROOT_LABELS = {
-  'config-skills': '~/.gemini/config/skills',
-  'agents-skills': '~/.agents/skills',
-  'ide-skills': '~/.gemini/antigravity/skills',
-  skills: '~/.gemini/skills'
+export { SKILL_ROOT_LABELS };
+
+const GROUP_BY_LABELS = {
+  status: 'Sync Status',
+  entityType: 'Entity Type',
+  project: 'Project',
+  none: 'No Grouping'
+};
+
+const SORT_LABELS = {
+  modified_desc: 'Modified (Newest)',
+  modified_asc: 'Modified (Oldest)',
+  size_desc: 'Size (Largest)',
+  size_asc: 'Size (Smallest)',
+  name_asc: 'Name (A–Z)',
+  name_desc: 'Name (Z–A)',
+  status: 'Sync Status',
+  steps_desc: 'Steps (Highest)'
 };
 
 function SyncStatusBadge({ status }) {
-  if (status === 'never_backed_up') {
-    return <Badge variant="outline" className="text-[10px] border-accent-blue/40 text-accent-blue">Never backed up</Badge>;
-  }
-  if (status === 'modified') {
-    return <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-600 dark:text-amber-400">Modified</Badge>;
-  }
-  return <Badge variant="secondary" className="text-[10px]">Backed up</Badge>;
+  const meta = SYNC_STATUS_META[status] || SYNC_STATUS_META.never_backed_up;
+  return (
+    <Badge variant="outline" className={cn('text-[10px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap', meta.badgeClass)}>
+      {meta.badgeLabel}
+    </Badge>
+  );
 }
 
-const ChatPickerRow = React.memo(function ChatPickerRow({ chat, isSelected, onToggle }) {
+const GroupHeaderRow = React.memo(function GroupHeaderRow({
+  group,
+  isCollapsed,
+  allSelected,
+  someSelected,
+  onToggleCollapse,
+  onToggleGroupSelect
+}) {
   return (
-    <div className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-hover/40">
-      <div className="flex items-center gap-3 min-w-0">
+    <div
+      className={cn(
+        'flex items-center justify-between gap-2 px-3 py-2 border-y border-border-subtle/70 text-xs select-none',
+        group.headerClass
+      )}
+    >
+      <div className="flex items-center gap-2 min-w-0">
         <Checkbox
-          checked={isSelected}
-          onCheckedChange={() => onToggle(chat.entityKey)}
-          aria-label={`Select chat ${chat.title}`}
+          checked={allSelected ? true : someSelected ? 'indeterminate' : false}
+          onCheckedChange={() => onToggleGroupSelect(group)}
+          aria-label={`Select group ${group.label}`}
         />
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-text-main truncate">{chat.title}</p>
-          <p className="text-[11px] text-text-muted truncate">
-            {chat.projectName || 'No project'} · {chat.source.toUpperCase()} · {chat.stepCount} steps
-            {chat.subagentCount > 0 ? ` · ${chat.subagentCount} subagents` : ''} · {formatRelativeTime(chat.lastModifiedTime)}
-          </p>
-        </div>
+        <button
+          type="button"
+          onClick={() => onToggleCollapse(group.id)}
+          className="flex items-center gap-2 font-semibold text-left cursor-pointer hover:opacity-80"
+        >
+          {isCollapsed ? (
+            <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+          )}
+          <span className={cn('h-2 w-2 rounded-full shrink-0', group.dotClass)} />
+          <span className="truncate">{group.label}</span>
+          <span className="inline-flex items-center justify-center rounded-full bg-card/80 border border-border-subtle px-2 py-0.2 text-[10px] font-mono text-text-main">
+            {group.items.length}
+          </span>
+        </button>
       </div>
-      <div className="flex items-center gap-2 shrink-0">
-        <span className="text-[11px] text-text-muted">{formatFileSize(chat.estimatedBytes || 0)}</span>
-        <SyncStatusBadge status={chat.syncStatus} />
-      </div>
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-6 px-2 text-[11px] font-medium hover:bg-card/70"
+        onClick={() => onToggleGroupSelect(group)}
+      >
+        {allSelected ? 'Deselect Group' : `Select Group (${group.items.length})`}
+      </Button>
     </div>
   );
 });
 
-const ArtifactPickerRow = React.memo(function ArtifactPickerRow({ artifact, isSelected, onToggle }) {
-  return (
-    <div className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-hover/40">
-      <div className="flex items-center gap-3 min-w-0">
-        <Checkbox
-          checked={isSelected}
-          onCheckedChange={() => onToggle(artifact.entityKey)}
-          aria-label={`Select artifact ${artifact.name}`}
-        />
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-text-main truncate">{artifact.name}</p>
-          <p className="text-[11px] text-text-muted truncate">
-            {artifact.conversationTitle || artifact.conversationId} · {artifact.category} · {artifact.relativePath}
-          </p>
-        </div>
-      </div>
-      <div className="flex items-center gap-2 shrink-0">
-        <span className="text-[11px] text-text-muted">{formatFileSize(artifact.size || 0)}</span>
-        <SyncStatusBadge status={artifact.syncStatus} />
-      </div>
-    </div>
-  );
-});
-
-const SkillPickerRow = React.memo(function SkillPickerRow({ skill, isSelected, onToggle }) {
-  return (
-    <div className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-surface-hover/40">
-      <div className="flex items-center gap-3 min-w-0">
-        <Checkbox
-          checked={isSelected}
-          onCheckedChange={() => onToggle(skill.entityKey)}
-          aria-label={`Select skill ${skill.name}`}
-        />
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-text-main truncate">
-            {skill.name}
-            {skill.isSymlink ? ' (symlink)' : ''}
-          </p>
-          <p className="text-[11px] text-text-muted truncate">
-            {SKILL_ROOT_LABELS[skill.sourceRoot] || skill.sourceRoot} · {skill.fileCount ?? 0} files
-          </p>
-        </div>
-      </div>
-      <div className="flex items-center gap-2 shrink-0">
-        <span className="text-[11px] text-text-muted">{formatFileSize(skill.size || 0)}</span>
-        <SyncStatusBadge status={skill.syncStatus} />
-      </div>
-    </div>
-  );
-});
-
-function VirtualizedPickerList({ items, isLoading, loadingText = 'Loading inventory...', emptyText, renderRow }) {
-  const scrollRef = React.useRef(null);
-  const virtualizer = useVirtualizer({
-    count: items.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => 56,
-    overscan: 6,
-    initialRect: { width: 800, height: 288 }
-  });
-
-  const virtualItems = virtualizer.getVirtualItems();
-  const useFallbackWindow = items.length > 0 && virtualItems.length === 0;
+const InventoryTableRow = React.memo(function InventoryTableRow({
+  item,
+  isSelected,
+  density,
+  visibleCols,
+  onToggleItem
+}) {
+  const isCompact = density === 'compact';
+  const ariaPrefix = item.entityType === 'chat' ? 'Select chat' : item.entityType === 'artifact' ? 'Select artifact' : 'Select skill';
 
   return (
     <div
-      ref={scrollRef}
-      className="max-h-72 overflow-y-auto rounded-lg border border-border-subtle"
+      onClick={(e) => {
+        if (e.target.closest('button, [role="checkbox"]')) return;
+        onToggleItem(item);
+      }}
+      className={cn(
+        'grid grid-cols-12 items-center gap-2 px-3 border-b border-border-subtle/60 hover:bg-surface-hover/55 transition-colors cursor-pointer text-xs',
+        isCompact ? 'py-1.5' : 'py-2.5',
+        isSelected && 'bg-accent-blue-surface/35 hover:bg-accent-blue-surface/45'
+      )}
     >
-      {isLoading ? (
-        <div className="p-4 text-xs text-text-muted">{loadingText}</div>
-      ) : items.length === 0 ? (
-        <div className="p-4 text-xs text-text-muted">{emptyText}</div>
-      ) : useFallbackWindow ? (
-        <div className="divide-y divide-border-subtle">
-          {items.slice(0, 25).map((item) => (
-            <div key={item.entityKey}>{renderRow(item)}</div>
-          ))}
+      {/* Checkbox + Key + Title */}
+      <div className="col-span-12 sm:col-span-5 flex items-center gap-2.5 min-w-0">
+        <Checkbox
+          checked={isSelected}
+          onCheckedChange={() => onToggleItem(item)}
+          aria-label={`${ariaPrefix} ${item.title}`}
+        />
+        <span className="hidden md:inline-block shrink-0 font-mono text-[10px] text-text-muted bg-canvas border border-border-subtle rounded px-1.5 py-0.5">
+          {item.shortKey}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-text-main truncate">
+            {item.title}
+            {item.isSymlink ? ' (symlink)' : ''}
+          </p>
+          {!isCompact && (
+            <p className="text-[11px] text-text-muted truncate">{item.subtitle}</p>
+          )}
         </div>
-      ) : (
-        <div
-          style={{
-            height: `${virtualizer.getTotalSize()}px`,
-            width: '100%',
-            position: 'relative'
-          }}
-        >
-          {virtualItems.map((virtualRow) => {
-            const item = items[virtualRow.index];
-            if (!item) return null;
-            return (
-              <div
-                key={item.entityKey}
-                ref={virtualizer.measureElement}
-                data-index={virtualRow.index}
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  width: '100%',
-                  transform: `translateY(${virtualRow.start}px)`
-                }}
-                className="border-b border-border-subtle last:border-b-0"
-              >
-                {renderRow(item)}
-              </div>
-            );
-          })}
+      </div>
+
+      {/* Sync Status Badge */}
+      <div className="col-span-4 sm:col-span-2 flex items-center">
+        <SyncStatusBadge status={item.syncStatus} />
+      </div>
+
+      {/* Workspace / Project */}
+      {visibleCols.project && (
+        <div className="hidden sm:flex sm:col-span-2 items-center min-w-0">
+          {item.projectName ? (
+            <span className="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-canvas px-2 py-0.5 text-[11px] text-text-main truncate max-w-full">
+              <FolderGit2 className="h-3 w-3 text-accent-blue shrink-0" />
+              <span className="truncate">{item.projectName}</span>
+            </span>
+          ) : (
+            <span className="text-[11px] text-text-muted truncate">
+              {item.entityType === 'skill' ? (SKILL_ROOT_LABELS[item.sourceRoot] || item.sourceRoot) : 'Global'}
+            </span>
+          )}
         </div>
       )}
+
+      {/* Modified Date */}
+      {visibleCols.modified && (
+        <div
+          className="hidden md:flex md:col-span-1 items-center text-[11px] text-text-muted truncate"
+          title={item.modifiedAt ? formatDate(item.modifiedAt) : ''}
+        >
+          {item.modifiedAt ? formatRelativeTime(item.modifiedAt) : '—'}
+        </div>
+      )}
+
+      {/* Size & Meta */}
+      <div className="col-span-8 sm:col-span-2 flex items-center justify-end gap-2 shrink-0">
+        {visibleCols.meta && (
+          <Badge variant="outline" className="text-[10px] font-mono uppercase px-1.5 py-0">
+            {item.entityType === 'chat'
+              ? item.source
+              : item.entityType === 'artifact'
+                ? item.category || 'file'
+                : `${item.raw?.fileCount ?? 0}f`}
+          </Badge>
+        )}
+        {visibleCols.size && (
+          <span className="font-mono text-[11px] text-text-muted w-16 text-right">
+            {formatFileSize(item.bytes)}
+          </span>
+        )}
+      </div>
     </div>
   );
-}
+});
 
 export function SelectiveBackupPicker({
   inventory,
@@ -173,6 +230,7 @@ export function SelectiveBackupPicker({
   selectedArtifacts,
   selectedSkills,
   includeSubagents,
+  initialPreset = null,
   onIncludeSubagentsChange,
   onChangeChats,
   onChangeArtifacts,
@@ -181,140 +239,174 @@ export function SelectiveBackupPicker({
   isStarting,
   disabled
 }) {
-  const [activeTab, setActiveTab] = React.useState('chats');
-  const [searchQuery, setSearchQuery] = React.useState('');
-  const [projectFilter, setProjectFilter] = React.useState('all');
-  const [sourceFilter, setSourceFilter] = React.useState('all');
-  const [dateRange, setDateRange] = React.useState('all');
-  const [categoryFilter, setCategoryFilter] = React.useState('all');
-  const [skillRootFilter, setSkillRootFilter] = React.useState('all');
+  const [activeTab, setActiveTab] = React.useState('all');
+  const [filters, setFilters] = React.useState(DEFAULT_INVENTORY_FILTERS);
+  const [groupBy, setGroupBy] = React.useState('status');
+  const [sortBy, setSortBy] = React.useState('modified_desc');
+  const [density, setDensity] = React.useState('comfortable');
+  const [visibleCols, setVisibleCols] = React.useState({
+    project: true,
+    modified: true,
+    size: true,
+    meta: true
+  });
+  const [filterPanelOpen, setFilterPanelOpen] = React.useState(false);
+  const [projectFacetSearch, setProjectFacetSearch] = React.useState('');
+  const [collapsedGroups, setCollapsedGroups] = React.useState({});
 
-  const chats = React.useMemo(() => inventory?.chats || [], [inventory?.chats]);
-  const artifacts = React.useMemo(() => inventory?.artifacts || [], [inventory?.artifacts]);
-  const skills = React.useMemo(() => inventory?.skills || [], [inventory?.skills]);
+  React.useEffect(() => {
+    if (!initialPreset?.id) return;
+    if (initialPreset.id === 'needs_backup') {
+      setFilters({ ...DEFAULT_INVENTORY_FILTERS, statuses: ['never_backed_up', 'modified'] });
+    } else if (initialPreset.id === 'modified_only') {
+      setFilters({ ...DEFAULT_INVENTORY_FILTERS, statuses: ['modified'] });
+    } else if (initialPreset.id === 'past_7d') {
+      setFilters({ ...DEFAULT_INVENTORY_FILTERS, dateRange: '7d' });
+    } else if (initialPreset.id === 'large') {
+      setFilters({ ...DEFAULT_INVENTORY_FILTERS, sizeBracket: 'gt_1mb' });
+    }
+  }, [initialPreset]);
+
+  const normalized = React.useMemo(() => normalizeInventoryItems(inventory), [inventory]);
 
   const projectOptions = React.useMemo(() => {
     const set = new Set();
-    for (const c of chats) {
-      if (c.projectName) set.add(c.projectName);
+    for (const item of normalized.all) {
+      if (item.projectName) set.add(item.projectName);
     }
     return Array.from(set).sort();
-  }, [chats]);
+  }, [normalized.all]);
 
   const categoryOptions = React.useMemo(() => {
     const set = new Set();
-    for (const a of artifacts) {
-      if (a.category) set.add(a.category);
+    for (const art of normalized.artifacts) {
+      if (art.category) set.add(art.category);
     }
     return Array.from(set).sort();
-  }, [artifacts]);
+  }, [normalized.artifacts]);
 
-  const q = searchQuery.trim().toLowerCase();
+  const filteredItems = React.useMemo(
+    () => filterNormalizedItems(normalized.all, activeTab, filters, includeSubagents),
+    [normalized.all, activeTab, filters, includeSubagents]
+  );
 
-  const filteredChats = React.useMemo(() => {
-    const now = Date.now();
-    const cutoffMs =
-      dateRange === '7d'
-        ? now - 7 * 86400 * 1000
-        : dateRange === '30d'
-          ? now - 30 * 86400 * 1000
-          : 0;
+  const sortedItems = React.useMemo(
+    () => sortNormalizedItems(filteredItems, sortBy),
+    [filteredItems, sortBy]
+  );
 
-    return chats.filter((c) => {
-      if (q && !c.title.toLowerCase().includes(q) && !c.conversationId.toLowerCase().includes(q)) return false;
-      if (projectFilter !== 'all' && c.projectName !== projectFilter) return false;
-      if (sourceFilter !== 'all' && c.source !== sourceFilter) return false;
-      if (cutoffMs > 0) {
-        const ms = Date.parse(c.lastModifiedTime);
-        if (!Number.isNaN(ms) && ms < cutoffMs) return false;
+  const groups = React.useMemo(
+    () => groupNormalizedItems(sortedItems, groupBy),
+    [sortedItems, groupBy]
+  );
+
+  const flatRows = React.useMemo(() => {
+    const rows = [];
+    for (const group of groups) {
+      rows.push({ kind: 'group', id: `grp:${group.id}`, group });
+      if (!collapsedGroups[group.id]) {
+        for (const item of group.items) {
+          rows.push({ kind: 'item', id: `row:${item.entityType}:${item.entityKey}`, item });
+        }
       }
-      return true;
-    });
-  }, [chats, q, projectFilter, sourceFilter, dateRange]);
+    }
+    return rows;
+  }, [groups, collapsedGroups]);
 
-  const filteredArtifacts = React.useMemo(() => {
-    return artifacts.filter((a) => {
-      if (q && !a.name.toLowerCase().includes(q) && !a.relativePath.toLowerCase().includes(q)) return false;
-      if (categoryFilter !== 'all' && a.category !== categoryFilter) return false;
-      return true;
-    });
-  }, [artifacts, q, categoryFilter]);
+  const scrollRef = React.useRef(null);
+  const virtualizer = useVirtualizer({
+    count: flatRows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: (idx) => (flatRows[idx]?.kind === 'group' ? 38 : density === 'compact' ? 38 : 54),
+    overscan: 8,
+    initialRect: { width: 920, height: 420 }
+  });
 
-  const filteredSkills = React.useMemo(() => {
-    return skills.filter((s) => {
-      if (q && !s.name.toLowerCase().includes(q) && !s.slug.toLowerCase().includes(q) && !(s.description || '').toLowerCase().includes(q)) return false;
-      if (skillRootFilter !== 'all' && s.sourceRoot !== skillRootFilter) return false;
-      return true;
-    });
-  }, [skills, q, skillRootFilter]);
-
-  const toggleChat = React.useCallback(
-    (key) => {
-      const next = new Set(selectedChats);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      onChangeChats(next);
+  const isItemSelected = React.useCallback(
+    (item) => {
+      if (item.entityType === 'chat') return selectedChats.has(item.entityKey);
+      if (item.entityType === 'artifact') return selectedArtifacts.has(item.entityKey);
+      return selectedSkills.has(item.entityKey);
     },
-    [selectedChats, onChangeChats]
+    [selectedChats, selectedArtifacts, selectedSkills]
   );
 
-  const toggleArtifact = React.useCallback(
-    (key) => {
-      const next = new Set(selectedArtifacts);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      onChangeArtifacts(next);
+  const toggleItem = React.useCallback(
+    (item) => {
+      if (item.entityType === 'chat') {
+        const next = new Set(selectedChats);
+        if (next.has(item.entityKey)) next.delete(item.entityKey);
+        else next.add(item.entityKey);
+        onChangeChats(next);
+      } else if (item.entityType === 'artifact') {
+        const next = new Set(selectedArtifacts);
+        if (next.has(item.entityKey)) next.delete(item.entityKey);
+        else next.add(item.entityKey);
+        onChangeArtifacts(next);
+      } else {
+        const next = new Set(selectedSkills);
+        if (next.has(item.entityKey)) next.delete(item.entityKey);
+        else next.add(item.entityKey);
+        onChangeSkills(next);
+      }
     },
-    [selectedArtifacts, onChangeArtifacts]
+    [selectedChats, selectedArtifacts, selectedSkills, onChangeChats, onChangeArtifacts, onChangeSkills]
   );
 
-  const toggleSkill = React.useCallback(
-    (key) => {
-      const next = new Set(selectedSkills);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      onChangeSkills(next);
+  const handleToggleCollapse = React.useCallback((groupId) => {
+    setCollapsedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
+  }, []);
+
+  const handleToggleGroupSelect = React.useCallback(
+    (group) => {
+      const nextChats = new Set(selectedChats);
+      const nextArts = new Set(selectedArtifacts);
+      const nextSkills = new Set(selectedSkills);
+
+      const allSelected = group.items.every((item) => isItemSelected(item));
+      for (const item of group.items) {
+        const target =
+          item.entityType === 'chat' ? nextChats : item.entityType === 'artifact' ? nextArts : nextSkills;
+        if (allSelected) target.delete(item.entityKey);
+        else target.add(item.entityKey);
+      }
+      onChangeChats(nextChats);
+      onChangeArtifacts(nextArts);
+      onChangeSkills(nextSkills);
     },
-    [selectedSkills, onChangeSkills]
+    [selectedChats, selectedArtifacts, selectedSkills, isItemSelected, onChangeChats, onChangeArtifacts, onChangeSkills]
   );
 
   function handleSelectAll() {
-    onChangeChats(new Set(chats.map((c) => c.entityKey)));
-    onChangeArtifacts(new Set(artifacts.map((a) => a.entityKey)));
-    onChangeSkills(new Set(skills.map((s) => s.entityKey)));
+    onChangeChats(new Set(normalized.chats.map((c) => c.entityKey)));
+    onChangeArtifacts(new Set(normalized.artifacts.map((a) => a.entityKey)));
+    onChangeSkills(new Set(normalized.skills.map((s) => s.entityKey)));
   }
 
   function handleSelectMatching() {
-    if (activeTab === 'chats') {
-      const next = new Set(selectedChats);
-      filteredChats.forEach((c) => next.add(c.entityKey));
-      onChangeChats(next);
-    } else if (activeTab === 'artifacts') {
-      const next = new Set(selectedArtifacts);
-      filteredArtifacts.forEach((a) => next.add(a.entityKey));
-      onChangeArtifacts(next);
-    } else {
-      const next = new Set(selectedSkills);
-      filteredSkills.forEach((s) => next.add(s.entityKey));
-      onChangeSkills(next);
+    const nextChats = new Set(selectedChats);
+    const nextArts = new Set(selectedArtifacts);
+    const nextSkills = new Set(selectedSkills);
+    for (const item of filteredItems) {
+      if (item.entityType === 'chat') nextChats.add(item.entityKey);
+      else if (item.entityType === 'artifact') nextArts.add(item.entityKey);
+      else nextSkills.add(item.entityKey);
     }
+    onChangeChats(nextChats);
+    onChangeArtifacts(nextArts);
+    onChangeSkills(nextSkills);
   }
 
   function handleSelectByProject() {
-    if (projectFilter === 'all') return;
+    if (filters.projects.length === 0) return;
+    const projectSet = new Set(filters.projects);
     const nextChats = new Set(selectedChats);
-    const matchingChatIds = new Set();
-    for (const c of chats) {
-      if (c.projectName === projectFilter) {
-        nextChats.add(c.entityKey);
-        matchingChatIds.add(c.conversationId);
-      }
-    }
     const nextArts = new Set(selectedArtifacts);
-    for (const a of artifacts) {
-      if (matchingChatIds.has(a.conversationId)) {
-        nextArts.add(a.entityKey);
-      }
+    for (const c of normalized.chats) {
+      if (projectSet.has(c.projectName || '__none__')) nextChats.add(c.entityKey);
+    }
+    for (const a of normalized.artifacts) {
+      if (projectSet.has(a.projectName || '__none__')) nextArts.add(a.entityKey);
     }
     onChangeChats(nextChats);
     onChangeArtifacts(nextArts);
@@ -326,205 +418,726 @@ export function SelectiveBackupPicker({
     onChangeSkills(new Set());
   }
 
+  function toggleArrayFilter(key, value) {
+    setFilters((prev) => {
+      const list = prev[key];
+      const next = list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+      return { ...prev, [key]: next };
+    });
+  }
+
+  function togglePreset(presetId) {
+    if (presetId === 'needs_backup') {
+      const active =
+        filters.statuses.length === 2 &&
+        filters.statuses.includes('never_backed_up') &&
+        filters.statuses.includes('modified');
+      setFilters((p) => ({ ...p, statuses: active ? [] : ['never_backed_up', 'modified'] }));
+    } else if (presetId === 'modified_only') {
+      const active = filters.statuses.length === 1 && filters.statuses[0] === 'modified';
+      setFilters((p) => ({ ...p, statuses: active ? [] : ['modified'] }));
+    } else if (presetId === 'past_7d') {
+      setFilters((p) => ({ ...p, dateRange: p.dateRange === '7d' ? 'all' : '7d' }));
+    } else if (presetId === 'large') {
+      setFilters((p) => ({ ...p, sizeBracket: p.sizeBracket === 'gt_1mb' ? 'all' : 'gt_1mb' }));
+    } else if (presetId === 'root_only') {
+      setFilters((p) => ({ ...p, hierarchy: p.hierarchy === 'root_only' ? 'all' : 'root_only' }));
+    }
+  }
+
+  const activeFilterCount =
+    filters.statuses.length +
+    filters.projects.length +
+    filters.sources.length +
+    filters.categories.length +
+    filters.skillRoots.length +
+    (filters.dateRange !== 'all' ? 1 : 0) +
+    (filters.sizeBracket !== 'all' ? 1 : 0) +
+    (filters.stepRange !== 'all' ? 1 : 0) +
+    (filters.hierarchy !== 'all' ? 1 : 0) +
+    (filters.symlinksOnly ? 1 : 0);
+
+  const hasAnyFilterOrSearch = activeFilterCount > 0 || Boolean(filters.searchQuery.trim());
+
   const estimatedBytes = React.useMemo(() => {
     let total = 0;
-    for (const c of chats) {
-      if (selectedChats.has(c.entityKey)) total += Number(c.estimatedBytes || 0);
+    for (const c of normalized.chats) {
+      if (selectedChats.has(c.entityKey)) total += c.bytes;
     }
-    for (const a of artifacts) {
-      if (selectedArtifacts.has(a.entityKey)) total += Number(a.size || 0);
+    for (const a of normalized.artifacts) {
+      if (selectedArtifacts.has(a.entityKey)) total += a.bytes;
     }
-    for (const s of skills) {
-      if (selectedSkills.has(s.entityKey)) total += Number(s.size || 0);
+    for (const s of normalized.skills) {
+      if (selectedSkills.has(s.entityKey)) total += s.bytes;
     }
     return total;
-  }, [chats, artifacts, skills, selectedChats, selectedArtifacts, selectedSkills]);
+  }, [normalized, selectedChats, selectedArtifacts, selectedSkills]);
 
   const totalSelected = selectedChats.size + selectedArtifacts.size + selectedSkills.size;
   const chatPlural = selectedChats.size === 1 ? 'chat' : 'chats';
   const artPlural = selectedArtifacts.size === 1 ? 'artifact' : 'artifacts';
   const skillPlural = selectedSkills.size === 1 ? 'skill' : 'skills';
 
+  const visibleProjectOptions = React.useMemo(() => {
+    const pq = projectFacetSearch.trim().toLowerCase();
+    return pq ? projectOptions.filter((p) => p.toLowerCase().includes(pq)) : projectOptions;
+  }, [projectOptions, projectFacetSearch]);
+
+  const virtualItems = virtualizer.getVirtualItems();
+  const useFallbackWindow = flatRows.length > 0 && virtualItems.length === 0;
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-text-muted" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter chats, artifacts, or skills..."
-            className="pl-8 h-9 text-xs"
-          />
-        </div>
+    <div className="space-y-3">
+      {/* Row 1: Entity Scope Tabs & Smart Preset Pills */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList className="h-9 bg-surface-hover/80 border border-border-subtle">
+            <TabsTrigger value="all" className="gap-1.5 text-xs">
+              <Layers className="h-3.5 w-3.5" />
+              All Items ({normalized.all.length})
+            </TabsTrigger>
+            <TabsTrigger value="chats" className="gap-1.5 text-xs">
+              <MessageSquare className="h-3.5 w-3.5" />
+              Chats & Sessions ({normalized.chats.length})
+            </TabsTrigger>
+            <TabsTrigger value="artifacts" className="gap-1.5 text-xs">
+              <FileText className="h-3.5 w-3.5" />
+              Artifacts ({normalized.artifacts.length})
+            </TabsTrigger>
+            <TabsTrigger value="skills" className="gap-1.5 text-xs">
+              <Sparkles className="h-3.5 w-3.5" />
+              Skills ({normalized.skills.length})
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {/* Friendly 1-click Smart Filter Presets */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button type="button" size="sm" variant="outline" onClick={handleSelectAll}>
-            Select All
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={handleSelectMatching}>
-            Select All Matching Filter
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={handleSelectByProject}
-            disabled={projectFilter === 'all'}
-          >
-            Select by Project
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={handleClear}>
-            Clear
-          </Button>
+          {[
+            {
+              id: 'needs_backup',
+              label: 'Needs Backup',
+              active:
+                filters.statuses.length === 2 &&
+                filters.statuses.includes('never_backed_up') &&
+                filters.statuses.includes('modified')
+            },
+            {
+              id: 'modified_only',
+              label: 'Modified Only',
+              active: filters.statuses.length === 1 && filters.statuses[0] === 'modified'
+            },
+            { id: 'past_7d', label: 'Past 7 Days', active: filters.dateRange === '7d' },
+            { id: 'large', label: 'Large (> 1 MB)', active: filters.sizeBracket === 'gt_1mb' },
+            { id: 'root_only', label: 'Root Sessions', active: filters.hierarchy === 'root_only' }
+          ].map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => togglePreset(preset.id)}
+              aria-pressed={preset.active}
+              className={cn(
+                'rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer',
+                preset.active
+                  ? 'border-accent-blue bg-accent-blue-surface text-accent-blue'
+                  : 'border-border-subtle bg-card text-text-muted hover:text-text-main hover:bg-surface-hover'
+              )}
+            >
+              {preset.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
-          <TabsTrigger value="chats" className="gap-1.5">
-            <MessageSquare className="h-3.5 w-3.5" />
-            Chats & Sessions ({chats.length})
-          </TabsTrigger>
-          <TabsTrigger value="artifacts" className="gap-1.5">
-            <FileText className="h-3.5 w-3.5" />
-            Artifacts ({artifacts.length})
-          </TabsTrigger>
-          <TabsTrigger value="skills" className="gap-1.5">
-            <Sparkles className="h-3.5 w-3.5" />
-            Skills ({skills.length})
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="chats" className="space-y-3 pt-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Select value={projectFilter} onValueChange={setProjectFilter}>
-                <SelectTrigger className="h-8 w-[160px] text-xs" aria-label="Filter by project">
-                  <SelectValue placeholder="All Projects" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Projects</SelectItem>
-                  {projectOptions.map((p) => (
-                    <SelectItem key={p} value={p}>{p}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={sourceFilter} onValueChange={setSourceFilter}>
-                <SelectTrigger className="h-8 w-[130px] text-xs" aria-label="Filter by source">
-                  <SelectValue placeholder="All Sources" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Sources</SelectItem>
-                  <SelectItem value="cli">CLI</SelectItem>
-                  <SelectItem value="ide">IDE</SelectItem>
-                </SelectContent>
-              </Select>
-
-              <Select value={dateRange} onValueChange={setDateRange}>
-                <SelectTrigger className="h-8 w-[140px] text-xs" aria-label="Filter by date range">
-                  <SelectValue placeholder="Any Time" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Any Time</SelectItem>
-                  <SelectItem value="7d">Last 7 days</SelectItem>
-                  <SelectItem value="30d">Last 30 days</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <label htmlFor="include-subagents-switch" className="text-xs text-text-muted">
-                Include Child Subagents
-              </label>
-              <Switch
-                id="include-subagents-switch"
-                checked={includeSubagents}
-                onCheckedChange={onIncludeSubagentsChange}
-              />
-            </div>
+      {/* Row 2: Unified Search + Group / Sort / View / Filter / Subagents + Bulk Bar */}
+      <div className="rounded-xl border border-border-subtle bg-card p-2.5 shadow-xs space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-text-muted" />
+            <Input
+              value={filters.searchQuery}
+              onChange={(e) => setFilters((p) => ({ ...p, searchQuery: e.target.value }))}
+              placeholder="Filter chats, artifacts, or skills..."
+              className="pl-8 pr-7 h-9 text-xs bg-canvas/50"
+            />
+            {filters.searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setFilters((p) => ({ ...p, searchQuery: '' }))}
+                className="absolute right-2.5 top-2.5 text-text-muted hover:text-text-main cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
-          <VirtualizedPickerList
-            items={filteredChats}
-            isLoading={isLoading}
-            loadingText="Loading inventory..."
-            emptyText="No matching chats found."
-            renderRow={(c) => (
-              <ChatPickerRow
-                chat={c}
-                isSelected={selectedChats.has(c.entityKey)}
-                onToggle={toggleChat}
-              />
-            )}
-          />
-        </TabsContent>
-
-        <TabsContent value="artifacts" className="space-y-3 pt-2">
-          <div className="flex items-center gap-2">
-            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="h-8 w-[170px] text-xs" aria-label="Filter by category">
-                <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {categoryOptions.map((cat) => (
-                  <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Group by */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" size="sm" variant="outline" className="h-8 text-xs gap-1.5">
+                  <Layers className="h-3.5 w-3.5 text-text-muted" />
+                  <span>Group: {GROUP_BY_LABELS[groupBy]}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel className="text-[11px]">Group items by</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {Object.entries(GROUP_BY_LABELS).map(([key, label]) => (
+                  <DropdownMenuItem key={key} onClick={() => setGroupBy(key)} className="text-xs justify-between">
+                    <span>{label}</span>
+                    {groupBy === key && <Check className="h-3.5 w-3.5 text-accent-blue" />}
+                  </DropdownMenuItem>
                 ))}
-              </SelectContent>
-            </Select>
-          </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
-          <VirtualizedPickerList
-            items={filteredArtifacts}
-            isLoading={isLoading}
-            loadingText="Loading inventory..."
-            emptyText="No matching artifacts found."
-            renderRow={(a) => (
-              <ArtifactPickerRow
-                artifact={a}
-                isSelected={selectedArtifacts.has(a.entityKey)}
-                onToggle={toggleArtifact}
-              />
-            )}
-          />
-        </TabsContent>
-
-        <TabsContent value="skills" className="space-y-3 pt-2">
-          <div className="flex items-center gap-2">
-            <Select value={skillRootFilter} onValueChange={setSkillRootFilter}>
-              <SelectTrigger className="h-8 w-[220px] text-xs" aria-label="Filter by skill root">
-                <SelectValue placeholder="All Skill Roots" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Skill Roots</SelectItem>
-                {Object.entries(SKILL_ROOT_LABELS).map(([key, label]) => (
-                  <SelectItem key={key} value={key}>{label}</SelectItem>
+            {/* Sort */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" size="sm" variant="outline" className="h-8 text-xs gap-1.5">
+                  <ArrowUpDown className="h-3.5 w-3.5 text-text-muted" />
+                  <span>Sort: {SORT_LABELS[sortBy]}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel className="text-[11px]">Sort items by</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {Object.entries(SORT_LABELS).map(([key, label]) => (
+                  <DropdownMenuItem key={key} onClick={() => setSortBy(key)} className="text-xs justify-between">
+                    <span>{label}</span>
+                    {sortBy === key && <Check className="h-3.5 w-3.5 text-accent-blue" />}
+                  </DropdownMenuItem>
                 ))}
-              </SelectContent>
-            </Select>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* View (Density & Columns) */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" size="sm" variant="outline" className="h-8 text-xs gap-1.5">
+                  <LayoutList className="h-3.5 w-3.5 text-text-muted" />
+                  <span>View</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuLabel className="text-[11px]">Row Density</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => setDensity('comfortable')} className="text-xs justify-between">
+                  <span>Comfortable</span>
+                  {density === 'comfortable' && <Check className="h-3.5 w-3.5 text-accent-blue" />}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setDensity('compact')} className="text-xs justify-between">
+                  <span>Compact</span>
+                  {density === 'compact' && <Check className="h-3.5 w-3.5 text-accent-blue" />}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-[11px]">Visible Columns</DropdownMenuLabel>
+                <DropdownMenuCheckboxItem
+                  checked={visibleCols.project}
+                  onCheckedChange={(checked) => setVisibleCols((p) => ({ ...p, project: Boolean(checked) }))}
+                  className="text-xs"
+                >
+                  Workspace / Project
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleCols.modified}
+                  onCheckedChange={(checked) => setVisibleCols((p) => ({ ...p, modified: Boolean(checked) }))}
+                  className="text-xs"
+                >
+                  Modified Date
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleCols.meta}
+                  onCheckedChange={(checked) => setVisibleCols((p) => ({ ...p, meta: Boolean(checked) }))}
+                  className="text-xs"
+                >
+                  Source / Category Tag
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleCols.size}
+                  onCheckedChange={(checked) => setVisibleCols((p) => ({ ...p, size: Boolean(checked) }))}
+                  className="text-xs"
+                >
+                  Size
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* Extensive Filter Panel Toggle */}
+            <Button
+              type="button"
+              size="sm"
+              variant={filterPanelOpen || activeFilterCount > 0 ? 'secondary' : 'outline'}
+              onClick={() => setFilterPanelOpen((prev) => !prev)}
+              aria-expanded={filterPanelOpen}
+              className="h-8 text-xs gap-1.5"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Filter</span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent-blue px-1 text-[10px] font-semibold text-white">
+                  {activeFilterCount}
+                </span>
+              )}
+            </Button>
+          </div>
+        </div>
+
+        {/* Subagents Toggle + Bulk Selection Actions Row */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border-subtle/60">
+          <div className="flex items-center gap-2">
+            <Switch
+              id="include-subagents-switch"
+              checked={includeSubagents}
+              onCheckedChange={onIncludeSubagentsChange}
+            />
+            <label htmlFor="include-subagents-switch" className="text-xs text-text-muted cursor-pointer">
+              Include Child Subagents
+            </label>
           </div>
 
-          <VirtualizedPickerList
-            items={filteredSkills}
-            isLoading={isLoading}
-            loadingText="Loading inventory..."
-            emptyText="No matching skills found."
-            renderRow={(s) => (
-              <SkillPickerRow
-                skill={s}
-                isSelected={selectedSkills.has(s.entityKey)}
-                onToggle={toggleSkill}
-              />
-            )}
-          />
-        </TabsContent>
-      </Tabs>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button type="button" size="sm" variant="outline" className="h-7 text-[11px]" onClick={handleSelectAll}>
+              Select All
+            </Button>
+            <Button type="button" size="sm" variant="outline" className="h-7 text-[11px]" onClick={handleSelectMatching}>
+              Select All Matching Filter
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-[11px]"
+              onClick={handleSelectByProject}
+              disabled={filters.projects.length === 0}
+            >
+              Select by Project
+            </Button>
+            <Button type="button" size="sm" variant="ghost" className="h-7 text-[11px]" onClick={handleClear}>
+              Clear
+            </Button>
+          </div>
+        </div>
 
-      <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-card/95 backdrop-blur px-4 py-3 shadow-sm">
-        <p className="text-xs font-medium text-text-main">
-          {selectedChats.size} {chatPlural} · {selectedArtifacts.size} {artPlural} · {selectedSkills.size} {skillPlural} · Estimated ~{formatFileSize(estimatedBytes)}
-        </p>
+        {/* Expandable Friendly Multi-Facet Filter Builder */}
+        {filterPanelOpen && (
+          <div className="rounded-lg border border-border-subtle bg-canvas/70 p-3.5 space-y-3 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {/* Facet 1: Sync Status */}
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Sync Status</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {Object.values(SYNC_STATUS_META).map((st) => {
+                    const active = filters.statuses.includes(st.id);
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => toggleArrayFilter('statuses', st.id)}
+                        className={cn(
+                          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] cursor-pointer transition-colors',
+                          active
+                            ? 'border-accent-blue bg-accent-blue-surface text-accent-blue font-medium'
+                            : 'border-border-subtle bg-card text-text-main hover:bg-surface-hover'
+                        )}
+                      >
+                        <span className={cn('h-1.5 w-1.5 rounded-full', st.dotClass)} />
+                        {st.badgeLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Facet 2: Workspaces / Projects */}
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Workspaces & Projects</p>
+                {projectOptions.length > 5 && (
+                  <Input
+                    value={projectFacetSearch}
+                    onChange={(e) => setProjectFacetSearch(e.target.value)}
+                    placeholder="Find project..."
+                    className="h-7 text-[11px] bg-card"
+                  />
+                )}
+                <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+                  {visibleProjectOptions.map((proj) => {
+                    const active = filters.projects.includes(proj);
+                    return (
+                      <button
+                        key={proj}
+                        type="button"
+                        onClick={() => toggleArrayFilter('projects', proj)}
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] cursor-pointer transition-colors',
+                          active
+                            ? 'border-accent-blue bg-accent-blue-surface text-accent-blue font-medium'
+                            : 'border-border-subtle bg-card text-text-main hover:bg-surface-hover'
+                        )}
+                      >
+                        <FolderGit2 className="h-3 w-3 shrink-0" />
+                        <span className="truncate max-w-[120px]">{proj}</span>
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => toggleArrayFilter('projects', '__none__')}
+                    className={cn(
+                      'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] cursor-pointer transition-colors',
+                      filters.projects.includes('__none__')
+                        ? 'border-accent-blue bg-accent-blue-surface text-accent-blue font-medium'
+                        : 'border-border-subtle bg-card text-text-muted hover:bg-surface-hover'
+                    )}
+                  >
+                    Global / Unassigned
+                  </button>
+                </div>
+              </div>
+
+              {/* Facet 3: Source, Categories & Skills */}
+              <div className="space-y-1.5">
+                <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Source & Categories</p>
+                <div className="flex flex-wrap gap-1">
+                  {['cli', 'ide'].map((src) => {
+                    const active = filters.sources.includes(src);
+                    return (
+                      <button
+                        key={src}
+                        type="button"
+                        onClick={() => toggleArrayFilter('sources', src)}
+                        className={cn(
+                          'rounded-md border px-2 py-0.5 text-[11px] font-mono uppercase cursor-pointer',
+                          active
+                            ? 'border-accent-blue bg-accent-blue-surface text-accent-blue font-semibold'
+                            : 'border-border-subtle bg-card text-text-main hover:bg-surface-hover'
+                        )}
+                      >
+                        {src}
+                      </button>
+                    );
+                  })}
+                  {categoryOptions.map((cat) => {
+                    const active = filters.categories.includes(cat);
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => toggleArrayFilter('categories', cat)}
+                        className={cn(
+                          'rounded-md border px-2 py-0.5 text-[11px] capitalize cursor-pointer',
+                          active
+                            ? 'border-accent-blue bg-accent-blue-surface text-accent-blue font-medium'
+                            : 'border-border-subtle bg-card text-text-main hover:bg-surface-hover'
+                        )}
+                      >
+                        {cat}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap items-center gap-1 pt-1">
+                  {Object.entries(SKILL_ROOT_LABELS).map(([key, label]) => {
+                    const active = filters.skillRoots.includes(key);
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => toggleArrayFilter('skillRoots', key)}
+                        className={cn(
+                          'rounded-md border px-2 py-0.5 text-[10px] font-mono cursor-pointer',
+                          active
+                            ? 'border-accent-blue bg-accent-blue-surface text-accent-blue'
+                            : 'border-border-subtle bg-card text-text-muted hover:text-text-main'
+                        )}
+                      >
+                        {label.replace('~/', '')}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => setFilters((p) => ({ ...p, symlinksOnly: !p.symlinksOnly }))}
+                    className={cn(
+                      'rounded-md border px-2 py-0.5 text-[11px] cursor-pointer',
+                      filters.symlinksOnly
+                        ? 'border-accent-blue bg-accent-blue-surface text-accent-blue font-medium'
+                        : 'border-border-subtle bg-card text-text-muted hover:text-text-main'
+                    )}
+                  >
+                    Symlinks Only
+                  </button>
+                </div>
+              </div>
+
+              {/* Facet 4: Timeframe, Size & Steps */}
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Date, Size & Depth</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select
+                    aria-label="Filter by date range"
+                    value={filters.dateRange}
+                    onChange={(e) => setFilters((p) => ({ ...p, dateRange: e.target.value }))}
+                    className="h-7 rounded-md border border-border-subtle bg-card px-2 text-[11px] text-text-main"
+                  >
+                    {DATE_RANGE_OPTIONS.map((o) => (
+                      <option key={o.id} value={o.id}>{o.label}</option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Filter by size"
+                    value={filters.sizeBracket}
+                    onChange={(e) => setFilters((p) => ({ ...p, sizeBracket: e.target.value }))}
+                    className="h-7 rounded-md border border-border-subtle bg-card px-2 text-[11px] text-text-main"
+                  >
+                    {SIZE_BRACKET_OPTIONS.map((o) => (
+                      <option key={o.id} value={o.id}>{o.label}</option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Filter by steps"
+                    value={filters.stepRange}
+                    onChange={(e) => setFilters((p) => ({ ...p, stepRange: e.target.value }))}
+                    className="h-7 rounded-md border border-border-subtle bg-card px-2 text-[11px] text-text-main"
+                  >
+                    {STEP_RANGE_OPTIONS.map((o) => (
+                      <option key={o.id} value={o.id}>{o.label}</option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Filter by hierarchy"
+                    value={filters.hierarchy}
+                    onChange={(e) => setFilters((p) => ({ ...p, hierarchy: e.target.value }))}
+                    className="h-7 rounded-md border border-border-subtle bg-card px-2 text-[11px] text-text-main"
+                  >
+                    {HIERARCHY_OPTIONS.map((o) => (
+                      <option key={o.id} value={o.id}>{o.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Removable Active Filter Chips */}
+      {hasAnyFilterOrSearch && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          {filters.statuses.map((s) => (
+            <Badge key={`st:${s}`} variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
+              Status: {SYNC_STATUS_META[s]?.badgeLabel || s}
+              <button type="button" onClick={() => toggleArrayFilter('statuses', s)} className="hover:text-presence-destructive cursor-pointer">
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          ))}
+          {filters.projects.map((p) => (
+            <Badge key={`pr:${p}`} variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
+              Project: {p === '__none__' ? 'Global' : p}
+              <button type="button" onClick={() => toggleArrayFilter('projects', p)} className="hover:text-presence-destructive cursor-pointer">
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          ))}
+          {filters.sources.map((src) => (
+            <Badge key={`sr:${src}`} variant="secondary" className="gap-1 px-2 py-0.5 font-normal uppercase">
+              Source: {src}
+              <button type="button" onClick={() => toggleArrayFilter('sources', src)} className="hover:text-presence-destructive cursor-pointer">
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          ))}
+          {filters.categories.map((cat) => (
+            <Badge key={`cat:${cat}`} variant="secondary" className="gap-1 px-2 py-0.5 font-normal capitalize">
+              Category: {cat}
+              <button type="button" onClick={() => toggleArrayFilter('categories', cat)} className="hover:text-presence-destructive cursor-pointer">
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          ))}
+          {filters.skillRoots.map((rt) => (
+            <Badge key={`rt:${rt}`} variant="secondary" className="gap-1 px-2 py-0.5 font-normal font-mono">
+              Root: {rt}
+              <button type="button" onClick={() => toggleArrayFilter('skillRoots', rt)} className="hover:text-presence-destructive cursor-pointer">
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          ))}
+          {filters.dateRange !== 'all' && (
+            <Badge variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
+              Date: {DATE_RANGE_OPTIONS.find((d) => d.id === filters.dateRange)?.label}
+              <button type="button" onClick={() => setFilters((p) => ({ ...p, dateRange: 'all' }))} className="hover:text-presence-destructive cursor-pointer">
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+          {filters.sizeBracket !== 'all' && (
+            <Badge variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
+              Size: {SIZE_BRACKET_OPTIONS.find((d) => d.id === filters.sizeBracket)?.label}
+              <button type="button" onClick={() => setFilters((p) => ({ ...p, sizeBracket: 'all' }))} className="hover:text-presence-destructive cursor-pointer">
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+          {filters.stepRange !== 'all' && (
+            <Badge variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
+              Steps: {STEP_RANGE_OPTIONS.find((d) => d.id === filters.stepRange)?.label}
+              <button type="button" onClick={() => setFilters((p) => ({ ...p, stepRange: 'all' }))} className="hover:text-presence-destructive cursor-pointer">
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+          {filters.hierarchy !== 'all' && (
+            <Badge variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
+              Hierarchy: {HIERARCHY_OPTIONS.find((d) => d.id === filters.hierarchy)?.label}
+              <button type="button" onClick={() => setFilters((p) => ({ ...p, hierarchy: 'all' }))} className="hover:text-presence-destructive cursor-pointer">
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+          {filters.symlinksOnly && (
+            <Badge variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
+              Symlinks Only
+              <button type="button" onClick={() => setFilters((p) => ({ ...p, symlinksOnly: false }))} className="hover:text-presence-destructive cursor-pointer">
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 text-[11px] text-text-muted hover:text-text-main gap-1"
+            onClick={() => setFilters(DEFAULT_INVENTORY_FILTERS)}
+          >
+            <RotateCcw className="h-3 w-3" />
+            Reset Filters
+          </Button>
+        </div>
+      )}
+
+      {/* Row 3: Dribbble-Inspired Grouped Inventory Table */}
+      <div className="rounded-xl border border-border-subtle bg-card shadow-xs overflow-hidden">
+        {/* Table Column Headers */}
+        <div className="grid grid-cols-12 items-center gap-2 px-3 py-2 bg-canvas border-b border-border-subtle text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+          <div className="col-span-12 sm:col-span-5">Item</div>
+          <div className="col-span-4 sm:col-span-2">Status</div>
+          {visibleCols.project && <div className="hidden sm:block sm:col-span-2">Workspace</div>}
+          {visibleCols.modified && <div className="hidden md:block md:col-span-1">Modified</div>}
+          <div className="col-span-8 sm:col-span-2 text-right">
+            {visibleCols.size || visibleCols.meta ? 'Details' : ''}
+          </div>
+        </div>
+
+        {/* Scrollable Virtualized Body */}
+        <div ref={scrollRef} className="max-h-[440px] overflow-y-auto">
+          {isLoading ? (
+            <div className="p-6 text-xs text-text-muted text-center">Loading inventory...</div>
+          ) : flatRows.length === 0 ? (
+            <div className="p-8 text-center space-y-2">
+              <p className="text-xs font-medium text-text-main">No matching items found.</p>
+              {hasAnyFilterOrSearch && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={() => setFilters(DEFAULT_INVENTORY_FILTERS)}
+                >
+                  Clear All Filters
+                </Button>
+              )}
+            </div>
+          ) : useFallbackWindow ? (
+            <div>
+              {flatRows.slice(0, 40).map((row) =>
+                row.kind === 'group' ? (
+                  <GroupHeaderRow
+                    key={row.id}
+                    group={row.group}
+                    isCollapsed={Boolean(collapsedGroups[row.group.id])}
+                    allSelected={row.group.items.length > 0 && row.group.items.every(isItemSelected)}
+                    someSelected={row.group.items.some(isItemSelected) && !row.group.items.every(isItemSelected)}
+                    onToggleCollapse={handleToggleCollapse}
+                    onToggleGroupSelect={handleToggleGroupSelect}
+                  />
+                ) : (
+                  <InventoryTableRow
+                    key={row.id}
+                    item={row.item}
+                    isSelected={isItemSelected(row.item)}
+                    density={density}
+                    visibleCols={visibleCols}
+                    onToggleItem={toggleItem}
+                  />
+                )
+              )}
+            </div>
+          ) : (
+            <div
+              style={{
+                height: `${virtualizer.getTotalSize()}px`,
+                width: '100%',
+                position: 'relative'
+              }}
+            >
+              {virtualItems.map((virtualRow) => {
+                const row = flatRows[virtualRow.index];
+                if (!row) return null;
+                return (
+                  <div
+                    key={row.id}
+                    ref={virtualizer.measureElement}
+                    data-index={virtualRow.index}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      transform: `translateY(${virtualRow.start}px)`
+                    }}
+                  >
+                    {row.kind === 'group' ? (
+                      <GroupHeaderRow
+                        group={row.group}
+                        isCollapsed={Boolean(collapsedGroups[row.group.id])}
+                        allSelected={row.group.items.length > 0 && row.group.items.every(isItemSelected)}
+                        someSelected={row.group.items.some(isItemSelected) && !row.group.items.every(isItemSelected)}
+                        onToggleCollapse={handleToggleCollapse}
+                        onToggleGroupSelect={handleToggleGroupSelect}
+                      />
+                    ) : (
+                      <InventoryTableRow
+                        item={row.item}
+                        isSelected={isItemSelected(row.item)}
+                        density={density}
+                        visibleCols={visibleCols}
+                        onToggleItem={toggleItem}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Sticky Selection Bar */}
+      <div className="sticky bottom-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-card/95 backdrop-blur px-4 py-3 shadow-sm">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <p className="font-medium text-text-main">
+            {selectedChats.size} {chatPlural} · {selectedArtifacts.size} {artPlural} · {selectedSkills.size} {skillPlural} · Estimated ~{formatFileSize(estimatedBytes)}
+          </p>
+          <span className="text-[11px] text-text-muted font-mono">
+            Showing {filteredItems.length} of {normalized.all.length}
+          </span>
+        </div>
         <Button
           type="button"
           size="sm"

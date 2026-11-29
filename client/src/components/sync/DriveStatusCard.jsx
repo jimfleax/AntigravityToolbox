@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Cloud, CloudOff, ExternalLink, RefreshCw, ShieldAlert, Unplug } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card.jsx';
+import { Card, CardContent } from '../ui/card.jsx';
 import { Button } from '../ui/button.jsx';
 import { Badge } from '../ui/badge.jsx';
 import { Progress } from '../ui/progress.jsx';
@@ -157,56 +157,112 @@ export function DriveStatusCard({
   const quotaPct = hasNumericLimit ? Math.min(100, Math.round((quota.usedInDrive / quota.limit) * 100)) : 0;
 
   return (
-    <Card className="border-border-subtle bg-card">
-      <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+    <Card className="border-border-subtle bg-card shadow-xs">
+      <CardContent className="p-3.5 sm:px-4 sm:py-3 space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          {/* Left: Drive Identity + Scope Trust Line */}
+          <div className="flex items-center gap-3 min-w-0">
             <div
-              className={`flex h-10 w-10 items-center justify-center rounded-lg border ${
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
                 integrationRevoked
                   ? 'border-presence-destructive-border bg-presence-destructive-surface text-presence-destructive'
                   : connected
-                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    ? 'border-presence-active-border bg-presence-active-surface text-presence-active'
                     : 'border-border-subtle bg-surface-hover text-text-muted'
               }`}
             >
               {integrationRevoked ? (
-                <ShieldAlert className="h-5 w-5" />
+                <ShieldAlert className="h-4 w-4" />
               ) : connected ? (
-                <Cloud className="h-5 w-5" />
+                <Cloud className="h-4 w-4" />
               ) : (
-                <CloudOff className="h-5 w-5" />
+                <CloudOff className="h-4 w-4" />
               )}
             </div>
-            <div>
-              <CardTitle className="text-base flex items-center gap-2">
-                Google Drive Backup Storage
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-text-main">
+                  Google Drive Backup Storage
+                </span>
                 {integrationRevoked ? (
-                  <Badge variant="destructive">Revoked</Badge>
+                  <Badge variant="destructive" className="text-[11px] h-5">
+                    Revoked
+                  </Badge>
                 ) : connected ? (
-                  <Badge variant="outline" className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
+                  <Badge
+                    variant="outline"
+                    className="h-5 text-[11px] border-presence-active-border bg-presence-active-surface text-presence-active font-medium"
+                  >
                     Connected
                   </Badge>
                 ) : (
-                  <Badge variant="secondary">Not Connected</Badge>
+                  <Badge variant="secondary" className="h-5 text-[11px]">
+                    Not Connected
+                  </Badge>
                 )}
-              </CardTitle>
-              <CardDescription className="text-xs mt-0.5">
-                Uses least-privilege <code className="font-mono text-[11px]">drive.file</code> scope — only files created by Antigravity Toolbox are accessible.
-              </CardDescription>
+                {user?.email && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-hover px-2.5 py-0.5 text-[11px] text-text-muted">
+                    <span className="h-1.5 w-1.5 rounded-full bg-accent-blue" />
+                    <span className="truncate max-w-[180px]">{user.email}</span>
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-text-muted mt-0.5">
+                Uses least-privilege <code className="font-mono text-[10px]">drive.file</code> scope — only files created by Antigravity Toolbox are accessible.
+              </p>
             </div>
           </div>
 
-          {user?.email && (
-            <div className="flex items-center gap-2 rounded-full border border-border-subtle bg-surface-hover px-3 py-1 text-xs text-text-muted">
-              <span className="h-2 w-2 rounded-full bg-accent-blue" />
-              <span>{user.email}</span>
+          {/* Right: Compact Connected Quota Meter + Actions OR Connect Action */}
+          {connected && (
+            <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+              <div className="flex flex-col gap-1 min-w-[210px] rounded-lg border border-border-subtle bg-canvas px-3 py-1.5">
+                <div className="flex items-center justify-between gap-3 text-[11px]">
+                  <span className="font-medium text-text-main">
+                    {quota
+                      ? hasNumericLimit
+                        ? `Drive Quota: ${formatFileSize(quota.usedInDrive)} of ${formatFileSize(quota.limit)} used (${quotaPct}%)`
+                        : 'Unlimited workspace quota'
+                      : 'Quota unavailable'}
+                  </span>
+                </div>
+                {hasNumericLimit && <Progress value={quotaPct} max={100} className="h-1.5" />}
+                {quota && (
+                  <span className="text-[10px] text-text-muted font-mono">
+                    App backups: {formatFileSize(quota.usedByApp || 0)}
+                    {hasNumericLimit && quota.remaining !== null ? ` · ${formatFileSize(quota.remaining)} free` : ''}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {isSafeDriveFolderUrl(driveStatus?.folderUrl) && (
+                  <Button size="sm" variant="outline" className="h-8 text-xs" asChild>
+                    <a href={driveStatus.folderUrl} target="_blank" rel="noopener noreferrer">
+                      Open Drive Folder
+                      <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                    </a>
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => onRefreshStatus?.()} disabled={isLoading}>
+                  <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                  Refresh Quota
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-8 text-xs text-presence-destructive hover:text-presence-destructive hover:bg-presence-destructive-surface/60"
+                  onClick={() => setDisconnectOpen(true)}
+                >
+                  <Unplug className="mr-1.5 h-3.5 w-3.5" />
+                  Disconnect
+                </Button>
+              </div>
             </div>
           )}
         </div>
-      </CardHeader>
 
-      <CardContent className="space-y-4">
         {integrationRevoked && (
           <div
             role="alert"
@@ -234,7 +290,7 @@ export function DriveStatusCard({
         )}
 
         {!connected && !integrationRevoked && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface-hover/50 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface-hover/50 px-3.5 py-2.5">
             <p className="text-xs text-text-muted max-w-xl">
               Connect your Google Drive account to store encrypted or standard snapshots of your conversations, artifacts, and custom skills.
             </p>
@@ -253,50 +309,6 @@ export function DriveStatusCard({
                   {connecting ? 'Connecting...' : 'Connect Google Drive'}
                 </Button>
               )}
-            </div>
-          </div>
-        )}
-
-        {connected && (
-          <div className="space-y-3">
-            <div className="rounded-lg border border-border-subtle bg-surface-hover/40 p-3 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-medium text-text-main">
-                  {quota
-                    ? hasNumericLimit
-                      ? `Drive Quota: ${formatFileSize(quota.usedInDrive)} of ${formatFileSize(quota.limit)} used (${quotaPct}%)`
-                      : 'Unlimited workspace quota'
-                    : 'Quota unavailable'}
-                </span>
-                {quota && (
-                  <span className="text-text-muted">
-                    App backups: {formatFileSize(quota.usedByApp || 0)}
-                    {hasNumericLimit && quota.remaining !== null ? ` · ${formatFileSize(quota.remaining)} free` : ''}
-                  </span>
-                )}
-              </div>
-              {hasNumericLimit && <Progress value={quotaPct} max={100} />}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                {isSafeDriveFolderUrl(driveStatus?.folderUrl) && (
-                  <Button size="sm" variant="outline" asChild>
-                    <a href={driveStatus.folderUrl} target="_blank" rel="noopener noreferrer">
-                      Open Drive Folder
-                      <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
-                    </a>
-                  </Button>
-                )}
-                <Button size="sm" variant="outline" onClick={() => onRefreshStatus?.()} disabled={isLoading}>
-                  <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                  Refresh Quota
-                </Button>
-              </div>
-              <Button size="sm" variant="ghost" className="text-presence-destructive hover:text-presence-destructive" onClick={() => setDisconnectOpen(true)}>
-                <Unplug className="mr-1.5 h-3.5 w-3.5" />
-                Disconnect
-              </Button>
             </div>
           </div>
         )}
