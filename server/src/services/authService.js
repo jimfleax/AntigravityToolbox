@@ -53,9 +53,9 @@ export function resolveBoundPort(req) {
   return Number.isInteger(envPort) && envPort > 0 ? envPort : 3001;
 }
 
-export function buildLoopbackCallbackUri(req) {
+export function buildLoopbackCallbackUri(req, callbackPath = '/api/auth/callback/google') {
   const port = resolveBoundPort(req);
-  return `http://127.0.0.1:${port}/api/auth/callback/google`;
+  return `http://127.0.0.1:${port}${callbackPath}`;
 }
 
 export function resolveFrontendOrigin(req) {
