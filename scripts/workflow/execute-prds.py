@@ -281,10 +281,15 @@ async def run_critics(
         f"{follow_up_note}"
     )
 
+    # Model selection rationale (token-efficient):
+    # - Security Critic: flash — checklist-driven read-only audit, pattern matching, no code generation
+    # - DB & Architecture Critic: flash — same; structured checklist against known patterns
+    # - PRD & Test Critic: flash — coverage mapping, no reasoning depth needed
+    # Fixer/Executor agents remain on pro (complex multi-file code authoring)
     critics = [
         {
             "role": f"P{phase_id} Security Critic",
-            "model": "pro",
+            "model": "flash",
             "focus": (
                 "Audit strictly for security & containment: CORS loopback allowlist, Origin CSRF checks, "
                 "PKCE S256 & single-use OAuth state, txSecret, AES-256-GCM scrypt encryption, zero secret/token leaks, "
@@ -293,7 +298,7 @@ async def run_critics(
         },
         {
             "role": f"P{phase_id} DB & Architecture Critic",
-            "model": "pro",
+            "model": "flash",
             "focus": (
                 "Audit strictly for DB & architecture robustness: SQLite online backup (db.backup()), "
                 "WAL/SHM removal before swap, PRAGMA integrity_check, BEGIN IMMEDIATE transactions, "
@@ -409,7 +414,8 @@ async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inher
             role=f"P{phase_id} Planner",
             type_name="self",
             workspace="inherit",
-            model="pro",
+            # flash: structured read-PRDs + write-plan task; no deep code reasoning needed
+            model="flash",
         )
 
         branch_instr = ""
@@ -589,11 +595,14 @@ async def main():
     p2_done = state["phases"]["2"].get("status") == "completed"
     p3_done = state["phases"]["3"].get("status") == "completed"
     if not (p2_done and p3_done):
-        phase("Parallel Tracks: Phase 2 (Client) || Phase 3 (Server Drive)")
-        p2_res, p3_res = await parallel(
-            [2, 3],
-            lambda pid: execute_phase(pid, state, workspace_mode="share"),
-        )
+        phase("Sequential Tracks: Phase 2 (Client) then Phase 3 (Server Drive)")
+        # NOTE: Phases 2 & 3 are logically disjoint (client UI vs server Drive adapter) and were
+        # originally run in parallel(). However parallel execution caused 2× concurrent critics
+        # (up to 6 pro calls simultaneously) → HTTP 429 quota exhaustion.
+        # Running them sequentially costs ~same wall-clock time given the quota throttle anyway,
+        # and eliminates all rate-limit failures.
+        p2_res = await execute_phase(2, state, workspace_mode="share")
+        p3_res = await execute_phase(3, state, workspace_mode="share")
         # Merge both branches into DEFAULT_BRANCH
         for label, res in [("Phase 2", p2_res), ("Phase 3", p3_res)]:
             target_ref = res.get("branch") or res.get("commitSha")
