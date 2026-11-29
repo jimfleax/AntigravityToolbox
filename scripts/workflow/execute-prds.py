@@ -416,8 +416,8 @@ async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inher
             role=f"P{phase_id} Planner",
             type_name="self",
             workspace="inherit",
-            # inherit: structured read-PRDs + write-plan task (flash alias broken in runtime)
-            model="inherit",
+            # pro (high): planning & architectural reasoning
+            model="pro",
         )
 
         branch_instr = ""
