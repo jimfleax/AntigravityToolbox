@@ -1,19 +1,24 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import request from 'supertest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createApp } from '../src/app.js';
 import { createTestDb } from './helpers/testDb.js';
+import { createTestHubDb, createTestSecretStore, createAuthenticatedSession, createAuthedAgent } from './helpers/testAuth.js';
 
 describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   let app;
+  let authed;
+  let hubDb;
   let testDb;
   let tempDir;
   let mockPresenceLocks;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     testDb = createTestDb();
+    hubDb = createTestHubDb();
+    const secretStore = createTestSecretStore();
+    const auth = await createAuthenticatedSession(hubDb, secretStore);
     mockPresenceLocks = new Set(['conv-root-1']);
     tempDir = path.join(os.tmpdir(), `agy-contract-test-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
     fs.mkdirSync(tempDir, { recursive: true });
@@ -51,11 +56,15 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
     app = createApp({
       db: testDb,
       presenceLocks: mockPresenceLocks,
-      rootDir: tempDir
+      rootDir: tempDir,
+      hubDb,
+      secretStore
     });
+    authed = createAuthedAgent(app, auth);
   });
 
   afterEach(() => {
+    hubDb?.close();
     if (testDb && testDb.close) {
       try { testDb.close(); } catch {}
     }
@@ -65,7 +74,7 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('1. GET /api/search matches search contract', async () => {
-    const res = await request(app).get('/api/search?q=test');
+    const res = await authed.get('/api/search?q=test');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('data');
     expect(Array.isArray(res.body.data)).toBe(true);
@@ -76,7 +85,7 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('2. GET /api/conversations/stats matches stats contract', async () => {
-    const res = await request(app).get('/api/conversations/stats');
+    const res = await authed.get('/api/conversations/stats');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('total_conversations');
     expect(res.body).toHaveProperty('total_steps');
@@ -86,7 +95,7 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('3. GET /api/conversations/:id/tree matches tree contract', async () => {
-    const res = await request(app).get('/api/conversations/conv-root-1/tree');
+    const res = await authed.get('/api/conversations/conv-root-1/tree');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('conversation_id', 'conv-root-1');
     expect(res.body).toHaveProperty('children');
@@ -94,7 +103,7 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('4. GET /api/conversations/:id/transcript matches transcript contract', async () => {
-    const res = await request(app).get('/api/conversations/conv-root-1/transcript');
+    const res = await authed.get('/api/conversations/conv-root-1/transcript');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('conversation_id', 'conv-root-1');
     expect(res.body).toHaveProperty('turns');
@@ -105,7 +114,7 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('5. GET /api/conversations/:id/artifacts matches artifacts contract', async () => {
-    const res = await request(app).get('/api/conversations/conv-root-1/artifacts');
+    const res = await authed.get('/api/conversations/conv-root-1/artifacts');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('conversation_id', 'conv-root-1');
     expect(res.body).toHaveProperty('artifacts');
@@ -113,11 +122,11 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('6. GET /api/conversations/:id/export matches export contract', async () => {
-    const resMarkdown = await request(app).get('/api/conversations/conv-root-1/export?format=markdown');
+    const resMarkdown = await authed.get('/api/conversations/conv-root-1/export?format=markdown');
     expect(resMarkdown.status).toBe(200);
     expect(resMarkdown.headers['content-type']).toContain('text/markdown');
 
-    const resJson = await request(app).get('/api/conversations/conv-root-1/export?format=json');
+    const resJson = await authed.get('/api/conversations/conv-root-1/export?format=json');
     expect(resJson.status).toBe(200);
     expect(resJson.headers['content-type']).toContain('application/json');
     expect(resJson.body).toHaveProperty('metadata');
@@ -126,7 +135,7 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('7. GET /api/conversations/:id matches single conversation contract', async () => {
-    const res = await request(app).get('/api/conversations/conv-root-1');
+    const res = await authed.get('/api/conversations/conv-root-1');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('conversation_id', 'conv-root-1');
     expect(res.body).toHaveProperty('has_presence_lock');
@@ -135,7 +144,7 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('8. POST /api/conversations/:id/launch matches launch contract', async () => {
-    const res = await request(app).post('/api/conversations/conv-root-1/launch');
+    const res = await authed.post('/api/conversations/conv-root-1/launch');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('success', true);
     expect(res.body).toHaveProperty('conversation_id', 'conv-root-1');
@@ -144,19 +153,19 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
 
   it('9. DELETE /api/conversations/:id matches delete contract and 409 conflict handling', async () => {
     // Locked conversation without force should return 409
-    const resLocked = await request(app).delete('/api/conversations/conv-root-1');
+    const resLocked = await authed.delete('/api/conversations/conv-root-1');
     expect(resLocked.status).toBe(409);
     expect(resLocked.body.error).toHaveProperty('code', 'PRESENCE_LOCKED');
 
     // Locked conversation with force=true should delete
-    const resForce = await request(app).delete('/api/conversations/conv-root-1?force=true');
+    const resForce = await authed.delete('/api/conversations/conv-root-1?force=true');
     expect(resForce.status).toBe(200);
     expect(resForce.body).toHaveProperty('success', true);
     expect(resForce.body).toHaveProperty('conversation_id', 'conv-root-1');
   });
 
   it('10. GET /api/conversations matches list conversations contract', async () => {
-    const res = await request(app).get('/api/conversations?page=1&pageSize=10');
+    const res = await authed.get('/api/conversations?page=1&pageSize=10');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('data');
     expect(Array.isArray(res.body.data)).toBe(true);
@@ -166,14 +175,14 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('11. GET /api/projects matches projects contract', async () => {
-    const res = await request(app).get('/api/projects');
+    const res = await authed.get('/api/projects');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('projects');
     expect(Array.isArray(res.body.projects)).toBe(true);
   });
 
   it('12. GET /api/artifacts matches global artifacts catalog contract', async () => {
-    const res = await request(app).get('/api/artifacts');
+    const res = await authed.get('/api/artifacts');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('data');
     expect(Array.isArray(res.body.data)).toBe(true);
@@ -183,7 +192,7 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('13. GET /api/artifacts/content matches artifact content reader contract', async () => {
-    const res = await request(app).get('/api/artifacts/content?conversationId=conv-root-1&path=task.md');
+    const res = await authed.get('/api/artifacts/content?conversationId=conv-root-1&path=task.md');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('conversation_id', 'conv-root-1');
     expect(res.body).toHaveProperty('name', 'task.md');
@@ -192,14 +201,14 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('14. GET /api/artifacts/raw matches artifact raw stream contract', async () => {
-    const res = await request(app).get('/api/artifacts/raw?conversationId=conv-root-1&path=task.md');
+    const res = await authed.get('/api/artifacts/raw?conversationId=conv-root-1&path=task.md');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/markdown');
     expect(res.text).toContain('Contract Task');
   });
 
   it('15. GET /api/skills matches skills catalog contract', async () => {
-    const res = await request(app).get('/api/skills');
+    const res = await authed.get('/api/skills');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('data');
     expect(Array.isArray(res.body.data)).toBe(true);
@@ -209,7 +218,7 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
 
   it('16. GET /api/skills/content matches skill content contract', async () => {
     const skillFilePath = path.join(tempDir, 'antigravity-cli', 'builtin', 'skills', 'test-skill', 'SKILL.md');
-    const res = await request(app).get(`/api/skills/content?path=${encodeURIComponent(skillFilePath)}`);
+    const res = await authed.get(`/api/skills/content?path=${encodeURIComponent(skillFilePath)}`);
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('name', 'test-skill');
     expect(res.body).toHaveProperty('content');
@@ -217,17 +226,17 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('17. POST /api/skills/reveal and open-editor validate required path parameter', async () => {
-    const resRevealNoPath = await request(app).post('/api/skills/reveal').send({});
+    const resRevealNoPath = await authed.post('/api/skills/reveal').send({});
     expect(resRevealNoPath.status).toBe(400);
     expect(resRevealNoPath.body).toHaveProperty('error');
 
-    const resEditorNoPath = await request(app).post('/api/skills/open-editor').send({});
+    const resEditorNoPath = await authed.post('/api/skills/open-editor').send({});
     expect(resEditorNoPath.status).toBe(400);
     expect(resEditorNoPath.body).toHaveProperty('error');
   });
 
   it('18. GET /api/system/status matches system status contract', async () => {
-    const res = await request(app).get('/api/system/status');
+    const res = await authed.get('/api/system/status');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('success', true);
     expect(res.body).toHaveProperty('database');
@@ -236,13 +245,13 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('19. GET /api/system/config matches system config contract', async () => {
-    const res = await request(app).get('/api/system/config');
+    const res = await authed.get('/api/system/config');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('config');
   });
 
   it('20. GET /api/system/storage matches storage breakdown contract', async () => {
-    const res = await request(app).get('/api/system/storage');
+    const res = await authed.get('/api/system/storage');
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('success', true);
     expect(res.body).toHaveProperty('total_bytes');
@@ -251,27 +260,27 @@ describe('Frontend API Contract Verification (All 11 Endpoints)', () => {
   });
 
   it('21. POST /api/presence/prune matches presence prune contract', async () => {
-    const res = await request(app).post('/api/presence/prune').send({ maxAgeSeconds: 0 });
+    const res = await authed.post('/api/presence/prune').send({ maxAgeSeconds: 0 });
     expect(res.status).toBe(200);
     expect(res.body).toHaveProperty('success', true);
   });
 
   it('22. Negative error contract: 400 Bad Request on missing required parameters', async () => {
-    const res = await request(app).get('/api/artifacts/content');
+    const res = await authed.get('/api/artifacts/content');
     expect(res.status).toBe(400);
     expect(res.body).toHaveProperty('error');
     expect(res.body.error).toHaveProperty('message');
   });
 
   it('23. Negative error contract: 403 Forbidden on path traversal attempts', async () => {
-    const res = await request(app).get('/api/artifacts/content?conversationId=conv-root-1&path=../../etc/passwd');
+    const res = await authed.get('/api/artifacts/content?conversationId=conv-root-1&path=../../etc/passwd');
     expect(res.status).toBe(403);
     expect(res.body).toHaveProperty('error');
     expect(res.body.error).toHaveProperty('message');
   });
 
   it('24. Negative error contract: 404 Not Found on missing conversation', async () => {
-    const res = await request(app).get('/api/conversations/non-existent-uuid-99999');
+    const res = await authed.get('/api/conversations/non-existent-uuid-99999');
     expect(res.status).toBe(404);
     expect(res.body).toHaveProperty('error');
     expect(res.body.error).toHaveProperty('message');

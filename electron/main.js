@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, ipcMain, shell, nativeImage, safeStorage } from 'electron';
 import { createApp } from '../server/src/app.js';
+import { loadProjectEnv } from '../server/src/config/env.js';
 import { getAntigravityPaths } from '../server/src/config/paths.js';
 import { closeAllConnections } from '../server/src/db/connection.js';
 import { initWindowState } from './windowState.js';
@@ -52,6 +53,7 @@ if (!gotTheLock) {
 function startEmbeddedServer() {
   return new Promise((resolve, reject) => {
     try {
+      loadProjectEnv();
       const paths = getAntigravityPaths();
       const clientDistDir = path.resolve(__dirname, '../client/dist');
       const hasClientDist = fs.existsSync(clientDistDir);

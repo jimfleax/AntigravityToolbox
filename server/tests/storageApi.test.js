@@ -1,19 +1,24 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import request from 'supertest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createApp } from '../src/app.js';
 import { createTestDb } from './helpers/testDb.js';
+import { createTestHubDb, createTestSecretStore, createAuthenticatedSession, createAuthedAgent } from './helpers/testAuth.js';
 import { clearStorageCache } from '../src/services/systemService.js';
 
 describe('Storage API Integration Tests', () => {
   let app;
+  let authed;
+  let hubDb;
   let testDb;
   let tempDir;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     testDb = createTestDb();
+    hubDb = createTestHubDb();
+    const secretStore = createTestSecretStore();
+    const auth = await createAuthenticatedSession(hubDb, secretStore);
     tempDir = path.join(os.tmpdir(), `agy-storage-api-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
     fs.mkdirSync(tempDir, { recursive: true });
     const mockSpawn = vi.fn().mockReturnValue({
@@ -21,11 +26,13 @@ describe('Storage API Integration Tests', () => {
       on: vi.fn(),
       unref: vi.fn()
     });
-    app = createApp({ db: testDb, rootDir: tempDir, spawnFn: mockSpawn });
+    app = createApp({ db: testDb, rootDir: tempDir, spawnFn: mockSpawn, hubDb, secretStore });
+    authed = createAuthedAgent(app, auth);
     clearStorageCache();
   });
 
   afterEach(() => {
+    hubDb?.close();
     if (testDb && testDb.close) {
       try { testDb.close(); } catch {}
     }
@@ -36,7 +43,7 @@ describe('Storage API Integration Tests', () => {
   });
 
   it('GET /api/system/storage returns 200 and valid schema with 8 categories', async () => {
-    const res = await request(app).get('/api/system/storage');
+    const res = await authed.get('/api/system/storage');
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.total_bytes).toBeDefined();
@@ -51,7 +58,7 @@ describe('Storage API Integration Tests', () => {
     fs.writeFileSync(path.join(tmpDir, 'dummy.txt'), 'hello world');
 
     // Dry Run
-    const dryRes = await request(app)
+    const dryRes = await authed
       .post('/api/system/storage/clean')
       .send({ target: 'tmp', dryRun: true });
 
@@ -60,7 +67,7 @@ describe('Storage API Integration Tests', () => {
     expect(dryRes.body.files_affected).toBe(1);
 
     // Live Clean
-    const liveRes = await request(app)
+    const liveRes = await authed
       .post('/api/system/storage/clean')
       .send({ target: 'tmp', dryRun: false });
 
@@ -71,17 +78,17 @@ describe('Storage API Integration Tests', () => {
   });
 
   it('POST /api/operations/open-directory validates input and responds', async () => {
-    const invalidRes = await request(app)
+    const invalidRes = await authed
       .post('/api/operations/open-directory')
       .send({ path: '' });
     expect(invalidRes.status).toBe(400);
 
-    const forbiddenRes = await request(app)
+    const forbiddenRes = await authed
       .post('/api/operations/open-directory')
       .send({ path: '/etc' });
     expect(forbiddenRes.status).toBe(403);
 
-    const validRes = await request(app)
+    const validRes = await authed
       .post('/api/operations/open-directory')
       .send({ path: tempDir });
     expect(validRes.status).toBe(200);

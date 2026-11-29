@@ -27,6 +27,13 @@ export function getAntigravityPaths(customRootDir) {
       conversationsDir: path.join(normalizedRoot, 'antigravity', 'conversations'),
       brainDir: path.join(normalizedRoot, 'antigravity', 'brain'),
       annotationsDir: path.join(normalizedRoot, 'antigravity', 'annotations')
+    },
+    hub: {
+      root: path.join(normalizedRoot, 'antigravity-hub'),
+      hubDb: path.join(normalizedRoot, 'antigravity-hub', 'hub.db'),
+      masterKey: path.join(normalizedRoot, 'antigravity-hub', 'master.key'),
+      secretsSafe: path.join(normalizedRoot, 'antigravity-hub', 'secrets.safe'),
+      rollbackDir: path.join(normalizedRoot, 'antigravity-hub', 'rollback')
     }
   };
 }

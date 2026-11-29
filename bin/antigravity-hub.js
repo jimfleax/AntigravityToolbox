@@ -4,8 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseCliArgs, getHelpText, getPackageVersion } from '../server/src/cli.js';
-import { createApp } from '../server/src/app.js';
-import { openBrowser } from '../server/src/utils/browser.js';
+import { loadProjectEnv } from '../server/src/config/env.js';
 import { getAntigravityPaths, verifyPaths } from '../server/src/config/paths.js';
 import { closeAllConnections } from '../server/src/db/connection.js';
 
@@ -59,6 +58,7 @@ export function createShutdownHandler({
 }
 
 async function main() {
+  loadProjectEnv();
   let cliOptions;
   try {
     cliOptions = parseCliArgs(process.argv.slice(2));
@@ -89,6 +89,11 @@ async function main() {
   const clientDistDir = path.resolve(__dirname, '../client/dist');
   const hasClientBuild = fs.existsSync(clientDistDir);
 
+  const [{ createApp }, { openBrowser }] = await Promise.all([
+    import('../server/src/app.js'),
+    import('../server/src/utils/browser.js')
+  ]);
+
   const app = createApp({
     rootDir: paths.geminiRoot,
     clientDistDir,
@@ -96,7 +101,7 @@ async function main() {
   });
 
   const server = app.listen(cliOptions.port, '127.0.0.1', async () => {
-    const url = `http://localhost:${cliOptions.port}`;
+    const url = `http://127.0.0.1:${cliOptions.port}`;
     console.log('');
     console.log('  ┌─────────────────────────────────────────────────────────────┐');
     console.log(`  │   Antigravity Toolbox v${getPackageVersion().padEnd(36)}│`);

@@ -1,20 +1,25 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import request from 'supertest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createApp } from '../src/app.js';
 import { createTestDb } from './helpers/testDb.js';
+import { createTestHubDb, createTestSecretStore, createAuthenticatedSession, createAuthedAgent } from './helpers/testAuth.js';
 import { clearArtifactCache } from '../src/services/artifactService.js';
 
 describe('Artifacts API Endpoints (/api/artifacts, /api/artifacts/content, /api/artifacts/raw)', () => {
   let app;
+  let authed;
+  let hubDb;
   let testDb;
   let tempDir;
   let cliBrainDir;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     testDb = createTestDb();
+    hubDb = createTestHubDb();
+    const secretStore = createTestSecretStore();
+    const auth = await createAuthenticatedSession(hubDb, secretStore);
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-artifacts-api-test-'));
     cliBrainDir = path.join(tempDir, 'antigravity-cli', 'brain');
     fs.mkdirSync(cliBrainDir, { recursive: true });
@@ -46,11 +51,15 @@ describe('Artifacts API Endpoints (/api/artifacts, /api/artifacts/content, /api/
 
     app = createApp({
       db: testDb,
-      rootDir: tempDir
+      rootDir: tempDir,
+      hubDb,
+      secretStore
     });
+    authed = createAuthedAgent(app, auth);
   });
 
   afterEach(() => {
+    hubDb?.close();
     try {
       fs.rmSync(tempDir, { recursive: true, force: true });
     } catch {}
@@ -61,7 +70,7 @@ describe('Artifacts API Endpoints (/api/artifacts, /api/artifacts/content, /api/
 
   describe('GET /api/artifacts', () => {
     it('returns catalog of artifacts matching contract', async () => {
-      const res = await request(app).get('/api/artifacts');
+      const res = await authed.get('/api/artifacts');
       expect(res.status).toBe(200);
       expect(res.body).toHaveProperty('data');
       expect(res.body).toHaveProperty('pagination');
@@ -78,25 +87,25 @@ describe('Artifacts API Endpoints (/api/artifacts, /api/artifacts/content, /api/
     });
 
     it('filters artifacts by category', async () => {
-      const res = await request(app).get('/api/artifacts?category=plan');
+      const res = await authed.get('/api/artifacts?category=plan');
       expect(res.status).toBe(200);
       expect(res.body.data.length).toBe(1);
       expect(res.body.data[0].name).toBe('api_migration_plan.md');
     });
 
     it('filters artifacts by search query', async () => {
-      const res = await request(app).get('/api/artifacts?search=migration');
+      const res = await authed.get('/api/artifacts?search=migration');
       expect(res.status).toBe(200);
       expect(res.body.data.length).toBe(1);
       expect(res.body.data[0].name).toBe('api_migration_plan.md');
     });
 
     it('filters artifacts by project', async () => {
-      const res = await request(app).get('/api/artifacts?project=EmitDocs');
+      const res = await authed.get('/api/artifacts?project=EmitDocs');
       expect(res.status).toBe(200);
       expect(res.body.data.length).toBe(2);
 
-      const nonExistent = await request(app).get('/api/artifacts?project=NoSuchProject');
+      const nonExistent = await authed.get('/api/artifacts?project=NoSuchProject');
       expect(nonExistent.status).toBe(200);
       expect(nonExistent.body.data.length).toBe(0);
     });
@@ -104,15 +113,15 @@ describe('Artifacts API Endpoints (/api/artifacts, /api/artifacts/content, /api/
 
   describe('GET /api/artifacts/content', () => {
     it('returns 400 when missing conversationId or path query params', async () => {
-      const res1 = await request(app).get('/api/artifacts/content');
+      const res1 = await authed.get('/api/artifacts/content');
       expect(res1.status).toBe(400);
 
-      const res2 = await request(app).get('/api/artifacts/content?conversationId=conv-root-1');
+      const res2 = await authed.get('/api/artifacts/content?conversationId=conv-root-1');
       expect(res2.status).toBe(400);
     });
 
     it('returns file content and metadata for valid artifact', async () => {
-      const res = await request(app).get(
+      const res = await authed.get(
         '/api/artifacts/content?conversationId=conv-root-1&path=api_migration_plan.md'
       );
       expect(res.status).toBe(200);
@@ -123,7 +132,7 @@ describe('Artifacts API Endpoints (/api/artifacts, /api/artifacts/content, /api/
     });
 
     it('returns 404 for missing artifact', async () => {
-      const res = await request(app).get(
+      const res = await authed.get(
         '/api/artifacts/content?conversationId=conv-root-1&path=nonexistent.md'
       );
       expect(res.status).toBe(404);
@@ -131,7 +140,7 @@ describe('Artifacts API Endpoints (/api/artifacts, /api/artifacts/content, /api/
     });
 
     it('returns 403 for path traversal attempt', async () => {
-      const res = await request(app).get(
+      const res = await authed.get(
         '/api/artifacts/content?conversationId=conv-root-1&path=../../etc/passwd'
       );
       expect(res.status).toBe(403);
@@ -141,7 +150,7 @@ describe('Artifacts API Endpoints (/api/artifacts, /api/artifacts/content, /api/
 
   describe('GET /api/artifacts/raw', () => {
     it('streams raw file content with correct Content-Type', async () => {
-      const res = await request(app).get(
+      const res = await authed.get(
         '/api/artifacts/raw?conversationId=conv-root-1&path=api_migration_plan.md'
       );
       expect(res.status).toBe(200);
@@ -150,7 +159,7 @@ describe('Artifacts API Endpoints (/api/artifacts, /api/artifacts/content, /api/
     });
 
     it('returns 403 for path traversal in raw endpoint', async () => {
-      const res = await request(app).get(
+      const res = await authed.get(
         '/api/artifacts/raw?conversationId=conv-root-1&path=../../package.json'
       );
       expect(res.status).toBe(403);

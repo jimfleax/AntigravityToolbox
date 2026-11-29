@@ -1,31 +1,45 @@
-import { describe, it, expect } from 'vitest';
-import request from 'supertest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import fs from 'node:fs';
 import { createApp } from '../src/app.js';
 import { PATHS } from '../src/config/paths.js';
+import { createTestHubDb, createTestSecretStore, createAuthenticatedSession, createAuthedAgent } from './helpers/testAuth.js';
 
 describe('Phase 3 Live Storage API Integration Test', () => {
-  const app = createApp();
+  let app;
+  let authed;
+  let hubDb;
+
+  beforeAll(async () => {
+    hubDb = createTestHubDb();
+    const secretStore = createTestSecretStore();
+    const auth = await createAuthenticatedSession(hubDb, secretStore);
+    app = createApp({ hubDb, secretStore });
+    authed = createAuthedAgent(app, auth);
+  });
+
+  afterAll(() => {
+    hubDb?.close();
+  });
   const sampleTranscriptConvId = '0212f9b1-a187-45e2-883b-bc89cf639990';
   const sampleArtifactsConvId = 'ca61f9c9-d187-4225-9aeb-b5e34a80844f';
 
   describe('GET /api/search', () => {
     it('returns 400 Bad Request when q query parameter is missing or empty', async () => {
-      const resMissing = await request(app).get('/api/search');
+      const resMissing = await authed.get('/api/search');
       expect(resMissing.status).toBe(400);
       expect(resMissing.body.error.code).toBe('INVALID_QUERY_PARAMS');
 
-      const resEmpty = await request(app).get('/api/search?q=   ');
+      const resEmpty = await authed.get('/api/search?q=   ');
       expect(resEmpty.status).toBe(400);
       expect(resEmpty.body.error.code).toBe('INVALID_QUERY_PARAMS');
     });
 
     it('returns 400 Bad Request for invalid page or pageSize parameters', async () => {
-      const resBadPage = await request(app).get('/api/search?q=test&page=0');
+      const resBadPage = await authed.get('/api/search?q=test&page=0');
       expect(resBadPage.status).toBe(400);
       expect(resBadPage.body.error.code).toBe('INVALID_QUERY_PARAMS');
 
-      const resBadSize = await request(app).get('/api/search?q=test&pageSize=101');
+      const resBadSize = await authed.get('/api/search?q=test&pageSize=101');
       expect(resBadSize.status).toBe(400);
       expect(resBadSize.body.error.code).toBe('INVALID_QUERY_PARAMS');
     });
@@ -34,7 +48,7 @@ describe('Phase 3 Live Storage API Integration Test', () => {
       if (!fs.existsSync(PATHS.cli.summariesDb)) return;
 
       const startTime = performance.now();
-      const res = await request(app).get('/api/search?q=coordinator&pageSize=5');
+      const res = await authed.get('/api/search?q=coordinator&pageSize=5');
       const duration = performance.now() - startTime;
 
       expect(res.status).toBe(200);
@@ -57,13 +71,13 @@ describe('Phase 3 Live Storage API Integration Test', () => {
 
   describe('GET /api/conversations/:id/transcript', () => {
     it('returns 404 when conversation transcript does not exist', async () => {
-      const res = await request(app).get('/api/conversations/00000000-0000-0000-0000-000000000000/transcript');
+      const res = await authed.get('/api/conversations/00000000-0000-0000-0000-000000000000/transcript');
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe('TRANSCRIPT_NOT_FOUND');
     });
 
     it('returns 400 when format parameter is invalid', async () => {
-      const res = await request(app).get(`/api/conversations/${sampleTranscriptConvId}/transcript?format=invalid`);
+      const res = await authed.get(`/api/conversations/${sampleTranscriptConvId}/transcript?format=invalid`);
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('INVALID_QUERY_PARAMS');
     });
@@ -72,7 +86,7 @@ describe('Phase 3 Live Storage API Integration Test', () => {
       const brainDir = `${PATHS.cli.brainDir}/${sampleTranscriptConvId}`;
       if (!fs.existsSync(brainDir)) return;
 
-      const res = await request(app).get(`/api/conversations/${sampleTranscriptConvId}/transcript?limit=5`);
+      const res = await authed.get(`/api/conversations/${sampleTranscriptConvId}/transcript?limit=5`);
       expect(res.status).toBe(200);
       expect(res.body.conversation_id).toBe(sampleTranscriptConvId);
       expect(res.body.total_turns).toBeGreaterThan(5);
@@ -108,7 +122,7 @@ describe('Phase 3 Live Storage API Integration Test', () => {
       const brainDir = `${PATHS.cli.brainDir}/${sampleTranscriptConvId}`;
       if (!fs.existsSync(brainDir)) return;
 
-      const res = await request(app).get(`/api/conversations/${sampleTranscriptConvId}/transcript?format=raw&limit=10`);
+      const res = await authed.get(`/api/conversations/${sampleTranscriptConvId}/transcript?format=raw&limit=10`);
       expect(res.status).toBe(200);
       expect(res.body.conversation_id).toBe(sampleTranscriptConvId);
       expect(res.body.total_steps).toBeGreaterThan(10);
@@ -120,13 +134,13 @@ describe('Phase 3 Live Storage API Integration Test', () => {
 
   describe('GET /api/conversations/:id/artifacts', () => {
     it('returns 404 when conversation brain directory does not exist', async () => {
-      const res = await request(app).get('/api/conversations/00000000-0000-0000-0000-000000000000/artifacts');
+      const res = await authed.get('/api/conversations/00000000-0000-0000-0000-000000000000/artifacts');
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe('CONVERSATION_NOT_FOUND');
     });
 
     it('returns 400 when category parameter is invalid', async () => {
-      const res = await request(app).get(`/api/conversations/${sampleArtifactsConvId}/artifacts?category=bogus`);
+      const res = await authed.get(`/api/conversations/${sampleArtifactsConvId}/artifacts?category=bogus`);
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('INVALID_QUERY_PARAMS');
     });
@@ -135,7 +149,7 @@ describe('Phase 3 Live Storage API Integration Test', () => {
       const brainDir = `${PATHS.cli.brainDir}/${sampleArtifactsConvId}`;
       if (!fs.existsSync(brainDir)) return;
 
-      const res = await request(app).get(`/api/conversations/${sampleArtifactsConvId}/artifacts`);
+      const res = await authed.get(`/api/conversations/${sampleArtifactsConvId}/artifacts`);
       expect(res.status).toBe(200);
       expect(res.body.conversation_id).toBe(sampleArtifactsConvId);
       expect(res.body.total).toBeGreaterThanOrEqual(14);
@@ -160,11 +174,11 @@ describe('Phase 3 Live Storage API Integration Test', () => {
       const brainDir = `${PATHS.cli.brainDir}/${sampleArtifactsConvId}`;
       if (!fs.existsSync(brainDir)) return;
 
-      const resPlans = await request(app).get(`/api/conversations/${sampleArtifactsConvId}/artifacts?category=plan`);
+      const resPlans = await authed.get(`/api/conversations/${sampleArtifactsConvId}/artifacts?category=plan`);
       expect(resPlans.status).toBe(200);
       expect(resPlans.body.artifacts.every(a => a.category === 'plan')).toBe(true);
 
-      const resScratch = await request(app).get(`/api/conversations/${sampleArtifactsConvId}/artifacts?category=scratch`);
+      const resScratch = await authed.get(`/api/conversations/${sampleArtifactsConvId}/artifacts?category=scratch`);
       expect(resScratch.status).toBe(200);
       expect(resScratch.body.artifacts.every(a => a.category === 'scratch')).toBe(true);
     });

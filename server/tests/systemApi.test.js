@@ -1,26 +1,33 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import request from "supertest";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { createApp } from "../src/app.js";
 import { createTestDb } from "./helpers/testDb.js";
+import { createTestHubDb, createTestSecretStore, createAuthenticatedSession, createAuthedAgent } from "./helpers/testAuth.js";
 import { getHubConfigPath, updateSystemConfig } from "../src/services/systemService.js";
 import { launchTerminalSession } from "../src/services/operationsService.js";
 
 describe("System API & Terminal Fallback Integration Tests", () => {
   let app;
+  let authed;
+  let hubDb;
   let testDb;
   let tempDir;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     testDb = createTestDb();
+    hubDb = createTestHubDb();
+    const secretStore = createTestSecretStore();
+    const auth = await createAuthenticatedSession(hubDb, secretStore);
     tempDir = path.join(os.tmpdir(), "agy-sys-api-test-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7));
     fs.mkdirSync(tempDir, { recursive: true });
-    app = createApp({ db: testDb, rootDir: tempDir });
+    app = createApp({ db: testDb, rootDir: tempDir, hubDb, secretStore });
+    authed = createAuthedAgent(app, auth);
   });
 
   afterEach(() => {
+    hubDb?.close();
     if (testDb && testDb.close) {
       try { testDb.close(); } catch {}
     }
@@ -31,7 +38,7 @@ describe("System API & Terminal Fallback Integration Tests", () => {
 
   describe("GET /api/system/status", () => {
     it("returns 200 with full diagnostic metadata", async () => {
-      const res = await request(app).get("/api/system/status");
+      const res = await authed.get("/api/system/status");
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.driver).toBeDefined();
@@ -46,7 +53,7 @@ describe("System API & Terminal Fallback Integration Tests", () => {
 
   describe("GET /api/system/config & POST /api/system/config", () => {
     it("GET returns 200 with default configuration initially", async () => {
-      const res = await request(app).get("/api/system/config");
+      const res = await authed.get("/api/system/config");
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.config).toEqual({
@@ -64,7 +71,7 @@ describe("System API & Terminal Fallback Integration Tests", () => {
         cli_resume_template: "antigravity resume {id}"
       };
 
-      const postRes = await request(app)
+      const postRes = await authed
         .post("/api/system/config")
         .send(updatePayload);
 
@@ -75,7 +82,7 @@ describe("System API & Terminal Fallback Integration Tests", () => {
       expect(postRes.body.config.cli_resume_template).toBe("antigravity resume {id}");
 
       // Verify persistence via GET
-      const getRes = await request(app).get("/api/system/config");
+      const getRes = await authed.get("/api/system/config");
       expect(getRes.status).toBe(200);
       expect(getRes.body.config.terminal_emulator).toBe("custom");
       expect(getRes.body.config.custom_terminal_command).toBe("foot --");
@@ -86,7 +93,7 @@ describe("System API & Terminal Fallback Integration Tests", () => {
     });
 
     it("POST rejects invalid launch_cwd_mode with 400", async () => {
-      const res = await request(app)
+      const res = await authed
         .post("/api/system/config")
         .send({ launch_cwd_mode: "invalid_value" });
 
@@ -98,7 +105,7 @@ describe("System API & Terminal Fallback Integration Tests", () => {
 
   describe("POST /api/system/check-db", () => {
     it("returns 200 with database integrity status", async () => {
-      const res = await request(app).post("/api/system/check-db");
+      const res = await authed.post("/api/system/check-db");
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.integrity).toBe("ok");
@@ -109,7 +116,7 @@ describe("System API & Terminal Fallback Integration Tests", () => {
 
   describe("POST /api/system/refresh-db", () => {
     it("returns 200 and refreshes db connection cache", async () => {
-      const res = await request(app).post("/api/system/refresh-db");
+      const res = await authed.post("/api/system/refresh-db");
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.message).toBe("Database connection cache refreshed");

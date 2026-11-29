@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import request from 'supertest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -8,17 +7,23 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from '../src/app.js';
 import { parseCliArgs, getHelpText, getPackageVersion } from '../src/cli.js';
 import { createTestDb } from './helpers/testDb.js';
+import { createTestHubDb, createTestSecretStore, createAuthenticatedSession, createAuthedAgent } from './helpers/testAuth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 describe('Phase 6: Production Packaging & CLI Integration Tests', () => {
   let app;
+  let authed;
+  let hubDb;
   let testDb;
   let tempClientDir;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     testDb = createTestDb();
+    hubDb = createTestHubDb();
+    const secretStore = createTestSecretStore();
+    const auth = await createAuthenticatedSession(hubDb, secretStore);
     tempClientDir = path.join(os.tmpdir(), `agy-phase6-client-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
     fs.mkdirSync(path.join(tempClientDir, 'assets'), { recursive: true });
 
@@ -39,11 +44,15 @@ describe('Phase 6: Production Packaging & CLI Integration Tests', () => {
     app = createApp({
       db: testDb,
       clientDistDir: tempClientDir,
-      serveStatic: true
+      serveStatic: true,
+      hubDb,
+      secretStore
     });
+    authed = createAuthedAgent(app, auth);
   });
 
   afterEach(() => {
+    hubDb?.close();
     if (testDb && testDb.close) {
       try { testDb.close(); } catch {}
     }
@@ -54,21 +63,21 @@ describe('Phase 6: Production Packaging & CLI Integration Tests', () => {
 
   describe('Unified Production Static Hosting', () => {
     it('serves index.html at root GET /', async () => {
-      const res = await request(app).get('/');
+      const res = await authed.get('/');
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toMatch(/text\/html/);
       expect(res.text).toContain('<title>Antigravity Hub</title>');
     });
 
     it('serves static assets from /assets directory', async () => {
-      const res = await request(app).get('/assets/app.js');
+      const res = await authed.get('/assets/app.js');
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toMatch(/javascript/);
       expect(res.text).toContain('console.log("Antigravity Client Loaded");');
     });
 
     it('serves static root assets like /antigravity-icon.png', async () => {
-      const res = await request(app).get('/antigravity-icon.png');
+      const res = await authed.get('/antigravity-icon.png');
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toMatch(/image\/png/);
       const content = res.text || (res.body ? res.body.toString('utf8') : '');
@@ -76,14 +85,14 @@ describe('Phase 6: Production Packaging & CLI Integration Tests', () => {
     });
 
     it('falls back to index.html for non-API client routes (GET /conversations)', async () => {
-      const res = await request(app).get('/conversations');
+      const res = await authed.get('/conversations');
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toMatch(/text\/html/);
       expect(res.text).toContain('<div id="root"></div>');
     });
 
     it('falls back to index.html for parameterized client routes (GET /conversations/uuid-1234)', async () => {
-      const res = await request(app).get('/conversations/uuid-1234');
+      const res = await authed.get('/conversations/uuid-1234');
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toMatch(/text\/html/);
       expect(res.text).toContain('<div id="root"></div>');
@@ -92,14 +101,14 @@ describe('Phase 6: Production Packaging & CLI Integration Tests', () => {
 
   describe('API Precedence and Route Isolation', () => {
     it('retains JSON response for valid API route GET /api/health', async () => {
-      const res = await request(app).get('/api/health');
+      const res = await authed.get('/api/health');
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toMatch(/json/);
       expect(res.body).toHaveProperty('status', 'ok');
     });
 
     it('returns JSON 404 for unknown /api/* routes instead of index.html', async () => {
-      const res = await request(app).get('/api/does-not-exist');
+      const res = await authed.get('/api/does-not-exist');
       expect(res.status).toBe(404);
       expect(res.headers['content-type']).toMatch(/json/);
       expect(res.body).toHaveProperty('error');

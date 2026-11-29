@@ -1,19 +1,24 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import request from 'supertest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createApp } from '../src/app.js';
 import { createTestDb } from './helpers/testDb.js';
+import { createTestHubDb, createTestSecretStore, createAuthenticatedSession, createAuthedAgent } from './helpers/testAuth.js';
 
 describe('Phase 4 Operations API Integration Tests', () => {
   let app;
+  let authed;
+  let hubDb;
   let testDb;
   let tempDir;
   let mockPresenceLocks;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     testDb = createTestDb();
+    hubDb = createTestHubDb();
+    const secretStore = createTestSecretStore();
+    const auth = await createAuthenticatedSession(hubDb, secretStore);
     mockPresenceLocks = new Set(['conv-root-1']);
     tempDir = path.join(os.tmpdir(), `agy-phase4-test-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
     fs.mkdirSync(tempDir, { recursive: true });
@@ -54,11 +59,15 @@ describe('Phase 4 Operations API Integration Tests', () => {
       db: testDb,
       presenceLocks: mockPresenceLocks,
       rootDir: tempDir,
-      spawnFn: mockSpawn
+      spawnFn: mockSpawn,
+      hubDb,
+      secretStore
     });
+    authed = createAuthedAgent(app, auth);
   });
 
   afterEach(() => {
+    hubDb?.close();
     if (testDb && testDb.close) {
       try { testDb.close(); } catch {}
     }
@@ -69,7 +78,7 @@ describe('Phase 4 Operations API Integration Tests', () => {
 
   describe('GET /api/conversations/:id', () => {
     it('returns 200 with full metadata and operations links for valid ID', async () => {
-      const res = await request(app).get('/api/conversations/conv-root-1');
+      const res = await authed.get('/api/conversations/conv-root-1');
       expect(res.status).toBe(200);
       expect(res.body.conversation_id).toBe('conv-root-1');
       expect(res.body.title).toBe('Fix auth middleware bug');
@@ -85,13 +94,13 @@ describe('Phase 4 Operations API Integration Tests', () => {
     });
 
     it('returns 404 for unknown conversation ID', async () => {
-      const res = await request(app).get('/api/conversations/conv-unknown-999');
+      const res = await authed.get('/api/conversations/conv-unknown-999');
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe('CONVERSATION_NOT_FOUND');
     });
 
     it('returns 400 for path-traversal ID format', async () => {
-      const res = await request(app).get('/api/conversations/..%2Fbad');
+      const res = await authed.get('/api/conversations/..%2Fbad');
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('INVALID_CONVERSATION_ID');
     });
@@ -99,7 +108,7 @@ describe('Phase 4 Operations API Integration Tests', () => {
 
   describe('GET /api/conversations/:id/export', () => {
     it('returns 200 with markdown attachment header and markdown content', async () => {
-      const res = await request(app).get('/api/conversations/conv-root-1/export?format=markdown');
+      const res = await authed.get('/api/conversations/conv-root-1/export?format=markdown');
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toContain('text/markdown');
       expect(res.headers['content-disposition']).toContain('attachment; filename="conversation-conv-root-1.md"');
@@ -109,7 +118,7 @@ describe('Phase 4 Operations API Integration Tests', () => {
     });
 
     it('returns 200 with json attachment header and valid JSON payload', async () => {
-      const res = await request(app).get('/api/conversations/conv-root-1/export?format=json');
+      const res = await authed.get('/api/conversations/conv-root-1/export?format=json');
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toContain('application/json');
       expect(res.headers['content-disposition']).toContain('attachment; filename="conversation-conv-root-1.json"');
@@ -120,13 +129,13 @@ describe('Phase 4 Operations API Integration Tests', () => {
     });
 
     it('returns 400 for invalid export format', async () => {
-      const res = await request(app).get('/api/conversations/conv-root-1/export?format=unsupported');
+      const res = await authed.get('/api/conversations/conv-root-1/export?format=unsupported');
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('INVALID_EXPORT_FORMAT');
     });
 
     it('returns 404 if conversation transcript does not exist', async () => {
-      const res = await request(app).get('/api/conversations/conv-root-2/export?format=markdown');
+      const res = await authed.get('/api/conversations/conv-root-2/export?format=markdown');
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe('TRANSCRIPT_NOT_FOUND');
     });
@@ -134,7 +143,7 @@ describe('Phase 4 Operations API Integration Tests', () => {
 
   describe('POST /api/conversations/:id/launch', () => {
     it('returns 200 with command and uri', async () => {
-      const res = await request(app)
+      const res = await authed
         .post('/api/conversations/conv-root-1/launch')
         .send({ terminalCommand: 'ptyxis --' });
       expect(res.status).toBe(200);
@@ -145,13 +154,13 @@ describe('Phase 4 Operations API Integration Tests', () => {
     });
 
     it('returns 404 for unknown conversation ID', async () => {
-      const res = await request(app).post('/api/conversations/conv-unknown/launch');
+      const res = await authed.post('/api/conversations/conv-unknown/launch');
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe('CONVERSATION_NOT_FOUND');
     });
 
     it('returns 400 for path-traversal ID format', async () => {
-      const res = await request(app).post('/api/conversations/..%2Fevil/launch');
+      const res = await authed.post('/api/conversations/..%2Fevil/launch');
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('INVALID_CONVERSATION_ID');
     });
@@ -159,7 +168,7 @@ describe('Phase 4 Operations API Integration Tests', () => {
 
   describe('DELETE /api/conversations/:id', () => {
     it('returns 409 Conflict when conversation is active and force is not specified', async () => {
-      const res = await request(app).delete('/api/conversations/conv-root-1');
+      const res = await authed.delete('/api/conversations/conv-root-1');
       expect(res.status).toBe(409);
       expect(res.body.error.code).toBe('PRESENCE_LOCKED');
     });
@@ -170,7 +179,7 @@ describe('Phase 4 Operations API Integration Tests', () => {
       fs.mkdirSync(path.dirname(convDbPath), { recursive: true });
       fs.writeFileSync(convDbPath, 'db data');
 
-      const res = await request(app).delete('/api/conversations/conv-root-1?force=true');
+      const res = await authed.delete('/api/conversations/conv-root-1?force=true');
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.deleted.database.conversation_summaries).toBe(1);
@@ -185,13 +194,13 @@ describe('Phase 4 Operations API Integration Tests', () => {
     });
 
     it('returns 404 when deleting non-existent conversation', async () => {
-      const res = await request(app).delete('/api/conversations/conv-unknown');
+      const res = await authed.delete('/api/conversations/conv-unknown');
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe('CONVERSATION_NOT_FOUND');
     });
 
     it('returns 400 for path traversal ID format', async () => {
-      const res = await request(app).delete('/api/conversations/..%2Fbad');
+      const res = await authed.delete('/api/conversations/..%2Fbad');
       expect(res.status).toBe(400);
       expect(res.body.error.code).toBe('INVALID_CONVERSATION_ID');
     });

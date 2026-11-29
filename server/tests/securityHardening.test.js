@@ -9,6 +9,16 @@ import { fileURLToPath } from 'node:url';
 
 import { createApp, isLoopbackOrigin, LOOPBACK_ORIGIN_REGEX } from '../src/app.js';
 import { createTestDb } from './helpers/testDb.js';
+import { createTestHubDb, createTestSecretStore, createAuthenticatedSession, createAuthedAgent } from './helpers/testAuth.js';
+
+async function createAuthedSecurityApp(deps = {}) {
+  const hubDb = createTestHubDb();
+  const secretStore = createTestSecretStore();
+  const auth = await createAuthenticatedSession(hubDb, secretStore);
+  const app = createApp({ ...deps, hubDb, secretStore });
+  const authed = createAuthedAgent(app, auth);
+  return { app, authed, hubDb };
+}
 import { assertCanonicalContainment, isPathWithinRoots } from '../src/utils/pathSecurity.js';
 import {
   isConversationLocked,
@@ -176,17 +186,24 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
         .send({ launch_cwd_mode: 'workspace' });
       expect(postMalformedReferer.status).toBe(403);
       expect(postMalformedReferer.body.error.code).toBe('FORBIDDEN_ORIGIN');
+
+      const postDupSlashBadReferer = await request(app)
+        .post('//api/system/config')
+        .set('Referer', 'https://evil.example/csrf')
+        .send({ launch_cwd_mode: 'workspace' });
+      expect(postDupSlashBadReferer.status).toBe(403);
+      expect(postDupSlashBadReferer.body.error.code).toBe('FORBIDDEN_ORIGIN');
     });
 
     it('allows mutating requests without Origin/Referer or with loopback Origin/Referer, and allows GET with cross-origin Referer', async () => {
-      const app = createApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
+      const { authed, hubDb } = await createAuthedSecurityApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
 
-      const noHeaders = await request(app)
+      const noHeaders = await authed
         .post('/api/system/config')
         .send({ launch_cwd_mode: 'workspace' });
       expect(noHeaders.status).toBe(200);
 
-      const loopbackHeaders = await request(app)
+      const loopbackHeaders = await authed
         .post('/api/system/config')
         .set('Origin', 'http://127.0.0.1:3001')
         .set('Referer', 'http://127.0.0.1:3001/settings')
@@ -194,10 +211,11 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
       expect(loopbackHeaders.status).toBe(200);
 
       // Simulate browser redirect on GET with external Referer (e.g. Google OAuth callback)
-      const getExternalReferer = await request(app)
+      const getExternalReferer = await authed
         .get('/api/health')
         .set('Referer', 'https://accounts.google.com/');
       expect(getExternalReferer.status).toBe(200);
+      hubDb.close();
     });
 
     it('returns JSON 404 NOT_FOUND for exact /api (GET and POST) even when serveStatic is enabled', async () => {
@@ -205,22 +223,23 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
       fs.mkdirSync(distDir, { recursive: true });
       fs.writeFileSync(path.join(distDir, 'index.html'), '<html><body>SPA</body></html>');
 
-      const app = createApp({
+      const { authed, hubDb } = await createAuthedSecurityApp({
         db,
         rootDir: tempDir,
         clientDistDir: distDir,
         serveStatic: true
       });
 
-      const getApi = await request(app).get('/api');
+      const getApi = await authed.get('/api');
       expect(getApi.status).toBe(404);
       expect(getApi.headers['content-type']).toContain('application/json');
       expect(getApi.body.error.code).toBe('NOT_FOUND');
 
-      const postApi = await request(app).post('/api');
+      const postApi = await authed.post('/api');
       expect(postApi.status).toBe(404);
       expect(postApi.headers['content-type']).toContain('application/json');
       expect(postApi.body.error.code).toBe('NOT_FOUND');
+      hubDb.close();
     });
   });
 
@@ -400,12 +419,13 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
         expect(err.code).toBe('PATH_TRAVERSAL');
       }
 
-      const app = createApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
-      const res = await request(app).get(
+      const { authed, hubDb } = await createAuthedSecurityApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
+      const res = await authed.get(
         `/api/skills/content?path=${encodeURIComponent(path.join(validDirWithBadMd, 'SKILL.md'))}`
       );
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('PATH_TRAVERSAL');
+      hubDb.close();
     });
 
     it('blocks file, directory, and dangling symlink escapes in artifactService & endpoints with 403 PATH_TRAVERSAL', async () => {
@@ -440,18 +460,19 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
 
       expect(() => getArtifactContent('conv-root-1', 'normal.md', { rootDir: tempDir, db })).toThrow();
 
-      const app = createApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
-      const contentRes = await request(app).get(
+      const { authed, hubDb } = await createAuthedSecurityApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
+      const contentRes = await authed.get(
         '/api/artifacts/content?conversationId=conv-root-1&path=leak.md'
       );
       expect(contentRes.status).toBe(403);
       expect(contentRes.body.error.code).toBe('PATH_TRAVERSAL');
 
-      const rawRes = await request(app).get(
+      const rawRes = await authed.get(
         '/api/artifacts/raw?conversationId=conv-root-1&path=linked-dir/secret.txt'
       );
       expect(rawRes.status).toBe(403);
       expect(rawRes.body.error.code).toBe('PATH_TRAVERSAL');
+      hubDb.close();
     });
 
     it('blocks symlinked directory escape in openSystemDirectory and openDirectoryInTerminal with 403 PATH_TRAVERSAL', () => {
@@ -488,10 +509,10 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
       const skillFile = path.join(skillsDir, 'SKILL.md');
       fs.writeFileSync(skillFile, '---\nname: valid-skill\n---\n# Hi');
 
-      const app = createApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
+      const { authed, hubDb } = await createAuthedSecurityApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
 
       for (const badEditor of ['bash -c whoami', '/bin/sh', 'curl', 'code --inspect']) {
-        const res = await request(app)
+        const res = await authed
           .post('/api/skills/open-editor')
           .send({ path: skillFile, editor: badEditor });
         expect(res.status).toBe(400);
@@ -499,11 +520,12 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
       }
       expect(mockSpawn).not.toHaveBeenCalled();
 
-      const okRes = await request(app)
+      const okRes = await authed
         .post('/api/skills/open-editor')
         .send({ path: skillFile, editor: 'cursor' });
       expect(okRes.status).toBe(200);
       expect(mockSpawn).toHaveBeenCalledWith('cursor', [fs.realpathSync(skillFile)], expect.any(Object));
+      hubDb.close();
 
       const throwingSpawn = vi.fn(() => {
         throw new Error('ENOENT spawn failed');
@@ -518,10 +540,10 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
     });
 
     it('validates terminalCommand allowlist on POST /launch, config custom_terminal_command, and forwards spawnFn', async () => {
-      const app = createApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
+      const { authed, hubDb } = await createAuthedSecurityApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
 
       for (const badCmd of ['bash -c evil', 'nc -e /bin/sh', 'xterm -e rm -rf /']) {
-        const res = await request(app)
+        const res = await authed
           .post('/api/conversations/conv-root-1/launch')
           .send({ terminalCommand: badCmd });
         expect(res.status).toBe(400);
@@ -561,17 +583,18 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
       // Reset hub-config and test spawnFn forwarding on open-directory & open-terminal-directory
       fs.writeFileSync(path.join(cliDir, 'hub-config.json'), JSON.stringify({ terminal_emulator: 'kitty' }));
 
-      const openDirRes = await request(app)
+      const openDirRes = await authed
         .post('/api/operations/open-directory')
         .send({ path: tempDir });
       expect(openDirRes.status).toBe(200);
       expect(mockSpawn).toHaveBeenCalledTimes(1);
 
-      const openTermRes = await request(app)
+      const openTermRes = await authed
         .post('/api/operations/open-terminal-directory')
         .send({ path: tempDir });
       expect(openTermRes.status).toBe(200);
       expect(mockSpawn).toHaveBeenCalledTimes(2);
+      hubDb.close();
     });
   });
 
@@ -721,27 +744,28 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
       fs.mkdirSync(path.dirname(secretFile), { recursive: true });
       fs.writeFileSync(secretFile, 'SUPER_SECRET_KEY');
 
-      const app = createApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
+      const { authed, hubDb } = await createAuthedSecurityApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
 
-      const contentRes = await request(app).get(
+      const contentRes = await authed.get(
         '/api/artifacts/content?conversationId=../../antigravity-hub&path=master.key'
       );
       expect(contentRes.status).toBe(400);
       expect(contentRes.body.error.code).toBe('INVALID_CONVERSATION_ID');
 
-      const rawRes = await request(app).get(
+      const rawRes = await authed.get(
         '/api/artifacts/raw?conversationId=../../../../../../../etc&path=passwd'
       );
       expect(rawRes.status).toBe(400);
       expect(rawRes.body.error.code).toBe('INVALID_CONVERSATION_ID');
 
-      const transcriptRes = await request(app).get('/api/conversations/..%2F..%2Fetc/transcript');
+      const transcriptRes = await authed.get('/api/conversations/..%2F..%2Fetc/transcript');
       expect(transcriptRes.status).toBe(400);
       expect(transcriptRes.body.error.code).toBe('INVALID_CONVERSATION_ID');
 
-      const artifactsRes = await request(app).get('/api/conversations/..%2F..%2Fetc/artifacts');
+      const artifactsRes = await authed.get('/api/conversations/..%2F..%2Fetc/artifacts');
       expect(artifactsRes.status).toBe(400);
       expect(artifactsRes.body.error.code).toBe('INVALID_CONVERSATION_ID');
+      hubDb.close();
     });
 
     it('blocks symlinked brain/<id> directories, symlinked transcripts, and external symlinked metadata JSON', async () => {
@@ -795,9 +819,9 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
     });
 
     it('rejects poisoned cli_resume_template in config API and launchTerminalSession', async () => {
-      const app = createApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
+      const { authed, hubDb } = await createAuthedSecurityApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
 
-      const badConfigRes = await request(app)
+      const badConfigRes = await authed
         .post('/api/system/config')
         .send({
           terminal_emulator: 'xterm',
@@ -817,10 +841,11 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
         })
       );
 
-      const launchRes = await request(app).post('/api/conversations/conv-root-1/launch');
+      const launchRes = await authed.post('/api/conversations/conv-root-1/launch');
       expect(launchRes.status).toBe(400);
       expect(launchRes.body.error.code).toBe('INVALID_CLI_RESUME_TEMPLATE');
       expect(mockSpawn).not.toHaveBeenCalled();
+      hubDb.close();
 
       // Workspace path containing shell metacharacters rejected if {workspace} interpolated
       fs.writeFileSync(
@@ -860,19 +885,20 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
       expect(diskMap.get('conv-root-1').hasPresenceLock).toBe(true);
 
       // POST /api/presence/prune ignores attacker-supplied req.body.heldInodes: []
-      const app = createApp({
+      const { authed, hubDb } = await createAuthedSecurityApp({
         db,
         rootDir: tempDir,
         heldInodes: new Set([lockStat.ino])
       });
 
-      const pruneRes = await request(app)
+      const pruneRes = await authed
         .post('/api/presence/prune')
         .send({ heldInodes: [] });
       expect(pruneRes.status).toBe(200);
       expect(pruneRes.body.prunedCount).toBe(0);
       expect(pruneRes.body.activeLocks).toEqual(['conv-root-1']);
       expect(fs.existsSync(lockPath)).toBe(true);
+      hubDb.close();
     });
 
     it('handles non-existent allowedRoot under symlinked parent, cyclic dangling symlinks, and ..-prefixed filenames', () => {
@@ -1028,21 +1054,21 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
     });
 
     it('rejects duplicate array query params with 400 and preserves standard error envelope + atomic config writes', async () => {
-      const app = createApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
+      const { authed, hubDb } = await createAuthedSecurityApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
 
-      const dupArtifactPath = await request(app).get(
+      const dupArtifactPath = await authed.get(
         '/api/artifacts/content?conversationId=conv-root-1&path=a.md&path=b.md'
       );
       expect(dupArtifactPath.status).toBe(400);
       expect(dupArtifactPath.body.error.code).toBe('INVALID_QUERY_PARAMS');
 
-      const dupFormat = await request(app).get(
+      const dupFormat = await authed.get(
         '/api/conversations/conv-root-1/export?format=markdown&format=json'
       );
       expect(dupFormat.status).toBe(400);
       expect(dupFormat.body.error.code).toBe('INVALID_EXPORT_FORMAT');
 
-      const badClean = await request(app)
+      const badClean = await authed
         .post('/api/system/storage/clean')
         .send({ target: 'bogus-target' });
       expect(badClean.status).toBe(400);
@@ -1051,6 +1077,7 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
         retryable: false,
         details: {}
       });
+      hubDb.close();
 
       updateSystemConfig({ terminal_emulator: 'kitty' }, tempDir);
       const cliDir = path.dirname(getHubConfigPath(tempDir));
@@ -1097,20 +1124,20 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
     });
 
     it('validates duplicate array query params, invalid tree id, empty category, non-file SKILL.md, and WAL/SHM/PB deletion', async () => {
-      const app = createApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
+      const { authed, hubDb } = await createAuthedSecurityApp({ db, rootDir: tempDir, spawnFn: mockSpawn });
 
-      const dupSearch = await request(app).get('/api/conversations?search=foo&search=bar');
+      const dupSearch = await authed.get('/api/conversations?search=foo&search=bar');
       expect(dupSearch.status).toBe(200);
 
-      const badTree = await request(app).get('/api/conversations/invalid..id/tree');
+      const badTree = await authed.get('/api/conversations/invalid..id/tree');
       expect(badTree.status).toBe(400);
       expect(badTree.body.error.code).toBe('INVALID_CONVERSATION_ID');
 
-      const badArtifactsPage = await request(app).get('/api/artifacts?pageSize=999');
+      const badArtifactsPage = await authed.get('/api/artifacts?pageSize=999');
       expect(badArtifactsPage.status).toBe(400);
       expect(badArtifactsPage.body.error.code).toBe('INVALID_QUERY_PARAMS');
 
-      const emptyCat = await request(app).get('/api/conversations/conv-root-1/artifacts?category=');
+      const emptyCat = await authed.get('/api/conversations/conv-root-1/artifacts?category=');
       expect(emptyCat.status).toBe(400);
       expect(emptyCat.body.error.code).toBe('INVALID_QUERY_PARAMS');
 
@@ -1118,9 +1145,10 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
       const skillFolder = path.join(tempDir, 'config', 'skills', 'dir-skill');
       const skillDir = path.join(skillFolder, 'SKILL.md');
       fs.mkdirSync(skillDir, { recursive: true });
-      const skillRes = await request(app).get('/api/skills/content').query({ path: skillFolder });
+      const skillRes = await authed.get('/api/skills/content').query({ path: skillFolder });
       expect(skillRes.status).toBe(400);
       expect(skillRes.body.error.code).toBe('NOT_A_FILE');
+      hubDb.close();
 
       // deleteConversation removes companion .db-wal, .db-shm, and .pb files
       const convDir = path.join(tempDir, 'antigravity-cli', 'conversations');

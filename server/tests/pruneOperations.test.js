@@ -1,24 +1,31 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import request from 'supertest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { createApp } from '../src/app.js';
 import { createTestDb } from './helpers/testDb.js';
+import { createTestHubDb, createTestSecretStore, createAuthenticatedSession, createAuthedAgent } from './helpers/testAuth.js';
 
 describe('POST /api/presence/prune (server/tests/pruneOperations.test.js)', () => {
   let testDb;
+  let hubDb;
+  let secretStore;
+  let auth;
   let tempDir;
   let presenceDir;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     testDb = createTestDb();
+    hubDb = createTestHubDb();
+    secretStore = createTestSecretStore();
+    auth = await createAuthenticatedSession(hubDb, secretStore);
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-prune-api-test-'));
     presenceDir = path.join(tempDir, 'antigravity-cli', 'presence');
     fs.mkdirSync(presenceDir, { recursive: true });
   });
 
   afterEach(() => {
+    hubDb?.close();
     if (fs.existsSync(tempDir)) {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }
@@ -36,10 +43,12 @@ describe('POST /api/presence/prune (server/tests/pruneOperations.test.js)', () =
     const app = createApp({
       db: testDb,
       rootDir: tempDir,
-      heldInodes
+      heldInodes,
+      hubDb,
+      secretStore
     });
 
-    const res = await request(app)
+    const res = await createAuthedAgent(app, auth)
       .post('/api/presence/prune')
       .send({});
 
@@ -61,10 +70,12 @@ describe('POST /api/presence/prune (server/tests/pruneOperations.test.js)', () =
     const app = createApp({
       db: testDb,
       rootDir: tempDir,
-      heldInodes: new Set()
+      heldInodes: new Set(),
+      hubDb,
+      secretStore
     });
 
-    const res = await request(app)
+    const res = await createAuthedAgent(app, auth)
       .post('/api/presence/prune')
       .send({ dryRun: true });
 
