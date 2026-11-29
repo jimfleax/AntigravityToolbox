@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { PATHS, getAntigravityPaths } from '../config/paths.js';
 
 let BetterSqlite3 = null;
@@ -107,18 +108,56 @@ export class SqliteDatabaseWrapper {
   }
 
   transaction(fn) {
+    if (typeof fn !== 'function') {
+      throw new TypeError('Transaction callback must be a function');
+    }
+
     if (this._driver === 'better-sqlite3') {
-      return this._db.transaction(fn)();
-    } else {
-      this._db.exec('BEGIN IMMEDIATE TRANSACTION;');
-      try {
+      const wrapped = () => {
         const result = fn();
-        this._db.exec('COMMIT;');
+        if (result && typeof result.then === 'function') {
+          throw new Error('Transaction callback must be synchronous');
+        }
         return result;
-      } catch (err) {
-        this._db.exec('ROLLBACK;');
-        throw err;
+      };
+      return this._db.transaction(wrapped).immediate();
+    }
+
+    const depth = this._txDepth || 0;
+    this._txDepth = depth + 1;
+    const spName = `sp_hub_${depth}`;
+
+    if (depth === 0) {
+      this._db.exec('BEGIN IMMEDIATE TRANSACTION;');
+    } else {
+      this._db.exec(`SAVEPOINT ${spName};`);
+    }
+
+    try {
+      const result = fn();
+      if (result && typeof result.then === 'function') {
+        throw new Error('Transaction callback must be synchronous');
       }
+      if (depth === 0) {
+        this._db.exec('COMMIT;');
+      } else {
+        this._db.exec(`RELEASE SAVEPOINT ${spName};`);
+      }
+      return result;
+    } catch (err) {
+      try {
+        if (depth === 0) {
+          this._db.exec('ROLLBACK;');
+        } else {
+          this._db.exec(`ROLLBACK TO SAVEPOINT ${spName};`);
+          this._db.exec(`RELEASE SAVEPOINT ${spName};`);
+        }
+      } catch {
+        // ignore if SQLite already auto-rolled back
+      }
+      throw err;
+    } finally {
+      this._txDepth = depth;
     }
   }
 
@@ -131,9 +170,24 @@ export class SqliteDatabaseWrapper {
 }
 
 const activeConnections = new Set();
-let cachedSummariesDb = null;
-let cachedWritableDb = null;
+const closeHooks = new Set();
+const cachedSummariesDbs = new Map();
+const cachedWritableDbs = new Map();
 let injectedDbInstance = null;
+
+/**
+ * Registers a callback to run when closeAllConnections() shuts down database handles (e.g. hub.db).
+ * @param {Function} fn
+ * @returns {() => void} unregister function
+ */
+export function registerConnectionCloseHook(fn) {
+  if (typeof fn === 'function') {
+    closeHooks.add(fn);
+  }
+  return () => {
+    closeHooks.delete(fn);
+  };
+}
 
 export function createConnection(options = {}) {
   const {
@@ -210,29 +264,34 @@ export function getSummariesDb(options = {}) {
   }
 
   const { refresh = false, rootDir, ...connOptions } = options;
-  if (refresh && cachedSummariesDb) {
-    cachedSummariesDb.close();
-    activeConnections.delete(cachedSummariesDb);
-    cachedSummariesDb = null;
+  const targetPath = path.resolve(connOptions.path || getAntigravityPaths(rootDir).cli.summariesDb);
+  const existing = cachedSummariesDbs.get(targetPath);
+
+  if (refresh && existing) {
+    existing.close();
+    activeConnections.delete(existing);
+    cachedSummariesDbs.delete(targetPath);
   }
 
-  if (!cachedSummariesDb || !cachedSummariesDb.isOpen) {
-    const defaultPath = rootDir ? getAntigravityPaths(rootDir).cli.summariesDb : PATHS.cli.summariesDb;
-    cachedSummariesDb = createConnection({
-      path: connOptions.path || defaultPath,
-      readonly: true,
-      ...connOptions
+  let conn = cachedSummariesDbs.get(targetPath);
+  if (!conn || !conn.isOpen) {
+    conn = createConnection({
+      ...connOptions,
+      path: targetPath,
+      readonly: true
     });
+    cachedSummariesDbs.set(targetPath, conn);
   }
 
-  return cachedSummariesDb;
+  return conn;
 }
 
-export function getDb(dbPath = PATHS.cli.summariesDb, options = {}) {
+export function getDb(dbPath, options = {}) {
   if (injectedDbInstance) {
     return injectedDbInstance;
   }
-  return getSummariesDb({ path: dbPath, ...options });
+  const passOpts = dbPath ? { ...options, path: dbPath } : { ...options };
+  return getSummariesDb(passOpts);
 }
 
 export function getWritableDb(options = {}) {
@@ -241,29 +300,62 @@ export function getWritableDb(options = {}) {
   }
 
   const { refresh = false, rootDir, ...connOptions } = options;
-  if (refresh && cachedWritableDb) {
-    cachedWritableDb.close();
-    activeConnections.delete(cachedWritableDb);
-    cachedWritableDb = null;
+  const targetPath = path.resolve(connOptions.path || getAntigravityPaths(rootDir).cli.summariesDb);
+  const existing = cachedWritableDbs.get(targetPath);
+
+  if (refresh && existing) {
+    existing.close();
+    activeConnections.delete(existing);
+    cachedWritableDbs.delete(targetPath);
   }
 
-  if (!cachedWritableDb || !cachedWritableDb.isOpen) {
-    const defaultPath = rootDir ? getAntigravityPaths(rootDir).cli.summariesDb : PATHS.cli.summariesDb;
-    cachedWritableDb = createConnection({
-      path: connOptions.path || defaultPath,
-      readonly: false,
+  let conn = cachedWritableDbs.get(targetPath);
+  if (!conn || !conn.isOpen) {
+    conn = createConnection({
       walMode: true,
       busyTimeout: 5000,
-      ...connOptions
+      ...connOptions,
+      path: targetPath,
+      readonly: false
     });
+    cachedWritableDbs.set(targetPath, conn);
   }
 
-  return cachedWritableDb;
+  return conn;
+}
+
+export function closeSummariesConnections(options = {}) {
+  const { rootDir, path: customPath } = options;
+  const targetPath = path.resolve(customPath || getAntigravityPaths(rootDir).cli.summariesDb);
+  for (const cache of [cachedSummariesDbs, cachedWritableDbs]) {
+    const conn = cache.get(targetPath);
+    if (conn) {
+      try {
+        conn.close();
+      } catch {}
+      activeConnections.delete(conn);
+      cache.delete(targetPath);
+    }
+  }
 }
 
 export function executeWriteTransaction(callback, options = {}) {
   const db = options.db || getWritableDb(options);
-  return db.transaction(callback);
+  if (db instanceof SqliteDatabaseWrapper) {
+    return db.transaction(callback);
+  }
+  const wrapped = () => {
+    const result = callback();
+    if (result && typeof result.then === 'function') {
+      throw new Error('Transaction callback must be synchronous');
+    }
+    return result;
+  };
+  const tx = db.transaction(wrapped);
+  if (typeof tx === 'function') {
+    return typeof tx.immediate === 'function' ? tx.immediate() : tx();
+  }
+  return tx;
 }
 
 export function setDb(db) {
@@ -277,18 +369,18 @@ export function closeDb() {
     } catch {}
   }
   injectedDbInstance = null;
-  if (cachedSummariesDb) {
+  for (const conn of cachedSummariesDbs.values()) {
     try {
-      cachedSummariesDb.close();
+      conn.close();
     } catch {}
-    cachedSummariesDb = null;
   }
-  if (cachedWritableDb) {
+  cachedSummariesDbs.clear();
+  for (const conn of cachedWritableDbs.values()) {
     try {
-      cachedWritableDb.close();
+      conn.close();
     } catch {}
-    cachedWritableDb = null;
   }
+  cachedWritableDbs.clear();
 }
 
 export function closeAllConnections() {
@@ -301,7 +393,14 @@ export function closeAllConnections() {
     }
   }
   activeConnections.clear();
-  cachedSummariesDb = null;
-  cachedWritableDb = null;
+  for (const hook of closeHooks) {
+    try {
+      hook();
+    } catch {
+      // ignore
+    }
+  }
+  cachedSummariesDbs.clear();
+  cachedWritableDbs.clear();
   injectedDbInstance = null;
 }

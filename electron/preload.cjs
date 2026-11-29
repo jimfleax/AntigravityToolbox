@@ -26,5 +26,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Application and server metadata
   getServerPort: () => ipcRenderer.invoke('get-server-port'),
   getAppVersion: () => ipcRenderer.invoke('get-app-version'),
-  getPlatform: () => ipcRenderer.invoke('get-platform')
+  getPlatform: () => ipcRenderer.invoke('get-platform'),
+  focusWindow: () => ipcRenderer.invoke('focus-window')
 });

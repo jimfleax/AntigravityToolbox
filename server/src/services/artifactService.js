@@ -3,6 +3,22 @@ import path from 'node:path';
 import { resolveBrainDirPath, getAntigravityPaths } from '../config/paths.js';
 import { resolveWorkspacePath, resolveProjectName, loadProjectsJson } from './projectService.js';
 import { getDb, getSummariesDb } from '../db/connection.js';
+import { assertCanonicalContainment, assertValidConversationId } from '../utils/pathSecurity.js';
+
+function readSafeCompanionMetadata(metaPath, allowedRoots, { throwOnEscape = false } = {}) {
+  try {
+    const safeMetaPath = assertCanonicalContainment(metaPath, allowedRoots, {
+      lexicalErrorCode: 'FORBIDDEN_PATH',
+      notFoundCode: 'METADATA_NOT_FOUND'
+    });
+    return JSON.parse(fs.readFileSync(safeMetaPath, 'utf8'));
+  } catch (err) {
+    if (throwOnEscape && err && (err.code === 'PATH_TRAVERSAL' || err.code === 'FORBIDDEN_PATH')) {
+      throw err;
+    }
+    return null;
+  }
+}
 
 const MIME_TYPES = {
   md: 'text/markdown; charset=utf-8',
@@ -59,14 +75,23 @@ export function getSafeDb(db, rootDir) {
  * @returns {string|null}
  */
 export function findBrainDir(conversationId, rootDir) {
-  const cliBrain = resolveBrainDirPath(conversationId, 'antigravity-cli', rootDir);
-  if (fs.existsSync(cliBrain)) {
-    return cliBrain;
+  assertValidConversationId(conversationId);
+  const paths = getAntigravityPaths(rootDir);
+  const allowedBrainRoots = [paths.cli.brainDir, paths.ide.brainDir];
+
+  for (const appDataDir of ['antigravity-cli', 'antigravity']) {
+    const candidate = resolveBrainDirPath(conversationId, appDataDir, rootDir);
+    try {
+      fs.lstatSync(candidate);
+    } catch {
+      continue;
+    }
+    return assertCanonicalContainment(candidate, allowedBrainRoots, {
+      lexicalErrorCode: 'FORBIDDEN_PATH',
+      notFoundCode: 'CONVERSATION_NOT_FOUND'
+    });
   }
-  const ideBrain = resolveBrainDirPath(conversationId, 'antigravity', rootDir);
-  if (fs.existsSync(ideBrain)) {
-    return ideBrain;
-  }
+
   return null;
 }
 
@@ -106,16 +131,17 @@ export function resolveSafeArtifactPath(conversationId, relativePath, rootDir) {
   }
 
   const normalizedBrain = path.resolve(brainDir);
+  const canonicalBrain = fs.realpathSync(normalizedBrain);
   const targetPath = path.resolve(normalizedBrain, relativePath || '');
 
-  if (!targetPath.startsWith(normalizedBrain + path.sep) && targetPath !== normalizedBrain) {
-    const error = new Error('Access denied: target path escapes brain directory');
-    error.code = 'FORBIDDEN_PATH';
-    error.status = 403;
-    throw error;
-  }
+  const realTarget = assertCanonicalContainment(targetPath, [normalizedBrain], {
+    lexicalErrorCode: 'FORBIDDEN_PATH',
+    lexicalErrorMessage: 'Access denied: target path escapes brain directory',
+    notFoundCode: 'ARTIFACT_NOT_FOUND',
+    notFoundMessage: `Artifact file not found: ${relativePath}`
+  });
 
-  if (!fs.existsSync(targetPath) || !fs.statSync(targetPath).isFile()) {
+  if (!fs.statSync(realTarget).isFile()) {
     const error = new Error(`Artifact file not found: ${relativePath}`);
     error.code = 'ARTIFACT_NOT_FOUND';
     error.status = 404;
@@ -123,9 +149,9 @@ export function resolveSafeArtifactPath(conversationId, relativePath, rootDir) {
   }
 
   return {
-    brainDir: normalizedBrain,
-    targetPath,
-    relativePath: path.relative(normalizedBrain, targetPath)
+    brainDir: canonicalBrain,
+    targetPath: realTarget,
+    relativePath: path.relative(canonicalBrain, realTarget)
   };
 }
 
@@ -186,8 +212,18 @@ export function getConversationMeta(db, conversationId, paths) {
   try {
     const brainDir = findBrainDir(conversationId, paths?.geminiRoot);
     if (brainDir) {
-      const transcriptFile = path.join(brainDir, '.system_generated', 'logs', 'transcript.jsonl');
-      if (fs.existsSync(transcriptFile)) {
+      const rawTranscriptFile = path.join(brainDir, '.system_generated', 'logs', 'transcript.jsonl');
+      let transcriptFile = null;
+      try {
+        transcriptFile = assertCanonicalContainment(rawTranscriptFile, [brainDir], {
+          notFoundCode: 'TRANSCRIPT_NOT_FOUND'
+        });
+      } catch (err) {
+        if (err && (err.code === 'PATH_TRAVERSAL' || err.code === 'FORBIDDEN_PATH')) {
+          throw err;
+        }
+      }
+      if (transcriptFile) {
         const content = fs.readFileSync(transcriptFile, 'utf8');
         let title = '';
         const lines = content.split('\n');
@@ -220,7 +256,11 @@ export function getConversationMeta(db, conversationId, paths) {
         };
       }
     }
-  } catch {}
+  } catch (err) {
+    if (err && (err.code === 'PATH_TRAVERSAL' || err.code === 'FORBIDDEN_PATH')) {
+      throw err;
+    }
+  }
 
   return null;
 }
@@ -267,7 +307,13 @@ export function getConversationArtifacts(conversationId, options = {}) {
         const scratchFiles = fs.readdirSync(scratchDir, { withFileTypes: true });
         for (const sf of scratchFiles) {
           if (sf.isFile() && !sf.name.startsWith('.')) {
-            const filePath = path.join(scratchDir, sf.name);
+            const rawScratchPath = path.join(scratchDir, sf.name);
+            let filePath;
+            try {
+              filePath = assertCanonicalContainment(rawScratchPath, [brainDir]);
+            } catch {
+              continue;
+            }
             const stat = fs.statSync(filePath);
             artifacts.push({
               name: sf.name,
@@ -291,17 +337,16 @@ export function getConversationArtifacts(conversationId, options = {}) {
         continue;
       }
 
-      const filePath = path.join(brainDir, ent.name);
+      const rawFilePath = path.join(brainDir, ent.name);
+      let filePath;
+      try {
+        filePath = assertCanonicalContainment(rawFilePath, [brainDir]);
+      } catch {
+        continue;
+      }
       const stat = fs.statSync(filePath);
       const metaPath = path.join(brainDir, `${ent.name}.metadata.json`);
-      let metadata = null;
-      if (fs.existsSync(metaPath)) {
-        try {
-          metadata = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-        } catch {
-          // ignore corrupted metadata
-        }
-      }
+      const metadata = readSafeCompanionMetadata(metaPath, [brainDir], { throwOnEscape: false });
 
       const ext = path.extname(ent.name).replace('.', '').toLowerCase();
       const fileCategory = categorizeFile(ent.name, false);
@@ -343,16 +388,9 @@ export function getArtifactContent(conversationId, relativePath, options = {}) {
   const isScratch = safeRelPath.startsWith('scratch') || safeRelPath.includes('/scratch/');
   const category = categorizeFile(path.basename(targetPath), isScratch);
 
-  // Check companion metadata if present
-  let metadata = null;
+  // Check companion metadata if present (enforce canonical containment before reading)
   const metaPath = path.join(brainDir, `${safeRelPath}.metadata.json`);
-  if (fs.existsSync(metaPath)) {
-    try {
-      metadata = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-    } catch {
-      // ignore
-    }
-  }
+  const metadata = readSafeCompanionMetadata(metaPath, [brainDir], { throwOnEscape: true });
 
   // Read content (if text/markdown)
   const isImage = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp'].includes(ext);
@@ -512,7 +550,15 @@ export function listAllArtifacts(db, options = {}) {
 
         const cid = ent.name;
         const convDir = path.join(brainRoot, cid);
-        const meta = convMap.get(cid) || getConversationMeta(activeDb, cid, paths) || {
+        let fallbackMeta = null;
+        if (!convMap.has(cid)) {
+          try {
+            fallbackMeta = getConversationMeta(activeDb, cid, paths);
+          } catch {
+            // Skip unsafe or unreadable transcript fallback during catalog scan
+          }
+        }
+        const meta = convMap.get(cid) || fallbackMeta || {
           conversation_id: cid,
           conversation_title: 'Untitled Conversation',
           project_name: 'Unknown',
@@ -542,9 +588,11 @@ export function listAllArtifacts(db, options = {}) {
 
             for (const sf of scratchFiles) {
               if (sf.isFile() && !sf.name.startsWith('.')) {
-                const filePath = path.join(scratchDir, sf.name);
+                const rawFilePath = path.join(scratchDir, sf.name);
+                let filePath;
                 let stat;
                 try {
+                  filePath = assertCanonicalContainment(rawFilePath, [convDir]);
                   stat = fs.statSync(filePath);
                 } catch {
                   continue;
@@ -571,21 +619,18 @@ export function listAllArtifacts(db, options = {}) {
               continue;
             }
 
-            const filePath = path.join(convDir, fileEnt.name);
+            const rawFilePath = path.join(convDir, fileEnt.name);
+            let filePath;
             let stat;
             try {
+              filePath = assertCanonicalContainment(rawFilePath, [convDir]);
               stat = fs.statSync(filePath);
             } catch {
               continue;
             }
 
-            let fileMeta = null;
             const metaPath = path.join(convDir, `${fileEnt.name}.metadata.json`);
-            if (fs.existsSync(metaPath)) {
-              try {
-                fileMeta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-              } catch {}
-            }
+            const fileMeta = readSafeCompanionMetadata(metaPath, [convDir], { throwOnEscape: false });
 
             const ext = path.extname(fileEnt.name).replace('.', '').toLowerCase();
             const cat = categorizeFile(fileEnt.name, false);
@@ -635,7 +680,7 @@ export function listAllArtifacts(db, options = {}) {
     filtered = filtered.filter(item => item.conversation_id === conversationId);
   }
 
-  if (project && project !== 'all') {
+  if (typeof project === 'string' && project && project !== 'all') {
     const pLower = project.toLowerCase();
     filtered = filtered.filter(item =>
       (item.project_name && item.project_name.toLowerCase() === pLower) ||
@@ -643,11 +688,11 @@ export function listAllArtifacts(db, options = {}) {
     );
   }
 
-  if (category && category !== 'all') {
+  if (typeof category === 'string' && category && category !== 'all') {
     filtered = filtered.filter(item => item.category === category);
   }
 
-  if (search && search.trim()) {
+  if (typeof search === 'string' && search.trim()) {
     const q = search.trim().toLowerCase();
     filtered = filtered.filter(item => {
       const nameMatch = item.name && item.name.toLowerCase().includes(q);

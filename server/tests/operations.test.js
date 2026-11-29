@@ -220,12 +220,13 @@ describe('Operations Service (server/src/services/operationsService.js)', () => 
       expect(() => {
         deleteConversation(db, 'conv-root-1', {
           rootDir: tempDir,
+          verifyLive: false,
           force: false
         });
       }).toThrow();
 
       try {
-        deleteConversation(db, 'conv-root-1', { rootDir: tempDir, force: false });
+        deleteConversation(db, 'conv-root-1', { rootDir: tempDir, verifyLive: false, force: false });
       } catch (err) {
         expect(err.code).toBe('PRESENCE_LOCKED');
         expect(err.status).toBe(409);

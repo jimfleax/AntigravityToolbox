@@ -7,9 +7,56 @@ import { parseCliArgs, getHelpText, getPackageVersion } from '../server/src/cli.
 import { createApp } from '../server/src/app.js';
 import { openBrowser } from '../server/src/utils/browser.js';
 import { getAntigravityPaths, verifyPaths } from '../server/src/config/paths.js';
+import { closeAllConnections } from '../server/src/db/connection.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+/**
+ * Builds a single-execution graceful shutdown handler for SIGINT/SIGTERM.
+ * Closes active SQLite connections before exiting.
+ */
+export function createShutdownHandler({
+  server,
+  closeConnections = closeAllConnections,
+  exitFn = process.exit,
+  logger = console
+} = {}) {
+  let shuttingDown = false;
+
+  return () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    logger.log('\n  Stopping Antigravity Toolbox...');
+
+    try {
+      closeConnections();
+    } catch {
+      // ignore close errors during shutdown
+    }
+
+    if (!server || typeof server.close !== 'function') {
+      exitFn(0);
+      return;
+    }
+
+    // Enforce hard exit after 3 seconds if connections linger
+    const forceTimer = setTimeout(() => {
+      logger.error('  Force terminating server.');
+      exitFn(1);
+    }, 3000);
+    if (typeof forceTimer.unref === 'function') {
+      forceTimer.unref();
+    }
+
+    server.close(() => {
+      clearTimeout(forceTimer);
+      logger.log('  Server shut down successfully.');
+      exitFn(0);
+    });
+  };
+}
 
 async function main() {
   let cliOptions;
@@ -48,7 +95,7 @@ async function main() {
     serveStatic: hasClientBuild
   });
 
-  const server = app.listen(cliOptions.port, async () => {
+  const server = app.listen(cliOptions.port, '127.0.0.1', async () => {
     const url = `http://localhost:${cliOptions.port}`;
     console.log('');
     console.log('  ┌─────────────────────────────────────────────────────────────┐');
@@ -73,25 +120,26 @@ async function main() {
   });
 
   // Graceful termination handling
-  const shutdown = () => {
-    console.log('\n  Stopping Antigravity Toolbox...');
-    server.close(() => {
-      console.log('  Server shut down successfully.');
-      process.exit(0);
-    });
-
-    // Enforce hard exit after 3 seconds if connections linger
-    setTimeout(() => {
-      console.error('  Force terminating server.');
-      process.exit(1);
-    }, 3000).unref();
-  };
+  const shutdown = createShutdownHandler({ server });
 
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 }
 
-main().catch((err) => {
-  console.error('Fatal initialization error:', err);
-  process.exit(1);
-});
+const isDirectExecution = (() => {
+  if (process.env.AGY_CLI_NO_AUTOSTART === '1' || !process.argv[1]) {
+    return false;
+  }
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(__filename);
+  } catch {
+    return false;
+  }
+})();
+
+if (isDirectExecution) {
+  main().catch((err) => {
+    console.error('Fatal initialization error:', err);
+    process.exit(1);
+  });
+}

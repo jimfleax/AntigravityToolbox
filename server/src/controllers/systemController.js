@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { getDb, getSummariesDb, closeDb } from "../db/connection.js";
+import { getSummariesDb, getWritableDb, closeSummariesConnections } from "../db/connection.js";
 import { getAntigravityPaths } from "../config/paths.js";
 import {
   getSystemStatus,
@@ -9,6 +9,7 @@ import {
   getStorageBreakdown,
   executeStorageCleanup
 } from "../services/systemService.js";
+import { sendApiError, resolveRequestDb } from "../utils/httpError.js";
 
 /**
  * Handles fetching full diagnostic status for the Antigravity system.
@@ -16,8 +17,8 @@ import {
  */
 export function getSystemStatusHandler(req, res, next) {
   try {
-    const db = req.app.locals.db || getDb();
     const rootDir = req.app.locals.rootDir;
+    const db = resolveRequestDb(req);
     const status = getSystemStatus(db, rootDir);
     res.json({
       success: true,
@@ -56,12 +57,7 @@ export function getSystemConfigHandler(req, res, next) {
 export function updateSystemConfigHandler(req, res, next) {
   try {
     if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
-      return res.status(400).json({
-        error: {
-          message: "Invalid request body: expected JSON object of config updates",
-          code: "INVALID_CONFIG_PAYLOAD"
-        }
-      });
+      return sendApiError(res, 400, "INVALID_CONFIG_PAYLOAD", "Invalid request body: expected JSON object of config updates");
     }
 
     const rootDir = req.app.locals.rootDir;
@@ -71,14 +67,6 @@ export function updateSystemConfigHandler(req, res, next) {
       config: updated
     });
   } catch (err) {
-    if (err.status === 400 || err.code === "INVALID_CONFIG_UPDATES" || err.code === "INVALID_LAUNCH_CWD_MODE") {
-      return res.status(400).json({
-        error: {
-          message: err.message,
-          code: err.code || "INVALID_CONFIG_PAYLOAD"
-        }
-      });
-    }
     next(err);
   }
 }
@@ -89,7 +77,7 @@ export function updateSystemConfigHandler(req, res, next) {
  */
 export function checkDatabaseHandler(req, res, next) {
   try {
-    const db = req.app.locals.db || getDb();
+    const db = resolveRequestDb(req);
     const result = checkDatabaseIntegrity(db);
     res.json(result);
   } catch (err) {
@@ -107,8 +95,9 @@ export function refreshDatabaseHandler(req, res, next) {
     const paths = getAntigravityPaths(rootDir);
     if (fs.existsSync(paths.cli.summariesDb)) {
       getSummariesDb({ refresh: true, rootDir });
+      getWritableDb({ refresh: true, rootDir });
     } else {
-      closeDb();
+      closeSummariesConnections({ rootDir });
     }
     res.json({
       success: true,
@@ -146,12 +135,12 @@ export function storageCleanHandler(req, res, next) {
   try {
     const { target, dryRun } = req.body || {};
     if (!target) {
-      return res.status(400).json({
-        error: {
-          message: 'Cleanup target is required. Allowed targets: tmp, scratches, logs, vacuum, all',
-          code: 'MISSING_CLEANUP_TARGET'
-        }
-      });
+      return sendApiError(
+        res,
+        400,
+        'MISSING_CLEANUP_TARGET',
+        'Cleanup target is required. Allowed targets: tmp, scratches, logs, vacuum, all'
+      );
     }
 
     const rootDir = req.app.locals.rootDir;
@@ -164,14 +153,6 @@ export function storageCleanHandler(req, res, next) {
 
     res.json(result);
   } catch (err) {
-    if (err.code === 'INVALID_CLEANUP_TARGET' || err.status === 400) {
-      return res.status(400).json({
-        error: {
-          message: err.message,
-          code: err.code || 'INVALID_CLEANUP_TARGET'
-        }
-      });
-    }
     next(err);
   }
 }

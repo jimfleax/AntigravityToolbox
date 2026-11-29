@@ -1,5 +1,7 @@
 import { getConversationTranscript } from '../services/transcriptService.js';
 import { getConversationArtifacts } from '../services/artifactService.js';
+import { isValidConversationId } from '../utils/pathSecurity.js';
+import { sendApiError, normalizeQueryString } from '../utils/httpError.js';
 
 const ALLOWED_CATEGORIES = new Set(['all', 'plan', 'code', 'scratch', 'image', 'document']);
 
@@ -9,57 +11,37 @@ const ALLOWED_CATEGORIES = new Set(['all', 'plan', 'code', 'scratch', 'image', '
 export async function getTranscript(req, res, next) {
   try {
     const { id } = req.params;
+    if (!isValidConversationId(id)) {
+      return sendApiError(res, 400, 'INVALID_CONVERSATION_ID', 'Invalid conversation ID format');
+    }
+
     let { format = 'turns', limit, offset = 0 } = req.query;
+    format = normalizeQueryString(format, 'format');
 
     if (format === 'condensed') {
       format = 'turns';
     }
 
     if (format !== 'turns' && format !== 'raw') {
-      return res.status(400).json({
-        error: {
-          message: "Invalid query parameter 'format': must be 'turns' or 'raw'",
-          code: 'INVALID_QUERY_PARAMS'
-        }
-      });
+      return sendApiError(res, 400, 'INVALID_QUERY_PARAMS', "Invalid query parameter 'format': must be 'turns' or 'raw'");
     }
 
-    if (limit !== undefined && (!Number.isInteger(Number(limit)) || Number(limit) < 1)) {
-      return res.status(400).json({
-        error: {
-          message: 'Invalid query parameters: limit must be an integer >= 1',
-          code: 'INVALID_QUERY_PARAMS'
-        }
-      });
+    if (limit !== undefined && (Array.isArray(limit) || !Number.isInteger(Number(limit)) || Number(limit) < 1)) {
+      return sendApiError(res, 400, 'INVALID_QUERY_PARAMS', 'Invalid query parameters: limit must be an integer >= 1');
     }
 
-    if (offset !== undefined && (!Number.isInteger(Number(offset)) || Number(offset) < 0)) {
-      return res.status(400).json({
-        error: {
-          message: 'Invalid query parameters: offset must be an integer >= 0',
-          code: 'INVALID_QUERY_PARAMS'
-        }
-      });
+    if (offset !== undefined && (Array.isArray(offset) || !Number.isInteger(Number(offset)) || Number(offset) < 0)) {
+      return sendApiError(res, 400, 'INVALID_QUERY_PARAMS', 'Invalid query parameters: offset must be an integer >= 0');
     }
 
-    const options = {
+    const transcript = await getConversationTranscript(id, {
       format,
       limit: limit !== undefined ? Number(limit) : undefined,
       offset: Number(offset) || 0,
       rootDir: req.app.locals.rootDir
-    };
-
-    const transcript = await getConversationTranscript(id, options);
+    });
     res.json(transcript);
   } catch (err) {
-    if (err.status === 404 || err.code === 'TRANSCRIPT_NOT_FOUND' || err.code === 'CONVERSATION_NOT_FOUND') {
-      return res.status(404).json({
-        error: {
-          message: err.message,
-          code: err.code || 'TRANSCRIPT_NOT_FOUND'
-        }
-      });
-    }
     next(err);
   }
 }
@@ -70,34 +52,29 @@ export async function getTranscript(req, res, next) {
 export function getArtifacts(req, res, next) {
   try {
     const { id } = req.params;
-    const { category = 'all' } = req.query;
-
-    if (category && !ALLOWED_CATEGORIES.has(category)) {
-      return res.status(400).json({
-        error: {
-          message: 'Invalid category. Allowed values: all, plan, code, scratch, image, document',
-          code: 'INVALID_QUERY_PARAMS'
-        }
-      });
+    if (!isValidConversationId(id)) {
+      return sendApiError(res, 400, 'INVALID_CONVERSATION_ID', 'Invalid conversation ID format');
     }
 
-    const options = {
+    const rawCategory = req.query.category;
+    const category = rawCategory === undefined ? 'all' : normalizeQueryString(rawCategory, 'category');
+
+    if (!ALLOWED_CATEGORIES.has(category)) {
+      return sendApiError(
+        res,
+        400,
+        'INVALID_QUERY_PARAMS',
+        'Invalid category. Allowed values: all, plan, code, scratch, image, document'
+      );
+    }
+
+    const artifacts = getConversationArtifacts(id, {
       category,
       rootDir: req.app.locals.rootDir,
       db: req.app.locals.db
-    };
-
-    const artifacts = getConversationArtifacts(id, options);
+    });
     res.json(artifacts);
   } catch (err) {
-    if (err.status === 404 || err.code === 'CONVERSATION_NOT_FOUND' || err.code === 'TRANSCRIPT_NOT_FOUND') {
-      return res.status(404).json({
-        error: {
-          message: err.message,
-          code: err.code || 'CONVERSATION_NOT_FOUND'
-        }
-      });
-    }
     next(err);
   }
 }

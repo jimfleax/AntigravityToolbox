@@ -1,40 +1,40 @@
 import fs from 'node:fs';
-import { getDb } from '../db/connection.js';
 import {
   listAllArtifacts,
   getArtifactContent as getArtifactContentService,
-  getArtifactRawPath
+  getArtifactRawPath,
+  getSafeDb
 } from '../services/artifactService.js';
+import { isValidConversationId } from '../utils/pathSecurity.js';
+import {
+  sendApiError,
+  validatePaginationQuery,
+  normalizeQueryString
+} from '../utils/httpError.js';
 
 /**
  * Handles listing all artifacts across conversation brain directories.
  */
 export function listArtifacts(req, res, next) {
   try {
-    const {
-      project,
-      conversationId,
-      category,
-      search,
-      sort,
-      order,
-      page,
-      pageSize
-    } = req.query;
+    const paging = validatePaginationQuery(req, res, { defaultPage: 1, defaultPageSize: 24, maxPageSize: 100 });
+    if (!paging) return;
+
+    const { project, conversationId, category, search, sort, order } = req.query;
 
     const options = {
-      project,
-      conversationId,
-      category,
-      search,
-      sort,
-      order,
-      page: page ? parseInt(page, 10) : 1,
-      pageSize: pageSize ? parseInt(pageSize, 10) : 24,
+      project: normalizeQueryString(project, 'project'),
+      conversationId: normalizeQueryString(conversationId, 'conversationId'),
+      category: normalizeQueryString(category, 'category'),
+      search: normalizeQueryString(search, 'search'),
+      sort: normalizeQueryString(sort, 'sort'),
+      order: normalizeQueryString(order, 'order'),
+      page: paging.page,
+      pageSize: paging.pageSize,
       rootDir: req.app.locals.rootDir
     };
 
-    const db = req.app.locals.db || getDb(undefined, { rootDir: req.app.locals.rootDir });
+    const db = getSafeDb(req.app.locals.db, req.app.locals.rootDir);
     const result = listAllArtifacts(db, options);
     res.json(result);
   } catch (err) {
@@ -42,47 +42,42 @@ export function listArtifacts(req, res, next) {
   }
 }
 
+function validateArtifactQueryParams(req, res) {
+  const { conversationId, path: artifactPath } = req.query;
+
+  if (
+    !conversationId ||
+    typeof conversationId !== 'string' ||
+    !artifactPath ||
+    typeof artifactPath !== 'string'
+  ) {
+    sendApiError(res, 400, 'INVALID_QUERY_PARAMS', "Query parameters 'conversationId' and 'path' are required strings");
+    return null;
+  }
+
+  if (!isValidConversationId(conversationId)) {
+    sendApiError(res, 400, 'INVALID_CONVERSATION_ID', 'Invalid conversation ID format');
+    return null;
+  }
+
+  return { conversationId, artifactPath };
+}
+
 /**
  * Handles securely reading the content and metadata of a single artifact.
  */
 export function getArtifactContent(req, res, next) {
   try {
-    const { conversationId, path: artifactPath } = req.query;
+    const params = validateArtifactQueryParams(req, res);
+    if (!params) return;
 
-    if (!conversationId || !artifactPath) {
-      return res.status(400).json({
-        error: {
-          message: "Query parameters 'conversationId' and 'path' are required",
-          code: 'INVALID_QUERY_PARAMS'
-        }
-      });
-    }
-
-    const db = req.app.locals.db || getDb(undefined, { rootDir: req.app.locals.rootDir });
-    const options = {
+    const db = getSafeDb(req.app.locals.db, req.app.locals.rootDir);
+    const artifact = getArtifactContentService(params.conversationId, params.artifactPath, {
       rootDir: req.app.locals.rootDir,
       db
-    };
-
-    const artifact = getArtifactContentService(conversationId, artifactPath, options);
+    });
     res.json(artifact);
   } catch (err) {
-    if (err.status === 403 || err.code === 'FORBIDDEN_PATH') {
-      return res.status(403).json({
-        error: {
-          message: err.message,
-          code: 'FORBIDDEN_PATH'
-        }
-      });
-    }
-    if (err.status === 404 || err.code === 'CONVERSATION_NOT_FOUND' || err.code === 'ARTIFACT_NOT_FOUND') {
-      return res.status(404).json({
-        error: {
-          message: err.message,
-          code: err.code || 'ARTIFACT_NOT_FOUND'
-        }
-      });
-    }
     next(err);
   }
 }
@@ -92,44 +87,18 @@ export function getArtifactContent(req, res, next) {
  */
 export function getArtifactRaw(req, res, next) {
   try {
-    const { conversationId, path: artifactPath } = req.query;
+    const params = validateArtifactQueryParams(req, res);
+    if (!params) return;
 
-    if (!conversationId || !artifactPath) {
-      return res.status(400).json({
-        error: {
-          message: "Query parameters 'conversationId' and 'path' are required",
-          code: 'INVALID_QUERY_PARAMS'
-        }
-      });
-    }
-
-    const options = {
+    const { targetPath, mimeType } = getArtifactRawPath(params.conversationId, params.artifactPath, {
       rootDir: req.app.locals.rootDir
-    };
-
-    const { targetPath, mimeType } = getArtifactRawPath(conversationId, artifactPath, options);
+    });
 
     res.setHeader('Content-Type', mimeType);
     const stream = fs.createReadStream(targetPath);
     stream.on('error', (err) => next(err));
     stream.pipe(res);
   } catch (err) {
-    if (err.status === 403 || err.code === 'FORBIDDEN_PATH') {
-      return res.status(403).json({
-        error: {
-          message: err.message,
-          code: 'FORBIDDEN_PATH'
-        }
-      });
-    }
-    if (err.status === 404 || err.code === 'CONVERSATION_NOT_FOUND' || err.code === 'ARTIFACT_NOT_FOUND') {
-      return res.status(404).json({
-        error: {
-          message: err.message,
-          code: err.code || 'ARTIFACT_NOT_FOUND'
-        }
-      });
-    }
     next(err);
   }
 }

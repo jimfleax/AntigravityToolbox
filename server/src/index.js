@@ -6,6 +6,6 @@ dotenv.config();
 const PORT = process.env.PORT || 3001;
 const app = createApp();
 
-app.listen(PORT, () => {
-  console.log(`Antigravity Toolbox server running at http://localhost:${PORT}`);
+app.listen(PORT, '127.0.0.1', () => {
+  console.log(`Antigravity Toolbox server running at http://127.0.0.1:${PORT}`);
 });

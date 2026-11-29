@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +16,12 @@ describe('Storage API Integration Tests', () => {
     testDb = createTestDb();
     tempDir = path.join(os.tmpdir(), `agy-storage-api-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
     fs.mkdirSync(tempDir, { recursive: true });
-    app = createApp({ db: testDb, rootDir: tempDir });
+    const mockSpawn = vi.fn().mockReturnValue({
+      pid: 55555,
+      on: vi.fn(),
+      unref: vi.fn()
+    });
+    app = createApp({ db: testDb, rootDir: tempDir, spawnFn: mockSpawn });
     clearStorageCache();
   });
 

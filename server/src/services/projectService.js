@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PATHS } from '../config/paths.js';
+import { PATHS, getAntigravityPaths } from '../config/paths.js';
 
 /**
  * Loads projects.json mapping from disk.
@@ -203,8 +203,9 @@ export function resolveProject(workspaceUrisInput, options = {}) {
  * @param {object} [projectsJson]
  * @returns {Array<object>}
  */
-export function getProjectsList(db, projectsJson = null) {
-  const json = projectsJson || loadProjectsJson();
+export function getProjectsList(db, projectsJson = null, options = {}) {
+  const resolvedPaths = options.rootDir ? getAntigravityPaths(options.rootDir) : PATHS;
+  const json = projectsJson || loadProjectsJson(resolvedPaths.projectsJson);
   const rows = db.prepare(`
     SELECT conversation_id, parent_conversation_id, workspace_uris, project_id, nesting_depth, last_modified_time
     FROM conversation_summaries

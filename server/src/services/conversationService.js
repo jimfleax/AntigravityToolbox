@@ -1,4 +1,4 @@
-import { PATHS } from '../config/paths.js';
+import { PATHS, getAntigravityPaths } from '../config/paths.js';
 import { getLivePresenceLocks } from './presenceLockService.js';
 import {
   resolveWorkspacePath,
@@ -10,9 +10,10 @@ export function getPresenceLocks(presenceDir = PATHS.cli.presenceDir, options = 
   return getLivePresenceLocks(presenceDir, options);
 }
 
-export function listConversations(db, filters = {}, pagination = {}, presenceLocks = null) {
-  const locks = presenceLocks || getPresenceLocks();
-  const projectsJson = loadProjectsJson();
+export function listConversations(db, filters = {}, pagination = {}, presenceLocks = null, options = {}) {
+  const resolvedPaths = options.rootDir ? getAntigravityPaths(options.rootDir) : PATHS;
+  const locks = presenceLocks || getPresenceLocks(resolvedPaths.cli.presenceDir);
+  const projectsJson = options.projectsJson || loadProjectsJson(resolvedPaths.projectsJson);
 
   const page = Math.max(1, parseInt(pagination.page, 10) || 1);
   const pageSize = Math.min(100, Math.max(1, parseInt(pagination.pageSize, 10) || 20));
@@ -175,8 +176,9 @@ export function listConversations(db, filters = {}, pagination = {}, presenceLoc
   };
 }
 
-export function getConversationStats(db, presenceLocks = null) {
-  const locks = presenceLocks || getPresenceLocks();
+export function getConversationStats(db, presenceLocks = null, options = {}) {
+  const resolvedPaths = options.rootDir ? getAntigravityPaths(options.rootDir) : PATHS;
+  const locks = presenceLocks || getPresenceLocks(resolvedPaths.cli.presenceDir);
   const summary = db.prepare(`
     SELECT
       COUNT(*) as total_conversations,
@@ -192,7 +194,7 @@ export function getConversationStats(db, presenceLocks = null) {
     FROM conversation_summaries
   `).get();
 
-  const projectsJson = loadProjectsJson();
+  const projectsJson = options.projectsJson || loadProjectsJson(resolvedPaths.projectsJson);
   const rows = db.prepare('SELECT workspace_uris, project_id, nesting_depth, parent_conversation_id FROM conversation_summaries').all();
   
   const rootWorkspaces = new Map();
@@ -239,7 +241,8 @@ export function getConversationStats(db, presenceLocks = null) {
   };
 }
 
-export function getConversationTree(db, conversationId) {
+export function getConversationTree(db, conversationId, options = {}) {
+  const resolvedPaths = options.rootDir ? getAntigravityPaths(options.rootDir) : PATHS;
   const root = db.prepare(`
     SELECT conversation_id, title, preview, step_count, last_modified_time,
            nesting_depth, parent_conversation_id, workspace_uris, project_id
@@ -257,7 +260,7 @@ export function getConversationTree(db, conversationId) {
     ORDER BY last_modified_time ASC
   `).all(conversationId);
 
-  const projectsJson = loadProjectsJson();
+  const projectsJson = options.projectsJson || loadProjectsJson(resolvedPaths.projectsJson);
   const formatNode = (row) => ({
     conversation_id: row.conversation_id,
     title: row.title || row.preview || 'Untitled',

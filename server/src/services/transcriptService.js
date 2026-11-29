@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { findBrainDir } from './artifactService.js';
+import { assertCanonicalContainment } from '../utils/pathSecurity.js';
 
 /**
  * Strips XML wrapping and metadata tags to extract the user's explicit prompt.
@@ -199,24 +200,25 @@ export async function getConversationTranscript(conversationId, options = {}) {
     throw error;
   }
 
-  const transcriptPath = path.join(brainDir, '.system_generated', 'logs', 'transcript.jsonl');
-  const fullTranscriptPath = path.join(brainDir, '.system_generated', 'logs', 'transcript_full.jsonl');
+  const rawTranscriptPath = path.join(brainDir, '.system_generated', 'logs', 'transcript.jsonl');
+  const rawFullTranscriptPath = path.join(brainDir, '.system_generated', 'logs', 'transcript_full.jsonl');
 
-  if (!fs.existsSync(transcriptPath)) {
-    const error = new Error(`Transcript file missing for conversation ${conversationId}`);
-    error.code = 'TRANSCRIPT_NOT_FOUND';
-    error.status = 404;
-    throw error;
-  }
+  const transcriptPath = assertCanonicalContainment(rawTranscriptPath, [brainDir], {
+    notFoundCode: 'TRANSCRIPT_NOT_FOUND',
+    notFoundMessage: `Transcript file missing for conversation ${conversationId}`
+  });
 
-  const hasFull = fs.existsSync(fullTranscriptPath);
   let fullLines = null;
-  if (hasFull) {
-    try {
-      fullLines = fs.readFileSync(fullTranscriptPath, 'utf8').split('\n');
-    } catch {
-      // ignore read error
+  try {
+    const safeFullPath = assertCanonicalContainment(rawFullTranscriptPath, [brainDir], {
+      notFoundCode: 'TRANSCRIPT_NOT_FOUND'
+    });
+    fullLines = fs.readFileSync(safeFullPath, 'utf8').split('\n');
+  } catch (err) {
+    if (err && (err.code === 'PATH_TRAVERSAL' || err.code === 'FORBIDDEN_PATH')) {
+      throw err;
     }
+    // ignore missing or unreadable transcript_full.jsonl
   }
 
   const rawSteps = [];

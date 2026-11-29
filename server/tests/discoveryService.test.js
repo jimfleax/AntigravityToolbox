@@ -61,7 +61,7 @@ describe('Discovery & Storage Reconciliation Service (server/src/services/discov
   });
 
   it('should scan physical disk directories and catalog all sessions', async () => {
-    const diskMap = await scanDiskConversations({ rootDir: tempRoot });
+    const diskMap = await scanDiskConversations({ rootDir: tempRoot, verifyLive: false });
 
     expect(diskMap.has('conv-synced-1')).toBe(true);
     expect(diskMap.get('conv-synced-1').hasDbFile).toBe(true);
@@ -74,12 +74,12 @@ describe('Discovery & Storage Reconciliation Service (server/src/services/discov
   });
 
   it('should list active presence locks correctly', async () => {
-    const locks = await getActiveLocks({ rootDir: tempRoot });
+    const locks = await getActiveLocks({ rootDir: tempRoot, verifyLive: false });
     expect(locks).toEqual(['conv-synced-1']);
   });
 
   it('should perform complete audit reconciling SQLite against disk', async () => {
-    const audit = await auditConversations({ rootDir: tempRoot, dbInstance: testDb });
+    const audit = await auditConversations({ rootDir: tempRoot, dbInstance: testDb, verifyLive: false });
 
     expect(audit.summary.totalIndexedInDb).toBe(2);
     expect(audit.summary.totalUniqueOnDisk).toBe(3);

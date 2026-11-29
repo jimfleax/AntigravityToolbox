@@ -5,27 +5,109 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import apiRouter from './routes/api.js';
+import { sendApiError } from './utils/httpError.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+export const LOOPBACK_ORIGIN_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/**
+ * Validates that an HTTP Origin string is strictly a loopback URL without userinfo and with a valid port.
+ * @param {unknown} origin
+ * @returns {boolean}
+ */
+export function isLoopbackOrigin(origin) {
+  if (typeof origin !== 'string' || !LOOPBACK_ORIGIN_REGEX.test(origin)) {
+    return false;
+  }
+  try {
+    const parsed = new URL(origin);
+    if (parsed.username !== '' || parsed.password !== '') {
+      return false;
+    }
+    if (parsed.port !== '') {
+      const portNum = Number(parsed.port);
+      if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+        return false;
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Blocks state-changing /api requests carrying untrusted or malformed Origin or Referer headers.
+ */
+export function requireLoopbackOriginOnMutations(req, res, next) {
+  if (!MUTATING_METHODS.has(req.method)) {
+    return next();
+  }
+
+  const origin = req.headers.origin;
+  if (origin !== undefined && !isLoopbackOrigin(origin)) {
+    return sendApiError(res, 403, 'FORBIDDEN_ORIGIN', 'Cross-Origin Request Blocked by Antigravity Toolbox Security Policy');
+  }
+
+  const referer = req.headers.referer;
+  if (referer !== undefined) {
+    let refererOrigin;
+    try {
+      refererOrigin = new URL(referer).origin;
+    } catch {
+      refererOrigin = null;
+    }
+    if (!refererOrigin || !isLoopbackOrigin(refererOrigin)) {
+      return sendApiError(res, 403, 'FORBIDDEN_ORIGIN', 'Cross-Origin Referer Blocked by Antigravity Toolbox Security Policy');
+    }
+  }
+
+  return next();
+}
+
 export function createApp(dependencies = {}) {
   const app = express();
 
-  if (dependencies.db) {
-    app.locals.db = dependencies.db;
-  }
-  if (dependencies.presenceLocks) {
-    app.locals.presenceLocks = dependencies.presenceLocks;
-  }
-  if (dependencies.rootDir) {
-    app.locals.rootDir = dependencies.rootDir;
-  }
-  if (dependencies.spawnFn) {
-    app.locals.spawnFn = dependencies.spawnFn;
+  const diKeys = [
+    'db',
+    'presenceLocks',
+    'heldInodes',
+    'procLocksPath',
+    'rootDir',
+    'spawnFn',
+    'hubDb',
+    'secretProvider',
+    'driveAdapter',
+    'oauthProvider',
+    'electronHooks'
+  ];
+  for (const key of diKeys) {
+    if (dependencies[key] !== undefined) {
+      app.locals[key] = dependencies[key];
+    }
   }
 
-  app.use(cors());
+  app.use(cors({
+    origin: (origin, callback) => {
+      if (origin === undefined || isLoopbackOrigin(origin)) {
+        return callback(null, true);
+      }
+      const err = new Error('Cross-Origin Request Blocked by Antigravity Toolbox Security Policy');
+      err.status = 403;
+      err.code = 'FORBIDDEN_ORIGIN';
+      return callback(err);
+    },
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    credentials: true
+  }));
+
+  // Enforce loopback Origin/Referer on mutating /api endpoints before body parsing
+  app.use('/api', requireLoopbackOriginOnMutations);
+
   app.use(express.json());
   if (process.env.NODE_ENV !== 'test') {
     app.use(morgan('dev'));
@@ -43,14 +125,9 @@ export function createApp(dependencies = {}) {
   // 2. Mount API router
   app.use('/api', apiRouter);
 
-  // 3. API 404 Guard: Ensure unknown API routes return JSON 404, never index.html
-  app.all('/api/*', (req, res) => {
-    res.status(404).json({
-      error: {
-        message: `API endpoint not found: ${req.method} ${req.path}`,
-        code: 'NOT_FOUND'
-      }
-    });
+  // 3. API 404 Guard: Ensure unknown /api or /api/* routes return JSON 404, never index.html
+  app.use('/api', (req, res) => {
+    return sendApiError(res, 404, 'NOT_FOUND', `API endpoint not found: ${req.method} ${req.originalUrl || req.path}`);
   });
 
   // 4. Production Static File & SPA Fallback
@@ -74,13 +151,17 @@ export function createApp(dependencies = {}) {
   }
 
   // 5. Global Error Handler
-  app.use((err, req, res, _next) => {
-    console.error('Unhandled server error:', err);
-    res.status(err.status || 500).json({
-      error: {
-        message: err.message || 'Internal Server Error',
-        code: err.code || 'INTERNAL_ERROR'
-      }
+  app.use((err, req, res, next) => {
+    if (res.headersSent) {
+      return next(err);
+    }
+    const status = err.status || 500;
+    if (status >= 500) {
+      console.error('Unhandled server error:', err);
+    }
+    return sendApiError(res, status, err.code || 'INTERNAL_ERROR', err.message || 'Internal Server Error', {
+      retryable: Boolean(err.retryable),
+      details: err.details || {}
     });
   });
 

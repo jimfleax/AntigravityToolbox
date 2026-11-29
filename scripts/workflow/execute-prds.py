@@ -31,7 +31,7 @@ PLANS_DIR = STATE_DIR / "plans"
 REPORTS_DIR = STATE_DIR / "reports"
 STATE_FILE = STATE_DIR / "state.json"
 
-MAX_RETRIES = 3
+MAX_RETRIES = 4
 DEFAULT_BRANCH = (args.get("featureBranch") if "args" in globals() and isinstance(args, dict) else None) or "feat/google-auth-drive-sync"
 RESUME_MODE = bool(args.get("resume")) if "args" in globals() and isinstance(args, dict) else False
 
@@ -254,15 +254,30 @@ def format_prd_paths(rel_paths: list[str]) -> str:
     return "\n".join(f"- {(PRD_DIR / p).resolve()}" for p in rel_paths)
 
 
-async def run_critics(phase_id: int, spec: dict, impl_summary: dict, branch_hint: str) -> list[dict]:
+async def run_critics(
+    phase_id: int,
+    spec: dict,
+    impl_summary: dict,
+    branch_hint: str,
+    prior_findings: list[dict] | None = None,
+) -> list[dict]:
     prd_list = format_prd_paths(spec["prdFiles"])
     diff_target = branch_hint or "HEAD"
+    follow_up_note = ""
+    if prior_findings:
+        follow_up_note = (
+            "\n\nRE-VERIFICATION ROUND: Only verify whether these previously reported issues are now resolved "
+            "and check for any regressions introduced by the remediation edits:\n"
+            f"{json.dumps(prior_findings, indent=2)}\n"
+            "Do NOT introduce unrelated nitpicks outside this phase's scope."
+        )
     common_ctx = (
         f"Phase {phase_id}: {spec['name']}\n"
         f"Git diff context: inspect changes on branch `{diff_target}` (if different from current HEAD, run `git diff HEAD...{diff_target}` and `git show {diff_target}:<file>`).\n"
         f"PRD files to verify against:\n{prd_list}\n"
         f"Executor summary:\n{json.dumps(impl_summary, indent=2)}\n"
         "Strictly read-only audit. Never skip real assertions."
+        f"{follow_up_note}"
     )
 
     critics = [
@@ -374,6 +389,7 @@ async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inher
 
     # Step C & E: Deterministic Gates + Parallel Critics + Bounded Self-Heal
     attempt = 0
+    prior_findings = None
     while attempt < MAX_RETRIES:
         attempt += 1
         phase_state["retries"] = attempt - 1
@@ -407,7 +423,7 @@ async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inher
             continue
 
         # Run 3 Parallel Read-Only Critics
-        critic_results = await run_critics(phase_id, spec, impl_res, branch_hint)
+        critic_results = await run_critics(phase_id, spec, impl_res, branch_hint, prior_findings=prior_findings)
         unapproved = [c for c in critic_results if not c["approved"] or c["criticalIssues"] or c["importantIssues"]]
 
         if not unapproved:
@@ -421,6 +437,7 @@ async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inher
             save_state(state)
             raise RuntimeError(f"CIRCUIT BREAKER: Phase {phase_id} critic issues unresolved after {MAX_RETRIES} rounds.")
 
+        prior_findings = unapproved
         findings_text = json.dumps(unapproved, indent=2)
         impl_res = await exec_agent(
             f"Address ALL critical and important issues raised by the independent critics:\n{findings_text}\n"
@@ -435,7 +452,7 @@ async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inher
     if workspace_mode == "inherit":
         code, status_out = run_shell("git status --porcelain", cwd=ROOT_DIR)
         if status_out:
-            c_code, c_out = run_shell(f'git add -A -- ":!.agent-workflow" && git commit -m "{spec["commitMsg"]}" && git rev-parse HEAD', cwd=ROOT_DIR)
+            c_code, c_out = run_shell(f'git add -A && git commit -m "{spec["commitMsg"]}" && git rev-parse HEAD', cwd=ROOT_DIR)
             if c_code != 0:
                 raise RuntimeError(f"Git commit failed for Phase {phase_id}: {c_out}")
             commit_sha = c_out.splitlines()[-1].strip()

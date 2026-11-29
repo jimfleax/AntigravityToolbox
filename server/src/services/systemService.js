@@ -1,6 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { getAntigravityPaths, verifyPaths } from "../config/paths.js";
+import { validateTerminalCommand, validateCliResumeTemplate } from "../utils/commandSecurity.js";
+import { assertCanonicalContainment } from "../utils/pathSecurity.js";
+import { getWritableDb } from "../db/connection.js";
 
 /**
  * Default persistent configuration for Antigravity Hub.
@@ -92,14 +96,37 @@ export function updateSystemConfig(updates, rootDir) {
     }
   }
 
+  if (sanitizedUpdates.cli_resume_template !== undefined) {
+    validateCliResumeTemplate(sanitizedUpdates.cli_resume_template);
+  }
+  if (sanitizedUpdates.custom_terminal_command !== undefined && sanitizedUpdates.custom_terminal_command !== "") {
+    validateTerminalCommand(sanitizedUpdates.custom_terminal_command);
+  }
+  if (
+    sanitizedUpdates.terminal_emulator !== undefined &&
+    sanitizedUpdates.terminal_emulator !== "" &&
+    sanitizedUpdates.terminal_emulator !== "auto" &&
+    sanitizedUpdates.terminal_emulator !== "custom"
+  ) {
+    validateTerminalCommand(sanitizedUpdates.terminal_emulator);
+  }
+
   const merged = {
     ...current,
     ...sanitizedUpdates
   };
 
   const configPath = getHubConfigPath(rootDir);
-  fs.mkdirSync(path.dirname(configPath), { recursive: true });
-  fs.writeFileSync(configPath, JSON.stringify(merged, null, 2), "utf8");
+  const configDir = path.dirname(configPath);
+  fs.mkdirSync(configDir, { recursive: true });
+  const tmpPath = path.join(configDir, `hub-config.${process.pid}.${crypto.randomUUID()}.tmp`);
+  try {
+    fs.writeFileSync(tmpPath, JSON.stringify(merged, null, 2), "utf8");
+    fs.renameSync(tmpPath, configPath);
+  } catch (err) {
+    try { fs.rmSync(tmpPath, { force: true }); } catch {}
+    throw err;
+  }
 
   return merged;
 }
@@ -273,7 +300,7 @@ function scanDirRecursive(dirPath, itemsList, filterFn = null) {
   try {
     const entries = fs.readdirSync(dirPath, { withFileTypes: true });
     for (const entry of entries) {
-      if (entry.name === '.git') continue;
+      if (entry.name === '.git' || entry.isSymbolicLink()) continue;
       const fullPath = path.join(dirPath, entry.name);
       try {
         if (entry.isDirectory()) {
@@ -479,6 +506,23 @@ export function getStorageBreakdown(rootDir, options = {}) {
 }
 
 /**
+ * Resolves a cleanup target canonically inside allowedRoots; returns null if absent,
+ * and rethrows 403 PATH_TRAVERSAL on escaping symlinks.
+ */
+function resolveSafeCleanupTarget(targetPath, allowedRoots) {
+  try {
+    return assertCanonicalContainment(targetPath, allowedRoots, {
+      notFoundCode: 'CLEANUP_TARGET_NOT_FOUND'
+    });
+  } catch (err) {
+    if (err && err.code === 'CLEANUP_TARGET_NOT_FOUND') {
+      return null;
+    }
+    throw err;
+  }
+}
+
+/**
  * Safely executes disk cleanup on selected target or dry-runs calculation.
  * Targets: 'tmp', 'scratches', 'logs', 'vacuum', 'all'.
  * @param {string} target
@@ -501,134 +545,126 @@ export function executeStorageCleanup(target, options = {}) {
 
   // Clean TMP
   if (target === 'tmp' || target === 'all') {
-    const tmpDir = path.join(paths.geminiRoot, 'tmp');
-    if (fs.existsSync(tmpDir)) {
-      try {
-        const entries = fs.readdirSync(tmpDir, { withFileTypes: true });
-        for (const entry of entries) {
-          if (entry.name === '.git') continue;
-          const fullPath = path.join(tmpDir, entry.name);
-          const items = [];
-          if (entry.isDirectory()) {
-            scanDirRecursive(fullPath, items);
-          } else if (entry.isFile()) {
-            addSingleFile(fullPath, items);
-          }
-          const itemBytes = items.reduce((sum, it) => sum + it.bytes, 0);
-          filesAffected += items.length;
-          reclaimedBytes += itemBytes;
+    const safeTmpDir = resolveSafeCleanupTarget(path.join(paths.geminiRoot, 'tmp'), [paths.geminiRoot]);
+    if (safeTmpDir) {
+      const entries = fs.readdirSync(safeTmpDir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.name === '.git') continue;
+        const safeFullPath = resolveSafeCleanupTarget(path.join(safeTmpDir, entry.name), [safeTmpDir]);
+        if (!safeFullPath) continue;
 
-          if (!dryRun) {
-            try {
-              fs.rmSync(fullPath, { recursive: true, force: true });
-            } catch {}
-          }
+        const items = [];
+        const stat = fs.lstatSync(safeFullPath);
+        if (stat.isDirectory()) {
+          scanDirRecursive(safeFullPath, items);
+        } else if (stat.isFile()) {
+          addSingleFile(safeFullPath, items);
         }
-      } catch {}
+        filesAffected += items.length;
+        reclaimedBytes += items.reduce((sum, it) => sum + it.bytes, 0);
+
+        if (!dryRun) {
+          fs.rmSync(safeFullPath, { recursive: true, force: true });
+        }
+      }
     }
   }
 
   // Clean SCRATCHES
   if (target === 'scratches' || target === 'all') {
-    if (fs.existsSync(paths.cli.brainDir)) {
-      try {
-        const convEntries = fs.readdirSync(paths.cli.brainDir, { withFileTypes: true });
-        for (const convEntry of convEntries) {
-          if (!convEntry.isDirectory()) continue;
-          const scratchDir = path.join(paths.cli.brainDir, convEntry.name, 'scratch');
-          if (fs.existsSync(scratchDir)) {
-            try {
-              const entries = fs.readdirSync(scratchDir, { withFileTypes: true });
-              for (const entry of entries) {
-                const fullPath = path.join(scratchDir, entry.name);
-                const items = [];
-                if (entry.isDirectory()) {
-                  scanDirRecursive(fullPath, items);
-                } else if (entry.isFile()) {
-                  addSingleFile(fullPath, items);
-                }
-                filesAffected += items.length;
-                reclaimedBytes += items.reduce((sum, it) => sum + it.bytes, 0);
+    const safeBrainDir = resolveSafeCleanupTarget(paths.cli.brainDir, [paths.geminiRoot]);
+    if (safeBrainDir) {
+      const convEntries = fs.readdirSync(safeBrainDir, { withFileTypes: true });
+      for (const convEntry of convEntries) {
+        const safeConvDir = resolveSafeCleanupTarget(path.join(safeBrainDir, convEntry.name), [safeBrainDir]);
+        if (!safeConvDir || !fs.statSync(safeConvDir).isDirectory()) continue;
 
-                if (!dryRun) {
-                  try {
-                    fs.rmSync(fullPath, { recursive: true, force: true });
-                  } catch {}
-                }
-              }
-            } catch {}
+        const safeScratchDir = resolveSafeCleanupTarget(path.join(safeConvDir, 'scratch'), [safeConvDir]);
+        if (safeScratchDir && fs.statSync(safeScratchDir).isDirectory()) {
+          const entries = fs.readdirSync(safeScratchDir, { withFileTypes: true });
+          for (const entry of entries) {
+            const safeFullPath = resolveSafeCleanupTarget(path.join(safeScratchDir, entry.name), [safeScratchDir]);
+            if (!safeFullPath) continue;
+
+            const items = [];
+            const stat = fs.lstatSync(safeFullPath);
+            if (stat.isDirectory()) {
+              scanDirRecursive(safeFullPath, items);
+            } else if (stat.isFile()) {
+              addSingleFile(safeFullPath, items);
+            }
+            filesAffected += items.length;
+            reclaimedBytes += items.reduce((sum, it) => sum + it.bytes, 0);
+
+            if (!dryRun) {
+              fs.rmSync(safeFullPath, { recursive: true, force: true });
+            }
           }
         }
-      } catch {}
+      }
     }
   }
 
   // Clean LOGS
   if (target === 'logs' || target === 'all') {
-    const logDir = path.join(paths.cli.root, 'log');
-    if (fs.existsSync(logDir)) {
-      try {
-        const entries = fs.readdirSync(logDir, { withFileTypes: true });
-        for (const entry of entries) {
-          if (entry.isFile()) {
-            const fullPath = path.join(logDir, entry.name);
-            try {
-              const stat = fs.statSync(fullPath);
-              filesAffected += 1;
-              reclaimedBytes += stat.size;
-              if (!dryRun) {
-                fs.unlinkSync(fullPath);
-              }
-            } catch {}
-          }
-        }
-      } catch {}
-    }
-    const cliLog = path.join(paths.cli.root, 'cli.log');
-    if (fs.existsSync(cliLog)) {
-      try {
-        const stat = fs.statSync(cliLog);
-        if (stat.isFile() && stat.size > 0) {
+    const safeLogDir = resolveSafeCleanupTarget(path.join(paths.cli.root, 'log'), [paths.geminiRoot]);
+    if (safeLogDir && fs.statSync(safeLogDir).isDirectory()) {
+      const entries = fs.readdirSync(safeLogDir, { withFileTypes: true });
+      for (const entry of entries) {
+        const safeFullPath = resolveSafeCleanupTarget(path.join(safeLogDir, entry.name), [safeLogDir]);
+        if (!safeFullPath) continue;
+        const stat = fs.lstatSync(safeFullPath);
+        if (stat.isFile()) {
           filesAffected += 1;
           reclaimedBytes += stat.size;
           if (!dryRun) {
-            fs.writeFileSync(cliLog, '', 'utf8');
+            fs.unlinkSync(safeFullPath);
           }
         }
-      } catch {}
+      }
+    }
+
+    const safeCliLog = resolveSafeCleanupTarget(path.join(paths.cli.root, 'cli.log'), [paths.geminiRoot]);
+    if (safeCliLog) {
+      const stat = fs.lstatSync(safeCliLog);
+      if (stat.isFile() && stat.size > 0) {
+        filesAffected += 1;
+        reclaimedBytes += stat.size;
+        if (!dryRun) {
+          fs.writeFileSync(safeCliLog, '', 'utf8');
+        }
+      }
     }
   }
 
   // Clean VACUUM
   if (target === 'vacuum' || target === 'all') {
-    const db = options.db;
     const summariesPath = paths.cli.summariesDb;
+    const db = options.db || (fs.existsSync(summariesPath) ? getWritableDb({ rootDir: options.rootDir }) : null);
     if (db && typeof db.prepare === 'function') {
-      try {
-        if (dryRun) {
-          const rowPages = db.prepare('PRAGMA freelist_count;').get();
-          const rowSize = db.prepare('PRAGMA page_size;').get();
-          const freelistCount = rowPages ? Object.values(rowPages)[0] || 0 : 0;
-          const pageSize = rowSize ? Object.values(rowSize)[0] || 4096 : 4096;
-          const estFreelist = freelistCount * pageSize;
-          if (estFreelist > 0) {
-            filesAffected += 1;
-            reclaimedBytes += estFreelist;
-          }
-        } else {
-          let sizeBefore = 0;
-          if (fs.existsSync(summariesPath)) {
-            try { sizeBefore = fs.statSync(summariesPath).size; } catch {}
-          }
-          db.exec('VACUUM;');
-          let sizeAfter = 0;
-          if (fs.existsSync(summariesPath)) {
-            try { sizeAfter = fs.statSync(summariesPath).size; } catch {}
-          }
+      if (dryRun) {
+        const rowPages = db.prepare('PRAGMA freelist_count;').get();
+        const rowSize = db.prepare('PRAGMA page_size;').get();
+        const freelistCount = rowPages ? Object.values(rowPages)[0] || 0 : 0;
+        const pageSize = rowSize ? Object.values(rowSize)[0] || 4096 : 4096;
+        const estFreelist = freelistCount * pageSize;
+        if (estFreelist > 0) {
           filesAffected += 1;
-          reclaimedBytes += Math.max(0, sizeBefore - sizeAfter);
+          reclaimedBytes += estFreelist;
         }
-      } catch {}
+      } else {
+        let sizeBefore = 0;
+        if (fs.existsSync(summariesPath)) {
+          sizeBefore = fs.statSync(summariesPath).size;
+        }
+        db.exec('VACUUM;');
+        let sizeAfter = 0;
+        if (fs.existsSync(summariesPath)) {
+          sizeAfter = fs.statSync(summariesPath).size;
+        }
+        filesAffected += 1;
+        reclaimedBytes += Math.max(0, sizeBefore - sizeAfter);
+      }
     }
   }
 

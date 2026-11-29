@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,10 +44,17 @@ describe('Phase 4 Operations API Integration Tests', () => {
       ].join('\n')
     );
 
+    const mockSpawn = vi.fn().mockReturnValue({
+      pid: 44444,
+      on: vi.fn(),
+      unref: vi.fn()
+    });
+
     app = createApp({
       db: testDb,
       presenceLocks: mockPresenceLocks,
-      rootDir: tempDir
+      rootDir: tempDir,
+      spawnFn: mockSpawn
     });
   });
 
@@ -129,7 +136,7 @@ describe('Phase 4 Operations API Integration Tests', () => {
     it('returns 200 with command and uri', async () => {
       const res = await request(app)
         .post('/api/conversations/conv-root-1/launch')
-        .send({ terminalCommand: 'echo --' });
+        .send({ terminalCommand: 'ptyxis --' });
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.conversation_id).toBe('conv-root-1');

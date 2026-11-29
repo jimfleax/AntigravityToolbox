@@ -3,6 +3,7 @@ import {
   resolveProjectName,
   loadProjectsJson
 } from './projectService.js';
+import { getAntigravityPaths } from '../config/paths.js';
 
 /**
  * Sanitizes user search query into safe SQLite FTS5 syntax with prefix wildcard matching.
@@ -136,7 +137,7 @@ export function searchFallbackLike(db, rawQuery, options = {}, startTime = perfo
   `;
 
   const rows = db.prepare(selectSql).all(...params, pageSize, offset);
-  const projectsJson = loadProjectsJson(rootDir);
+  const projectsJson = loadProjectsJson(rootDir ? getAntigravityPaths(rootDir).projectsJson : undefined);
 
   const data = rows.map(r => {
     const wsPath = resolveWorkspacePath(r.workspace_uris);
@@ -304,7 +305,7 @@ export function searchConversations(db, rawQuery, options = {}) {
       offset
     );
 
-    const projectsJson = loadProjectsJson(rootDir);
+    const projectsJson = loadProjectsJson(rootDir ? getAntigravityPaths(rootDir).projectsJson : undefined);
 
     const data = rows.map(r => {
       const wsPath = resolveWorkspacePath(r.workspace_uris);

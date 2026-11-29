@@ -7,7 +7,6 @@ import { createApp } from '../src/app.js';
 import { createTestDb } from './helpers/testDb.js';
 
 describe('POST /api/presence/prune (server/tests/pruneOperations.test.js)', () => {
-  let app;
   let testDb;
   let tempDir;
   let presenceDir;
@@ -17,11 +16,6 @@ describe('POST /api/presence/prune (server/tests/pruneOperations.test.js)', () =
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-prune-api-test-'));
     presenceDir = path.join(tempDir, 'antigravity-cli', 'presence');
     fs.mkdirSync(presenceDir, { recursive: true });
-
-    app = createApp({
-      db: testDb,
-      rootDir: tempDir
-    });
   });
 
   afterEach(() => {
@@ -39,9 +33,15 @@ describe('POST /api/presence/prune (server/tests/pruneOperations.test.js)', () =
     const activeStat = fs.statSync(activeLock);
     const heldInodes = new Set([activeStat.ino]);
 
+    const app = createApp({
+      db: testDb,
+      rootDir: tempDir,
+      heldInodes
+    });
+
     const res = await request(app)
       .post('/api/presence/prune')
-      .send({ heldInodes: Array.from(heldInodes) });
+      .send({});
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
@@ -58,9 +58,15 @@ describe('POST /api/presence/prune (server/tests/pruneOperations.test.js)', () =
     const staleLock = path.join(presenceDir, 'stale-session.lock');
     fs.writeFileSync(staleLock, '');
 
+    const app = createApp({
+      db: testDb,
+      rootDir: tempDir,
+      heldInodes: new Set()
+    });
+
     const res = await request(app)
       .post('/api/presence/prune')
-      .send({ dryRun: true, heldInodes: [] });
+      .send({ dryRun: true });
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);

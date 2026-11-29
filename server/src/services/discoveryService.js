@@ -10,7 +10,7 @@ import { isLockFileHeld, getLivePresenceLocks } from './presenceLockService.js';
  * @returns {Promise<Map<string, object>>}
  */
 export async function scanDiskConversations(options = {}) {
-  const { rootDir, verifyLive = (rootDir ? false : true), heldInodes, procLocksPath } = options;
+  const { rootDir, verifyLive = true, heldInodes, procLocksPath } = options;
   const paths = getAntigravityPaths(rootDir);
   const diskMap = new Map();
 
@@ -90,7 +90,7 @@ export async function scanDiskConversations(options = {}) {
         const lockFilePath = path.join(paths.cli.presenceDir, file);
         entry.lockPath = lockFilePath;
         if (verifyLive) {
-          const isHeld = isLockFileHeld(lockFilePath, { heldInodes, procLocksPath, fallback: false });
+          const isHeld = isLockFileHeld(lockFilePath, { heldInodes, procLocksPath });
           entry.hasPresenceLock = isHeld;
           entry.isPresenceLockStale = !isHeld;
         } else {
@@ -110,7 +110,7 @@ export async function scanDiskConversations(options = {}) {
  * @returns {Promise<string[]>}
  */
 export async function getActiveLocks(options = {}) {
-  const { rootDir, verifyLive = (rootDir ? false : true), heldInodes, procLocksPath } = options;
+  const { rootDir, verifyLive = true, heldInodes, procLocksPath } = options;
   const paths = getAntigravityPaths(rootDir);
   const live = getLivePresenceLocks(paths.cli.presenceDir, { verifyLive, heldInodes, procLocksPath });
   return Array.from(live);
@@ -122,7 +122,7 @@ export async function getActiveLocks(options = {}) {
  * @returns {Promise<object>}
  */
 export async function auditConversations(options = {}) {
-  const { rootDir, dbInstance, verifyLive = (rootDir ? false : true), heldInodes, procLocksPath } = options;
+  const { rootDir, dbInstance, verifyLive = true, heldInodes, procLocksPath } = options;
   const db = dbInstance || getSummariesDb({ rootDir });
 
   const diskMap = await scanDiskConversations({ rootDir, verifyLive, heldInodes, procLocksPath });

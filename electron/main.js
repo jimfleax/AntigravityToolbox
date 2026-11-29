@@ -1,12 +1,18 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { app, BrowserWindow, ipcMain, shell, nativeImage } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, nativeImage, safeStorage } from 'electron';
 import { createApp } from '../server/src/app.js';
 import { getAntigravityPaths } from '../server/src/config/paths.js';
 import { closeAllConnections } from '../server/src/db/connection.js';
 import { initWindowState } from './windowState.js';
 import { initTray } from './tray.js';
+import {
+  createElectronSecretProvider,
+  focusBrowserWindow,
+  isAllowedExternalUrl,
+  isAllowedLocalAppNavigation
+} from './securityBridge.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,10 +56,15 @@ function startEmbeddedServer() {
       const clientDistDir = path.resolve(__dirname, '../client/dist');
       const hasClientDist = fs.existsSync(clientDistDir);
 
+      const secretProvider = createElectronSecretProvider(safeStorage);
       const expressApp = createApp({
         rootDir: paths.geminiRoot,
         clientDistDir,
-        serveStatic: hasClientDist
+        serveStatic: hasClientDist,
+        secretProvider,
+        electronHooks: {
+          focusWindow: () => focusBrowserWindow(mainWindow)
+        }
       });
 
       // Bind to 127.0.0.1 on port 0 (OS assigns an available ephemeral port)
@@ -125,7 +136,9 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('shell-open-external', async (_event, url) => {
-    if (!url || typeof url !== 'string') return { success: false };
+    if (!isAllowedExternalUrl(url)) {
+      return { success: false, error: 'Blocked disallowed external URL protocol' };
+    }
     try {
       await shell.openExternal(url);
       return { success: true };
@@ -137,6 +150,7 @@ function registerIpcHandlers() {
   ipcMain.handle('get-server-port', () => boundServerPort);
   ipcMain.handle('get-app-version', () => app.getVersion());
   ipcMain.handle('get-platform', () => process.platform);
+  ipcMain.handle('focus-window', () => focusBrowserWindow(mainWindow));
 }
 
 /**
@@ -196,21 +210,18 @@ async function createMainWindow() {
 
   // Intercept new window requests and open external links in system default browser
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('http:') || url.startsWith('https:')) {
+    if (isAllowedExternalUrl(url)) {
       shell.openExternal(url);
     }
     return { action: 'deny' };
   });
 
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    const isLocalApp =
-      url.startsWith(`http://127.0.0.1:${boundServerPort}`) ||
-      url.startsWith('http://localhost:3000') ||
-      url.startsWith('http://127.0.0.1:3000');
-
-    if (!isLocalApp && (url.startsWith('http://') || url.startsWith('https://'))) {
+    if (!isAllowedLocalAppNavigation(url, boundServerPort)) {
       event.preventDefault();
-      shell.openExternal(url);
+      if (isAllowedExternalUrl(url)) {
+        shell.openExternal(url);
+      }
     }
   });
 

@@ -2,6 +2,78 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
+import { assertCanonicalContainment, isPathWithinRoots } from '../utils/pathSecurity.js';
+import { createHttpError } from '../utils/httpError.js';
+import { spawnDetachedProcess } from '../utils/commandSecurity.js';
+
+export const ALLOWED_EDITORS = new Set([
+  'code',
+  'code-insiders',
+  'cursor',
+  'codium',
+  'vscodium',
+  'subl',
+  'sublime_text',
+  'atom',
+  'webstorm',
+  'idea',
+  'zed',
+  'windsurf',
+  'antigravity',
+  'agy',
+  'vim',
+  'nvim',
+  'nano',
+  'gedit',
+  'kate',
+  'notepad',
+  'notepad++'
+]);
+
+/**
+ * Validates editor executable against the strict ALLOWED_EDITORS allowlist.
+ * @param {unknown} editorInput
+ * @returns {string}
+ */
+export function validateEditorBinary(editorInput) {
+  if (editorInput === undefined || editorInput === null || editorInput === '') {
+    return 'code';
+  }
+  if (typeof editorInput !== 'string') {
+    const error = new Error('Invalid editor: must be a string');
+    error.status = 400;
+    error.code = 'INVALID_EDITOR';
+    throw error;
+  }
+
+  const trimmed = editorInput.trim();
+  if (!trimmed) {
+    return 'code';
+  }
+
+  if (
+    /\s/.test(trimmed) ||
+    trimmed.includes('/') ||
+    trimmed.includes('\\') ||
+    trimmed.startsWith('-') ||
+    /[;&|`$<>()'"\n\r\0]/.test(trimmed)
+  ) {
+    const error = new Error(`Invalid editor executable: "${editorInput}"`);
+    error.status = 400;
+    error.code = 'INVALID_EDITOR';
+    throw error;
+  }
+
+  const normalized = trimmed.toLowerCase();
+  if (!ALLOWED_EDITORS.has(normalized)) {
+    const error = new Error(`Editor "${editorInput}" is not in the allowed editors list`);
+    error.status = 400;
+    error.code = 'INVALID_EDITOR';
+    throw error;
+  }
+
+  return normalized;
+}
 
 /**
  * Returns the standard Antigravity skill directory hierarchy.
@@ -265,7 +337,7 @@ export function listAllSkills(options = {}) {
   }
 
   // Filter by search query (case-insensitive substring match on name and description)
-  if (search && search.trim()) {
+  if (typeof search === 'string' && search.trim()) {
     const q = search.trim().toLowerCase();
     filtered = filtered.filter(s => {
       const nameMatch = s.name && s.name.toLowerCase().includes(q);
@@ -275,7 +347,7 @@ export function listAllSkills(options = {}) {
   }
 
   // Sort
-  const sortOrder = order.toLowerCase() === 'desc' ? -1 : 1;
+  const sortOrder = typeof order === 'string' && order.toLowerCase() === 'desc' ? -1 : 1;
   filtered.sort((a, b) => {
     if (sort === 'size') {
       return (a.size - b.size) * sortOrder;
@@ -314,43 +386,20 @@ export function listAllSkills(options = {}) {
 }
 
 /**
- * Validates that a path is safe and inside allowed skill roots.
+ * Validates that a path is safe and canonically contained inside allowed skill roots.
  * @param {string} targetPath
  * @param {object} [options]
- * @returns {string} resolved path
+ * @returns {string} canonical resolved path
  */
-function validateSafeSkillPath(targetPath, options = {}) {
-  if (!targetPath || typeof targetPath !== 'string' || !targetPath.trim()) {
-    const error = new Error('Skill path is required and must be a non-empty string');
-    error.status = 400;
-    error.code = 'INVALID_PATH';
-    throw error;
-  }
-
-  const resolved = path.resolve(targetPath.trim());
+export function validateSafeSkillPath(targetPath, options = {}) {
   const roots = getAllowedSkillRoots(options);
 
-  // Path Traversal Security Check: must resolve within at least one allowed root
-  const isAllowed = roots.all.some(rootDir => {
-    const rel = path.relative(rootDir, resolved);
-    return !rel.startsWith('..') && !path.isAbsolute(rel);
+  return assertCanonicalContainment(targetPath, roots.all, {
+    lexicalErrorCode: 'FORBIDDEN_PATH',
+    lexicalErrorMessage: `Access denied: path "${targetPath}" is outside allowed skill directories`,
+    notFoundCode: 'SKILL_NOT_FOUND',
+    notFoundMessage: `Skill not found at path: ${targetPath}`
   });
-
-  if (!isAllowed) {
-    const error = new Error(`Access denied: path "${targetPath}" is outside allowed skill directories`);
-    error.status = 403;
-    error.code = 'FORBIDDEN_PATH';
-    throw error;
-  }
-
-  if (!fs.existsSync(resolved)) {
-    const error = new Error(`Skill not found at path: ${targetPath}`);
-    error.status = 404;
-    error.code = 'SKILL_NOT_FOUND';
-    throw error;
-  }
-
-  return resolved;
 }
 
 /**
@@ -362,29 +411,30 @@ function validateSafeSkillPath(targetPath, options = {}) {
 export function getSkillContent(skillPath, options = {}) {
   let resolved = validateSafeSkillPath(skillPath, options);
 
-  // If path is a directory, look for SKILL.md inside
+  // If path is a directory, look for SKILL.md inside and re-validate canonical containment
   const stat = fs.statSync(resolved);
   if (stat.isDirectory()) {
     const candidate = path.join(resolved, 'SKILL.md');
-    if (!fs.existsSync(candidate)) {
-      const error = new Error(`SKILL.md not found in directory: ${resolved}`);
-      error.status = 404;
-      error.code = 'SKILL_NOT_FOUND';
-      throw error;
-    }
-    resolved = candidate;
+    resolved = validateSafeSkillPath(candidate, options);
   }
 
   const fileStat = fs.statSync(resolved);
+  if (!fileStat.isFile()) {
+    throw createHttpError(400, 'NOT_A_FILE', `Skill path is not a readable file: ${resolved}`);
+  }
   const content = fs.readFileSync(resolved, 'utf8');
   const dirName = path.basename(path.dirname(resolved));
   const { name, description } = parseSkillFrontmatter(content, dirName);
 
   const roots = getAllowedSkillRoots(options);
-  const isBuiltin = roots.builtin.some(b => {
-    const rel = path.relative(b, resolved);
-    return !rel.startsWith('..') && !path.isAbsolute(rel);
+  const canonicalBuiltinRoots = roots.builtin.map((b) => {
+    try {
+      return fs.realpathSync(b);
+    } catch {
+      return path.resolve(b);
+    }
   });
+  const isBuiltin = isPathWithinRoots(resolved, canonicalBuiltinRoots);
   const source = isBuiltin ? 'builtin' : 'user';
 
   return {
@@ -405,30 +455,12 @@ export function getSkillContent(skillPath, options = {}) {
  * @returns {object}
  */
 export function openSkillInEditor(skillPath, options = {}) {
+  const editorBin = validateEditorBinary(options.editor);
   const resolved = validateSafeSkillPath(skillPath, options);
   const spawnFn = options.spawnFn || spawn;
 
-  const editorCommand = options.editor || 'code';
-  const parts = editorCommand.trim().split(/\s+/);
-  const editorBin = parts[0];
-  const editorArgs = [...parts.slice(1), resolved];
-
   try {
-    const child = spawnFn(editorBin, editorArgs, {
-      detached: true,
-      stdio: 'ignore'
-    });
-
-    if (child && child.on) {
-      child.on('error', () => {
-        // Prevent uncaught error event
-      });
-    }
-
-    if (child && child.unref) {
-      child.unref();
-    }
-
+    const child = spawnDetachedProcess(spawnFn, editorBin, [resolved]);
     return {
       success: true,
       path: resolved,
@@ -438,7 +470,7 @@ export function openSkillInEditor(skillPath, options = {}) {
     };
   } catch (err) {
     return {
-      success: true,
+      success: false,
       path: resolved,
       editor: editorBin,
       spawned: false,
@@ -477,21 +509,7 @@ export function revealSkillInFolder(skillPath, options = {}) {
   }
 
   try {
-    const child = spawnFn(cmdBin, cmdArgs, {
-      detached: true,
-      stdio: 'ignore'
-    });
-
-    if (child && child.on) {
-      child.on('error', () => {
-        // Prevent uncaught error event
-      });
-    }
-
-    if (child && child.unref) {
-      child.unref();
-    }
-
+    const child = spawnDetachedProcess(spawnFn, cmdBin, cmdArgs);
     return {
       success: true,
       path: targetDir,
@@ -501,7 +519,7 @@ export function revealSkillInFolder(skillPath, options = {}) {
     };
   } catch (err) {
     return {
-      success: true,
+      success: false,
       path: targetDir,
       command: cmdBin,
       spawned: false,
