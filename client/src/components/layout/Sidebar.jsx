@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { NavLink } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -7,11 +8,41 @@ import {
   Sparkles,
   RefreshCw,
   Settings,
-  Search
+  Search,
+  LogOut,
+  WifiOff
 } from 'lucide-react';
 import { cn } from '../../lib/utils.js';
+import { useAuth } from '../../hooks/useAuth.jsx';
+import { Button } from '../ui/button.jsx';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '../ui/dialog.jsx';
+
+function getInitials(name, email) {
+  const source = (name || email || 'U').trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
 
 export function Sidebar({ onOpenSearch }) {
+  const { user, driveConnected, offlineGrace, hasActiveSyncJob, signOut } = useAuth();
+  const [avatarError, setAvatarError] = React.useState(false);
+  const [confirmSignOutOpen, setConfirmSignOutOpen] = React.useState(false);
+  const [isSigningOut, setIsSigningOut] = React.useState(false);
+
+  React.useEffect(() => {
+    setAvatarError(false);
+  }, [user?.picture]);
+
   const navItems = [
     {
       to: '/',
@@ -51,6 +82,31 @@ export function Sidebar({ onOpenSearch }) {
     }
   ];
 
+  const handleSignOutClick = async () => {
+    if (hasActiveSyncJob) {
+      setConfirmSignOutOpen(true);
+      return;
+    }
+    setIsSigningOut(true);
+    try {
+      await signOut();
+    } finally {
+      setIsSigningOut(false);
+    }
+  };
+
+  const handleConfirmSignOut = async () => {
+    setIsSigningOut(true);
+    try {
+      await signOut();
+    } finally {
+      setIsSigningOut(false);
+      setConfirmSignOutOpen(false);
+    }
+  };
+
+  const displayName = user?.name || user?.email || 'Signed-in User';
+
   return (
     <aside className="w-64 border-r border-border-subtle bg-card flex flex-col shrink-0 h-screen sticky top-0 select-none shadow-xs">
       {/* Brand Header */}
@@ -71,7 +127,7 @@ export function Sidebar({ onOpenSearch }) {
       </div>
 
       {/* Navigation */}
-      <div className="flex-1 py-4 px-3 space-y-1">
+      <div className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
         <div className="px-3 pb-2 text-[10px] font-bold text-text-muted uppercase tracking-wider">
           Navigation
         </div>
@@ -140,10 +196,110 @@ export function Sidebar({ onOpenSearch }) {
         })}
       </div>
 
-      {/* Footer System Info */}
-      <div className="p-4 border-t border-border-subtle flex items-center justify-between text-xs text-text-muted">
-        <span className="text-[14px] font-medium"><b>Antigravity Toolbox</b> v1</span>
+      {/* Footer User & Drive Status */}
+      <div className="p-3 border-t border-border-subtle space-y-2.5 text-xs text-text-muted">
+        {offlineGrace && (
+          <div
+            role="status"
+            className="flex items-start gap-2 rounded-lg border border-presence-warning-border bg-presence-warning-surface px-2.5 py-2 text-[11px] text-presence-warning leading-snug"
+          >
+            <WifiOff className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+            <span>Offline mode — local hub active; Drive sync paused</span>
+          </div>
+        )}
+
+        {user ? (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5 px-1">
+              {user.picture && !avatarError ? (
+                <img
+                  src={user.picture}
+                  alt={displayName}
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarError(true)}
+                  className="h-8 w-8 rounded-full object-cover border border-border-subtle shrink-0"
+                />
+              ) : (
+                <div
+                  aria-label={displayName}
+                  className="h-8 w-8 rounded-full bg-accent-blue-surface border border-accent-blue-border text-accent-blue font-semibold text-xs flex items-center justify-center shrink-0"
+                >
+                  {getInitials(user.name, user.email)}
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-text-main truncate">{displayName}</p>
+                {user.email && (
+                  <p className="text-[11px] text-text-muted truncate">{user.email}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 px-1">
+              <NavLink
+                to="/sync"
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-text-muted hover:text-text-main transition-colors"
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'h-2 w-2 rounded-full shrink-0',
+                    driveConnected ? 'bg-presence-active' : 'bg-text-muted'
+                  )}
+                />
+                <span>{driveConnected ? 'Drive connected' : 'Drive disconnected'}</span>
+              </NavLink>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleSignOutClick}
+                disabled={isSigningOut}
+                className="h-7 px-2 text-[11px] text-text-muted hover:text-presence-destructive"
+              >
+                <LogOut className="h-3.5 w-3.5 mr-1" />
+                Sign out
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="px-1 py-1 flex items-center justify-between">
+            <span className="text-[14px] font-medium">
+              <b>Antigravity Toolbox</b> v1
+            </span>
+          </div>
+        )}
       </div>
+
+      <Dialog open={confirmSignOutOpen} onOpenChange={setConfirmSignOutOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Active sync job in progress</DialogTitle>
+            <DialogDescription>
+              A Google Drive backup or restore job is currently running. Signing out now will interrupt the active sync job.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmSignOutOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isSigningOut}
+              onClick={handleConfirmSignOut}
+            >
+              Sign out anyway
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </aside>
   );
 }

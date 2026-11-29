@@ -11,17 +11,17 @@ export function TitleBar() {
       setIsElectron(true);
 
       // Check initial maximized state
-      window.electronAPI.isMaximized().then((max) => {
+      window.electronAPI.isMaximized?.()?.then?.((max) => {
         setIsMaximized(Boolean(max));
       });
 
       // Listen for window maximize/unmaximize changes
-      const unsubscribe = window.electronAPI.onMaximizedChange((max) => {
-        setIsMaximized(max);
+      const unsubscribe = window.electronAPI.onMaximizedChange?.((max) => {
+        setIsMaximized(Boolean(max));
       });
 
       // Retrieve application version
-      window.electronAPI.getAppVersion().then((ver) => {
+      window.electronAPI.getAppVersion?.()?.then?.((ver) => {
         if (ver) setAppVersion(`v${ver}`);
       });
 

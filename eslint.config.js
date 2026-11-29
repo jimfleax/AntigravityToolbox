@@ -48,5 +48,15 @@ export default [
       'no-console': 'off',
       'no-empty': ['error', { allowEmptyCatch: true }]
     }
+  },
+  {
+    files: ['client/src/tests/**/*.{js,jsx}'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+        ...globals.es2024
+      }
+    }
   }
 ];
