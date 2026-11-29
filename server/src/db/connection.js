@@ -407,6 +407,20 @@ export function closeAllConnections() {
 }
 
 /**
+ * Deletes stale SQLite -wal and -shm sidecar files at dbPath if present.
+ * @param {string} dbPath
+ */
+export function removeWalSidecars(dbPath) {
+  if (!dbPath) return;
+  for (const suffix of ['-wal', '-shm']) {
+    const sidecar = `${dbPath}${suffix}`;
+    if (fs.existsSync(sidecar)) {
+      fs.rmSync(sidecar, { force: true });
+    }
+  }
+}
+
+/**
  * Performs an online WAL-safe SQLite backup from srcPath (or an existing dbWrapper) to destPath,
  * and validates the resulting database with PRAGMA quick_check === 'ok'.
  * @param {{ dbWrapper?: SqliteDatabaseWrapper, srcPath?: string, destPath: string }} options
@@ -417,11 +431,10 @@ export async function onlineBackupSqlite({ dbWrapper, srcPath, destPath }) {
     throw new Error('onlineBackupSqlite requires destPath');
   }
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
-  for (const stalePath of [destPath, `${destPath}-wal`, `${destPath}-shm`]) {
-    if (fs.existsSync(stalePath)) {
-      fs.rmSync(stalePath, { force: true });
-    }
+  if (fs.existsSync(destPath)) {
+    fs.rmSync(destPath, { force: true });
   }
+  removeWalSidecars(destPath);
 
   let ownWrapper = false;
   let wrapper = dbWrapper;
@@ -460,5 +473,37 @@ export async function onlineBackupSqlite({ dbWrapper, srcPath, destPath }) {
     try {
       verifyConn.close();
     } catch {}
+  }
+}
+
+/**
+ * Runs PRAGMA integrity_check (or quick_check) on a SQLite database file in readonly mode.
+ * @param {string} dbPath
+ * @param {{ full?: boolean }} [options]
+ * @returns {{ ok: boolean, result: string | null, rows: Array<Record<string, unknown>> }}
+ */
+export function verifySqliteIntegrity(dbPath, { full = true } = {}) {
+  let conn = null;
+  try {
+    conn = createConnection({ path: dbPath, readonly: true });
+    const rows = conn.pragma(full ? 'integrity_check' : 'quick_check');
+    const result = Array.isArray(rows) && rows.length === 1 && rows[0] ? Object.values(rows[0])[0] : null;
+    return {
+      ok: result === 'ok',
+      result,
+      rows: Array.isArray(rows) ? rows : []
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      result: err?.message || 'SQLite integrity check failed',
+      rows: []
+    };
+  } finally {
+    if (conn) {
+      try {
+        conn.close();
+      } catch {}
+    }
   }
 }

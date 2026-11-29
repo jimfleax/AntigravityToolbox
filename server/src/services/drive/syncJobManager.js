@@ -9,6 +9,7 @@ function sanitizeJob(job) {
   return {
     jobId: job.jobId,
     type: job.type,
+    ...(job.restoreId ? { restoreId: job.restoreId } : {}),
     status: job.status,
     phase: job.phase,
     completed: job.completed,
@@ -34,13 +35,14 @@ export function createSyncJobManager({ hubDb } = {}) {
     job.emitter.emit('update', { eventName, data: snap });
   }
 
-  function startJob({ ownerId, type = 'backup', runner }) {
+  function startJob({ ownerId, type = 'backup', restoreId = null, runner }) {
     const jobId = `job_${crypto.randomUUID()}`;
     const controller = new AbortController();
     const job = {
       jobId,
       ownerId,
       type,
+      restoreId,
       status: 'running',
       phase: 'initializing',
       completed: 0,
@@ -97,9 +99,11 @@ export function createSyncJobManager({ hubDb } = {}) {
         }
         job.status = 'failed';
         job.phase = 'failed';
+        const fallbackCode = job.type === 'restore' ? 'RESTORE_FAILED' : 'BACKUP_FAILED';
         job.error = {
-          code: err instanceof TokenRevokedError ? 'INTEGRATION_ERROR' : (err?.code || 'BACKUP_FAILED'),
-          message: redactSecrets(err?.message || 'Backup job failed')
+          code: err instanceof TokenRevokedError ? 'INTEGRATION_ERROR' : (err?.code || fallbackCode),
+          message: redactSecrets(err?.message || `${job.type === 'restore' ? 'Restore' : 'Backup'} job failed`),
+          ...(err?.details && typeof err.details === 'object' ? { details: err.details } : {})
         };
         job.completedAt = new Date().toISOString();
         emitSnapshot(job, 'failed');

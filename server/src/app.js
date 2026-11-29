@@ -9,6 +9,8 @@ import apiRouter from './routes/api.js';
 import authRouter from './routes/authRoutes.js';
 import { createIntegrationRouter } from './routes/integrationRoutes.js';
 import { createSyncRouter } from './routes/syncRoutes.js';
+import { createRestoreRouter } from './routes/restoreRoutes.js';
+import { createRestorePlanStore } from './services/restore/restorePlanStore.js';
 import { authMiddleware } from './middleware/authMiddleware.js';
 import { getHubDb, openHubDb } from './db/hubConnection.js';
 import { createSecretStore } from './utils/secretStore.js';
@@ -121,6 +123,7 @@ export function createApp(dependencies = {}) {
   app.locals.syncJobManager = dependencies.syncJobManager || createSyncJobManager({
     hubDb: app.locals.hubDb
   });
+  app.locals.restorePlanStore = dependencies.restorePlanStore || createRestorePlanStore();
 
   if (!isVitest && dependencies.enableScheduler === true) {
     const schedulerAdapter = app.locals.driveAdapter || createDriveStorageAdapter({
@@ -189,6 +192,7 @@ export function createApp(dependencies = {}) {
   app.use('/api/auth', authRouter);
   app.use('/api/integrations', createIntegrationRouter({ resolveDriveAdapter }));
   app.use('/api', createSyncRouter({ resolveDriveAdapter }));
+  app.use('/api', createRestoreRouter({ resolveDriveAdapter }));
   app.use('/api', apiRouter);
 
   // 3. API 404 Guard: Ensure unknown /api or /api/* routes return JSON 404, never index.html
