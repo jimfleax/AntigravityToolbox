@@ -11,7 +11,7 @@ import {
   buildGoogleAuthUrl,
   redactSecrets
 } from '../utils/oauth/google.js';
-import { isLoopbackOrigin } from '../app.js';
+import { isLoopbackOrigin } from '../utils/network.js';
 
 export const SESSION_COOKIE_NAME = 'agy_session';
 export const OAUTH_STATE_COOKIE_NAME = 'agy_oauth_state';
