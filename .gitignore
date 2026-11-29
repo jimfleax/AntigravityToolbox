@@ -5,8 +5,9 @@ node_modules/
 
 # Production build outputs
 dist/
-build/
+/build/
 dist-electron/
+server/src/config/builtinOAuth.generated.json
 
 # Environment variables
 .env

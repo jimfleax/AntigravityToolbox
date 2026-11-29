@@ -1,5 +1,12 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { decrypt } from '../crypto.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const BUILTIN_OAUTH_PATH = path.resolve(__dirname, '../../config/builtinOAuth.generated.json');
 
 export class OAuthExchangeError extends Error {
   constructor(message = 'Failed to exchange authorization code with Google', details = {}) {
@@ -166,13 +173,32 @@ export function resolveGoogleOAuthConfig({ hubDb, secretStore, env = process.env
   }
 
   const builtinClientId = (env.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID || '').trim();
+  const builtinClientSecret = (env.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET || '').trim();
   if (builtinClientId) {
     return {
       configured: true,
       credentialSource: 'builtin',
       clientId: builtinClientId,
-      clientSecret: null
+      clientSecret: builtinClientSecret || null
     };
+  }
+
+  if (env.NODE_ENV !== 'test' && !env.VITEST && fs.existsSync(BUILTIN_OAUTH_PATH)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(BUILTIN_OAUTH_PATH, 'utf8'));
+      const fileClientId = typeof parsed?.clientId === 'string' ? parsed.clientId.trim() : '';
+      const fileClientSecret = typeof parsed?.clientSecret === 'string' ? parsed.clientSecret.trim() : '';
+      if (fileClientId) {
+        return {
+          configured: true,
+          credentialSource: 'builtin',
+          clientId: fileClientId,
+          clientSecret: fileClientSecret || null
+        };
+      }
+    } catch {
+      // Ignore malformed generated builtin OAuth file
+    }
   }
 
   return {
