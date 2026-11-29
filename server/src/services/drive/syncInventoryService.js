@@ -1,10 +1,16 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { getAntigravityPaths, getBackupSkillRoots } from '../../config/paths.js';
-import { getSafeDb, categorizeFile } from '../artifactService.js';
+import { createConnection, onlineBackupSqlite } from '../../db/connection.js';
+import { categorizeFile } from '../artifactService.js';
 import { parseSkillFrontmatter } from '../skillService.js';
 import { parseWorkspaceUris, loadProjectsMap, resolveProjectName } from '../projectService.js';
-import { isPathWithinRoots } from '../../utils/pathSecurity.js';
+import {
+  assertCanonicalContainment,
+  isPathWithinRoots,
+  isValidConversationId
+} from '../../utils/pathSecurity.js';
 
 function computeSyncStatus(cacheEntry, modifiedAt) {
   if (!cacheEntry) return 'never_backed_up';
@@ -25,14 +31,14 @@ function scanBrainArtifactsForDir(brainRoot, appDataDir, cacheMap) {
   for (const convEntry of convEntries) {
     if (!convEntry.isDirectory()) continue;
     const conversationId = convEntry.name;
+    if (!isValidConversationId(conversationId)) continue;
     const convBrainDir = path.join(brainRoot, conversationId);
-    const canonicalRoot = (() => {
-      try {
-        return fs.realpathSync(convBrainDir);
-      } catch {
-        return path.resolve(convBrainDir);
-      }
-    })();
+    let canonicalRoot;
+    try {
+      canonicalRoot = assertCanonicalContainment(convBrainDir, [brainRoot]);
+    } catch {
+      continue;
+    }
 
     function walk(dir) {
       const entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -80,49 +86,77 @@ function scanBrainArtifactsForDir(brainRoot, appDataDir, cacheMap) {
   return items;
 }
 
-export function getSyncInventory({ rootDir, hubDb, ownerId, query = {} } = {}) {
+export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db: providedDb = null } = {}) {
   const paths = getAntigravityPaths(rootDir);
   const projectsMap = loadProjectsMap(paths.projectsJson);
   const cacheMap = new Map();
 
   if (hubDb && ownerId) {
+    const syncConfig = hubDb.get('SELECT encryption_enabled FROM sync_configs WHERE owner_id = ?', ownerId);
+    const encryptedFlag = syncConfig?.encryption_enabled ? 1 : 0;
     const cacheRows = hubDb.all(
-      'SELECT entity_type, entity_key, content_sha256, updated_at FROM backup_bundle_cache WHERE owner_id = ?',
-      ownerId
+      'SELECT entity_type, entity_key, content_sha256, updated_at FROM backup_bundle_cache WHERE owner_id = ? AND encrypted = ?',
+      ownerId,
+      encryptedFlag
     );
     for (const row of cacheRows) {
       cacheMap.set(`${row.entity_type}:${row.entity_key}`, row);
     }
   }
 
-  // 1. Chats from conversation_summaries + IDE .pb fallback
+  // 1. Chats from conversation_summaries (via online WAL-safe snapshot) + IDE .pb fallback
   const chats = [];
   const seenChatKeys = new Set();
-  const db = getSafeDb(null, rootDir);
-  if (db) {
-    const rows = db.all('SELECT * FROM conversation_summaries ORDER BY last_modified_time DESC');
-    for (const row of rows) {
-      const appDataDir = row.app_data_dir || 'antigravity-cli';
-      const entityKey = `${appDataDir}:${row.conversation_id}`;
-      seenChatKeys.add(entityKey);
-      const workspaces = parseWorkspaceUris(row.workspace_uris);
-      const projectName = workspaces.length > 0 ? resolveProjectName(workspaces[0], projectsMap) : '';
-      const cacheEntry = cacheMap.get(`chat:${entityKey}`);
-      chats.push({
-        entityType: 'chat',
-        entityKey,
-        conversationId: row.conversation_id,
-        appDataDir,
-        title: row.title || row.conversation_id,
-        parentConversationId: row.parent_conversation_id || '',
-        nestingDepth: Number(row.nesting_depth || 0),
-        stepCount: Number(row.step_count || 0),
-        lastModifiedTime: row.last_modified_time || '',
-        workspaceUris: workspaces,
-        projectName,
-        source: appDataDir === 'antigravity' ? 'ide' : 'cli',
-        syncStatus: computeSyncStatus(cacheEntry, row.last_modified_time)
+  let db = providedDb;
+  let tempSnapshotDir = null;
+  let ownDb = false;
+
+  try {
+    if (!db && fs.existsSync(paths.cli.summariesDb)) {
+      tempSnapshotDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-inv-db-'));
+      const snapshotDbPath = path.join(tempSnapshotDir, 'conversation_summaries.db');
+      await onlineBackupSqlite({
+        srcPath: paths.cli.summariesDb,
+        destPath: snapshotDbPath
       });
+      db = createConnection({ path: snapshotDbPath, readonly: true });
+      ownDb = true;
+    }
+
+    if (db) {
+      const rows = db.all('SELECT * FROM conversation_summaries ORDER BY last_modified_time DESC');
+      for (const row of rows) {
+        const appDataDir = row.app_data_dir || 'antigravity-cli';
+        const entityKey = `${appDataDir}:${row.conversation_id}`;
+        seenChatKeys.add(entityKey);
+        const workspaces = parseWorkspaceUris(row.workspace_uris);
+        const projectName = workspaces.length > 0 ? resolveProjectName(workspaces[0], row.project_id, projectsMap) : '';
+        const cacheEntry = cacheMap.get(`chat:${entityKey}`);
+        chats.push({
+          entityType: 'chat',
+          entityKey,
+          conversationId: row.conversation_id,
+          appDataDir,
+          title: row.title || row.conversation_id,
+          parentConversationId: row.parent_conversation_id || '',
+          nestingDepth: Number(row.nesting_depth || 0),
+          stepCount: Number(row.step_count || 0),
+          lastModifiedTime: row.last_modified_time || '',
+          workspaceUris: workspaces,
+          projectName,
+          source: appDataDir === 'antigravity' ? 'ide' : 'cli',
+          syncStatus: computeSyncStatus(cacheEntry, row.last_modified_time)
+        });
+      }
+    }
+  } finally {
+    if (ownDb && db) {
+      try {
+        db.close();
+      } catch {}
+    }
+    if (tempSnapshotDir) {
+      fs.rmSync(tempSnapshotDir, { recursive: true, force: true });
     }
   }
 
@@ -130,9 +164,16 @@ export function getSyncInventory({ rootDir, hubDb, ownerId, query = {} } = {}) {
     for (const entry of fs.readdirSync(paths.ide.conversationsDir, { withFileTypes: true })) {
       if (!entry.isFile() || !entry.name.endsWith('.pb')) continue;
       const conversationId = entry.name.slice(0, -3);
+      if (!isValidConversationId(conversationId)) continue;
+      const pbPath = path.join(paths.ide.conversationsDir, entry.name);
+      try {
+        assertCanonicalContainment(pbPath, [paths.ide.conversationsDir]);
+      } catch {
+        continue;
+      }
       const entityKey = `antigravity:${conversationId}`;
       if (seenChatKeys.has(entityKey)) continue;
-      const stat = fs.statSync(path.join(paths.ide.conversationsDir, entry.name));
+      const stat = fs.statSync(pbPath);
       const modifiedAt = stat.mtime.toISOString();
       const cacheEntry = cacheMap.get(`chat:${entityKey}`);
       chats.push({
@@ -167,23 +208,30 @@ export function getSyncInventory({ rootDir, hubDb, ownerId, query = {} } = {}) {
     for (const entry of entries) {
       if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
       const skillDir = path.join(rootInfo.dir, entry.name);
+      let canonicalSkillDir;
       try {
-        if (!fs.statSync(skillDir).isDirectory()) continue;
+        canonicalSkillDir = assertCanonicalContainment(skillDir, [rootInfo.dir]);
+        if (!fs.statSync(canonicalSkillDir).isDirectory()) continue;
       } catch {
         continue;
       }
       const slug = entry.name;
       const entityKey = `${rootInfo.sourceRoot}:${slug}`;
-      const skillMdPath = path.join(skillDir, 'SKILL.md');
+      const skillMdPath = path.join(canonicalSkillDir, 'SKILL.md');
       let name = slug;
       let description = '';
-      let modifiedAt = fs.statSync(skillDir).mtime.toISOString();
-      if (fs.existsSync(skillMdPath)) {
-        const stat = fs.statSync(skillMdPath);
-        modifiedAt = stat.mtime.toISOString();
-        const parsed = parseSkillFrontmatter(fs.readFileSync(skillMdPath, 'utf8'));
-        name = parsed.name || slug;
-        description = parsed.description || '';
+      let modifiedAt = fs.statSync(canonicalSkillDir).mtime.toISOString();
+      try {
+        const canonicalSkillMd = assertCanonicalContainment(skillMdPath, [canonicalSkillDir]);
+        const lstatMd = fs.lstatSync(canonicalSkillMd);
+        if (lstatMd.isFile()) {
+          modifiedAt = lstatMd.mtime.toISOString();
+          const parsed = parseSkillFrontmatter(fs.readFileSync(canonicalSkillMd, 'utf8'));
+          name = parsed.name || slug;
+          description = parsed.description || '';
+        }
+      } catch {
+        // SKILL.md missing, escaping symlink, or not a regular file
       }
       const cacheEntry = cacheMap.get(`skill:${entityKey}`);
       skills.push({

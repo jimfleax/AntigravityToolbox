@@ -8,16 +8,7 @@ import {
   getDriveStatus,
   disconnectDrive
 } from '../services/drive/driveIntegrationService.js';
-import { createDefaultOAuthProvider } from '../utils/oauth/google.js';
-
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+import { createDefaultOAuthProvider, escapeHtml, renderElectronOAuthHtml } from '../utils/oauth/google.js';
 
 function renderElectronDriveCallbackHtml({ success, user, errorCode }) {
   const title = success ? 'Google Drive Connected' : 'Google Drive Connection Failed';
@@ -26,25 +17,7 @@ function renderElectronDriveCallbackHtml({ success, user, errorCode }) {
     ? `Connected Google Drive for ${escapeHtml(user?.name || user?.email || 'User')}. You may close this browser tab and return to the app.`
     : `Error code: ${escapeHtml(errorCode || 'drive_failed_state')}. Please return to Antigravity Toolbox and try again.`;
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>${title}</title>
-  <style>
-    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 32px; max-width: 440px; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.4); }
-    h1 { font-size: 20px; margin: 0 0 12px; color: ${success ? '#34d399' : '#f87171'}; }
-    p { font-size: 14px; line-height: 1.6; color: #cbd5e1; margin: 0; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>${heading}</h1>
-    <p>${detail}</p>
-  </div>
-</body>
-</html>`;
+  return renderElectronOAuthHtml({ success, title, heading, detail });
 }
 
 export function createIntegrationRouter({ resolveDriveAdapter } = {}) {

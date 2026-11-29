@@ -10,15 +10,17 @@ import {
   resolveConversationDbPath,
   resolveImplicitPath
 } from '../../config/paths.js';
-import { onlineBackupSqlite } from '../../db/connection.js';
-import { getSafeDb, categorizeFile } from '../artifactService.js';
+import { createConnection, onlineBackupSqlite } from '../../db/connection.js';
+import { categorizeFile } from '../artifactService.js';
 import { loadProjectsMap, parseWorkspaceUris } from '../projectService.js';
 import { parseSkillFrontmatter } from '../skillService.js';
-import { assertCanonicalContainment } from '../../utils/pathSecurity.js';
+import { assertCanonicalContainment, assertValidConversationId } from '../../utils/pathSecurity.js';
 import { createHttpError } from '../../utils/httpError.js';
+import { OAuthNotConfiguredError, TokenRevokedError } from '../../utils/oauth/google.js';
 import {
   classifySymlink,
   packageDirectoryBundle,
+  prepareBundleMetadata,
   shouldExcludeFromBundle
 } from './bundlePackager.js';
 import { getSyncInventory } from './syncInventoryService.js';
@@ -37,55 +39,79 @@ async function readStreamToString(stream) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-function buildChatSubagentClosure(db, initialChatIds, includeSubagents) {
-  if (!db) return [...new Set(initialChatIds)];
-  const rows = db.all('SELECT conversation_id, parent_conversation_id FROM conversation_summaries');
+function buildChatSubagentClosure(chats, initialChatInputs, includeSubagents) {
+  const byEntityKey = new Map();
+  const byConvId = new Map();
   const childrenByParent = new Map();
-  const knownIds = new Set();
-  for (const r of rows) {
-    knownIds.add(r.conversation_id);
-    if (r.parent_conversation_id) {
-      if (!childrenByParent.has(r.parent_conversation_id)) {
-        childrenByParent.set(r.parent_conversation_id, []);
+
+  for (const c of chats) {
+    byEntityKey.set(c.entityKey, c);
+    if (!byConvId.has(c.conversationId)) {
+      byConvId.set(c.conversationId, []);
+    }
+    byConvId.get(c.conversationId).push(c);
+
+    if (c.parentConversationId) {
+      if (!childrenByParent.has(c.parentConversationId)) {
+        childrenByParent.set(c.parentConversationId, []);
       }
-      childrenByParent.get(r.parent_conversation_id).push(r.conversation_id);
+      childrenByParent.get(c.parentConversationId).push(c);
     }
   }
 
-  const visited = new Set();
-  const queue = [...initialChatIds];
-  while (queue.length > 0) {
-    const id = queue.shift();
-    if (!id || visited.has(id)) continue;
-    visited.add(id);
-    if (includeSubagents) {
-      for (const childId of childrenByParent.get(id) || []) {
-        if (!visited.has(childId)) {
-          queue.push(childId);
-        }
+  const visitedKeys = new Set();
+  const selected = [];
+  const queue = [];
+
+  const enqueueChat = (chat) => {
+    if (!chat || visitedKeys.has(chat.entityKey)) return;
+    visitedKeys.add(chat.entityKey);
+    selected.push(chat);
+    queue.push(chat);
+  };
+
+  for (const input of initialChatInputs) {
+    if (!input || typeof input !== 'string') continue;
+    if (byEntityKey.has(input)) {
+      enqueueChat(byEntityKey.get(input));
+    } else if (byConvId.has(input)) {
+      for (const chat of byConvId.get(input)) {
+        enqueueChat(chat);
       }
     }
   }
-  return Array.from(visited);
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (!includeSubagents) continue;
+    for (const child of childrenByParent.get(current.conversationId) || []) {
+      enqueueChat(child);
+    }
+  }
+
+  return selected;
 }
 
-function copyBrainTreeSafely(brainDir, destBrainDir) {
+function copyBrainTreeSafely(brainDir, destBrainDir, brainRoot) {
   const symlinks = [];
-  if (!fs.existsSync(brainDir)) return symlinks;
+  const canonicalBrainDir = assertCanonicalContainment(brainDir, [brainRoot], {
+    allowNonExistent: true
+  });
+  if (!fs.existsSync(canonicalBrainDir)) return symlinks;
   fs.mkdirSync(destBrainDir, { recursive: true });
-  const allowedRoots = [brainDir];
+  const allowedRoots = [canonicalBrainDir];
 
   function walk(currentDir) {
     const entries = fs.readdirSync(currentDir, { withFileTypes: true });
     entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       const fullPath = path.join(currentDir, entry.name);
-      const relPosix = path.relative(brainDir, fullPath).split(path.sep).join('/');
+      const relPosix = path.relative(canonicalBrainDir, fullPath).split(path.sep).join('/');
       if (shouldExcludeFromBundle(relPosix)) continue;
 
       const lstat = fs.lstatSync(fullPath);
       if (lstat.isSymbolicLink()) {
-        symlinks.push(classifySymlink(fullPath, brainDir, allowedRoots));
+        symlinks.push(classifySymlink(fullPath, canonicalBrainDir, allowedRoots));
         continue;
       }
       if (lstat.isDirectory()) {
@@ -101,7 +127,7 @@ function copyBrainTreeSafely(brainDir, destBrainDir) {
     }
   }
 
-  walk(brainDir);
+  walk(canonicalBrainDir);
   return symlinks;
 }
 
@@ -115,6 +141,7 @@ async function stageChatBundle({
 }) {
   fs.mkdirSync(stageDir, { recursive: true });
   const { conversationId, appDataDir } = chat;
+  assertValidConversationId(conversationId);
 
   let summaryRow = null;
   if (db) {
@@ -140,7 +167,11 @@ async function stageChatBundle({
   }
 
   if (db) {
-    try {
+    const hasTable = (tableName) => Boolean(
+      db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", tableName)
+    );
+
+    if (hasTable('conversations_fts')) {
       const ftsRows = db.all(
         'SELECT * FROM conversations_fts WHERE conversation_id = ? ORDER BY chunk_index ASC',
         conversationId
@@ -157,46 +188,53 @@ async function stageChatBundle({
         };
       });
       fs.writeFileSync(path.join(stageDir, 'fts_chunks.json'), JSON.stringify(serializedFts, null, 2));
-    } catch {
+    } else {
       fs.writeFileSync(path.join(stageDir, 'fts_chunks.json'), '[]');
     }
 
-    try {
+    if (hasTable('conversation_parents')) {
       const parentRow = db.get('SELECT conversation_id, parent_id FROM conversation_parents WHERE conversation_id = ?', conversationId);
       if (parentRow) {
         fs.writeFileSync(path.join(stageDir, 'parent_link.json'), JSON.stringify(parentRow, null, 2));
       }
-    } catch {
-      // conversation_parents may not exist
     }
   }
 
+  const convDir = appDataDir === 'antigravity' ? paths.ide.conversationsDir : paths.cli.conversationsDir;
   const chatDbPath = resolveConversationDbPath(conversationId, appDataDir, rootDir);
-  if (fs.existsSync(chatDbPath)) {
+  const safeChatDbPath = assertCanonicalContainment(chatDbPath, [convDir], { allowNonExistent: true });
+  if (fs.existsSync(safeChatDbPath)) {
     await onlineBackupSqlite({
-      srcPath: chatDbPath,
+      srcPath: safeChatDbPath,
       destPath: path.join(stageDir, 'trajectory.db')
     });
   }
 
-  const pbDir = appDataDir === 'antigravity' ? paths.ide.conversationsDir : paths.cli.conversationsDir;
-  const chatPbPath = path.join(pbDir, `${conversationId}.pb`);
-  if (fs.existsSync(chatPbPath)) {
-    fs.copyFileSync(chatPbPath, path.join(stageDir, 'trajectory.pb'));
+  const chatPbPath = path.join(convDir, `${conversationId}.pb`);
+  const safeChatPbPath = assertCanonicalContainment(chatPbPath, [convDir], { allowNonExistent: true });
+  if (fs.existsSync(safeChatPbPath) && fs.lstatSync(safeChatPbPath).isFile()) {
+    fs.copyFileSync(safeChatPbPath, path.join(stageDir, 'trajectory.pb'));
   }
 
   const annotationsPath = resolveAnnotationsPath(conversationId, appDataDir, rootDir);
-  if (fs.existsSync(annotationsPath)) {
-    fs.copyFileSync(annotationsPath, path.join(stageDir, 'annotations.pbtxt'));
+  const safeAnnotationsPath = assertCanonicalContainment(annotationsPath, [path.dirname(annotationsPath)], {
+    allowNonExistent: true
+  });
+  if (fs.existsSync(safeAnnotationsPath) && fs.lstatSync(safeAnnotationsPath).isFile()) {
+    fs.copyFileSync(safeAnnotationsPath, path.join(stageDir, 'annotations.pbtxt'));
   }
 
   const implicitPath = resolveImplicitPath(conversationId, appDataDir, rootDir);
-  if (fs.existsSync(implicitPath)) {
-    fs.copyFileSync(implicitPath, path.join(stageDir, 'implicit.pb'));
+  const safeImplicitPath = assertCanonicalContainment(implicitPath, [path.dirname(implicitPath)], {
+    allowNonExistent: true
+  });
+  if (fs.existsSync(safeImplicitPath) && fs.lstatSync(safeImplicitPath).isFile()) {
+    fs.copyFileSync(safeImplicitPath, path.join(stageDir, 'implicit.pb'));
   }
 
   const brainDir = resolveBrainDirPath(conversationId, appDataDir, rootDir);
-  const symlinks = copyBrainTreeSafely(brainDir, path.join(stageDir, 'brain'));
+  const brainRoot = appDataDir === 'antigravity' ? paths.ide.brainDir : paths.cli.brainDir;
+  const symlinks = copyBrainTreeSafely(brainDir, path.join(stageDir, 'brain'), brainRoot);
   fs.writeFileSync(path.join(stageDir, 'symlinks.json'), JSON.stringify(symlinks, null, 2));
 
   const workspaceUris = parseWorkspaceUris(summaryRow?.workspace_uris || chat.workspaceUris);
@@ -265,23 +303,34 @@ function stageSkillBundle({ skill, stageDir, rootDir }) {
   if (!rootEntry) {
     throw createHttpError(404, 'SKILL_NOT_FOUND', `Skill root not found: ${skill.sourceRoot}`);
   }
+  if (!skill.slug || typeof skill.slug !== 'string' || skill.slug.includes('/') || skill.slug.includes('\\') || skill.slug.includes('\0') || skill.slug === '.' || skill.slug === '..') {
+    throw createHttpError(400, 'INVALID_PATH', 'Invalid skill slug');
+  }
   const skillDir = path.join(rootEntry.dir, skill.slug);
+  const canonicalSkillDir = assertCanonicalContainment(skillDir, [rootEntry.dir], {
+    lexicalErrorCode: 'FORBIDDEN_PATH',
+    notFoundCode: 'SKILL_NOT_FOUND'
+  });
+  if (!fs.statSync(canonicalSkillDir).isDirectory()) {
+    throw createHttpError(404, 'SKILL_NOT_FOUND', `Skill directory not found: ${skill.slug}`);
+  }
+
   const filesDest = path.join(stageDir, 'files');
   fs.mkdirSync(filesDest, { recursive: true });
 
   const symlinks = [];
-  const allowedRoots = [skillDir, rootEntry.dir];
+  const allowedRoots = [canonicalSkillDir, rootEntry.dir];
 
   function walk(currentDir) {
     const entries = fs.readdirSync(currentDir, { withFileTypes: true });
     entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       const fullPath = path.join(currentDir, entry.name);
-      const relPosix = path.relative(skillDir, fullPath).split(path.sep).join('/');
+      const relPosix = path.relative(canonicalSkillDir, fullPath).split(path.sep).join('/');
       if (shouldExcludeFromBundle(relPosix)) continue;
       const lstat = fs.lstatSync(fullPath);
       if (lstat.isSymbolicLink()) {
-        symlinks.push(classifySymlink(fullPath, skillDir, allowedRoots));
+        symlinks.push(classifySymlink(fullPath, canonicalSkillDir, allowedRoots));
         continue;
       }
       if (lstat.isDirectory()) {
@@ -297,15 +346,21 @@ function stageSkillBundle({ skill, stageDir, rootDir }) {
     }
   }
 
-  walk(skillDir);
+  walk(canonicalSkillDir);
 
   let name = skill.name || skill.slug;
   let description = skill.description || '';
-  const skillMdPath = path.join(skillDir, 'SKILL.md');
-  if (fs.existsSync(skillMdPath)) {
-    const parsed = parseSkillFrontmatter(fs.readFileSync(skillMdPath, 'utf8'));
-    name = parsed.name || name;
-    description = parsed.description || description;
+  const skillMdPath = path.join(canonicalSkillDir, 'SKILL.md');
+  try {
+    const canonicalSkillMd = assertCanonicalContainment(skillMdPath, [canonicalSkillDir]);
+    const lstatMd = fs.lstatSync(canonicalSkillMd);
+    if (lstatMd.isFile()) {
+      const parsed = parseSkillFrontmatter(fs.readFileSync(canonicalSkillMd, 'utf8'));
+      name = parsed.name || name;
+      description = parsed.description || description;
+    }
+  } catch {
+    // Ignore missing, directory, or escaping symlink SKILL.md
   }
 
   const metaObj = {
@@ -342,70 +397,71 @@ export async function executeBackupJob({
 
   const paths = getAntigravityPaths(rootDir);
   const projectsMap = loadProjectsMap(paths.projectsJson);
-  const db = getSafeDb(null, rootDir);
-  const inventory = getSyncInventory({ rootDir, hubDb, ownerId });
-
-  const chatById = new Map();
-  for (const c of inventory.chats) {
-    chatById.set(c.conversationId, c);
-    chatById.set(c.entityKey, c);
-  }
-  const artifactByKey = new Map(inventory.artifacts.map((a) => [a.entityKey, a]));
-  const skillByKey = new Map(inventory.skills.map((s) => [s.entityKey, s]));
-
-  let selectedChats = [];
-  let selectedArtifacts = [];
-  let selectedSkills = [];
-
-  if (selectionMode === 'all') {
-    selectedChats = inventory.chats;
-    selectedArtifacts = inventory.artifacts;
-    selectedSkills = inventory.skills;
-  } else {
-    const expandedChatIds = buildChatSubagentClosure(db, chatIds, includeSubagents);
-    for (const cid of expandedChatIds) {
-      const found = chatById.get(cid);
-      if (found) selectedChats.push(found);
-    }
-    for (const aKey of artifactIds) {
-      const found = artifactByKey.get(aKey);
-      if (found) selectedArtifacts.push(found);
-    }
-    for (const sKey of skillKeys) {
-      const found = skillByKey.get(sKey);
-      if (found) selectedSkills.push(found);
-    }
-  }
-
-  const totalItems = selectedChats.length + selectedArtifacts.length + selectedSkills.length;
-  const snapshotId = `snap_${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')}_${crypto.randomBytes(3).toString('hex')}`;
-  const createdAt = new Date().toISOString();
-
-  updateProgress?.({
-    phase: 'preparing',
-    total: totalItems,
-    completed: 0,
-    uploadedBundles: 0,
-    reusedBundles: 0
-  });
-
-  const rootFolderId = await driveAdapter.ensureRootFolder(ownerId);
-  const snapshotsFolderId = await driveAdapter.getOrCreateSubfolder(ownerId, rootFolderId, 'snapshots');
-  const bundlesFolderId = await driveAdapter.getOrCreateSubfolder(ownerId, rootFolderId, 'bundles');
-  const chatsFolderId = await driveAdapter.getOrCreateSubfolder(ownerId, bundlesFolderId, 'chats');
-  const artifactsFolderId = await driveAdapter.getOrCreateSubfolder(ownerId, bundlesFolderId, 'artifacts');
-  const skillsFolderId = await driveAdapter.getOrCreateSubfolder(ownerId, bundlesFolderId, 'skills');
-
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-backup-stage-'));
-  const manifestProjects = {};
-  const manifestItems = [];
-  let uploadedBundles = 0;
-  let reusedBundles = 0;
-  let totalArchiveBytes = 0;
-  let bytesTransferred = 0;
-  let completed = 0;
+  let db = null;
 
   try {
+    if (fs.existsSync(paths.cli.summariesDb)) {
+      const snapshotDbPath = path.join(workDir, 'conversation_summaries.snapshot.db');
+      await onlineBackupSqlite({
+        srcPath: paths.cli.summariesDb,
+        destPath: snapshotDbPath
+      });
+      db = createConnection({ path: snapshotDbPath, readonly: true });
+    }
+
+    const inventory = await getSyncInventory({ rootDir, hubDb, ownerId, db });
+
+    const artifactByKey = new Map(inventory.artifacts.map((a) => [a.entityKey, a]));
+    const skillByKey = new Map(inventory.skills.map((s) => [s.entityKey, s]));
+
+    let selectedChats = [];
+    let selectedArtifacts = [];
+    let selectedSkills = [];
+
+    if (selectionMode === 'all') {
+      selectedChats = inventory.chats;
+      selectedArtifacts = inventory.artifacts;
+      selectedSkills = inventory.skills;
+    } else {
+      selectedChats = buildChatSubagentClosure(inventory.chats, chatIds, includeSubagents);
+      for (const aKey of new Set(artifactIds)) {
+        const found = artifactByKey.get(aKey);
+        if (found) selectedArtifacts.push(found);
+      }
+      for (const sKey of new Set(skillKeys)) {
+        const found = skillByKey.get(sKey);
+        if (found) selectedSkills.push(found);
+      }
+    }
+
+    const totalItems = selectedChats.length + selectedArtifacts.length + selectedSkills.length;
+    const snapshotId = `snap_${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z')}_${crypto.randomBytes(3).toString('hex')}`;
+    const createdAt = new Date().toISOString();
+
+    updateProgress?.({
+      phase: 'preparing',
+      total: totalItems,
+      completed: 0,
+      uploadedBundles: 0,
+      reusedBundles: 0
+    });
+
+    const rootFolderId = await driveAdapter.ensureRootFolder(ownerId);
+    const snapshotsFolderId = await driveAdapter.getOrCreateSubfolder(ownerId, rootFolderId, 'snapshots');
+    const bundlesFolderId = await driveAdapter.getOrCreateSubfolder(ownerId, rootFolderId, 'bundles');
+    const chatsFolderId = await driveAdapter.getOrCreateSubfolder(ownerId, bundlesFolderId, 'chats');
+    const artifactsFolderId = await driveAdapter.getOrCreateSubfolder(ownerId, bundlesFolderId, 'artifacts');
+    const skillsFolderId = await driveAdapter.getOrCreateSubfolder(ownerId, bundlesFolderId, 'skills');
+
+    const manifestProjects = {};
+    const manifestItems = [];
+    let uploadedBundles = 0;
+    let reusedBundles = 0;
+    let totalArchiveBytes = 0;
+    let bytesTransferred = 0;
+    let completed = 0;
+
     const encryptedFlag = encryptionEnabled ? 1 : 0;
 
     const processItem = async (entityType, item, stageFn, parentBaseFolderId, subfolderSlug) => {
@@ -426,12 +482,9 @@ export async function executeBackupJob({
         Object.assign(manifestProjects, staged.matchedProjects);
       }
 
-      const pkg = await packageDirectoryBundle({
+      const precomputed = prepareBundleMetadata({
         stagingDir: itemStageDir,
-        outDir: itemOutDir,
-        baseName: 'bundle',
-        metadataObj: staged.metaObj,
-        passphrase: encryptionEnabled ? passphrase : null
+        metadataObj: staged.metaObj
       });
 
       throwIfAborted(signal);
@@ -446,13 +499,13 @@ export async function executeBackupJob({
       );
 
       let driveFileId = null;
-      let archiveBytes = pkg.archiveBytes;
+      let archiveBytes = 0;
 
-      if (cached && cached.content_sha256 === pkg.contentSha256) {
+      if (cached && cached.content_sha256 === precomputed.contentSha256) {
         const existsRemotely = await driveAdapter.verifyFileExists(ownerId, cached.drive_file_id);
         if (existsRemotely) {
           driveFileId = cached.drive_file_id;
-          archiveBytes = Number(cached.bundle_bytes || pkg.archiveBytes);
+          archiveBytes = Number(cached.bundle_bytes || precomputed.uncompressedBytes);
           reusedBundles += 1;
         } else {
           hubDb.run(
@@ -467,19 +520,29 @@ export async function executeBackupJob({
       }
 
       if (!driveFileId) {
+        const pkg = await packageDirectoryBundle({
+          stagingDir: itemStageDir,
+          outDir: itemOutDir,
+          baseName: 'bundle',
+          metadataObj: staged.metaObj,
+          passphrase: encryptionEnabled ? passphrase : null,
+          precomputed
+        });
+
+        throwIfAborted(signal);
         updateProgress?.({ phase: 'uploading', currentItem: item.entityKey });
         const targetSubfolderId = await driveAdapter.getOrCreateSubfolder(ownerId, parentBaseFolderId, subfolderSlug);
         const ext = encryptionEnabled ? '.tar.gz.enc' : '.tar.gz';
         const uploadRes = await driveAdapter.uploadBundle(ownerId, {
           filePath: pkg.archivePath,
-          fileName: `${pkg.contentSha256}${ext}`,
+          fileName: `${precomputed.contentSha256}${ext}`,
           mimeType: encryptionEnabled ? 'application/octet-stream' : 'application/gzip',
           parentFolderId: targetSubfolderId,
           appProperties: {
             hubManaged: 'true',
             kind: 'bundle',
             entityType,
-            sha256: pkg.contentSha256
+            sha256: precomputed.contentSha256
           },
           onProgress: (ev) => {
             updateProgress?.({
@@ -506,7 +569,7 @@ export async function executeBackupJob({
           ownerId,
           entityType,
           item.entityKey,
-          pkg.contentSha256,
+          precomputed.contentSha256,
           encryptedFlag,
           driveFileId,
           archiveBytes,
@@ -537,9 +600,9 @@ export async function executeBackupJob({
           stepCount: Number(item.stepCount || 0),
           lastModifiedTime: item.lastModifiedTime || '',
           workspaceUris: staged.workspaceUris || [],
-          contentSha256: pkg.contentSha256,
+          contentSha256: precomputed.contentSha256,
           archiveBytes,
-          uncompressedBytes: pkg.uncompressedBytes,
+          uncompressedBytes: precomputed.uncompressedBytes,
           encrypted: encryptionEnabled,
           driveFileId
         });
@@ -553,9 +616,9 @@ export async function executeBackupJob({
           name: item.name,
           category: item.category,
           modifiedAt: item.modifiedAt,
-          contentSha256: pkg.contentSha256,
+          contentSha256: precomputed.contentSha256,
           archiveBytes,
-          uncompressedBytes: pkg.uncompressedBytes,
+          uncompressedBytes: precomputed.uncompressedBytes,
           encrypted: encryptionEnabled,
           driveFileId
         });
@@ -568,9 +631,9 @@ export async function executeBackupJob({
           name: item.name,
           description: item.description,
           modifiedAt: item.modifiedAt,
-          contentSha256: pkg.contentSha256,
+          contentSha256: precomputed.contentSha256,
           archiveBytes,
-          uncompressedBytes: pkg.uncompressedBytes,
+          uncompressedBytes: precomputed.uncompressedBytes,
           encrypted: encryptionEnabled,
           driveFileId
         });
@@ -696,6 +759,11 @@ export async function executeBackupJob({
       manifest
     };
   } finally {
+    if (db) {
+      try {
+        db.close();
+      } catch {}
+    }
     fs.rmSync(workDir, { recursive: true, force: true });
   }
 }
@@ -712,7 +780,14 @@ export async function listSnapshots({ hubDb, driveAdapter, ownerId }) {
   try {
     remoteFiles = await driveAdapter.listManifests(ownerId);
   } catch (err) {
-    if (err?.code === 'INTEGRATION_NOT_CONNECTED' || err?.name === 'TokenRevokedError') {
+    if (
+      err instanceof TokenRevokedError ||
+      err instanceof OAuthNotConfiguredError ||
+      err?.code === 'INTEGRATION_NOT_CONNECTED' ||
+      err?.code === 'OAUTH_NOT_CONFIGURED' ||
+      err?.code === 'CRYPTO_DECRYPT_ERROR' ||
+      err?.name === 'TokenRevokedError'
+    ) {
       throw err;
     }
     networkOnline = false;
@@ -862,12 +937,20 @@ export async function deleteSnapshot({ hubDb, driveAdapter, ownerId, snapshotId 
     }
   }
 
-  await driveAdapter.deleteFiles(ownerId, [...bundlesToDelete, targetFile.id]);
+  await driveAdapter.deleteFiles(ownerId, [targetFile.id, ...bundlesToDelete]);
 
-  hubDb.run('DELETE FROM backup_snapshots WHERE snapshot_id = ? AND owner_id = ?', snapshotId, ownerId);
-  for (const fid of bundlesToDelete) {
-    hubDb.run('DELETE FROM backup_bundle_cache WHERE owner_id = ? AND drive_file_id = ?', ownerId, fid);
-  }
+  const resolvedSnapshotId = targetManifest?.snapshotId || snapshotId;
+  hubDb.transaction(() => {
+    hubDb.run(
+      'DELETE FROM backup_snapshots WHERE (snapshot_id = ? OR snapshot_id = ?) AND owner_id = ?',
+      resolvedSnapshotId,
+      snapshotId,
+      ownerId
+    );
+    for (const fid of bundlesToDelete) {
+      hubDb.run('DELETE FROM backup_bundle_cache WHERE owner_id = ? AND drive_file_id = ?', ownerId, fid);
+    }
+  });
 
   return {
     snapshotId,

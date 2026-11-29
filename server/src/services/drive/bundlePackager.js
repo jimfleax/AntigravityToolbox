@@ -117,12 +117,25 @@ function stableJson(value) {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${stableJson(value[k])}`).join(',')}}`;
 }
 
+function updateHashFromFile(hash, filePath) {
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const buf = Buffer.allocUnsafe(64 * 1024);
+    let bytesRead;
+    while ((bytesRead = fs.readSync(fd, buf, 0, buf.length, null)) > 0) {
+      hash.update(bytesRead === buf.length ? buf : buf.subarray(0, bytesRead));
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 /**
  * Computes deterministic SHA-256 over lexicographically sorted relative POSIX paths, file bytes,
  * and canonical metadata JSON (excluding filesystem mtime).
  */
 export function computeDeterministicContentSha256(dirPath, metadataObj = {}, options = {}) {
-  const { files } = collectDirectoryEntries(dirPath, options);
+  const { files } = options.collected || collectDirectoryEntries(dirPath, options);
   const hash = crypto.createHash('sha256');
   hash.update('META\0');
   hash.update(stableJson(metadataObj));
@@ -132,11 +145,30 @@ export function computeDeterministicContentSha256(dirPath, metadataObj = {}, opt
     hash.update('FILE\0');
     hash.update(file.relativePath);
     hash.update('\0');
-    hash.update(fs.readFileSync(file.absPath));
+    updateHashFromFile(hash, file.absPath);
     hash.update('\0');
   }
 
   return hash.digest('hex');
+}
+
+export function prepareBundleMetadata({
+  stagingDir,
+  metadataObj = {},
+  allowedRoots = [stagingDir]
+}) {
+  const collected = collectDirectoryEntries(stagingDir, { allowedRoots });
+  const uncompressedBytes = collected.files.reduce((sum, f) => sum + f.size, 0);
+  const contentSha256 = computeDeterministicContentSha256(stagingDir, metadataObj, {
+    allowedRoots,
+    collected
+  });
+  return {
+    files: collected.files,
+    symlinks: collected.symlinks,
+    uncompressedBytes,
+    contentSha256
+  };
 }
 
 /**
@@ -168,11 +200,15 @@ export async function packageDirectoryBundle({
   baseName,
   metadataObj = {},
   passphrase = null,
-  allowedRoots = [stagingDir]
+  allowedRoots = [stagingDir],
+  precomputed = null
 }) {
-  const { files, symlinks } = collectDirectoryEntries(stagingDir, { allowedRoots });
-  const uncompressedBytes = files.reduce((sum, f) => sum + f.size, 0);
-  const contentSha256 = computeDeterministicContentSha256(stagingDir, metadataObj, { allowedRoots });
+  const {
+    files,
+    symlinks,
+    uncompressedBytes,
+    contentSha256
+  } = precomputed || prepareBundleMetadata({ stagingDir, metadataObj, allowedRoots });
 
   const tarGzPath = path.join(outDir, `${baseName}.tar.gz`);
   await createDeterministicTarGz(

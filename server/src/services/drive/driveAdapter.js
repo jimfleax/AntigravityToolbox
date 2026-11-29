@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { encrypt, decrypt } from '../../utils/crypto.js';
 import { createHttpError } from '../../utils/httpError.js';
-import { TokenRevokedError, resolveGoogleOAuthConfig } from '../../utils/oauth/google.js';
+import { TokenRevokedError, redactSecrets, resolveGoogleOAuthConfig } from '../../utils/oauth/google.js';
 
 export const ROOT_FOLDER_NAME = 'Antigravity Toolbox';
 export const FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder';
@@ -57,6 +57,20 @@ function parseRangeCommittedEnd(rangeHeader) {
 }
 
 /**
+ * Clears Google Drive OAuth credentials and cached folder metadata for an owner.
+ * @param {object} hubDb
+ * @param {string} ownerId
+ */
+export function clearDriveCredentials(hubDb, ownerId) {
+  if (!hubDb || typeof hubDb.run !== 'function' || !ownerId) return;
+  hubDb.run(
+    'UPDATE users SET drive_refresh_token_enc = NULL, drive_folder_id = NULL, drive_connected_at = NULL, updated_at = ? WHERE owner_id = ?',
+    new Date().toISOString(),
+    ownerId
+  );
+}
+
+/**
  * Credential provider backed by hub.db users table and SecretStore AES-256-GCM encryption.
  */
 export function createHubDriveCredentialProvider({ hubDb, secretStore }) {
@@ -96,11 +110,7 @@ export function createHubDriveCredentialProvider({ hubDb, secretStore }) {
     },
 
     clearCredentials(ownerId) {
-      hubDb.run(
-        'UPDATE users SET drive_refresh_token_enc = NULL, drive_folder_id = NULL, drive_connected_at = NULL, updated_at = ? WHERE owner_id = ?',
-        new Date().toISOString(),
-        ownerId
-      );
+      clearDriveCredentials(hubDb, ownerId);
     }
   };
 }
@@ -299,24 +309,33 @@ export function createDriveStorageAdapter({
     }
 
     const initRes = await withDriveRetry(ownerId, async () => {
-      const res = await fetchFn(
-        'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,md5Checksum',
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            'Content-Type': 'application/json; charset=UTF-8',
-            'X-Upload-Content-Type': mimeType,
-            'X-Upload-Content-Length': String(totalBytes)
-          },
-          body: JSON.stringify({
-            name: fileName,
-            parents: [parentFolderId],
-            appProperties
-          }),
-          signal
-        }
-      );
+      let res;
+      try {
+        res = await fetchFn(
+          'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,md5Checksum',
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'Content-Type': 'application/json; charset=UTF-8',
+              'X-Upload-Content-Type': mimeType,
+              'X-Upload-Content-Length': String(totalBytes)
+            },
+            body: JSON.stringify({
+              name: fileName,
+              ...(parentFolderId ? { parents: [parentFolderId] } : {}),
+              appProperties
+            }),
+            signal
+          }
+        );
+      } catch (err) {
+        if (err?.name === 'AbortError') throw err;
+        const sanitized = new Error(redactSecrets(err, [accessToken]));
+        sanitized.code = err?.code;
+        sanitized.cause = err?.cause;
+        throw sanitized;
+      }
       if (!res.ok) {
         const err = new Error(`Resumable upload init failed (${res.status})`);
         err.status = res.status;
@@ -337,10 +356,19 @@ export function createDriveStorageAdapter({
         if (signal?.aborted) {
           throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
         }
-        const chunkLen = Math.min(RESUMABLE_CHUNK_BYTES, totalBytes - offset);
+        const expectedLen = Math.min(RESUMABLE_CHUNK_BYTES, totalBytes - offset);
+        const buf = Buffer.alloc(expectedLen);
+        let chunkLen = 0;
+        while (chunkLen < expectedLen) {
+          const n = fs.readSync(fd, buf, chunkLen, expectedLen - chunkLen, offset + chunkLen);
+          if (n <= 0) break;
+          chunkLen += n;
+        }
+        if (chunkLen === 0) {
+          throw new Error(`Unexpected EOF reading "${filePath}" at offset ${offset}`);
+        }
+        const chunkBody = chunkLen === expectedLen ? buf : buf.subarray(0, chunkLen);
         const end = offset + chunkLen - 1;
-        const buf = Buffer.allocUnsafe(chunkLen);
-        fs.readSync(fd, buf, 0, chunkLen, offset);
 
         let chunkAttempt = 0;
         while (true) {
@@ -352,7 +380,7 @@ export function createDriveStorageAdapter({
                 'Content-Length': String(chunkLen),
                 'Content-Type': mimeType
               },
-              body: buf,
+              body: chunkBody,
               signal
             });
 
@@ -389,14 +417,29 @@ export function createDriveStorageAdapter({
               await sleep(delayMs, signal);
 
               // Query committed byte offset via Content-Range: bytes */total
-              const statusRes = await fetchFn(sessionUri, {
-                method: 'PUT',
-                headers: {
-                  'Content-Range': `bytes */${totalBytes}`,
-                  'Content-Length': '0'
-                },
-                signal
-              });
+              let statusRes;
+              try {
+                statusRes = await fetchFn(sessionUri, {
+                  method: 'PUT',
+                  headers: {
+                    'Content-Range': `bytes */${totalBytes}`,
+                    'Content-Length': '0'
+                  },
+                  signal
+                });
+              } catch (probeErr) {
+                if (probeErr?.name === 'AbortError') throw probeErr;
+                continue;
+              }
+              if (statusRes.status === 401) {
+                await Promise.resolve(credentialProvider.clearCredentials(ownerId));
+                throw new TokenRevokedError('Google Drive authorization was revoked or expired.', { ownerId });
+              }
+              if (statusRes.status === 404 || statusRes.status === 410) {
+                const expiredErr = new Error(`Resumable upload session expired (${statusRes.status})`);
+                expiredErr.status = statusRes.status;
+                throw expiredErr;
+              }
               if (statusRes.status === 200 || statusRes.status === 201) {
                 const data = await statusRes.json();
                 onProgress?.({ bytesTransferred: totalBytes, totalBytes });
@@ -417,7 +460,7 @@ export function createDriveStorageAdapter({
               }
               continue;
             }
-            throw err;
+            throw new Error(redactSecrets(err, [accessToken]), { cause: err });
           }
         }
       }
@@ -486,15 +529,25 @@ export function createDriveStorageAdapter({
 
   async function listManifests(ownerId) {
     const { drive } = await getDriveClient(ownerId);
-    const res = await withDriveRetry(ownerId, () =>
-      drive.files.list({
-        q: "appProperties has { key='hubManaged' and value='true' } and appProperties has { key='kind' and value='manifest' } and trashed = false",
-        spaces: 'drive',
-        orderBy: 'modifiedTime desc',
-        fields: 'files(id,name,size,modifiedTime,appProperties)'
-      })
-    );
-    return res?.data?.files || [];
+    const files = [];
+    let pageToken;
+    do {
+      const res = await withDriveRetry(ownerId, () =>
+        drive.files.list({
+          q: "appProperties has { key='hubManaged' and value='true' } and appProperties has { key='kind' and value='manifest' } and trashed = false",
+          spaces: 'drive',
+          orderBy: 'modifiedTime desc',
+          pageSize: 100,
+          ...(pageToken ? { pageToken } : {}),
+          fields: 'nextPageToken,files(id,name,size,modifiedTime,appProperties)'
+        })
+      );
+      if (Array.isArray(res?.data?.files)) {
+        files.push(...res.data.files);
+      }
+      pageToken = res?.data?.nextPageToken || null;
+    } while (pageToken);
+    return files;
   }
 
   async function getFileMetadata(ownerId, fileId) {
@@ -549,16 +602,22 @@ export function createDriveStorageAdapter({
 
     let usedByApp = 0;
     try {
-      const appFilesRes = await withDriveRetry(ownerId, () =>
-        drive.files.list({
-          q: "appProperties has { key='hubManaged' and value='true' } and trashed = false",
-          spaces: 'drive',
-          fields: 'files(size)'
-        })
-      );
-      for (const f of appFilesRes?.data?.files || []) {
-        usedByApp += Number(f.size || 0);
-      }
+      let pageToken;
+      do {
+        const appFilesRes = await withDriveRetry(ownerId, () =>
+          drive.files.list({
+            q: "appProperties has { key='hubManaged' and value='true' } and trashed = false",
+            spaces: 'drive',
+            pageSize: 100,
+            ...(pageToken ? { pageToken } : {}),
+            fields: 'nextPageToken,files(size)'
+          })
+        );
+        for (const f of appFilesRes?.data?.files || []) {
+          usedByApp += Number(f.size || 0);
+        }
+        pageToken = appFilesRes?.data?.nextPageToken || null;
+      } while (pageToken);
     } catch {
       usedByApp = 0;
     }

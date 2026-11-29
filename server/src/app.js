@@ -15,7 +15,11 @@ import { createSecretStore } from './utils/secretStore.js';
 import { TokenRevokedError, redactSecrets } from './utils/oauth/google.js';
 import { sendApiError } from './utils/httpError.js';
 import { createSyncJobManager } from './services/drive/syncJobManager.js';
-import { createHubDriveCredentialProvider, createDriveStorageAdapter } from './services/drive/driveAdapter.js';
+import {
+  clearDriveCredentials,
+  createHubDriveCredentialProvider,
+  createDriveStorageAdapter
+} from './services/drive/driveAdapter.js';
 import { startBackupScheduler } from './services/drive/backupScheduler.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -246,11 +250,7 @@ export function createApp(dependencies = {}) {
       const targetOwnerId = err.ownerId || req.ownerId;
       if (targetOwnerId && req.app.locals.hubDb && typeof req.app.locals.hubDb.run === 'function') {
         try {
-          req.app.locals.hubDb.run(
-            'UPDATE users SET drive_refresh_token_enc = NULL, drive_folder_id = NULL, drive_connected_at = NULL, updated_at = ? WHERE owner_id = ?',
-            new Date().toISOString(),
-            targetOwnerId
-          );
+          clearDriveCredentials(req.app.locals.hubDb, targetOwnerId);
         } catch {}
       }
       return sendApiError(

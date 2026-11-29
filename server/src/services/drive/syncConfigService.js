@@ -6,7 +6,7 @@ import {
 } from '../../utils/crypto.js';
 import { createHttpError } from '../../utils/httpError.js';
 
-export const VALID_SCHEDULE_MODES = new Set(['off', 'hourly', 'daily', 'weekly']);
+export const VALID_SCHEDULE_MODES = new Set(['off', 'on_launch', 'hourly', 'daily', 'weekly']);
 
 function formatSyncConfig(row) {
   if (!row) {
@@ -46,7 +46,7 @@ export function updateSyncConfig({ hubDb, secretStore, ownerId, patch = {} }) {
   let scheduleMode = existing?.schedule_mode || 'off';
   if (patch.scheduleMode !== undefined) {
     if (typeof patch.scheduleMode !== 'string' || !VALID_SCHEDULE_MODES.has(patch.scheduleMode)) {
-      throw createHttpError(400, 'VALIDATION_ERROR', 'scheduleMode must be one of: off, hourly, daily, weekly');
+      throw createHttpError(400, 'VALIDATION_ERROR', 'scheduleMode must be one of: off, on_launch, hourly, daily, weekly');
     }
     scheduleMode = patch.scheduleMode;
   }
@@ -69,14 +69,14 @@ export function updateSyncConfig({ hubDb, secretStore, ownerId, patch = {} }) {
 
   let encryptionKeyCheck = existing?.encryption_key_check || null;
   let rememberPassphraseEnc = existing?.remember_passphrase_enc || null;
+  let invalidateEncryptedCache = false;
 
   if (patch.passphrase !== undefined) {
     if (typeof patch.passphrase !== 'string' || patch.passphrase.length === 0) {
       throw createHttpError(400, 'VALIDATION_ERROR', 'passphrase must be a non-empty string');
     }
     encryptionKeyCheck = createPassphraseCanary(patch.passphrase);
-    // Invalidate encrypted bundle cache on passphrase rotation
-    hubDb.run('DELETE FROM backup_bundle_cache WHERE owner_id = ? AND encrypted = 1', ownerId);
+    invalidateEncryptedCache = true;
     if (patch.rememberPassphrase === true || (patch.rememberPassphrase === undefined && rememberPassphraseEnc)) {
       rememberPassphraseEnc = encrypt(patch.passphrase, secretStore.getMasterKey());
     }
@@ -98,27 +98,33 @@ export function updateSyncConfig({ hubDb, secretStore, ownerId, patch = {} }) {
   }
 
   const nowIso = new Date().toISOString();
-  hubDb.run(
-    `INSERT INTO sync_configs (
-      owner_id, schedule_mode, include_subagents, encryption_enabled,
-      encryption_key_check, remember_passphrase_enc, last_auto_backup_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(owner_id) DO UPDATE SET
-      schedule_mode = excluded.schedule_mode,
-      include_subagents = excluded.include_subagents,
-      encryption_enabled = excluded.encryption_enabled,
-      encryption_key_check = excluded.encryption_key_check,
-      remember_passphrase_enc = excluded.remember_passphrase_enc,
-      updated_at = excluded.updated_at`,
-    ownerId,
-    scheduleMode,
-    includeSubagents ? 1 : 0,
-    encryptionEnabled ? 1 : 0,
-    encryptionKeyCheck,
-    rememberPassphraseEnc,
-    existing?.last_auto_backup_at || null,
-    nowIso
-  );
+  hubDb.transaction(() => {
+    if (invalidateEncryptedCache) {
+      // Invalidate encrypted bundle cache on passphrase rotation
+      hubDb.run('DELETE FROM backup_bundle_cache WHERE owner_id = ? AND encrypted = 1', ownerId);
+    }
+    hubDb.run(
+      `INSERT INTO sync_configs (
+        owner_id, schedule_mode, include_subagents, encryption_enabled,
+        encryption_key_check, remember_passphrase_enc, last_auto_backup_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(owner_id) DO UPDATE SET
+        schedule_mode = excluded.schedule_mode,
+        include_subagents = excluded.include_subagents,
+        encryption_enabled = excluded.encryption_enabled,
+        encryption_key_check = excluded.encryption_key_check,
+        remember_passphrase_enc = excluded.remember_passphrase_enc,
+        updated_at = excluded.updated_at`,
+      ownerId,
+      scheduleMode,
+      includeSubagents ? 1 : 0,
+      encryptionEnabled ? 1 : 0,
+      encryptionKeyCheck,
+      rememberPassphraseEnc,
+      existing?.last_auto_backup_at || null,
+      nowIso
+    );
+  });
 
   return getSyncConfig(hubDb, ownerId);
 }
@@ -133,9 +139,13 @@ export function resolveBackupPassphrase({ hubDb, secretStore, ownerId, providedP
     };
   }
 
-  let candidate = typeof providedPassphrase === 'string' && providedPassphrase.length > 0
-    ? providedPassphrase
-    : null;
+  let candidate = null;
+  if (providedPassphrase !== undefined) {
+    if (typeof providedPassphrase !== 'string' || providedPassphrase.length === 0) {
+      throw createHttpError(400, 'VALIDATION_ERROR', 'passphrase must be a non-empty string');
+    }
+    candidate = providedPassphrase;
+  }
 
   if (!candidate && row.remember_passphrase_enc) {
     candidate = decrypt(row.remember_passphrase_enc, secretStore.getMasterKey());

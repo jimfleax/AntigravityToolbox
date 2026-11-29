@@ -166,6 +166,7 @@ export class SqliteDatabaseWrapper {
       this._db.close();
       this._closed = true;
     }
+    activeConnections.delete(this);
   }
 }
 
@@ -416,8 +417,10 @@ export async function onlineBackupSqlite({ dbWrapper, srcPath, destPath }) {
     throw new Error('onlineBackupSqlite requires destPath');
   }
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
-  if (fs.existsSync(destPath)) {
-    fs.rmSync(destPath, { force: true });
+  for (const stalePath of [destPath, `${destPath}-wal`, `${destPath}-shm`]) {
+    if (fs.existsSync(stalePath)) {
+      fs.rmSync(stalePath, { force: true });
+    }
   }
 
   let ownWrapper = false;
@@ -448,7 +451,7 @@ export async function onlineBackupSqlite({ dbWrapper, srcPath, destPath }) {
   const verifyConn = createConnection({ path: destPath, readonly: true });
   try {
     const rows = verifyConn.pragma('quick_check');
-    const result = Array.isArray(rows) && rows[0] ? Object.values(rows[0])[0] : null;
+    const result = Array.isArray(rows) && rows.length === 1 && rows[0] ? Object.values(rows[0])[0] : null;
     if (result !== 'ok') {
       throw new Error(`SQLite quick_check failed for backup at "${destPath}": ${result}`);
     }

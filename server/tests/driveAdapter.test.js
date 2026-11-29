@@ -69,7 +69,9 @@ function createMockDriveHarness({
         const matched = [];
         for (const f of files.values()) {
           if (f.trashed) continue;
-          if (q && q.includes("kind' in appProperties") && f.appProperties?.kind === 'manifest') {
+          if (q && (q.includes("kind' in appProperties") || q.includes("key='kind' and value='manifest'")) && f.appProperties?.kind === 'manifest') {
+            matched.push({ ...f });
+          } else if (q && q.includes("key='hubManaged' and value='true'") && !q.includes("key='kind'") && f.appProperties?.hubManaged === 'true') {
             matched.push({ ...f });
           } else if (q && q.includes("name = 'Antigravity Toolbox'") && f.name === 'Antigravity Toolbox' && f.mimeType === 'application/vnd.google-apps.folder') {
             matched.push({ ...f });
@@ -423,5 +425,97 @@ describe('DriveStorageAdapter & FakeDriveAdapter', () => {
 
     fake.simulateRevoked(ownerId, true);
     await expect(fake.getQuota(ownerId)).rejects.toBeInstanceOf(TokenRevokedError);
+  });
+
+  it('paginates listManifests and getQuota().usedByApp across nextPageToken, exercises getOrCreateSubfolder/downloadStream/verifyFileExists/deleteFiles, and redacts Bearer tokens with +/= ~', async () => {
+    const ownerId = seedConnectedUser(hubDb, secretStore, { ownerId: 'owner-pag-1' });
+    const pages = {
+      manifest: [
+        {
+          nextPageToken: 'page-2',
+          files: [{ id: 'm1', name: 'snap1.manifest.json', size: '100', appProperties: { hubManaged: 'true', kind: 'manifest' } }]
+        },
+        {
+          files: [{ id: 'm2', name: 'snap2.manifest.json', size: '200', appProperties: { hubManaged: 'true', kind: 'manifest' } }]
+        }
+      ],
+      allApp: [
+        {
+          nextPageToken: 'app-page-2',
+          files: [{ size: '100' }, { size: '250' }]
+        },
+        {
+          files: [{ size: '50' }]
+        }
+      ]
+    };
+    let manifestCall = 0;
+    let appCall = 0;
+
+    const mockDrive = {
+      about: {
+        get: vi.fn(async () => ({ data: { storageQuota: { limit: '1000', usageInDrive: '400' } } }))
+      },
+      files: {
+        get: vi.fn(async ({ fileId, alt }) => {
+          if (alt === 'media') {
+            const { Readable } = await import('node:stream');
+            return { data: Readable.from([Buffer.from('hello-stream')]) };
+          }
+          if (fileId === 'missing-id') {
+            const err = new Error('Not found');
+            err.status = 404;
+            throw err;
+          }
+          return { data: { id: fileId, trashed: false, size: '100' } };
+        }),
+        list: vi.fn(async ({ q, pageToken }) => {
+          if (q?.includes("key='kind' and value='manifest'")) {
+            const idx = pageToken ? 1 : manifestCall++;
+            return { data: pages.manifest[idx] };
+          }
+          if (q?.includes("key='hubManaged' and value='true'")) {
+            const idx = pageToken ? 1 : appCall++;
+            return { data: pages.allApp[idx] };
+          }
+          if (q?.includes("name = 'snapshots'")) {
+            return { data: { files: [] } };
+          }
+          return { data: { files: [] } };
+        }),
+        create: vi.fn(async () => ({ data: { id: 'sub-snapshots-1' } })),
+        delete: vi.fn(async () => ({ data: {} }))
+      }
+    };
+
+    const credentialProvider = createHubDriveCredentialProvider({ hubDb, secretStore });
+    const adapter = createDriveStorageAdapter({
+      credentialProvider,
+      clientFactory: async () => ({ oauth2Client: { on: () => {} }, drive: mockDrive }),
+      retryBaseMs: 1
+    });
+
+    const subId = await adapter.getOrCreateSubfolder(ownerId, 'root-1', 'snapshots');
+    expect(subId).toBe('sub-snapshots-1');
+
+    const manifests = await adapter.listManifests(ownerId);
+    expect(manifests.map((m) => m.id)).toEqual(['m1', 'm2']);
+
+    const quota = await adapter.getQuota(ownerId);
+    expect(quota.usedByApp).toBe(400);
+
+    expect(await adapter.verifyFileExists(ownerId, 'm1')).toBe(true);
+    expect(await adapter.verifyFileExists(ownerId, 'missing-id')).toBe(false);
+
+    const stream = await adapter.downloadStream(ownerId, 'm1');
+    const chunks = [];
+    for await (const c of stream) chunks.push(c);
+    expect(Buffer.concat(chunks).toString('utf8')).toBe('hello-stream');
+
+    const deleted = await adapter.deleteFiles(ownerId, ['m1', 'm2']);
+    expect(deleted).toEqual(['m1', 'm2']);
+
+    const { redactSecrets } = await import('../src/utils/oauth/google.js');
+    expect(redactSecrets('Authorization: Bearer ya29.a0AfB_byC+1/2=3~4 done')).toBe('Authorization: Bearer [REDACTED] done');
   });
 });

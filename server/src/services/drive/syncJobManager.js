@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { TokenRevokedError, redactSecrets } from '../../utils/oauth/google.js';
+import { clearDriveCredentials } from './driveAdapter.js';
 
 const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled']);
 
@@ -91,11 +92,7 @@ export function createSyncJobManager({ hubDb } = {}) {
         }
         if (err instanceof TokenRevokedError && hubDb) {
           try {
-            hubDb.run(
-              'UPDATE users SET drive_refresh_token_enc = NULL, drive_folder_id = NULL, drive_connected_at = NULL, updated_at = ? WHERE owner_id = ?',
-              new Date().toISOString(),
-              ownerId
-            );
+            clearDriveCredentials(hubDb, ownerId);
           } catch {}
         }
         job.status = 'failed';

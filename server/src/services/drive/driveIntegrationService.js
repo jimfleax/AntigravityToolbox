@@ -16,20 +16,18 @@ import {
 } from '../../utils/oauth/google.js';
 import {
   OAUTH_TX_TTL_MS,
-  resolveBoundPort,
+  buildLoopbackCallbackUri,
   resolveFrontendOrigin,
   sanitizeRedirectTo
 } from '../authService.js';
+import { clearDriveCredentials } from './driveAdapter.js';
 
 export const INTEGRATION_STATE_COOKIE_NAME = 'agy_integration_state';
 const quotaCache = new Map();
 const QUOTA_CACHE_TTL_MS = 15_000;
 
 function buildDriveCallbackUri(req) {
-  const port = resolveBoundPort(req);
-  const host = req.headers?.host && !req.headers.host.includes('127.0.0.1') ? req.headers.host : `127.0.0.1:${port}`;
-  const proto = req.secure || req.headers?.['x-forwarded-proto'] === 'https' ? 'https' : 'http';
-  return `${proto}://${host}/api/integrations/google-drive/callback`;
+  return buildLoopbackCallbackUri(req, '/api/integrations/google-drive/callback');
 }
 
 function appendDriveError(redirectPath, errorCode) {
@@ -135,8 +133,7 @@ export async function initiateElectronDriveTx({ hubDb, secretStore, env, req, ow
     new Date(nowMs).toISOString()
   );
 
-  const port = resolveBoundPort(req);
-  const redirectUri = `http://127.0.0.1:${port}/api/integrations/google-drive/callback`;
+  const redirectUri = buildDriveCallbackUri(req);
   const authUrl = buildGoogleAuthUrl({
     clientId: oauthConfig.clientId,
     redirectUri,
@@ -228,10 +225,13 @@ export async function handleDriveCallback({ hubDb, secretStore, oauthProvider, e
     return fail('oauth_not_configured');
   }
 
-  const codeVerifier = decrypt(txRow.code_verifier_enc, secretStore.getMasterKey());
-  const redirectUri = isElectron
-    ? `http://127.0.0.1:${resolveBoundPort(req)}/api/integrations/google-drive/callback`
-    : buildDriveCallbackUri(req);
+  let codeVerifier;
+  try {
+    codeVerifier = decrypt(txRow.code_verifier_enc, secretStore.getMasterKey());
+  } catch {
+    return fail('drive_failed_state');
+  }
+  const redirectUri = buildDriveCallbackUri(req);
 
   let tokens;
   try {
@@ -317,13 +317,17 @@ export async function getDriveStatus({ hubDb, driveAdapter, ownerId, refresh = f
     };
   } catch (err) {
     if (err instanceof TokenRevokedError) {
-      hubDb.run(
-        'UPDATE users SET drive_refresh_token_enc = NULL, drive_folder_id = NULL, drive_connected_at = NULL, updated_at = ? WHERE owner_id = ?',
-        new Date().toISOString(),
-        ownerId
-      );
+      clearDriveCredentials(hubDb, ownerId);
       quotaCache.delete(ownerId);
       throw createHttpError(401, 'INTEGRATION_ERROR', 'Google Drive authorization was revoked or expired. Please reconnect Drive.');
+    }
+    if (
+      err instanceof OAuthNotConfiguredError ||
+      err?.code === 'OAUTH_NOT_CONFIGURED' ||
+      err?.code === 'CRYPTO_DECRYPT_ERROR' ||
+      err?.code === 'INTEGRATION_NOT_CONNECTED'
+    ) {
+      throw err;
     }
     return {
       connected: true,
@@ -340,20 +344,22 @@ export async function getDriveStatus({ hubDb, driveAdapter, ownerId, refresh = f
 export async function disconnectDrive({ hubDb, secretStore, oauthProvider, env, ownerId }) {
   const user = hubDb.get('SELECT drive_refresh_token_enc FROM users WHERE owner_id = ?', ownerId);
   if (user?.drive_refresh_token_enc && typeof oauthProvider?.revokeToken === 'function') {
+    let refreshToken = null;
+    let clientSecret = null;
     try {
-      const refreshToken = decrypt(user.drive_refresh_token_enc, secretStore.getMasterKey());
+      refreshToken = decrypt(user.drive_refresh_token_enc, secretStore.getMasterKey());
       const oauthConfig = resolveGoogleOAuthConfig({ hubDb, secretStore, env });
-      await oauthProvider.revokeToken({ token: refreshToken, clientSecret: oauthConfig.clientSecret });
+      clientSecret = oauthConfig?.clientSecret || null;
+      await oauthProvider.revokeToken({ token: refreshToken, clientSecret });
     } catch (err) {
-      console.warn('[driveIntegration] Remote token revocation failed:', redactSecrets(err));
+      console.warn(
+        '[driveIntegration] Remote token revocation failed:',
+        redactSecrets(err, [refreshToken, clientSecret].filter(Boolean))
+      );
     }
   }
 
-  hubDb.run(
-    'UPDATE users SET drive_refresh_token_enc = NULL, drive_folder_id = NULL, drive_connected_at = NULL, updated_at = ? WHERE owner_id = ?',
-    new Date().toISOString(),
-    ownerId
-  );
+  clearDriveCredentials(hubDb, ownerId);
   quotaCache.delete(ownerId);
   return { connected: false };
 }

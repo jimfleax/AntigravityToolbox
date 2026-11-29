@@ -485,4 +485,146 @@ describe('Phase 3 Backup Engine, Packager, Sync Routes & Scheduler', () => {
     });
     expect(schedResults.some((r) => r.ownerId === auth.ownerId && r.status === 'completed')).toBe(true);
   });
+
+  it('rejects escaping skill/SKILL.md symlinks, reads uncheckpointed WAL rows in conversation_summaries.db, resolves projects.json slugs, and backs up entityKey subagent closure & artifacts + GET sync endpoints', async () => {
+    const auth = await createAuthenticatedSession(hubDb, secretStore, {
+      ownerId: 'owner-hardening-1',
+      driveRefreshTokenEnc: encrypt('rt-hard', secretStore.getMasterKey())
+    });
+    const agent = createAuthedAgent(app, auth);
+
+    // 1. Escaping symlink skill directory & escaping SKILL.md symlink
+    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-outside-skill-'));
+    try {
+      fs.writeFileSync(path.join(outsideDir, 'secret.txt'), 'TOP_SECRET');
+      fs.writeFileSync(path.join(outsideDir, 'SKILL.md'), '---\nname: Leaked Skill\ndescription: Leaked\n---\n');
+      fs.symlinkSync(outsideDir, path.join(tmpRoot, 'config', 'skills', 'escaping-skill'));
+
+      // Also create a valid skill whose SKILL.md is an escaping symlink
+      const validWithBadMd = path.join(tmpRoot, 'config', 'skills', 'bad-md-skill');
+      fs.mkdirSync(validWithBadMd, { recursive: true });
+      fs.writeFileSync(path.join(validWithBadMd, 'index.js'), 'export default 1;');
+      fs.symlinkSync(path.join(outsideDir, 'SKILL.md'), path.join(validWithBadMd, 'SKILL.md'));
+
+      // 2. Uncheckpointed WAL row in conversation_summaries.db with workspace starting with 'subagent-'
+      const summariesPath = path.join(tmpRoot, 'antigravity-cli', 'conversation_summaries.db');
+      const liveWriter = new Database(summariesPath);
+      liveWriter.pragma('journal_mode = WAL');
+      liveWriter.pragma('wal_autocheckpoint = 0');
+      const wsDir = '/tmp/subagent-ws-test';
+      fs.writeFileSync(path.join(tmpRoot, 'projects.json'), JSON.stringify({
+        projects: {
+          [wsDir]: 'custom-subagent-slug',
+          '/abs/proj-alpha': 'proj-alpha'
+        }
+      }));
+      liveWriter.prepare(`
+        INSERT INTO conversation_summaries (
+          conversation_id, app_data_dir, title, parent_conversation_id, nesting_depth, step_count, last_modified_time, last_user_input_time, workspace_uris
+        ) VALUES (?, 'antigravity-cli', 'WAL Summary Chat', '', 0, 2, ?, ?, ?)
+      `).run('chat-wal-summary', new Date().toISOString(), new Date().toISOString(), JSON.stringify([wsDir]));
+
+      const invRes = await agent.get('/api/sync/inventory?project=custom-subagent-slug');
+      expect(invRes.status).toBe(200);
+      expect(invRes.body.chats.some((c) => c.conversationId === 'chat-wal-summary')).toBe(true);
+      expect(invRes.body.skills.some((s) => s.slug === 'escaping-skill')).toBe(false);
+      const badMdSkill = invRes.body.skills.find((s) => s.slug === 'bad-md-skill');
+      expect(badMdSkill).toBeTruthy();
+      expect(badMdSkill.name).toBe('bad-md-skill');
+      expect(badMdSkill.description).toBe('');
+
+      // 3. entityKey selection with includeSubagents: true + artifactIds + GET /api/sync/config & snapshots
+      const artifactItem = invRes.body.artifacts.find((a) => a.conversationId === 'chat-root' && a.relativePath === 'artifacts/plan.md');
+      expect(artifactItem).toBeTruthy();
+
+      const selRes = await agent.post('/api/backups').send({
+        selectionMode: 'selected',
+        chatIds: ['antigravity-cli:chat-root'],
+        artifactIds: [artifactItem.entityKey],
+        includeSubagents: true
+      });
+      expect(selRes.status).toBe(202);
+      const selJob = await waitForJobTerminal(agent, selRes.body.jobId);
+      expect(selJob.status).toBe('completed');
+
+      const backedUpChatIds = selJob.result.manifest.items
+        .filter((i) => i.entityType === 'chat')
+        .map((i) => i.conversationId);
+      expect(backedUpChatIds).toContain('chat-root');
+      expect(backedUpChatIds).toContain('chat-child');
+      expect(backedUpChatIds).toContain('chat-grandchild');
+
+      const backedUpArtifact = selJob.result.manifest.items.find((i) => i.entityType === 'artifact');
+      expect(backedUpArtifact).toBeTruthy();
+      expect(backedUpArtifact.entityKey).toBe(artifactItem.entityKey);
+
+      const artStageDir = path.join(extractRoot, 'art-extract');
+      fs.mkdirSync(artStageDir, { recursive: true });
+      const artTar = path.join(extractRoot, 'art.tar.gz');
+      const artDl = await fakeDrive.downloadStream(auth.ownerId, backedUpArtifact.driveFileId);
+      await new Promise((resolve, reject) => {
+        const ws = fs.createWriteStream(artTar);
+        artDl.pipe(ws);
+        ws.on('finish', resolve);
+        ws.on('error', reject);
+      });
+      await tar.extract({ file: artTar, cwd: artStageDir });
+      expect(fs.existsSync(path.join(artStageDir, 'artifact_meta.json'))).toBe(true);
+      expect(fs.existsSync(path.join(artStageDir, 'files', 'artifacts', 'plan.md'))).toBe(true);
+      expect(fs.existsSync(path.join(artStageDir, 'files', 'artifacts', 'plan.md.metadata.json'))).toBe(true);
+
+      // GET /api/sync/config, GET /api/sync/snapshots, GET /api/sync/snapshots/:snapshotId
+      const cfgGet = await agent.get('/api/sync/config');
+      expect(cfgGet.status).toBe(200);
+      expect(cfgGet.body.scheduleMode).toBe('off');
+
+      const snapsGet = await agent.get('/api/sync/snapshots');
+      expect(snapsGet.status).toBe(200);
+      expect(snapsGet.body.snapshots.some((s) => s.snapshotId === selJob.result.snapshotId)).toBe(true);
+
+      const snapDetail = await agent.get(`/api/sync/snapshots/${selJob.result.snapshotId}`);
+      expect(snapDetail.status).toBe(200);
+      expect(snapDetail.body.manifest.snapshotId).toBe(selJob.result.snapshotId);
+
+      liveWriter.close();
+    } finally {
+      fs.rmSync(outsideDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects non-string/empty passphrase fallback in POST /api/backups and supports on_launch scheduleMode', async () => {
+    const auth = await createAuthenticatedSession(hubDb, secretStore, {
+      ownerId: 'owner-pass-val-1',
+      driveRefreshTokenEnc: encrypt('rt-pv', secretStore.getMasterKey())
+    });
+    const agent = createAuthedAgent(app, auth);
+
+    const patchRes = await agent.patch('/api/sync/config').send({
+      scheduleMode: 'on_launch',
+      encryptionEnabled: true,
+      passphrase: 'remembered-secret-pass',
+      rememberPassphrase: true
+    });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.scheduleMode).toBe('on_launch');
+
+    const badNumPass = await agent.post('/api/backups').send({
+      selectionMode: 'selected',
+      skillKeys: ['config-skills:user-skill'],
+      passphrase: 12345
+    });
+    expect(badNumPass.status).toBe(400);
+    expect(badNumPass.body.error.code).toBe('VALIDATION_ERROR');
+
+    const emptyPass = await agent.post('/api/backups').send({
+      selectionMode: 'selected',
+      skillKeys: ['config-skills:user-skill'],
+      passphrase: ''
+    });
+    expect(emptyPass.status).toBe(400);
+    expect(emptyPass.body.error.code).toBe('VALIDATION_ERROR');
+
+    expect(isBackupScheduleDue({ schedule_mode: 'on_launch' }, Date.now(), { isLaunch: false })).toBe(false);
+    expect(isBackupScheduleDue({ schedule_mode: 'on_launch' }, Date.now(), { isLaunch: true })).toBe(true);
+  });
 });

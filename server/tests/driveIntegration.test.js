@@ -233,4 +233,27 @@ describe('Google Drive Integration Routes (/api/integrations/google-drive*)', ()
     const postDisc = hubDb.get('SELECT drive_refresh_token_enc FROM users WHERE owner_id = ?', auth.ownerId);
     expect(postDisc.drive_refresh_token_enc).toBeNull();
   });
+
+  it('pins Drive OAuth redirectUri to 127.0.0.1 despite spoofed Host/X-Forwarded-Proto and handles corrupted code_verifier_enc gracefully', async () => {
+    const auth = await createAuthenticatedSession(hubDb, secretStore, { ownerId: 'owner-pin-1' });
+    const agent = createAuthedAgent(app, auth);
+
+    const connectRes = await agent
+      .get('/api/integrations/google-drive?mode=web&redirectTo=/sync')
+      .set('Host', 'localhost.evil.com:9999')
+      .set('X-Forwarded-Proto', 'https');
+    expect(connectRes.status).toBe(302);
+    const authUrl = new URL(connectRes.headers.location);
+    const redirectUri = new URL(authUrl.searchParams.get('redirect_uri'));
+    expect(redirectUri.protocol).toBe('http:');
+    expect(redirectUri.hostname).toBe('127.0.0.1');
+    expect(redirectUri.pathname).toBe('/api/integrations/google-drive/callback');
+
+    // Corrupt code_verifier_enc in oauth_transactions -> redirects with drive_failed_state (not 500)
+    const stateJwt = authUrl.searchParams.get('state');
+    hubDb.run("UPDATE oauth_transactions SET code_verifier_enc = 'corrupted-ciphertext' WHERE owner_id = ?", auth.ownerId);
+    const cbRes = await agent.get(`/api/integrations/google-drive/callback?code=abc&state=${encodeURIComponent(stateJwt)}`);
+    expect(cbRes.status).toBe(302);
+    expect(cbRes.headers.location).toContain('drive_error=drive_failed_state');
+  });
 });

@@ -41,10 +41,10 @@ export function createSyncRouter({ resolveDriveAdapter } = {}) {
     };
   }
 
-  router.get('/sync/inventory', (req, res, next) => {
+  router.get('/sync/inventory', async (req, res, next) => {
     try {
       const { hubDb, rootDir } = getContext(req);
-      const result = getSyncInventory({
+      const result = await getSyncInventory({
         rootDir,
         hubDb,
         ownerId: req.ownerId,

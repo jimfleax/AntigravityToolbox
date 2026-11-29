@@ -67,9 +67,40 @@ export function redactSecrets(input, extraSecrets = []) {
   }
 
   return text
-    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')
+    .replace(/Bearer\s+[A-Za-z0-9._+/~=-]+/gi, 'Bearer [REDACTED]')
     .replace(/(client_secret|refresh_token|access_token|id_token|code_verifier|txSecret|tx_secret)=([^\s&]+)/gi, '$1=[REDACTED]')
     .replace(/("(?:client_secret|refresh_token|access_token|id_token|code_verifier|txSecret|password|secret)"\s*:\s*)"[^"]*"/gi, '$1"[REDACTED]"');
+}
+
+export function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function renderElectronOAuthHtml({ success, title, heading, detail }) {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #e2e8f0; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 32px; max-width: 440px; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.4); }
+    h1 { font-size: 20px; margin: 0 0 12px; color: ${success ? '#34d399' : '#f87171'}; }
+    p { font-size: 14px; line-height: 1.6; color: #cbd5e1; margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>${escapeHtml(heading)}</h1>
+    <p>${detail}</p>
+  </div>
+</body>
+</html>`;
 }
 
 export function generateOAuthState() {
