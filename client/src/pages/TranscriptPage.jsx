@@ -460,6 +460,19 @@ export function TranscriptPage() {
               <span>{drawerOpen ? 'Hide Drawer' : 'Show Drawer'}</span>
             </Button>
 
+            {/* Back up to Drive */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const appDir = conversation?.app_data_dir || 'antigravity-cli';
+                navigate(`/sync?preselect=${encodeURIComponent(`chat:${appDir}:${id}`)}`);
+              }}
+              className="h-8 text-xs gap-1.5"
+            >
+              <span>Back up to Drive</span>
+            </Button>
+
             {/* Delete Session */}
             <Button
               variant="destructive"

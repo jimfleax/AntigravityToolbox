@@ -1,66 +1,600 @@
+import * as React from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Cloud, Lock, UploadCloud, DownloadCloud, History } from 'lucide-react';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
-import { Card, CardHeader, CardTitle, CardDescription } from '../components/ui/card.jsx';
+import { Button } from '../components/ui/button.jsx';
 import { Badge } from '../components/ui/badge.jsx';
-import { RefreshCw, Cloud, ShieldCheck, Zap } from 'lucide-react';
+import { Card, CardContent } from '../components/ui/card.jsx';
+import { Switch } from '../components/ui/switch.jsx';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.jsx';
+import { useToast } from '../components/ui/toast.jsx';
+import { useAuth } from '../hooks/useAuth.jsx';
+import { useSyncJobProgress } from '../hooks/useSyncJobProgress.js';
+import {
+  cancelSyncJob,
+  fetchDriveStatus,
+  fetchRestoreJobs,
+  fetchSnapshots,
+  fetchSyncConfig,
+  fetchSyncInventory,
+  rollbackRestoreJob,
+  startBackup,
+  updateSyncConfig
+} from '../api/sync.js';
+import { DriveStatusCard } from '../components/sync/DriveStatusCard.jsx';
+import { PassphraseDialog } from '../components/sync/PassphraseDialog.jsx';
+import { SelectiveBackupPicker } from '../components/sync/SelectiveBackupPicker.jsx';
+import { BackupProgressPanel } from '../components/sync/BackupProgressPanel.jsx';
+import { SnapshotsList } from '../components/sync/SnapshotsList.jsx';
+import { RestorePreviewModal } from '../components/sync/RestorePreviewModal.jsx';
+import { RestoreHistoryTable } from '../components/sync/RestoreHistoryTable.jsx';
+
+const MODE_TABS = [
+  { id: 'backup', label: 'Backup Now', icon: UploadCloud },
+  { id: 'restore', label: 'Restore from Drive', icon: DownloadCloud },
+  { id: 'history', label: 'History & Schedule', icon: History }
+];
+
+const POST_RESTORE_INVALIDATION_KEYS = [
+  ['conversations'],
+  ['conversationStats'],
+  ['projects'],
+  ['artifacts'],
+  ['skills'],
+  ['restore', 'jobs'],
+  ['sync', 'inventory'],
+  ['systemStatus'],
+  ['storageBreakdown']
+];
+
+function parsePreselectToken(raw) {
+  if (typeof raw !== 'string') return null;
+  const idx = raw.indexOf(':');
+  if (idx <= 0) return null;
+  const type = raw.slice(0, idx);
+  const key = raw.slice(idx + 1);
+  if (!key) return null;
+  if (type === 'chat' || type === 'artifact' || type === 'skill') {
+    return { type, key };
+  }
+  return null;
+}
 
 export function SyncPage() {
+  const { user } = useAuth();
+  const { showSuccess, showError } = useToast();
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const prefersReducedMotion = useReducedMotion();
+
+  const [mode, setMode] = React.useState('backup');
+  const [selectionMode, setSelectionMode] = React.useState('all');
+  const [selectedChats, setSelectedChats] = React.useState(() => new Set());
+  const [selectedArtifacts, setSelectedArtifacts] = React.useState(() => new Set());
+  const [selectedSkills, setSelectedSkills] = React.useState(() => new Set());
+  const [pendingPreselect, setPendingPreselect] = React.useState(() =>
+    parsePreselectToken(searchParams.get('preselect'))
+  );
+
+  const [driveErrorCode, setDriveErrorCode] = React.useState(() => searchParams.get('drive_error'));
+  const [integrationRevoked, setIntegrationRevoked] = React.useState(false);
+
+  const [passphraseDialogMode, setPassphraseDialogMode] = React.useState(null);
+  const [passphraseError, setPassphraseError] = React.useState(null);
+  const [savingPassphrase, setSavingPassphrase] = React.useState(false);
+
+  const [activeJobMeta, setActiveJobMeta] = React.useState(null);
+  const [startingBackup, setStartingBackup] = React.useState(false);
+  const [cancellingJob, setCancellingJob] = React.useState(false);
+
+  const [restoreTarget, setRestoreTarget] = React.useState(null);
+
+  // Handle ?drive_connected=1 or ?drive_error=... on mount
+  React.useEffect(() => {
+    const errParam = searchParams.get('drive_error');
+    const connParam = searchParams.get('drive_connected');
+    if (errParam) {
+      setDriveErrorCode(errParam);
+    }
+    if (connParam === '1') {
+      setIntegrationRevoked(false);
+      showSuccess('Google Drive connected', 'Your Google Drive backup folder is ready.');
+      queryClient.invalidateQueries({ queryKey: ['drive', 'status'] });
+      queryClient.invalidateQueries({ queryKey: ['auth', 'session'] });
+    }
+    if (errParam || connParam) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('drive_error');
+      next.delete('drive_connected');
+      setSearchParams(next, { replace: true });
+    }
+  }, []);
+
+  const handleApiError = React.useCallback((err) => {
+    if (err?.code === 'INTEGRATION_ERROR') {
+      setIntegrationRevoked(true);
+    }
+  }, []);
+
+  const driveStatusQuery = useQuery({
+    queryKey: ['drive', 'status'],
+    queryFn: async () => {
+      try {
+        const res = await fetchDriveStatus();
+        if (res?.connected) setIntegrationRevoked(false);
+        return res;
+      } catch (err) {
+        handleApiError(err);
+        throw err;
+      }
+    },
+    retry: false
+  });
+
+  const syncConfigQuery = useQuery({
+    queryKey: ['sync', 'config'],
+    queryFn: fetchSyncConfig,
+    retry: false
+  });
+
+  const inventoryQuery = useQuery({
+    queryKey: ['sync', 'inventory'],
+    queryFn: () => fetchSyncInventory(),
+    retry: false
+  });
+
+  const isConnected = Boolean(driveStatusQuery.data?.connected) && !integrationRevoked;
+
+  const snapshotsQuery = useQuery({
+    queryKey: ['sync', 'snapshots'],
+    queryFn: async () => {
+      try {
+        return await fetchSnapshots();
+      } catch (err) {
+        handleApiError(err);
+        throw err;
+      }
+    },
+    enabled: isConnected,
+    retry: false
+  });
+
+  const restoreJobsQuery = useQuery({
+    queryKey: ['restore', 'jobs'],
+    queryFn: fetchRestoreJobs,
+    retry: false
+  });
+
+  // Hydrate ?preselect= once inventory resolves
+  React.useEffect(() => {
+    if (!pendingPreselect || !inventoryQuery.data) return;
+    const inv = inventoryQuery.data;
+    if (pendingPreselect.type === 'chat') {
+      const found = inv.chats?.find((c) => c.entityKey === pendingPreselect.key);
+      if (found) setSelectedChats((prev) => new Set(prev).add(found.entityKey));
+    } else if (pendingPreselect.type === 'artifact') {
+      const found = inv.artifacts?.find((a) => a.entityKey === pendingPreselect.key);
+      if (found) setSelectedArtifacts((prev) => new Set(prev).add(found.entityKey));
+    } else if (pendingPreselect.type === 'skill') {
+      const found = inv.skills?.find((s) => s.entityKey === pendingPreselect.key);
+      if (found) setSelectedSkills((prev) => new Set(prev).add(found.entityKey));
+    }
+    setSelectionMode('custom');
+    setMode('backup');
+    setPendingPreselect(null);
+
+    if (searchParams.has('preselect')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('preselect');
+      setSearchParams(next, { replace: true });
+    }
+  }, [pendingPreselect, inventoryQuery.data, searchParams, setSearchParams]);
+
+  const invalidatePostRestore = React.useCallback(async () => {
+    await Promise.all(
+      POST_RESTORE_INVALIDATION_KEYS.map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey })
+      )
+    );
+  }, [queryClient]);
+
+  const { job: liveJob, transport } = useSyncJobProgress({
+    jobId: activeJobMeta?.jobId || null,
+    type: activeJobMeta?.type || 'backup',
+    restoreId: activeJobMeta?.restoreId || null,
+    onIntegrationError: () => setIntegrationRevoked(true),
+    onTerminal: async (finishedJob) => {
+      if (finishedJob.status === 'completed') {
+        if (finishedJob.type === 'backup') {
+          showSuccess('Backup completed', 'Your snapshot has been uploaded to Google Drive.');
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['sync', 'snapshots'] }),
+            queryClient.invalidateQueries({ queryKey: ['sync', 'inventory'] }),
+            queryClient.invalidateQueries({ queryKey: ['drive', 'status'] })
+          ]);
+        } else {
+          showSuccess('Restore completed', 'Files and conversation index updated cleanly.');
+          await invalidatePostRestore();
+        }
+      } else if (finishedJob.status === 'cancelled') {
+        showSuccess('Job cancelled', 'The sync operation stopped safely.');
+      }
+    }
+  });
+
+  const syncConfig = syncConfigQuery.data || {
+    scheduleMode: 'off',
+    includeSubagents: true,
+    encryptionEnabled: false,
+    hasEncryptionCanary: false,
+    hasRememberedPassphrase: false
+  };
+
+  async function handleRefreshQuota() {
+    try {
+      const fresh = await fetchDriveStatus({ refresh: true });
+      queryClient.setQueryData(['drive', 'status'], fresh);
+      setIntegrationRevoked(false);
+    } catch (err) {
+      handleApiError(err);
+    }
+  }
+
+  async function handleScheduleChange(newMode) {
+    try {
+      const updated = await updateSyncConfig({ scheduleMode: newMode });
+      queryClient.setQueryData(['sync', 'config'], updated);
+      showSuccess('Schedule updated', `Auto-backup schedule set to "${newMode}".`);
+    } catch (err) {
+      showError('Update failed', err?.message || 'Could not update schedule');
+    }
+  }
+
+  async function handleIncludeSubagentsChange(val) {
+    try {
+      const updated = await updateSyncConfig({ includeSubagents: Boolean(val) });
+      queryClient.setQueryData(['sync', 'config'], updated);
+    } catch (err) {
+      showError('Update failed', err?.message || 'Could not update setting');
+    }
+  }
+
+  async function handleEncryptionToggle(enabled) {
+    if (enabled && !syncConfig.hasEncryptionCanary) {
+      setPassphraseDialogMode('setup');
+      return;
+    }
+    try {
+      const updated = await updateSyncConfig({ encryptionEnabled: Boolean(enabled) });
+      queryClient.setQueryData(['sync', 'config'], updated);
+    } catch (err) {
+      showError('Update failed', err?.message || 'Could not update encryption setting');
+    }
+  }
+
+  async function handlePassphraseSubmit({ passphrase, rememberPassphrase }) {
+    setSavingPassphrase(true);
+    setPassphraseError(null);
+    try {
+      if (passphraseDialogMode === 'setup') {
+        const updated = await updateSyncConfig({
+          encryptionEnabled: true,
+          passphrase,
+          rememberPassphrase
+        });
+        queryClient.setQueryData(['sync', 'config'], updated);
+        setPassphraseDialogMode(null);
+        showSuccess('Encryption enabled', 'New backup snapshots will be encrypted with AES-256-GCM.');
+      } else if (passphraseDialogMode === 'unlock_backup') {
+        await executeStartBackup(passphrase);
+        setPassphraseDialogMode(null);
+      }
+    } catch (err) {
+      setPassphraseError(err?.message || 'Invalid passphrase');
+    } finally {
+      setSavingPassphrase(false);
+    }
+  }
+
+  async function executeStartBackup(passphrase) {
+    setStartingBackup(true);
+    try {
+      const payload =
+        selectionMode === 'all'
+          ? {
+              selectionMode: 'all',
+              includeSubagents: syncConfig.includeSubagents,
+              ...(passphrase ? { passphrase } : {})
+            }
+          : {
+              selectionMode: 'custom',
+              chatIds: Array.from(selectedChats),
+              artifactIds: Array.from(selectedArtifacts),
+              skillKeys: Array.from(selectedSkills),
+              includeSubagents: syncConfig.includeSubagents,
+              ...(passphrase ? { passphrase } : {})
+            };
+
+      const res = await startBackup(payload);
+      setActiveJobMeta({ jobId: res.jobId, type: 'backup', restoreId: null });
+    } catch (err) {
+      if (err?.code === 'PASSPHRASE_REQUIRED' || err?.code === 'INVALID_PASSPHRASE') {
+        setPassphraseError(err.message);
+        setPassphraseDialogMode('unlock_backup');
+        return;
+      }
+      handleApiError(err);
+      showError('Backup failed to start', err?.message || 'Could not start backup job');
+    } finally {
+      setStartingBackup(false);
+    }
+  }
+
+  async function handleStartBackupClick() {
+    if (syncConfig.encryptionEnabled && !syncConfig.hasRememberedPassphrase) {
+      setPassphraseDialogMode('unlock_backup');
+      return;
+    }
+    await executeStartBackup();
+  }
+
+  async function handleCancelJob(jobId) {
+    setCancellingJob(true);
+    try {
+      await cancelSyncJob(jobId);
+    } catch (err) {
+      showError('Cancel failed', err?.message || 'Could not cancel job');
+    } finally {
+      setCancellingJob(false);
+    }
+  }
+
+  async function handlePanelRollback(restoreId) {
+    try {
+      await rollbackRestoreJob(restoreId);
+      showSuccess('Rollback completed', 'Local data restored to pre-restore state.');
+      await invalidatePostRestore();
+    } catch (err) {
+      showError('Rollback failed', err?.message || 'Could not roll back restore');
+    }
+  }
+
   return (
-    <PageLayout size="narrow">
+    <PageLayout size="default">
       <PageLayout.Header
-        title="Cloud & Multi-Machine Sync"
-        icon={RefreshCw}
-        badge={<Badge variant="purple" className="text-xs">Upcoming</Badge>}
-        description="Seamlessly sync conversation state, brain artifacts, and context between development workstations"
+        title="Cloud Backup & Restore"
+        icon={Cloud}
+        badge={
+          <Badge variant="outline" className="text-xs">
+            Google Drive
+          </Badge>
+        }
+        description="Back up conversations, brain artifacts, and custom skills to your private Google Drive folder with optional AES-256-GCM encryption."
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="bg-card border-border-subtle hover:shadow-md transition-all">
-          <CardHeader>
-            <div className="p-2 rounded-lg bg-accent-blue-surface text-accent-blue border border-accent-blue-border w-fit mb-2">
-              <Cloud className="h-5 w-5" />
-            </div>
-            <CardTitle className="text-sm text-text-main">Peer-to-Peer Sync</CardTitle>
-            <CardDescription className="text-xs text-text-muted">
-              Direct local network synchronization between your laptop and workstation without cloud storage.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+      <DriveStatusCard
+        user={user}
+        driveStatus={driveStatusQuery.data}
+        isLoading={driveStatusQuery.isLoading || driveStatusQuery.isFetching}
+        driveErrorCode={driveErrorCode}
+        integrationRevoked={integrationRevoked}
+        onClearDriveError={() => setDriveErrorCode(null)}
+        onRefreshStatus={handleRefreshQuota}
+        onConnected={async () => {
+          setIntegrationRevoked(false);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['drive', 'status'] }),
+            queryClient.invalidateQueries({ queryKey: ['auth', 'session'] }),
+            queryClient.invalidateQueries({ queryKey: ['sync', 'snapshots'] })
+          ]);
+        }}
+        onDisconnected={async () => {
+          setIntegrationRevoked(false);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['drive', 'status'] }),
+            queryClient.invalidateQueries({ queryKey: ['auth', 'session'] })
+          ]);
+        }}
+      />
 
-        <Card className="bg-card border-border-subtle hover:shadow-md transition-all">
-          <CardHeader>
-            <div className="p-2 rounded-lg bg-presence-active-surface text-presence-active border border-presence-active-border w-fit mb-2">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <CardTitle className="text-sm text-text-main">End-to-End Encrypted</CardTitle>
-            <CardDescription className="text-xs text-text-muted">
-              Client-side cryptographic keys ensure proprietary code and project transcripts remain private.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+      {liveJob && (
+        <BackupProgressPanel
+          job={liveJob}
+          transport={transport}
+          onCancel={handleCancelJob}
+          isCancelling={cancellingJob}
+          onRollback={handlePanelRollback}
+        />
+      )}
 
-        <Card className="bg-card border-border-subtle hover:shadow-md transition-all">
-          <CardHeader>
-            <div className="p-2 rounded-lg bg-accent-purple-surface text-accent-purple border border-accent-purple-border w-fit mb-2">
-              <Zap className="h-5 w-5" />
-            </div>
-            <CardTitle className="text-sm text-text-main">Delta Merging</CardTitle>
-            <CardDescription className="text-xs text-text-muted">
-              Fast, incremental JSONL chunk synchronization with zero data loss or merge conflicts.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+      {/* Segmented Mode Pill */}
+      <div className="inline-flex rounded-lg border border-border-subtle bg-surface-hover p-1">
+        {MODE_TABS.map((tab) => {
+          const Icon = tab.icon;
+          const active = mode === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMode(tab.id)}
+              className={`relative flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                active ? 'text-text-main' : 'text-text-muted hover:text-text-main'
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId={prefersReducedMotion ? undefined : 'sync-mode-pill'}
+                  className="absolute inset-0 rounded-md bg-card shadow-sm border border-border-subtle"
+                  transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', bounce: 0.2, duration: 0.35 }}
+                />
+              )}
+              <Icon className="relative z-10 h-3.5 w-3.5" />
+              <span className="relative z-10">{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <Card className="p-8 border-dashed border-border-subtle bg-card text-center">
-        <RefreshCw className="h-8 w-8 text-text-muted mx-auto mb-2 animate-spin-slow" />
-        <h4 className="text-sm font-semibold text-text-main">Phase 6 Feature</h4>
-        <p className="text-xs text-text-muted mt-1 max-w-md mx-auto">
-          Cloud syncing functionality will be introduced in an upcoming release. Local storage remains 100% active and indexed.
-        </p>
-      </Card>
+      {mode === 'backup' && (
+        <div className="space-y-4">
+          <Card className="border-border-subtle bg-card">
+            <CardContent className="p-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={selectionMode === 'all' ? 'default' : 'outline'}
+                  onClick={() => setSelectionMode('all')}
+                >
+                  Backup Everything
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={selectionMode === 'custom' ? 'default' : 'outline'}
+                  onClick={() => setSelectionMode('custom')}
+                >
+                  Custom Selection
+                </Button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-3.5 w-3.5 text-text-muted" />
+                  <label htmlFor="sync-encryption-switch" className="text-xs text-text-muted">
+                    Encrypt Backups
+                  </label>
+                  <Switch
+                    id="sync-encryption-switch"
+                    checked={syncConfig.encryptionEnabled}
+                    onCheckedChange={handleEncryptionToggle}
+                  />
+                  {syncConfig.encryptionEnabled && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-[11px]"
+                      onClick={() => setPassphraseDialogMode('setup')}
+                    >
+                      Change Passphrase
+                    </Button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-text-muted">Schedule:</span>
+                  <Select value={syncConfig.scheduleMode} onValueChange={handleScheduleChange}>
+                    <SelectTrigger className="h-8 w-[140px] text-xs" aria-label="Auto-backup schedule">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="off">Manual Only</SelectItem>
+                      <SelectItem value="on_launch">On Launch</SelectItem>
+                      <SelectItem value="hourly">Hourly</SelectItem>
+                      <SelectItem value="daily">Daily</SelectItem>
+                      <SelectItem value="weekly">Weekly</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {selectionMode === 'all' ? (
+            <Card className="border-border-subtle bg-card">
+              <CardContent className="p-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h3 className="text-sm font-semibold text-text-main">Full Workspace Backup</h3>
+                  <p className="text-xs text-text-muted">
+                    {inventoryQuery.data
+                      ? `${inventoryQuery.data.summary.chats} chats · ${inventoryQuery.data.summary.artifacts} artifacts · ${inventoryQuery.data.summary.skills} skills`
+                      : 'Loading workspace inventory...'}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  onClick={handleStartBackupClick}
+                  disabled={!isConnected || startingBackup}
+                >
+                  {startingBackup ? 'Starting...' : 'Start Backup'}
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <SelectiveBackupPicker
+              inventory={inventoryQuery.data}
+              isLoading={inventoryQuery.isLoading}
+              selectedChats={selectedChats}
+              selectedArtifacts={selectedArtifacts}
+              selectedSkills={selectedSkills}
+              includeSubagents={syncConfig.includeSubagents}
+              onIncludeSubagentsChange={handleIncludeSubagentsChange}
+              onChangeChats={setSelectedChats}
+              onChangeArtifacts={setSelectedArtifacts}
+              onChangeSkills={setSelectedSkills}
+              onStartBackup={handleStartBackupClick}
+              isStarting={startingBackup}
+              disabled={!isConnected}
+            />
+          )}
+        </div>
+      )}
+
+      {mode === 'restore' && (
+        <SnapshotsList
+          snapshots={snapshotsQuery.data?.snapshots || []}
+          networkOnline={snapshotsQuery.data?.networkOnline ?? true}
+          isLoading={snapshotsQuery.isLoading || snapshotsQuery.isFetching}
+          onRefresh={() => snapshotsQuery.refetch()}
+          onRestoreSnapshot={(snap, opts) => setRestoreTarget({ snapshot: snap, ...opts })}
+          onDeleted={() => {
+            showSuccess('Snapshot deleted', 'Remote snapshot removed from Google Drive.');
+            queryClient.invalidateQueries({ queryKey: ['sync', 'snapshots'] });
+          }}
+        />
+      )}
+
+      {mode === 'history' && (
+        <RestoreHistoryTable
+          jobs={restoreJobsQuery.data?.jobs || []}
+          onRolledBack={async () => {
+            showSuccess('Rollback completed', 'Local files and database restored.');
+            await invalidatePostRestore();
+          }}
+        />
+      )}
+
+      <PassphraseDialog
+        open={Boolean(passphraseDialogMode)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPassphraseDialogMode(null);
+            setPassphraseError(null);
+          }
+        }}
+        mode={passphraseDialogMode || 'setup'}
+        errorMessage={passphraseError}
+        isSubmitting={savingPassphrase}
+        onClearError={() => setPassphraseError(null)}
+        onSubmit={handlePassphraseSubmit}
+      />
+
+      <RestorePreviewModal
+        open={Boolean(restoreTarget)}
+        onOpenChange={(open) => !open && setRestoreTarget(null)}
+        snapshot={restoreTarget?.snapshot}
+        selectionMode={restoreTarget?.selectionMode || 'all'}
+        entityKeys={restoreTarget?.entityKeys || []}
+        onIntegrationError={() => setIntegrationRevoked(true)}
+        onRestoreStarted={({ jobId, restoreId }) => {
+          setActiveJobMeta({ jobId, type: 'restore', restoreId });
+        }}
+      />
     </PageLayout>
   );
 }
 
 export default SyncPage;
-

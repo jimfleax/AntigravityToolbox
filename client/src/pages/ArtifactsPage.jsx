@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { fetchArtifacts } from '../api/artifacts.js';
 import { fetchProjects } from '../api/projects.js';
@@ -46,6 +46,7 @@ const CATEGORY_TABS = [
 ];
 
 export function ArtifactsPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { showSuccess } = useToast();
   const { settings } = useSettings();
@@ -377,6 +378,11 @@ export function ArtifactsPage() {
                   }
                   onSelect={handleSelectArtifact}
                   onCopyPath={handleCopyPath}
+                  onBackup={(a) => {
+                    const appDir = a.app_data_dir || 'antigravity-cli';
+                    const rel = a.relative_path || a.name;
+                    navigate(`/sync?preselect=${encodeURIComponent(`artifact:${appDir}:${a.conversation_id}:${rel}`)}`);
+                  }}
                   onFilterProject={(p) => setFilter('project', p)}
                   onFilterConversation={(c) => setFilter('conversationId', c)}
                 />
@@ -427,6 +433,11 @@ export function ArtifactsPage() {
                 isSelected={false}
                 onSelect={handleSelectArtifact}
                 onCopyPath={handleCopyPath}
+                onBackup={(a) => {
+                  const appDir = a.app_data_dir || 'antigravity-cli';
+                  const rel = a.relative_path || a.name;
+                  navigate(`/sync?preselect=${encodeURIComponent(`artifact:${appDir}:${a.conversation_id}:${rel}`)}`);
+                }}
                 onFilterProject={(p) => setFilter('project', p)}
                 onFilterConversation={(c) => setFilter('conversationId', c)}
               />

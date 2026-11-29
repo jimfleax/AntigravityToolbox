@@ -207,4 +207,39 @@ describe('authClient & redirect sanitization', () => {
       }
     }
   });
+
+  it('401 INTEGRATION_ERROR retains auth token and does not trigger toast, redirect, or unauthorized handlers', async () => {
+    const onToast = vi.fn();
+    const onRedirect = vi.fn();
+    const onUnauthorized = vi.fn();
+    const unregister = registerAuthHandlers({
+      onToast,
+      onRedirect,
+      onUnauthorized,
+      getCurrentPath: () => '/sync'
+    });
+
+    setAuthToken('valid-hub-token');
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      makeJsonResponse(401, {
+        error: {
+          message: 'Drive refresh token was revoked',
+          code: 'INTEGRATION_ERROR'
+        }
+      })
+    );
+
+    await expect(apiClient('/api/integrations/google-drive/status')).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 401,
+      code: 'INTEGRATION_ERROR'
+    });
+
+    expect(getAuthToken()).toBe('valid-hub-token');
+    expect(onToast).not.toHaveBeenCalled();
+    expect(onRedirect).not.toHaveBeenCalled();
+    expect(onUnauthorized).not.toHaveBeenCalled();
+
+    unregister();
+  });
 });

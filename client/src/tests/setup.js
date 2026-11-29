@@ -46,4 +46,16 @@ if (typeof window !== 'undefined') {
       disconnect() {}
     };
   }
+
+  if (typeof HTMLElement !== 'undefined') {
+    if (!HTMLElement.prototype.hasPointerCapture) {
+      HTMLElement.prototype.hasPointerCapture = () => false;
+    }
+    if (!HTMLElement.prototype.releasePointerCapture) {
+      HTMLElement.prototype.releasePointerCapture = () => {};
+    }
+    if (!HTMLElement.prototype.scrollIntoView) {
+      HTMLElement.prototype.scrollIntoView = () => {};
+    }
+  }
 }

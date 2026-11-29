@@ -18,7 +18,8 @@ import {
   FolderOpen,
   FileCode,
   Terminal,
-  MoreVertical
+  MoreVertical,
+  CloudUpload
 } from 'lucide-react';
 
 /**
@@ -31,7 +32,8 @@ export const SkillCard = React.memo(function SkillCard({
   onOpenEditor,
   onRevealFolder,
   onCopyTrigger,
-  onCopyPath
+  onCopyPath,
+  onBackup
 }) {
   const [copiedTrigger, setCopiedTrigger] = React.useState(false);
   const [copiedPath, setCopiedPath] = React.useState(false);
@@ -180,6 +182,19 @@ export const SkillCard = React.memo(function SkillCard({
                 <Copy className="h-3.5 w-3.5 text-text-muted" />
                 <span>{copiedPath ? 'Path Copied!' : 'Copy SKILL.md Path'}</span>
               </DropdownMenuItem>
+
+              {onBackup && !isBuiltin && (
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onBackup(skill);
+                  }}
+                  className="gap-2 cursor-pointer"
+                >
+                  <CloudUpload className="h-3.5 w-3.5 text-accent-blue" />
+                  <span>Back up to Drive</span>
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
           </>

@@ -97,7 +97,8 @@ async function main() {
   const app = createApp({
     rootDir: paths.geminiRoot,
     clientDistDir,
-    serveStatic: hasClientBuild
+    serveStatic: hasClientBuild,
+    enableScheduler: true
   });
 
   const server = app.listen(cliOptions.port, '127.0.0.1', async () => {

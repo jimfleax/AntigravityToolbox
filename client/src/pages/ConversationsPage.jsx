@@ -379,6 +379,10 @@ export function ConversationsPage() {
                   onCopyId={handleCopyId}
                   onCopyResume={handleCopyResume}
                   onLaunchTerminal={handleLaunchTerminal}
+                  onBackup={(c) => {
+                    const appDir = c.app_data_dir || (c.source === 'ide' ? 'antigravity' : 'antigravity-cli');
+                    navigate(`/sync?preselect=${encodeURIComponent(`chat:${appDir}:${c.conversation_id}`)}`);
+                  }}
                   onDelete={(c) => setDeleteTarget(c)}
                   launching={launchingId === conv.conversation_id}
                 />

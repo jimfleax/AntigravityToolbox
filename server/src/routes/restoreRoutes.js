@@ -1,5 +1,8 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import express from 'express';
+import { getAntigravityPaths } from '../config/paths.js';
+import { pruneStaleRollbackDirs, readRollbackRetentionFromDb } from '../db/hubConnection.js';
 import { verifyPassphraseCanary } from '../utils/crypto.js';
 import { createHttpError } from '../utils/httpError.js';
 import {
@@ -130,6 +133,26 @@ export function createRestoreRouter({ resolveDriveAdapter } = {}) {
         procLocksPath: ctx.procLocksPath
       });
       return res.json(result);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.post('/restore/rollback-prune', (req, res, next) => {
+    try {
+      const ctx = getContext(req);
+      const paths = getAntigravityPaths(ctx.rootDir);
+      const retention = readRollbackRetentionFromDb(ctx.hubDb);
+      const pruned = pruneStaleRollbackDirs({
+        rollbackRoot: paths.hub.rollbackDir,
+        ...retention
+      });
+      let remainingCount = 0;
+      if (fs.existsSync(paths.hub.rollbackDir)) {
+        remainingCount = fs.readdirSync(paths.hub.rollbackDir, { withFileTypes: true })
+          .filter((entry) => entry.isDirectory()).length;
+      }
+      return res.json({ pruned, remainingCount });
     } catch (err) {
       return next(err);
     }

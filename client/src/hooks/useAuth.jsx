@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  deleteAuthConfig,
   fetchAuthConfig,
   fetchAuthSession,
   saveAuthConfig,
@@ -29,6 +30,7 @@ const DEFAULT_AUTH_CONTEXT = {
   hasActiveSyncJob: false,
   applyClaimedSession: () => {},
   saveOAuthConfig: async () => ({}),
+  clearOAuthConfig: async () => ({}),
   signOut: async () => {},
   refetchSession: async () => {}
 };
@@ -121,6 +123,16 @@ export function AuthProvider({ children }) {
     [queryClient]
   );
 
+  const clearOAuthConfig = React.useCallback(
+    async () => {
+      const updated = await deleteAuthConfig();
+      queryClient.setQueryData(['auth', 'config'], updated);
+      await queryClient.invalidateQueries({ queryKey: ['auth', 'config'] });
+      return updated;
+    },
+    [queryClient]
+  );
+
   const signOut = React.useCallback(async () => {
     try {
       await signOutAuth();
@@ -162,6 +174,7 @@ export function AuthProvider({ children }) {
       hasActiveSyncJob,
       applyClaimedSession,
       saveOAuthConfig,
+      clearOAuthConfig,
       signOut,
       refetchSession: sessionQuery.refetch
     }),

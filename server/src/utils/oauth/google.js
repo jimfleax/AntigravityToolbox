@@ -227,7 +227,13 @@ export function buildGoogleAuthUrl({
   return url.toString();
 }
 
-export function createDefaultOAuthProvider() {
+export function createDefaultOAuthProvider(options = {}) {
+  const {
+    tokenUrl = 'https://oauth2.googleapis.com/token',
+    userInfoUrl = 'https://www.googleapis.com/oauth2/v3/userinfo',
+    revokeUrl = 'https://oauth2.googleapis.com/revoke'
+  } = options;
+
   return {
     async exchangeCodeForTokens({ code, codeVerifier, clientId, clientSecret, redirectUri }) {
       const params = new URLSearchParams({
@@ -244,7 +250,7 @@ export function createDefaultOAuthProvider() {
       let res;
       let body;
       try {
-        res = await fetch('https://oauth2.googleapis.com/token', {
+        res = await fetch(tokenUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: params.toString()
@@ -266,7 +272,7 @@ export function createDefaultOAuthProvider() {
       let res;
       let body;
       try {
-        res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        res = await fetch(userInfoUrl, {
           headers: { Authorization: `Bearer ${accessToken}` }
         });
         body = await res.json();
@@ -294,7 +300,7 @@ export function createDefaultOAuthProvider() {
       const params = new URLSearchParams({ token });
       let res;
       try {
-        res = await fetch('https://oauth2.googleapis.com/revoke', {
+        res = await fetch(revokeUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: params.toString()

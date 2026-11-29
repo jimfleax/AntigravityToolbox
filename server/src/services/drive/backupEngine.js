@@ -17,6 +17,16 @@ import { parseSkillFrontmatter } from '../skillService.js';
 import { assertCanonicalContainment, assertValidConversationId } from '../../utils/pathSecurity.js';
 import { createHttpError } from '../../utils/httpError.js';
 import { OAuthNotConfiguredError, TokenRevokedError } from '../../utils/oauth/google.js';
+
+function truncateUtf8(str, maxBytes) {
+  const buf = Buffer.from(String(str || ''), 'utf8');
+  if (buf.length <= maxBytes) return buf.toString('utf8');
+  let end = maxBytes;
+  while (end > 0 && (buf[end] & 0xc0) === 0x80) {
+    end -= 1;
+  }
+  return buf.subarray(0, end).toString('utf8');
+}
 import {
   classifySymlink,
   packageDirectoryBundle,
@@ -726,7 +736,14 @@ export async function executeBackupJob({
         hubManaged: 'true',
         kind: 'manifest',
         snapshotId,
-        schemaVersion: '1'
+        schemaVersion: '1',
+        machineHostname: truncateUtf8(os.hostname(), 64),
+        selectionMode: String(selectionMode),
+        encrypted: encryptedFlag ? 'true' : 'false',
+        chatCount: String(selectedChats.length),
+        artifactCount: String(selectedArtifacts.length),
+        skillCount: String(selectedSkills.length),
+        totalBytes: String(totalArchiveBytes)
       },
       signal
     });
@@ -800,20 +817,22 @@ export async function listSnapshots({ hubDb, driveAdapter, ownerId }) {
     const sid = rf.appProperties?.snapshotId || rf.id;
     seenIds.add(sid);
     const local = localById.get(sid);
+    const props = rf.appProperties || {};
     snapshots.push({
       snapshotId: sid,
       driveManifestFileId: rf.id,
       name: rf.name,
+      machineName: props.machineHostname || os.hostname(),
       createdAt: local?.created_at || rf.modifiedTime,
       completedAt: local?.completed_at || rf.modifiedTime,
-      selectionMode: local?.selection_mode || 'unknown',
-      encrypted: local ? Boolean(local.encrypted) : false,
-      chatCount: local?.chat_count ?? null,
-      artifactCount: local?.artifact_count ?? null,
-      skillCount: local?.skill_count ?? null,
+      selectionMode: local?.selection_mode || props.selectionMode || 'unknown',
+      encrypted: local ? Boolean(local.encrypted) : props.encrypted === 'true',
+      chatCount: local?.chat_count ?? (props.chatCount !== undefined ? Number(props.chatCount) : null),
+      artifactCount: local?.artifact_count ?? (props.artifactCount !== undefined ? Number(props.artifactCount) : null),
+      skillCount: local?.skill_count ?? (props.skillCount !== undefined ? Number(props.skillCount) : null),
       uploadedBundles: local?.uploaded_bundles ?? null,
       reusedBundles: local?.reused_bundles ?? null,
-      totalBytes: local?.total_bytes ?? Number(rf.size || 0),
+      totalBytes: local?.total_bytes ?? (props.totalBytes !== undefined ? Number(props.totalBytes) : Number(rf.size || 0)),
       status: local?.status || 'remote'
     });
   }

@@ -17,6 +17,7 @@ import {
   removeWalSidecars,
   verifySqliteIntegrity
 } from '../db/connection.js';
+import { pruneStaleRollbackDirs, readRollbackRetentionFromDb } from '../db/hubConnection.js';
 import { verifyPassphraseCanary } from '../utils/crypto.js';
 import { createHttpError } from '../utils/httpError.js';
 import { redactSecrets } from '../utils/oauth/google.js';
@@ -619,6 +620,15 @@ export async function executeRestore({
 
       clearArtifactCache();
       clearStorageCache(rootDir);
+
+      try {
+        pruneStaleRollbackDirs({
+          rollbackRoot: paths.hub.rollbackDir,
+          ...readRollbackRetentionFromDb(hubDb)
+        });
+      } catch {
+        // non-fatal rollback retention pruning
+      }
 
       const completedAt = new Date().toISOString();
       hubDb.run(

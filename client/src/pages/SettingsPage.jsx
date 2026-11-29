@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { Button } from '../components/ui/button.jsx';
@@ -11,6 +12,7 @@ import { StorageBreakdownTab } from '../components/settings/StorageBreakdownTab.
 import { StorageMaintenanceTab } from '../components/settings/StorageMaintenanceTab.jsx';
 import { ReadingDefaultsTab } from '../components/settings/ReadingDefaultsTab.jsx';
 import { PollingPerformanceTab } from '../components/settings/PollingPerformanceTab.jsx';
+import { CloudAuthSettingsTab } from '../components/settings/CloudAuthSettingsTab.jsx';
 
 import {
   Settings,
@@ -19,6 +21,7 @@ import {
   Database,
   BookOpen,
   Activity,
+  Cloud,
   RotateCcw,
   Download,
   Upload
@@ -29,11 +32,16 @@ const SETTINGS_TABS = [
   { id: 'storage', label: 'Storage', icon: HardDrive },
   { id: 'database', label: 'Database & Maintenance', icon: Database },
   { id: 'reading', label: 'Reading Defaults', icon: BookOpen },
-  { id: 'polling', label: 'Live Polling', icon: Activity }
+  { id: 'polling', label: 'Live Polling', icon: Activity },
+  { id: 'cloud', label: 'Cloud & Auth', icon: Cloud }
 ];
 
 export function SettingsPage() {
-  const [activeTab, setActiveTab] = React.useState('terminal');
+  const [searchParams] = useSearchParams();
+  const initialTabParam = searchParams.get('tab');
+  const [activeTab, setActiveTab] = React.useState(() =>
+    SETTINGS_TABS.some((t) => t.id === initialTabParam) ? initialTabParam : 'terminal'
+  );
   const { resetDefaults, exportSettingsJson, importSettingsJson } = useSettings();
   const { showSuccess, showError } = useToast();
   const fileInputRef = React.useRef(null);
@@ -133,6 +141,7 @@ export function SettingsPage() {
             {activeTab === 'database' && <StorageMaintenanceTab />}
             {activeTab === 'reading' && <ReadingDefaultsTab />}
             {activeTab === 'polling' && <PollingPerformanceTab />}
+            {activeTab === 'cloud' && <CloudAuthSettingsTab />}
           </motion.div>
         </AnimatePresence>
       </div>

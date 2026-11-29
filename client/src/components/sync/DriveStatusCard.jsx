@@ -1,0 +1,325 @@
+import * as React from 'react';
+import { Cloud, CloudOff, ExternalLink, RefreshCw, ShieldAlert, Unplug } from 'lucide-react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card.jsx';
+import { Button } from '../ui/button.jsx';
+import { Badge } from '../ui/badge.jsx';
+import { Progress } from '../ui/progress.jsx';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '../ui/dialog.jsx';
+import { formatFileSize } from '../../lib/formatters.js';
+import { cancelElectronAuthTx, pollElectronAuthTx, redirectBrowserTo } from '../../api/auth.js';
+import { createElectronDriveTx, disconnectDrive, getDriveConnectUrl } from '../../api/sync.js';
+
+export const DRIVE_ERROR_MESSAGES = {
+  oauth_not_configured: 'Google OAuth credentials are not configured. Configure them in Settings > Cloud & Auth.',
+  drive_failed_state: 'Drive authorization state could not be verified. Please try connecting again.',
+  drive_tx_expired: 'The Drive authorization session expired. Please start again.',
+  drive_cancelled: 'Google Drive connection was cancelled.',
+  drive_oauth_error: 'Google returned an authorization error while connecting Drive.',
+  drive_missing_code: 'Google did not return an authorization code.',
+  drive_exchange_failed: 'Failed to exchange the Google Drive authorization code.',
+  drive_scope_missing: 'Required Google Drive permission (drive.file) was not granted. Please approve file access.',
+  drive_token_missing: 'Google did not issue a refresh token. Please reconnect and approve access.',
+  integration_revoked: 'Drive connection revoked or expired. Please reconnect Google Drive.'
+};
+
+const OPAQUE_DRIVE_ERROR = 'Google Drive connection could not be completed. Please try again.';
+
+export function getSafeDriveErrorMessage(code) {
+  if (typeof code === 'string' && Object.hasOwn(DRIVE_ERROR_MESSAGES, code)) {
+    return DRIVE_ERROR_MESSAGES[code];
+  }
+  return OPAQUE_DRIVE_ERROR;
+}
+
+function isSafeDriveFolderUrl(url) {
+  return typeof url === 'string' && url.startsWith('https://drive.google.com/');
+}
+
+function isSafeGoogleAccountsUrl(url) {
+  try {
+    return new URL(url).origin === 'https://accounts.google.com';
+  } catch {
+    return false;
+  }
+}
+
+export function DriveStatusCard({
+  user,
+  driveStatus,
+  isLoading,
+  driveErrorCode,
+  integrationRevoked,
+  onClearDriveError,
+  onRefreshStatus,
+  onConnected,
+  onDisconnected
+}) {
+  const [connecting, setConnecting] = React.useState(false);
+  const [electronTx, setElectronTx] = React.useState(null);
+  const [connectError, setConnectError] = React.useState(null);
+  const [disconnectOpen, setDisconnectOpen] = React.useState(false);
+  const [disconnecting, setDisconnecting] = React.useState(false);
+  const pollAbortRef = React.useRef(null);
+
+  React.useEffect(() => {
+    return () => {
+      pollAbortRef.current?.abort();
+    };
+  }, []);
+
+  const isElectron = typeof window !== 'undefined' && Boolean(window.electronAPI?.isElectron);
+
+  async function handleConnect() {
+    setConnectError(null);
+    onClearDriveError?.();
+
+    if (!isElectron) {
+      redirectBrowserTo(getDriveConnectUrl('/sync'));
+      return;
+    }
+
+    setConnecting(true);
+    pollAbortRef.current?.abort();
+    const controller = new AbortController();
+    pollAbortRef.current = controller;
+
+    try {
+      const tx = await createElectronDriveTx();
+      if (!isSafeGoogleAccountsUrl(tx.authUrl)) {
+        throw new Error('Unexpected Google authorization URL');
+      }
+      setElectronTx(tx);
+      await window.electronAPI.openExternal(tx.authUrl);
+
+      // Poll GET /api/auth/tx/:txId (Drive connect never calls /claim)
+      while (!controller.signal.aborted) {
+        const status = await pollElectronAuthTx(tx.txId, tx.txSecret, { signal: controller.signal });
+        if (status.status === 'completed') {
+          await window.electronAPI.focusWindow?.();
+          setElectronTx(null);
+          setConnecting(false);
+          await onConnected?.();
+          return;
+        }
+        if (status.status === 'failed' || status.status === 'expired' || status.status === 'cancelled') {
+          setConnectError(getSafeDriveErrorMessage(status.errorCode));
+          setElectronTx(null);
+          setConnecting(false);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 800));
+      }
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        setConnectError(err?.message || OPAQUE_DRIVE_ERROR);
+        setElectronTx(null);
+        setConnecting(false);
+      }
+    }
+  }
+
+  async function handleCancelElectronTx() {
+    pollAbortRef.current?.abort();
+    if (electronTx) {
+      try {
+        await cancelElectronAuthTx(electronTx.txId, electronTx.txSecret);
+      } catch {
+        // ignore cancel errors
+      }
+    }
+    setElectronTx(null);
+    setConnecting(false);
+  }
+
+  async function handleDisconnect() {
+    setDisconnecting(true);
+    try {
+      await disconnectDrive();
+      setDisconnectOpen(false);
+      await onDisconnected?.();
+    } catch (err) {
+      setConnectError(err?.message || 'Failed to disconnect Google Drive');
+    } finally {
+      setDisconnecting(false);
+    }
+  }
+
+  const connected = Boolean(driveStatus?.connected) && !integrationRevoked;
+  const quota = driveStatus?.quota || null;
+  const hasNumericLimit = quota && typeof quota.limit === 'number' && quota.limit > 0;
+  const quotaPct = hasNumericLimit ? Math.min(100, Math.round((quota.usedInDrive / quota.limit) * 100)) : 0;
+
+  return (
+    <Card className="border-border-subtle bg-card">
+      <CardHeader className="pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              className={`flex h-10 w-10 items-center justify-center rounded-lg border ${
+                integrationRevoked
+                  ? 'border-presence-destructive-border bg-presence-destructive-surface text-presence-destructive'
+                  : connected
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    : 'border-border-subtle bg-surface-hover text-text-muted'
+              }`}
+            >
+              {integrationRevoked ? (
+                <ShieldAlert className="h-5 w-5" />
+              ) : connected ? (
+                <Cloud className="h-5 w-5" />
+              ) : (
+                <CloudOff className="h-5 w-5" />
+              )}
+            </div>
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                Google Drive Backup Storage
+                {integrationRevoked ? (
+                  <Badge variant="destructive">Revoked</Badge>
+                ) : connected ? (
+                  <Badge variant="outline" className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
+                    Connected
+                  </Badge>
+                ) : (
+                  <Badge variant="secondary">Not Connected</Badge>
+                )}
+              </CardTitle>
+              <CardDescription className="text-xs mt-0.5">
+                Uses least-privilege <code className="font-mono text-[11px]">drive.file</code> scope — only files created by Antigravity Toolbox are accessible.
+              </CardDescription>
+            </div>
+          </div>
+
+          {user?.email && (
+            <div className="flex items-center gap-2 rounded-full border border-border-subtle bg-surface-hover px-3 py-1 text-xs text-text-muted">
+              <span className="h-2 w-2 rounded-full bg-accent-blue" />
+              <span>{user.email}</span>
+            </div>
+          )}
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {integrationRevoked && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-presence-destructive-border bg-presence-destructive-surface p-3 text-sm text-presence-destructive"
+          >
+            <div>
+              <p className="font-medium">Drive connection revoked or expired</p>
+              <p className="text-xs opacity-90">
+                Your local Hub session is still active. Reconnect Google Drive to resume backups and restores.
+              </p>
+            </div>
+            <Button size="sm" variant="destructive" onClick={handleConnect} disabled={connecting}>
+              Reconnect Google Drive
+            </Button>
+          </div>
+        )}
+
+        {(driveErrorCode || connectError) && (
+          <div
+            role="alert"
+            className="rounded-lg border border-presence-destructive-border bg-presence-destructive-surface px-3 py-2 text-xs text-presence-destructive"
+          >
+            {driveErrorCode ? getSafeDriveErrorMessage(driveErrorCode) : connectError}
+          </div>
+        )}
+
+        {!connected && !integrationRevoked && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface-hover/50 p-3">
+            <p className="text-xs text-text-muted max-w-xl">
+              Connect your Google Drive account to store encrypted or standard snapshots of your conversations, artifacts, and custom skills.
+            </p>
+            <div className="flex items-center gap-2">
+              {connecting && electronTx ? (
+                <>
+                  <Button size="sm" variant="outline" onClick={() => window.electronAPI?.openExternal(electronTx.authUrl)}>
+                    Re-open Browser
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={handleCancelElectronTx}>
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                <Button size="sm" onClick={handleConnect} disabled={connecting || isLoading}>
+                  {connecting ? 'Connecting...' : 'Connect Google Drive'}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {connected && (
+          <div className="space-y-3">
+            <div className="rounded-lg border border-border-subtle bg-surface-hover/40 p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-medium text-text-main">
+                  {quota
+                    ? hasNumericLimit
+                      ? `Drive Quota: ${formatFileSize(quota.usedInDrive)} of ${formatFileSize(quota.limit)} used (${quotaPct}%)`
+                      : 'Unlimited workspace quota'
+                    : 'Quota unavailable'}
+                </span>
+                {quota && (
+                  <span className="text-text-muted">
+                    App backups: {formatFileSize(quota.usedByApp || 0)}
+                    {hasNumericLimit && quota.remaining !== null ? ` · ${formatFileSize(quota.remaining)} free` : ''}
+                  </span>
+                )}
+              </div>
+              {hasNumericLimit && <Progress value={quotaPct} max={100} />}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                {isSafeDriveFolderUrl(driveStatus?.folderUrl) && (
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={driveStatus.folderUrl} target="_blank" rel="noopener noreferrer">
+                      Open Drive Folder
+                      <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                    </a>
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={() => onRefreshStatus?.()} disabled={isLoading}>
+                  <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+                  Refresh Quota
+                </Button>
+              </div>
+              <Button size="sm" variant="ghost" className="text-presence-destructive hover:text-presence-destructive" onClick={() => setDisconnectOpen(true)}>
+                <Unplug className="mr-1.5 h-3.5 w-3.5" />
+                Disconnect
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+
+      <Dialog open={disconnectOpen} onOpenChange={setDisconnectOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Disconnect Google Drive?</DialogTitle>
+            <DialogDescription>
+              This revokes the Drive refresh token stored in your local Hub. Existing snapshots on Google Drive will remain untouched, and you can reconnect anytime.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDisconnectOpen(false)} disabled={disconnecting}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDisconnect} disabled={disconnecting}>
+              {disconnecting ? 'Disconnecting...' : 'Disconnect Drive'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Card>
+  );
+}

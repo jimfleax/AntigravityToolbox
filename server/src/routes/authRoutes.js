@@ -6,6 +6,7 @@ import {
   isHttpsRequest,
   verifyRequestSession,
   saveOAuthSettingsOverride,
+  clearOAuthSettingsOverride,
   initiateWebAuth,
   initiateElectronTx,
   pollElectronTx,
@@ -80,6 +81,16 @@ export function createAuthRouter() {
         clientSecret: req.body?.clientSecret,
         env
       });
+      return res.json(result);
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  router.delete('/config', requireAuth, (req, res, next) => {
+    try {
+      const { hubDb, secretStore, env } = getContext(req);
+      const result = clearOAuthSettingsOverride({ hubDb, secretStore, env });
       return res.json(result);
     } catch (err) {
       return next(err);

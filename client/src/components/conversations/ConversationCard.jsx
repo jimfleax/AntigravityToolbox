@@ -9,7 +9,8 @@ import {
   Terminal,
   Play,
   Trash2,
-  ArrowRight
+  ArrowRight,
+  CloudUpload
 } from 'lucide-react';
 import { cn } from '../../lib/utils.js';
 
@@ -24,6 +25,7 @@ export const ConversationCard = React.memo(function ConversationCard({
   onCopyResume,
   onLaunchTerminal,
   onDelete,
+  onBackup,
   launching = false,
   showOpenArrow = true,
   className
@@ -154,6 +156,22 @@ export const ConversationCard = React.memo(function ConversationCard({
                 className="h-8 w-8 text-text-muted hover:text-presence-active"
               >
                 <Play className="h-3.5 w-3.5" />
+              </Button>
+            )}
+
+            {onBackup && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onBackup(conversation, e);
+                }}
+                title="Back up to Drive"
+                aria-label="Back up to Drive"
+                className="h-8 w-8 text-text-muted hover:text-accent-blue"
+              >
+                <CloudUpload className="h-3.5 w-3.5" />
               </Button>
             )}
 

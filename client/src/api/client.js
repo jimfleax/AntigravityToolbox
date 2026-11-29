@@ -253,10 +253,6 @@ export async function apiClient(endpoint, options = {}) {
   }
 
   if (!response.ok) {
-    if (response.status === 401 && shouldHandleUnauthorized(endpoint, skipAuthRedirect)) {
-      handleUnauthorizedResponse(endpoint);
-    }
-
     let message = response.statusText || 'Request failed';
     let code = `HTTP_${response.status}`;
 
@@ -271,6 +267,14 @@ export async function apiClient(endpoint, options = {}) {
       } else if (typeof data.message === 'string') {
         message = data.message;
       }
+    }
+
+    if (
+      response.status === 401 &&
+      code !== 'INTEGRATION_ERROR' &&
+      shouldHandleUnauthorized(endpoint, skipAuthRedirect)
+    ) {
+      handleUnauthorizedResponse(endpoint);
     }
 
     throw new ApiError(message, response.status, code, data);

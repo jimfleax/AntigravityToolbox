@@ -50,6 +50,39 @@ function AppQueryProvider({ children }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route
+        path="/signin"
+        element={
+          <React.Suspense
+            fallback={
+              <div className="min-h-screen bg-canvas p-6">
+                <PageSkeleton />
+              </div>
+            }
+          >
+            <SignInPage />
+          </React.Suspense>
+        }
+      />
+      <Route element={<ProtectedRoute />}>
+        <Route path="/" element={<AppLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="conversations" element={<ConversationsPage />} />
+          <Route path="artifacts" element={<ArtifactsPage />} />
+          <Route path="skills" element={<SkillsPage />} />
+          <Route path="conversations/:id" element={<TranscriptPage />} />
+          <Route path="sync" element={<SyncPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}
+
 export function App() {
   return (
     <ErrorBoundary>
@@ -58,34 +91,7 @@ export function App() {
           <BrowserRouter>
             <AuthProvider>
               <BootScreen />
-              <Routes>
-                <Route
-                  path="/signin"
-                  element={
-                    <React.Suspense
-                      fallback={
-                        <div className="min-h-screen bg-canvas p-6">
-                          <PageSkeleton />
-                        </div>
-                      }
-                    >
-                      <SignInPage />
-                    </React.Suspense>
-                  }
-                />
-                <Route element={<ProtectedRoute />}>
-                  <Route path="/" element={<AppLayout />}>
-                    <Route index element={<HomePage />} />
-                    <Route path="conversations" element={<ConversationsPage />} />
-                    <Route path="artifacts" element={<ArtifactsPage />} />
-                    <Route path="skills" element={<SkillsPage />} />
-                    <Route path="conversations/:id" element={<TranscriptPage />} />
-                    <Route path="sync" element={<SyncPage />} />
-                    <Route path="settings" element={<SettingsPage />} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Route>
-                </Route>
-              </Routes>
+              <AppRoutes />
             </AuthProvider>
           </BrowserRouter>
         </ToastProvider>

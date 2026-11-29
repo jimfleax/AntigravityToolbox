@@ -6,11 +6,20 @@ import { createConnection, onlineBackupSqlite } from '../../db/connection.js';
 import { categorizeFile } from '../artifactService.js';
 import { parseSkillFrontmatter } from '../skillService.js';
 import { parseWorkspaceUris, loadProjectsMap, resolveProjectName } from '../projectService.js';
+import { collectDirectoryEntries } from './bundlePackager.js';
 import {
   assertCanonicalContainment,
   isPathWithinRoots,
   isValidConversationId
 } from '../../utils/pathSecurity.js';
+
+function safeFileSize(filePath) {
+  try {
+    return fs.statSync(filePath).size;
+  } catch {
+    return 0;
+  }
+}
 
 function computeSyncStatus(cacheEntry, modifiedAt) {
   if (!cacheEntry) return 'never_backed_up';
@@ -200,6 +209,32 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
     ...scanBrainArtifactsForDir(paths.ide.brainDir, 'antigravity', cacheMap)
   ];
 
+  const chatTitleMap = new Map();
+  const subagentCounts = new Map();
+  for (const chat of chats) {
+    chatTitleMap.set(`${chat.appDataDir}:${chat.conversationId}`, chat.title || chat.conversationId);
+    if (chat.parentConversationId) {
+      subagentCounts.set(chat.parentConversationId, (subagentCounts.get(chat.parentConversationId) || 0) + 1);
+    }
+  }
+
+  const artifactBytesByChat = new Map();
+  for (const art of artifacts) {
+    art.conversationTitle = chatTitleMap.get(`${art.appDataDir}:${art.conversationId}`) || art.conversationId;
+    const chatKey = `${art.appDataDir}:${art.conversationId}`;
+    artifactBytesByChat.set(chatKey, (artifactBytesByChat.get(chatKey) || 0) + (Number(art.size) || 0));
+  }
+
+  for (const chat of chats) {
+    const dirPaths = chat.appDataDir === 'antigravity' ? paths.ide : paths.cli;
+    const pbBytes = safeFileSize(path.join(dirPaths.conversationsDir, `${chat.conversationId}.pb`));
+    const annBytes = dirPaths.annotationsDir ? safeFileSize(path.join(dirPaths.annotationsDir, `${chat.conversationId}.pbtxt`)) : 0;
+    const impBytes = dirPaths.implicitDir ? safeFileSize(path.join(dirPaths.implicitDir, `${chat.conversationId}.pb`)) : 0;
+    const artBytes = artifactBytesByChat.get(chat.entityKey) || 0;
+    chat.subagentCount = subagentCounts.get(chat.conversationId) || 0;
+    chat.estimatedBytes = pbBytes + annBytes + impBytes + artBytes;
+  }
+
   // 3. Skills (all 4 user roots, excluding builtin/skills/)
   const skills = [];
   for (const rootInfo of getBackupSkillRoots({ rootDir })) {
@@ -217,6 +252,15 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
       }
       const slug = entry.name;
       const entityKey = `${rootInfo.sourceRoot}:${slug}`;
+      const isSymlink = entry.isSymbolicLink();
+      let symlinkTarget = null;
+      if (isSymlink) {
+        try {
+          symlinkTarget = fs.readlinkSync(skillDir);
+        } catch {
+          symlinkTarget = null;
+        }
+      }
       const skillMdPath = path.join(canonicalSkillDir, 'SKILL.md');
       let name = slug;
       let description = '';
@@ -233,6 +277,17 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
       } catch {
         // SKILL.md missing, escaping symlink, or not a regular file
       }
+      let fileCount = 0;
+      let size = 0;
+      try {
+        const collected = collectDirectoryEntries(canonicalSkillDir, {
+          allowedRoots: [canonicalSkillDir, rootInfo.dir]
+        });
+        fileCount = collected.files.length;
+        size = collected.files.reduce((sum, f) => sum + (Number(f.size) || 0), 0);
+      } catch {
+        // ignore stat errors
+      }
       const cacheEntry = cacheMap.get(`skill:${entityKey}`);
       skills.push({
         entityType: 'skill',
@@ -242,6 +297,10 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
         name,
         description,
         modifiedAt,
+        isSymlink,
+        symlinkTarget,
+        fileCount,
+        size,
         syncStatus: computeSyncStatus(cacheEntry, modifiedAt)
       });
     }
@@ -251,6 +310,7 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
   const q = typeof query.q === 'string' ? query.q.trim().toLowerCase() : '';
   const projectFilter = typeof query.project === 'string' ? query.project.trim().toLowerCase() : '';
   const sourceFilter = typeof query.source === 'string' ? query.source.trim().toLowerCase() : '';
+  const categoryFilter = typeof query.category === 'string' ? query.category.trim().toLowerCase() : '';
 
   const filteredChats = chats.filter((c) => {
     if (q && !c.title.toLowerCase().includes(q) && !c.conversationId.toLowerCase().includes(q)) return false;
@@ -261,6 +321,7 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
 
   const filteredArtifacts = artifacts.filter((a) => {
     if (q && !a.name.toLowerCase().includes(q) && !a.relativePath.toLowerCase().includes(q)) return false;
+    if (categoryFilter && String(a.category || '').toLowerCase() !== categoryFilter) return false;
     return true;
   });
 

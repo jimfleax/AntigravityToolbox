@@ -63,6 +63,13 @@ export function saveAuthConfig({ clientId, clientSecret }) {
   });
 }
 
+export function deleteAuthConfig() {
+  return apiClient('/api/auth/config', {
+    method: 'DELETE',
+    skipAuthRedirect: true
+  });
+}
+
 export function fetchAuthSession() {
   return apiClient('/api/auth/session', { skipAuthRedirect: true });
 }

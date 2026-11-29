@@ -64,6 +64,7 @@ function startEmbeddedServer() {
         clientDistDir,
         serveStatic: hasClientDist,
         secretProvider,
+        enableScheduler: !isSmokeTest,
         electronHooks: {
           focusWindow: () => focusBrowserWindow(mainWindow)
         }

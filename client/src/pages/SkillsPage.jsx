@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import {
   fetchSkills,
@@ -30,6 +30,7 @@ const SOURCE_TABS = [
 ];
 
 export function SkillsPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { showSuccess, showError } = useToast();
 
@@ -306,6 +307,11 @@ export function SkillsPage() {
                   onRevealFolder={handleRevealFolder}
                   onCopyTrigger={handleCopyTrigger}
                   onCopyPath={handleCopyPath}
+                  onBackup={(s) => {
+                    const sourceRoot = s.sourceRoot || (s.source === 'config' ? 'config-skills' : s.source === 'agents' ? 'agents-skills' : s.source === 'ide' ? 'ide-skills' : 'skills');
+                    const slug = s.slug || s.name;
+                    navigate(`/sync?preselect=${encodeURIComponent(`skill:${sourceRoot}:${slug}`)}`);
+                  }}
                 />
               ))}
             </div>
@@ -359,6 +365,11 @@ export function SkillsPage() {
                 onRevealFolder={handleRevealFolder}
                 onCopyTrigger={handleCopyTrigger}
                 onCopyPath={handleCopyPath}
+                onBackup={(s) => {
+                  const sourceRoot = s.sourceRoot || (s.source === 'config' ? 'config-skills' : s.source === 'agents' ? 'agents-skills' : s.source === 'ide' ? 'ide-skills' : 'skills');
+                  const slug = s.slug || s.name;
+                  navigate(`/sync?preselect=${encodeURIComponent(`skill:${sourceRoot}:${slug}`)}`);
+                }}
               />
             ))}
           </div>

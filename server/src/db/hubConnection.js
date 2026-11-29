@@ -168,6 +168,40 @@ export function sweepExpiredOAuthTransactions(db, nowMs = Date.now()) {
   return Number(res?.changes || 0);
 }
 
+export const DEFAULT_ROLLBACK_MAX_AGE_DAYS = 7;
+export const DEFAULT_ROLLBACK_KEEP_LAST_N = 5;
+export const ROLLBACK_MAX_AGE_DAYS_MIN = 1;
+export const ROLLBACK_MAX_AGE_DAYS_MAX = 365;
+export const ROLLBACK_KEEP_LAST_N_MIN = 1;
+export const ROLLBACK_KEEP_LAST_N_MAX = 100;
+
+export function readRollbackRetentionFromDb(db) {
+  if (!db || typeof db.get !== 'function') {
+    return {
+      maxAgeDays: DEFAULT_ROLLBACK_MAX_AGE_DAYS,
+      keepLastN: DEFAULT_ROLLBACK_KEEP_LAST_N
+    };
+  }
+  const ageRow = db.get("SELECT value FROM app_settings WHERE key = 'rollback_max_age_days'");
+  const keepRow = db.get("SELECT value FROM app_settings WHERE key = 'rollback_keep_last_n'");
+  const parsedAge = Number.parseInt(ageRow?.value, 10);
+  const parsedKeep = Number.parseInt(keepRow?.value, 10);
+  return {
+    maxAgeDays:
+      Number.isInteger(parsedAge) &&
+      parsedAge >= ROLLBACK_MAX_AGE_DAYS_MIN &&
+      parsedAge <= ROLLBACK_MAX_AGE_DAYS_MAX
+        ? parsedAge
+        : DEFAULT_ROLLBACK_MAX_AGE_DAYS,
+    keepLastN:
+      Number.isInteger(parsedKeep) &&
+      parsedKeep >= ROLLBACK_KEEP_LAST_N_MIN &&
+      parsedKeep <= ROLLBACK_KEEP_LAST_N_MAX
+        ? parsedKeep
+        : DEFAULT_ROLLBACK_KEEP_LAST_N
+  };
+}
+
 /**
  * Prunes stale rollback directories older than maxAgeDays while keeping at least keepLastN newest.
  * @param {{ rootDir?: string, rollbackRoot?: string, maxAgeDays?: number, keepLastN?: number, nowMs?: number }} [options]
@@ -255,7 +289,7 @@ export function openHubDb(options = {}) {
   sweepExpiredOAuthTransactions(db);
   if (targetPath !== ':memory:') {
     const rollbackRoot = path.join(path.dirname(targetPath), 'rollback');
-    pruneStaleRollbackDirs({ rollbackRoot });
+    pruneStaleRollbackDirs({ rollbackRoot, ...readRollbackRetentionFromDb(db) });
   }
 
   return db;

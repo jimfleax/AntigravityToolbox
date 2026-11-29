@@ -67,12 +67,13 @@ export function createSyncRouter({ resolveDriveAdapter } = {}) {
 
   router.patch('/sync/config', (req, res, next) => {
     try {
-      const { hubDb, secretStore } = getContext(req);
+      const { hubDb, secretStore, rootDir } = getContext(req);
       const updated = updateSyncConfig({
         hubDb,
         secretStore,
         ownerId: req.ownerId,
-        patch: req.body
+        patch: req.body,
+        rootDir
       });
       return res.json(updated);
     } catch (err) {

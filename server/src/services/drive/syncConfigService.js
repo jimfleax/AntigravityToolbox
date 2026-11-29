@@ -5,10 +5,29 @@ import {
   verifyPassphraseCanary
 } from '../../utils/crypto.js';
 import { createHttpError } from '../../utils/httpError.js';
+import {
+  DEFAULT_ROLLBACK_KEEP_LAST_N,
+  DEFAULT_ROLLBACK_MAX_AGE_DAYS,
+  ROLLBACK_KEEP_LAST_N_MAX,
+  ROLLBACK_KEEP_LAST_N_MIN,
+  ROLLBACK_MAX_AGE_DAYS_MAX,
+  ROLLBACK_MAX_AGE_DAYS_MIN,
+  pruneStaleRollbackDirs,
+  readRollbackRetentionFromDb
+} from '../../db/hubConnection.js';
 
+export { DEFAULT_ROLLBACK_MAX_AGE_DAYS, DEFAULT_ROLLBACK_KEEP_LAST_N };
 export const VALID_SCHEDULE_MODES = new Set(['off', 'on_launch', 'hourly', 'daily', 'weekly']);
 
-function formatSyncConfig(row) {
+export function getRollbackRetentionConfig(hubDb) {
+  const res = readRollbackRetentionFromDb(hubDb);
+  return {
+    rollbackMaxAgeDays: res.maxAgeDays,
+    rollbackKeepLastN: res.keepLastN
+  };
+}
+
+function formatSyncConfig(row, retention) {
   if (!row) {
     return {
       scheduleMode: 'off',
@@ -17,7 +36,8 @@ function formatSyncConfig(row) {
       hasEncryptionCanary: false,
       hasRememberedPassphrase: false,
       lastAutoBackupAt: null,
-      updatedAt: null
+      updatedAt: null,
+      ...retention
     };
   }
   return {
@@ -27,16 +47,18 @@ function formatSyncConfig(row) {
     hasEncryptionCanary: Boolean(row.encryption_key_check),
     hasRememberedPassphrase: Boolean(row.remember_passphrase_enc),
     lastAutoBackupAt: row.last_auto_backup_at || null,
-    updatedAt: row.updated_at || null
+    updatedAt: row.updated_at || null,
+    ...retention
   };
 }
 
 export function getSyncConfig(hubDb, ownerId) {
   const row = hubDb.get('SELECT * FROM sync_configs WHERE owner_id = ?', ownerId);
-  return formatSyncConfig(row);
+  const retention = getRollbackRetentionConfig(hubDb);
+  return formatSyncConfig(row, retention);
 }
 
-export function updateSyncConfig({ hubDb, secretStore, ownerId, patch = {} }) {
+export function updateSyncConfig({ hubDb, secretStore, ownerId, patch = {}, rootDir }) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
     throw createHttpError(400, 'VALIDATION_ERROR', 'Sync config payload must be a JSON object');
   }
@@ -97,6 +119,38 @@ export function updateSyncConfig({ hubDb, secretStore, ownerId, patch = {} }) {
     throw createHttpError(400, 'VALIDATION_ERROR', 'A passphrase is required when enabling encryption');
   }
 
+  let nextMaxAgeDays;
+  if (patch.rollbackMaxAgeDays !== undefined) {
+    if (
+      !Number.isInteger(patch.rollbackMaxAgeDays) ||
+      patch.rollbackMaxAgeDays < ROLLBACK_MAX_AGE_DAYS_MIN ||
+      patch.rollbackMaxAgeDays > ROLLBACK_MAX_AGE_DAYS_MAX
+    ) {
+      throw createHttpError(
+        400,
+        'VALIDATION_ERROR',
+        `rollbackMaxAgeDays must be an integer between ${ROLLBACK_MAX_AGE_DAYS_MIN} and ${ROLLBACK_MAX_AGE_DAYS_MAX}`
+      );
+    }
+    nextMaxAgeDays = patch.rollbackMaxAgeDays;
+  }
+
+  let nextKeepLastN;
+  if (patch.rollbackKeepLastN !== undefined) {
+    if (
+      !Number.isInteger(patch.rollbackKeepLastN) ||
+      patch.rollbackKeepLastN < ROLLBACK_KEEP_LAST_N_MIN ||
+      patch.rollbackKeepLastN > ROLLBACK_KEEP_LAST_N_MAX
+    ) {
+      throw createHttpError(
+        400,
+        'VALIDATION_ERROR',
+        `rollbackKeepLastN must be an integer between ${ROLLBACK_KEEP_LAST_N_MIN} and ${ROLLBACK_KEEP_LAST_N_MAX}`
+      );
+    }
+    nextKeepLastN = patch.rollbackKeepLastN;
+  }
+
   const nowIso = new Date().toISOString();
   hubDb.transaction(() => {
     if (invalidateEncryptedCache) {
@@ -124,7 +178,34 @@ export function updateSyncConfig({ hubDb, secretStore, ownerId, patch = {} }) {
       existing?.last_auto_backup_at || null,
       nowIso
     );
+
+    if (nextMaxAgeDays !== undefined) {
+      hubDb.run(
+        `INSERT INTO app_settings (key, value, is_secret, updated_at)
+         VALUES ('rollback_max_age_days', ?, 0, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, is_secret = 0, updated_at = excluded.updated_at`,
+        String(nextMaxAgeDays),
+        nowIso
+      );
+    }
+    if (nextKeepLastN !== undefined) {
+      hubDb.run(
+        `INSERT INTO app_settings (key, value, is_secret, updated_at)
+         VALUES ('rollback_keep_last_n', ?, 0, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, is_secret = 0, updated_at = excluded.updated_at`,
+        String(nextKeepLastN),
+        nowIso
+      );
+    }
   });
+
+  if (rootDir && (nextMaxAgeDays !== undefined || nextKeepLastN !== undefined)) {
+    try {
+      pruneStaleRollbackDirs({ rootDir, ...readRollbackRetentionFromDb(hubDb) });
+    } catch {
+      // non-fatal
+    }
+  }
 
   return getSyncConfig(hubDb, ownerId);
 }

@@ -233,6 +233,21 @@ export function saveOAuthSettingsOverride({ hubDb, secretStore, clientId, client
   };
 }
 
+export function clearOAuthSettingsOverride({ hubDb, secretStore, env }) {
+  hubDb.transaction(() => {
+    hubDb.run(
+      "DELETE FROM app_settings WHERE key IN ('google_oauth_client_id', 'google_oauth_client_secret')"
+    );
+  });
+
+  const resolved = resolveGoogleOAuthConfig({ hubDb, secretStore, env });
+  return {
+    configured: resolved.configured,
+    credentialSource: resolved.credentialSource,
+    electronLoopback: true
+  };
+}
+
 function createOAuthTransaction({ hubDb, secretStore, config, req, mode, rawRedirectTo }) {
   const txId = crypto.randomUUID();
   const txSecret = generateTxSecret();

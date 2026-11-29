@@ -11,7 +11,8 @@ import {
   ClipboardList,
   Terminal,
   Image as ImageIcon,
-  Copy
+  Copy,
+  CloudUpload
 } from 'lucide-react';
 
 const CATEGORY_CONFIG = {
@@ -60,6 +61,7 @@ export const ArtifactCard = React.memo(function ArtifactCard({
   isSelected = false,
   onSelect,
   onCopyPath,
+  onBackup,
   onFilterProject,
   _onFilterConversation
 }) {
@@ -144,20 +146,39 @@ export const ArtifactCard = React.memo(function ArtifactCard({
       <EntityCard.Footer
         metaItems={metaItems}
         actions={
-          onCopyPath && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={(e) => {
-                e.stopPropagation();
-                onCopyPath(artifact.path || artifact.relative_path, e);
-              }}
-              className="h-6 w-6 text-text-muted hover:text-text-main cursor-pointer sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity"
-              title="Copy artifact path"
-              aria-label="Copy artifact path"
-            >
-              <Copy className="h-3 w-3" />
-            </Button>
+          (onCopyPath || onBackup) && (
+            <div className="flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+              {onBackup && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onBackup(artifact, e);
+                  }}
+                  className="h-6 w-6 text-text-muted hover:text-accent-blue cursor-pointer"
+                  title="Back up to Drive"
+                  aria-label="Back up to Drive"
+                >
+                  <CloudUpload className="h-3 w-3" />
+                </Button>
+              )}
+              {onCopyPath && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCopyPath(artifact.path || artifact.relative_path, e);
+                  }}
+                  className="h-6 w-6 text-text-muted hover:text-text-main cursor-pointer"
+                  title="Copy artifact path"
+                  aria-label="Copy artifact path"
+                >
+                  <Copy className="h-3 w-3" />
+                </Button>
+              )}
+            </div>
           )
         }
       />
