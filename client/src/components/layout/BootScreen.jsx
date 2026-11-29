@@ -1,49 +1,74 @@
 import * as React from 'react';
+import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useIsFetching } from '@tanstack/react-query';
 import { TypewriterEffectSmooth } from '@/components/ui/typewriter-effect';
+import { useAuth } from '../../hooks/useAuth.jsx';
 
 export function BootScreen() {
   const [isBooting, setIsBooting] = React.useState(true);
   const [typewriterDone, setTypewriterDone] = React.useState(false);
   const [readyToDismiss, setReadyToDismiss] = React.useState(false);
-  const isFetching = useIsFetching();
-  const shouldReduceMotion = useReducedMotion();
+  const location = useLocation();
+  const { authenticated, isLoading: isAuthLoading } = useAuth();
+  const authFetching = useIsFetching({ queryKey: ['auth', 'session'] });
+  const totalFetching = useIsFetching();
+  const framerReduceMotion = useReducedMotion();
+  const shouldReduceMotion = Boolean(
+    framerReduceMotion ||
+      (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)
+  );
 
-  // 1. Once the typewriter finishes, wait 0.5s before allowing fade out
+  const isUnauthenticatedGate = !authenticated || location.pathname.startsWith('/signin');
+  const activeFetching = isUnauthenticatedGate ? (isAuthLoading ? 1 : authFetching) : totalFetching;
+
+  // 0. Dismiss typewriter wait immediately under prefers-reduced-motion
   React.useEffect(() => {
-    if (typewriterDone) {
+    if (shouldReduceMotion) {
+      setTypewriterDone(true);
+      setReadyToDismiss(true);
+    }
+  }, [shouldReduceMotion]);
+
+  // 1. Once the typewriter finishes, wait briefly before allowing fade out
+  React.useEffect(() => {
+    if (typewriterDone && !readyToDismiss) {
       const waitTimer = setTimeout(() => {
         setReadyToDismiss(true);
-      }, 500); // 0.5s pause after typewriter completes
+      }, 200);
       return () => clearTimeout(waitTimer);
     }
-  }, [typewriterDone]);
+  }, [typewriterDone, readyToDismiss]);
 
   // 2. Safety fallbacks:
   React.useEffect(() => {
-    // Generous fallback (3.5s) in case onComplete didn't fire due to background tab
     const typingFallbackTimer = setTimeout(() => {
       setTypewriterDone(true);
-    }, 3500);
+    }, 1100);
 
-    // Hard ceiling safety fallback (5.0s) so the screen never hangs
-    const safetyTimer = setTimeout(() => {
-      setIsBooting(false);
-    }, 5000);
+    const safetyTimer = setTimeout(
+      () => {
+        setIsBooting(false);
+      },
+      isUnauthenticatedGate ? 1700 : 4500
+    );
 
     return () => {
       clearTimeout(typingFallbackTimer);
       clearTimeout(safetyTimer);
     };
-  }, []);
+  }, [isUnauthenticatedGate]);
 
-  // 3. Dismiss once the 0.5s post-typewriter wait has elapsed and initial queries have finished
+  // 3. Dismiss once ready and scoped initial queries have finished
   React.useEffect(() => {
-    if (readyToDismiss && isFetching === 0) {
+    if (readyToDismiss && activeFetching === 0) {
       setIsBooting(false);
     }
-  }, [readyToDismiss, isFetching]);
+  }, [readyToDismiss, activeFetching]);
+
+  if (!isBooting && shouldReduceMotion) {
+    return null;
+  }
 
   return (
     <AnimatePresence>
@@ -53,7 +78,7 @@ export function BootScreen() {
           initial={{ opacity: 1 }}
           exit={{
             opacity: 0,
-            transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
+            transition: { duration: shouldReduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }
           }}
           className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white overflow-hidden select-none"
           aria-live="polite"

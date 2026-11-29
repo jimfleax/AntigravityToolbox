@@ -12,39 +12,14 @@ import { getHubDb, openHubDb } from './db/hubConnection.js';
 import { createSecretStore } from './utils/secretStore.js';
 import { redactSecrets } from './utils/oauth/google.js';
 import { sendApiError } from './utils/httpError.js';
+import { LOOPBACK_ORIGIN_REGEX, isLoopbackOrigin } from './utils/network.js';
+
+export { LOOPBACK_ORIGIN_REGEX, isLoopbackOrigin };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export const LOOPBACK_ORIGIN_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
-
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-
-/**
- * Validates that an HTTP Origin string is strictly a loopback URL without userinfo and with a valid port.
- * @param {unknown} origin
- * @returns {boolean}
- */
-export function isLoopbackOrigin(origin) {
-  if (typeof origin !== 'string' || !LOOPBACK_ORIGIN_REGEX.test(origin)) {
-    return false;
-  }
-  try {
-    const parsed = new URL(origin);
-    if (parsed.username !== '' || parsed.password !== '') {
-      return false;
-    }
-    if (parsed.port !== '') {
-      const portNum = Number(parsed.port);
-      if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
-        return false;
-      }
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Blocks state-changing /api requests carrying untrusted or malformed Origin or Referer headers.

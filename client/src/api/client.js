@@ -24,21 +24,40 @@ export function buildQueryString(params = {}) {
   return query ? `?${query}` : '';
 }
 
-function getInitialApiBase() {
+/**
+ * Parses and validates a loopback TCP port number (1..65535).
+ * @param {unknown} rawPort
+ * @returns {number | null}
+ */
+export function parseValidLoopbackPort(rawPort) {
+  if (rawPort === null || rawPort === undefined) return null;
+  const str = String(rawPort).trim();
+  if (!/^\d{1,5}$/.test(str)) return null;
+  const port = Number(str);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+  return port;
+}
+
+/**
+ * Resolves the initial API base URL from window globals or validated ?apiPort query parameter.
+ * @returns {string}
+ */
+export function getInitialApiBase() {
   if (typeof window === 'undefined') return '';
   if (window.__API_BASE__) return window.__API_BASE__;
 
   // Check URL query parameters (e.g. ?apiPort=34567 passed in dev mode)
   try {
     const urlParams = new URLSearchParams(window.location.search);
-    const apiPort = urlParams.get('apiPort');
-    if (apiPort) {
+    const apiPort = parseValidLoopbackPort(urlParams.get('apiPort'));
+    if (apiPort !== null) {
       return `http://127.0.0.1:${apiPort}`;
     }
   } catch {}
 
-  if (window.__ELECTRON_PORT__) {
-    return `http://127.0.0.1:${window.__ELECTRON_PORT__}`;
+  const electronPort = parseValidLoopbackPort(window.__ELECTRON_PORT__);
+  if (electronPort !== null) {
+    return `http://127.0.0.1:${electronPort}`;
   }
 
   return import.meta.env?.VITE_API_BASE_URL || '';
@@ -47,23 +66,152 @@ function getInitialApiBase() {
 const API_BASE_URL = getInitialApiBase();
 
 /**
+ * Returns the resolved API base URL for the current runtime.
+ * @returns {string}
+ */
+export function getApiBaseUrl() {
+  return API_BASE_URL;
+}
+
+/**
+ * Builds a full API URL with optional query parameters.
+ * @param {string} endpoint
+ * @param {Record<string, any>} [params]
+ * @returns {string}
+ */
+export function buildApiUrl(endpoint, params) {
+  return `${API_BASE_URL}${endpoint}${buildQueryString(params)}`;
+}
+
+// Ephemeral in-memory Bearer token (Electron dev cross-origin fallback; never persisted)
+let inMemoryAuthToken = null;
+
+export function setAuthToken(token) {
+  inMemoryAuthToken = typeof token === 'string' && token.length > 0 ? token : null;
+}
+
+export function getAuthToken() {
+  return inMemoryAuthToken;
+}
+
+export function clearAuthToken() {
+  inMemoryAuthToken = null;
+}
+
+const AUTH_REDIRECT_COOLDOWN_MS = 3000;
+let isRedirectingToSignin = false;
+let redirectResetTimer = null;
+let authHandlers = {
+  onUnauthorized: null,
+  onToast: null,
+  onRedirect: null,
+  getCurrentPath: null
+};
+
+/**
+ * Registers callbacks for 401 session-expiry handling and returns an unregister function.
+ */
+export function registerAuthHandlers(handlers = {}) {
+  const prev = { ...authHandlers };
+  authHandlers = {
+    onUnauthorized: handlers.onUnauthorized ?? null,
+    onToast: handlers.onToast ?? null,
+    onRedirect: handlers.onRedirect ?? null,
+    getCurrentPath: handlers.getCurrentPath ?? null
+  };
+  return () => {
+    authHandlers = prev;
+  };
+}
+
+/**
+ * Resets module-level auth client state (used by unit tests).
+ */
+export function resetAuthClientState() {
+  clearAuthToken();
+  isRedirectingToSignin = false;
+  if (redirectResetTimer) {
+    clearTimeout(redirectResetTimer);
+    redirectResetTimer = null;
+  }
+  authHandlers = {
+    onUnauthorized: null,
+    onToast: null,
+    onRedirect: null,
+    getCurrentPath: null
+  };
+}
+
+function shouldHandleUnauthorized(endpoint, skipAuthRedirect) {
+  if (skipAuthRedirect || typeof endpoint !== 'string') return false;
+  const normalized = endpoint.replace(/^\/+/, '/');
+  return !normalized.startsWith('/api/auth/');
+}
+
+function handleUnauthorizedResponse(endpoint) {
+  clearAuthToken();
+  if (typeof window === 'undefined') return;
+
+  const currentPath = authHandlers.getCurrentPath
+    ? authHandlers.getCurrentPath()
+    : window.location.pathname;
+
+  if (typeof currentPath === 'string' && currentPath.startsWith('/signin')) {
+    return;
+  }
+  if (isRedirectingToSignin) {
+    return;
+  }
+
+  // Flip synchronously before throwing so concurrent 401s emit only one toast + redirect.
+  isRedirectingToSignin = true;
+  if (redirectResetTimer) {
+    clearTimeout(redirectResetTimer);
+  }
+  redirectResetTimer = setTimeout(() => {
+    isRedirectingToSignin = false;
+    redirectResetTimer = null;
+  }, AUTH_REDIRECT_COOLDOWN_MS);
+
+  const redirectUrl = '/signin?error=session_expired';
+  if (authHandlers.onUnauthorized) {
+    authHandlers.onUnauthorized({ endpoint, redirectUrl });
+    return;
+  }
+
+  authHandlers.onToast?.({
+    title: 'Session expired',
+    description: 'Your session expired. Please sign in again.',
+    variant: 'destructive'
+  });
+  const redirectFn = authHandlers.onRedirect || ((u) => window.location.assign(u));
+  redirectFn(redirectUrl);
+}
+
+/**
  * Standard fetch wrapper for JSON and text requests with error mapping, timeouts, and signal support.
  * @param {string} endpoint
- * @param {RequestInit & { params?: Record<string, any>, timeout?: number }} [options]
+ * @param {RequestInit & { params?: Record<string, any>, timeout?: number, skipAuthRedirect?: boolean }} [options]
  * @returns {Promise<any>}
  */
 export async function apiClient(endpoint, options = {}) {
-  const { params, headers = {}, timeout = 30000, ...customConfig } = options;
-  const queryString = buildQueryString(params);
-  const url = `${API_BASE_URL}${endpoint}${queryString}`;
+  const { params, headers = {}, timeout = 30000, skipAuthRedirect = false, ...customConfig } = options;
+  const url = buildApiUrl(endpoint, params);
+
+  const mergedHeaders = {
+    Accept: 'application/json, text/plain, */*',
+    ...headers
+  };
+
+  if (inMemoryAuthToken && !mergedHeaders.Authorization && !mergedHeaders.authorization) {
+    mergedHeaders.Authorization = `Bearer ${inMemoryAuthToken}`;
+  }
 
   const config = {
     method: customConfig.method || 'GET',
-    headers: {
-      Accept: 'application/json, text/plain, */*',
-      ...headers
-    },
-    ...customConfig
+    credentials: customConfig.credentials ?? 'include',
+    ...customConfig,
+    headers: mergedHeaders
   };
 
   if (config.body && typeof config.body === 'object' && !(config.body instanceof FormData)) {
@@ -105,6 +253,10 @@ export async function apiClient(endpoint, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && shouldHandleUnauthorized(endpoint, skipAuthRedirect)) {
+      handleUnauthorizedResponse(endpoint);
+    }
+
     let message = response.statusText || 'Request failed';
     let code = `HTTP_${response.status}`;
 

@@ -27,7 +27,7 @@
     "rebuild": "electron-rebuild -m server -w better-sqlite3",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "test": "npm --prefix server test",
+    "test": "npm --prefix server test && npm --prefix client test",
     "test:coverage": "npm --prefix server run test:coverage"
   },
   "build": {
