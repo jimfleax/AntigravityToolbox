@@ -282,14 +282,16 @@ async def run_critics(
     )
 
     # Model selection rationale (token-efficient):
-    # - Security Critic: flash — checklist-driven read-only audit, pattern matching, no code generation
-    # - DB & Architecture Critic: flash — same; structured checklist against known patterns
-    # - PRD & Test Critic: flash — coverage mapping, no reasoning depth needed
-    # Fixer/Executor agents remain on pro (complex multi-file code authoring)
+    # - Note: `"flash"` currently fails in this runtime (`gemini-4-hydrogen-tiered-high` model not found),
+    #   so `"inherit"` is used to inherit the session's Medium model instead of `"pro"`.
+    # - Security Critic: inherit — checklist-driven read-only audit, pattern matching
+    # - DB & Architecture Critic: inherit — structured checklist against known patterns
+    # - PRD & Test Critic: inherit — coverage mapping
+    # Fixer/Executor agents also use inherit; only Global Completion Auditor uses pro.
     critics = [
         {
             "role": f"P{phase_id} Security Critic",
-            "model": "flash",
+            "model": "inherit",
             "focus": (
                 "Audit strictly for security & containment: CORS loopback allowlist, Origin CSRF checks, "
                 "PKCE S256 & single-use OAuth state, txSecret, AES-256-GCM scrypt encryption, zero secret/token leaks, "
@@ -298,7 +300,7 @@ async def run_critics(
         },
         {
             "role": f"P{phase_id} DB & Architecture Critic",
-            "model": "flash",
+            "model": "inherit",
             "focus": (
                 "Audit strictly for DB & architecture robustness: SQLite online backup (db.backup()), "
                 "WAL/SHM removal before swap, PRAGMA integrity_check, BEGIN IMMEDIATE transactions, "
@@ -307,7 +309,7 @@ async def run_critics(
         },
         {
             "role": f"P{phase_id} PRD & Test Critic",
-            "model": "flash",
+            "model": "inherit",
             "focus": (
                 "Audit strictly for PRD & test fidelity: every requirement R-* in the phase PRD files has concrete "
                 "implementation and real Vitest/RTL tests (no vacuous passes or relaxed assertions), and UI matches "
@@ -414,8 +416,8 @@ async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inher
             role=f"P{phase_id} Planner",
             type_name="self",
             workspace="inherit",
-            # flash: structured read-PRDs + write-plan task; no deep code reasoning needed
-            model="flash",
+            # inherit: structured read-PRDs + write-plan task (flash alias broken in runtime)
+            model="inherit",
         )
 
         branch_instr = ""
