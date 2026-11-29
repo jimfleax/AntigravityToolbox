@@ -16,6 +16,7 @@ Usage via `run_workflow` tool:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -310,17 +311,28 @@ async def run_critics(
         },
     ]
 
-    return await parallel(
-        critics,
-        lambda c: agent(
-            f"{common_ctx}\n\nYour focus:\n{c['focus']}\nReturn JSON matching CRITIC_SCHEMA.",
-            schema=CRITIC_SCHEMA,
-            role=c["role"],
-            type_name="research",
-            workspace="inherit",
-            model=c["model"],
-        ),
-    )
+    for retry_idx in range(4):
+        try:
+            return await parallel(
+                critics,
+                lambda c: agent(
+                    f"{common_ctx}\n\nYour focus:\n{c['focus']}\nReturn JSON matching CRITIC_SCHEMA.",
+                    schema=CRITIC_SCHEMA,
+                    role=c["role"],
+                    type_name="research",
+                    workspace="inherit",
+                    model=c["model"],
+                ),
+            )
+        except Exception as exc:
+            msg = str(exc)
+            is_rate_limit = "429" in msg or "ResourceExhausted" in msg or "RESOURCE_EXHAUSTED" in msg
+            if is_rate_limit and retry_idx < 3:
+                wait_s = 20 * (retry_idx + 1)
+                log(f"Phase {phase_id} critics hit 429 ResourceExhausted; backing off {wait_s}s (retry {retry_idx + 1}/3)")
+                await asyncio.sleep(wait_s)
+                continue
+            raise
 
 
 async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inherit") -> dict:
@@ -337,55 +349,76 @@ async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inher
     prd_list = format_prd_paths(spec["prdFiles"])
     plan_file = PLANS_DIR / f"phase-{phase_id}-plan.md"
 
-    # Step A: Planner
-    planner_prompt = (
-        f"You are the Phase {phase_id} Planner for AntigravityConversations.\n"
-        f"Read the PRD specifications at these absolute paths:\n{prd_list}\n"
-        "Inspect existing relevant files in the repository and produce a concise, concrete, file-by-file "
-        f"implementation plan at `{plan_file}` covering exact schemas, API contracts, edge cases, and TDD test cases.\n"
-        "Do NOT edit application source code in this step; write only the plan file and return the JSON result."
-    )
-    plan_res = await agent(
-        planner_prompt,
-        schema=PLAN_SCHEMA,
-        role=f"P{phase_id} Planner",
-        type_name="self",
-        workspace="inherit",
-        model="pro",
-    )
-
-    branch_instr = ""
     branch_hint = DEFAULT_BRANCH
+    resumed_share_branch = False
     if workspace_mode == "share":
         share_branch = spec["shareBranch"]
         branch_hint = share_branch
-        branch_instr = (
-            f"\nIMPORTANT WORKTREE RULE: You are running in an isolated `workspace=\"share\"` copy.\n"
-            f"1. Create and checkout branch `{share_branch}` from current HEAD (`git checkout -b {share_branch}`).\n"
-            f"2. Read PRD files from the main repo absolute paths:\n{prd_list}\n"
-            f"3. Read the plan from `{plan_res['planPath']}` (absolute path).\n"
-            "4. When tests and lint pass locally, `git add -A && git commit` on that branch, and return `branch` and `commitSha`."
+        if RESUME_MODE:
+            cnt_code, cnt_out = run_shell(f"git rev-list --count HEAD..{share_branch} 2>/dev/null || echo 0", cwd=ROOT_DIR)
+            if cnt_code == 0 and cnt_out.strip().isdigit() and int(cnt_out.strip()) > 0:
+                _, sha_out = run_shell(f"git rev-parse {share_branch}", cwd=ROOT_DIR)
+                resumed_share_branch = True
+                log(f"Resuming Phase {phase_id} directly at critics for existing branch `{share_branch}` ({sha_out.strip()[:8]})")
+
+    if resumed_share_branch:
+        plan_res = {"planPath": str(plan_file)}
+        impl_res = {
+            "summary": f"Resumed Phase {phase_id} from existing branch {branch_hint}.",
+            "filesModified": [],
+            "testsAdded": [],
+            "branch": branch_hint,
+            "commitSha": sha_out.strip(),
+        }
+        exec_agent = None
+    else:
+        # Step A: Planner
+        planner_prompt = (
+            f"You are the Phase {phase_id} Planner for AntigravityConversations.\n"
+            f"Read the PRD specifications at these absolute paths:\n{prd_list}\n"
+            "Inspect existing relevant files in the repository and produce a concise, concrete, file-by-file "
+            f"implementation plan at `{plan_file}` covering exact schemas, API contracts, edge cases, and TDD test cases.\n"
+            "Do NOT edit application source code in this step; write only the plan file and return the JSON result."
+        )
+        plan_res = await agent(
+            planner_prompt,
+            schema=PLAN_SCHEMA,
+            role=f"P{phase_id} Planner",
+            type_name="self",
+            workspace="inherit",
+            model="pro",
         )
 
-    # Step B: TDD Executor
-    exec_prompt = (
-        f"You are the Phase {phase_id} TDD Executor.\n"
-        f"Follow the validated plan at `{plan_res['planPath']}` and PRD files:\n{prd_list}\n"
-        "Workflow:\n"
-        "1. Write failing unit/integration tests (`RED`) for the acceptance criteria.\n"
-        "2. Run the targeted test command to observe the expected failure.\n"
-        "3. Implement minimal, clean, well-factored code (`GREEN`) reusing existing helpers.\n"
-        "4. Run targeted tests and `npm run lint` to confirm green.\n"
-        f"{branch_instr}\n"
-        "Return JSON matching EXEC_SCHEMA."
-    )
-    exec_agent = agent(
-        role=f"P{phase_id} Executor",
-        type_name="self",
-        workspace=workspace_mode,
-        model="inherit",
-    )
-    impl_res = await exec_agent(exec_prompt, EXEC_SCHEMA)
+        branch_instr = ""
+        if workspace_mode == "share":
+            share_branch = spec["shareBranch"]
+            branch_instr = (
+                f"\nIMPORTANT WORKTREE RULE: You are running in an isolated `workspace=\"share\"` copy.\n"
+                f"1. Create and checkout branch `{share_branch}` from current HEAD (`git checkout -b {share_branch}`).\n"
+                f"2. Read PRD files from the main repo absolute paths:\n{prd_list}\n"
+                f"3. Read the plan from `{plan_res['planPath']}` (absolute path).\n"
+                "4. When tests and lint pass locally, `git add -A && git commit` on that branch, and return `branch` and `commitSha`."
+            )
+
+        # Step B: TDD Executor
+        exec_prompt = (
+            f"You are the Phase {phase_id} TDD Executor.\n"
+            f"Follow the validated plan at `{plan_res['planPath']}` and PRD files:\n{prd_list}\n"
+            "Workflow:\n"
+            "1. Write failing unit/integration tests (`RED`) for the acceptance criteria.\n"
+            "2. Run the targeted test command to observe the expected failure.\n"
+            "3. Implement minimal, clean, well-factored code (`GREEN`) reusing existing helpers.\n"
+            "4. Run targeted tests and `npm run lint` to confirm green.\n"
+            f"{branch_instr}\n"
+            "Return JSON matching EXEC_SCHEMA."
+        )
+        exec_agent = agent(
+            role=f"P{phase_id} Executor",
+            type_name="self",
+            workspace=workspace_mode,
+            model="inherit",
+        )
+        impl_res = await exec_agent(exec_prompt, EXEC_SCHEMA)
 
     # Step C & E: Deterministic Gates + Parallel Critics + Bounded Self-Heal
     attempt = 0
@@ -397,17 +430,35 @@ async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inher
 
         if workspace_mode == "inherit":
             gates_ok, gate_err = run_deterministic_gates(spec["gates"], cwd=ROOT_DIR)
+        elif resumed_share_branch and attempt == 1:
+            gates_ok, gate_err = True, ""
         else:
             # Verify inside the share worktree branch via temporary check or agent verification
             # Merge/fetch check happens after share branch returns cleanly
             gates_ok, gate_err = True, ""
-            check_out = await exec_agent(
-                f"Run these deterministic verification commands in your workspace: {', '.join(spec['gates'])} "
-                "(mapping: lint=`npm run lint`, server_test=`npm --prefix server test`, client_test=`npm --prefix client test`, build=`npm run build`). "
-                "Fix any failure, commit updates to your branch, and return updated EXEC_SCHEMA.",
-                EXEC_SCHEMA,
-            )
+            if exec_agent is None:
+                fix_branch = f"{branch_hint}-fix"
+                exec_agent = agent(
+                    role=f"P{phase_id} Fixer",
+                    type_name="self",
+                    workspace="share",
+                    model="inherit",
+                )
+                check_out = await exec_agent(
+                    f"Create branch `{fix_branch}` from `{branch_hint}` (`git checkout -B {fix_branch} {branch_hint}`), "
+                    f"run verification commands: {', '.join(spec['gates'])}, fix any failure, commit, and return EXEC_SCHEMA with `branch`='{fix_branch}'.",
+                    EXEC_SCHEMA,
+                )
+            else:
+                check_out = await exec_agent(
+                    f"Run these deterministic verification commands in your workspace: {', '.join(spec['gates'])} "
+                    "(mapping: lint=`npm run lint`, server_test=`npm --prefix server test`, client_test=`npm --prefix client test`, build=`npm run build`). "
+                    "Fix any failure, commit updates to your branch, and return updated EXEC_SCHEMA.",
+                    EXEC_SCHEMA,
+                )
             impl_res = check_out
+            if impl_res.get("branch"):
+                branch_hint = impl_res["branch"]
 
         if not gates_ok:
             log(f"Phase {phase_id} deterministic gate failed on attempt {attempt}/{MAX_RETRIES}")
@@ -439,13 +490,30 @@ async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inher
 
         prior_findings = unapproved
         findings_text = json.dumps(unapproved, indent=2)
-        impl_res = await exec_agent(
-            f"Address ALL critical and important issues raised by the independent critics:\n{findings_text}\n"
-            "Re-run tests and lint afterward." + (" Commit updated fix to your share branch." if workspace_mode == "share" else ""),
-            EXEC_SCHEMA,
-        )
+        if exec_agent is None:
+            fix_branch = f"{branch_hint}-fix"
+            exec_agent = agent(
+                role=f"P{phase_id} Fixer",
+                type_name="self",
+                workspace="share",
+                model="inherit",
+            )
+            impl_res = await exec_agent(
+                f"First run `git checkout -B {fix_branch} {branch_hint}`.\n"
+                f"Address ALL critical and important issues raised by the independent critics:\n{findings_text}\n"
+                f"Re-run tests and lint afterward, commit to `{fix_branch}`, and return EXEC_SCHEMA with `branch`='{fix_branch}'.",
+                EXEC_SCHEMA,
+            )
+            branch_hint = impl_res.get("branch") or fix_branch
+        else:
+            impl_res = await exec_agent(
+                f"Address ALL critical and important issues raised by the independent critics:\n{findings_text}\n"
+                "Re-run tests and lint afterward." + (" Commit updated fix to your share branch." if workspace_mode == "share" else ""),
+                EXEC_SCHEMA,
+            )
 
-    del exec_agent
+    if exec_agent is not None:
+        del exec_agent
 
     # Commit if running in primary workspace
     commit_sha = impl_res.get("commitSha", "")
