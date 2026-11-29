@@ -52,7 +52,7 @@ async function main() {
     const url = `http://localhost:${cliOptions.port}`;
     console.log('');
     console.log('  ┌─────────────────────────────────────────────────────────────┐');
-    console.log(`  │   Antigravity Conversations Hub v${getPackageVersion().padEnd(26)}│`);
+    console.log(`  │   Antigravity Toolbox v${getPackageVersion().padEnd(36)}│`);
     console.log('  ├─────────────────────────────────────────────────────────────┤');
     console.log(`  │   Dashboard:     ${url.padEnd(41)}│`);
     console.log(`  │   API Health:    ${(url + '/api/health').padEnd(41)}│`);
@@ -74,7 +74,7 @@ async function main() {
 
   // Graceful termination handling
   const shutdown = () => {
-    console.log('\n  Stopping Antigravity Conversations Hub...');
+    console.log('\n  Stopping Antigravity Toolbox...');
     server.close(() => {
       console.log('  Server shut down successfully.');
       process.exit(0);

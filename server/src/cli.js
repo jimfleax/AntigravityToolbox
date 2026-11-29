@@ -60,7 +60,7 @@ export function parseCliArgs(rawArgs = process.argv.slice(2)) {
 export function getHelpText() {
   const version = getPackageVersion();
   return `
-Antigravity Conversations Hub v${version}
+Antigravity Toolbox v${version}
 Local management hub and dashboard for Google Antigravity agent conversations.
 
 USAGE:

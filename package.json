@@ -2,7 +2,7 @@
   "name": "antigravity-conversations",
   "version": "1.0.0",
   "description": "Antigravity Conversation Manager - Catalog, search, view, and organize agent conversations across all workspaces",
-  "productName": "Antigravity Conversations",
+  "productName": "Antigravity Toolbox",
   "desktopName": "com.google.antigravity.conversations",
   "author": "Antigravity Team <antigravity@local>",
   "private": true,
@@ -32,7 +32,7 @@
   },
   "build": {
     "appId": "com.google.antigravity.conversations",
-    "productName": "Antigravity Conversations",
+    "productName": "Antigravity Toolbox",
     "directories": {
       "output": "dist-electron"
     },

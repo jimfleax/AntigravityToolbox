@@ -20,7 +20,7 @@ const isDev = process.env.NODE_ENV === 'development' || process.argv.includes('-
 const isSmokeTest = process.env.ELECTRON_SMOKE_TEST === '1' || process.argv.includes('--smoke-test');
 
 // Set application identity for Linux desktop and window manager grouping
-app.setName('Antigravity Conversations');
+app.setName('Antigravity Toolbox');
 if (process.platform === 'linux') {
   app.setDesktopName('com.google.antigravity.conversations.desktop');
 }
@@ -156,7 +156,7 @@ async function createMainWindow() {
   const windowIcon = fs.existsSync(chosenIcon) ? nativeImage.createFromPath(chosenIcon) : undefined;
 
   mainWindow = new BrowserWindow({
-    title: 'Antigravity Conversations',
+    title: 'Antigravity Toolbox',
     x: state.x,
     y: state.y,
     width: state.width,

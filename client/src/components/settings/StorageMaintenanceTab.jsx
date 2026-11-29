@@ -85,7 +85,7 @@ export function StorageMaintenanceTab() {
     if (!statusData) return;
 
     const report = [
-      '# Antigravity Hub — System Diagnostics Report',
+      '# Antigravity Toolbox — System Diagnostics Report',
       `- **Generated**: ${new Date().toISOString()}`,
       `- **Platform**: ${statusData.system?.platform || 'linux'} (${statusData.system?.node_version || 'unknown'})`,
       `- **Uptime**: ${Math.floor((statusData.system?.uptime_seconds || 0) / 60)} minutes`,

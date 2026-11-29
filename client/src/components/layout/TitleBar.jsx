@@ -60,7 +60,7 @@ export function TitleBar() {
           className="w-4 h-4 rounded-sm object-contain"
         />
         <span className="font-semibold text-text-main tracking-tight font-sans text-[13px]">
-          Antigravity Conversations
+          Antigravity Toolbox
         </span>
         {appVersion && (
           <span className="text-[10px] text-text-muted/70 px-1.5 py-0.5 rounded-full bg-surface-subtle font-mono">

@@ -155,7 +155,7 @@ describe('Phase 6: Production Packaging & CLI Integration Tests', () => {
     it('executes bin/antigravity-hub.js --help and returns exit code 0', () => {
       const proc = spawnSync('node', [binPath, '--help'], { encoding: 'utf8' });
       expect(proc.status).toBe(0);
-      expect(proc.stdout).toContain('Antigravity Conversations Hub');
+      expect(proc.stdout).toContain('Antigravity Toolbox');
       expect(proc.stdout).toContain('--port');
     });
 

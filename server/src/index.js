@@ -7,5 +7,5 @@ const PORT = process.env.PORT || 3001;
 const app = createApp();
 
 app.listen(PORT, () => {
-  console.log(`Antigravity Conversations server running at http://localhost:${PORT}`);
+  console.log(`Antigravity Toolbox server running at http://localhost:${PORT}`);
 });

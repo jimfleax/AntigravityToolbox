@@ -37,7 +37,7 @@ export function initTray(app, mainWindow, options = {}) {
 
     const contextMenu = Menu.buildFromTemplate([
       {
-        label: 'Open Antigravity Conversations',
+        label: 'Open Antigravity Toolbox',
         click: () => {
           if (mainWindow) {
             if (mainWindow.isMinimized()) mainWindow.restore();
@@ -66,7 +66,7 @@ export function initTray(app, mainWindow, options = {}) {
       },
       { type: 'separator' },
       {
-        label: 'Quit Antigravity Conversations',
+        label: 'Quit Antigravity Toolbox',
         click: () => {
           app.isQuitting = true;
           app.quit();
@@ -74,7 +74,7 @@ export function initTray(app, mainWindow, options = {}) {
       }
     ]);
 
-    tray.setToolTip('Antigravity Conversations Manager');
+    tray.setToolTip('Antigravity Toolbox');
     tray.setContextMenu(contextMenu);
 
     tray.on('click', () => {

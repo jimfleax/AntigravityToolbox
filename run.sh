@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # ==============================================================================
-# Antigravity Conversations - Multi-Server Runner
+# Antigravity Toolbox - Multi-Server Runner
 # Concurrently runs the backend API (server) and Vite frontend (client).
 # Supports -l/--lint, -p/--prettify, and graceful shutdown on SIGINT/SIGTERM.
 # ==============================================================================
@@ -173,7 +173,7 @@ main() {
   # Register trap handlers
   trap cleanup SIGINT SIGTERM EXIT
 
-  echo -e "${BOLD}${CYAN}Starting Antigravity Conversations Services...${NC}"
+  echo -e "${BOLD}${CYAN}Starting Antigravity Toolbox Services...${NC}"
   echo -e "Press ${YELLOW}Ctrl+C${NC} to stop all servers."
   echo ""
 

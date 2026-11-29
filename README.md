@@ -1,4 +1,4 @@
-# Antigravity Conversations Manager
+# Antigravity Toolbox
 
 A local management hub, catalog, search engine, and dashboard for Google Antigravity agent conversations across all workspaces.
 

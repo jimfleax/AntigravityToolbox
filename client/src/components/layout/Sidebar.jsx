@@ -64,7 +64,7 @@ export function Sidebar({ onOpenSearch }) {
         </div>
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-sm tracking-tight text-text-main">Antigravity Conversations</span>
+            <span className="font-semibold text-sm tracking-tight text-text-main">Antigravity Toolbox</span>
           </div>
           <p className="text-[11px] text-text-muted font-normal">v1</p>
         </div>
@@ -142,7 +142,7 @@ export function Sidebar({ onOpenSearch }) {
 
       {/* Footer System Info */}
       <div className="p-4 border-t border-border-subtle flex items-center justify-between text-xs text-text-muted">
-        <span className="text-[14px] font-medium"><b>Antigravity Conversations</b> v1</span>
+        <span className="text-[14px] font-medium"><b>Antigravity Toolbox</b> v1</span>
       </div>
     </aside>
   );
