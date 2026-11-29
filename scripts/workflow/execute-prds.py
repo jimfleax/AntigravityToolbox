@@ -311,28 +311,39 @@ async def run_critics(
         },
     ]
 
+    # Run critics SEQUENTIALLY (not parallel) to avoid quota exhaustion.
+    # With 2 phases running in parallel each spawning 3 concurrent critics (all pro),
+    # we were hitting 6 simultaneous pro-model calls → HTTP 429.
+    # Sequential critics within each phase: max 2 concurrent pro calls at once (one per phase).
     for retry_idx in range(4):
-        try:
-            return await parallel(
-                critics,
-                lambda c: agent(
-                    f"{common_ctx}\n\nYour focus:\n{c['focus']}\nReturn JSON matching CRITIC_SCHEMA.",
+        results = []
+        rate_limited = False
+        for critic in critics:
+            try:
+                res = await agent(
+                    f"{common_ctx}\n\nYour focus:\n{critic['focus']}\nReturn JSON matching CRITIC_SCHEMA.",
                     schema=CRITIC_SCHEMA,
-                    role=c["role"],
+                    role=critic["role"],
                     type_name="research",
                     workspace="inherit",
-                    model=c["model"],
-                ),
-            )
-        except Exception as exc:
-            msg = str(exc)
-            is_rate_limit = "429" in msg or "ResourceExhausted" in msg or "RESOURCE_EXHAUSTED" in msg
-            if is_rate_limit and retry_idx < 3:
-                wait_s = 20 * (retry_idx + 1)
-                log(f"Phase {phase_id} critics hit 429 ResourceExhausted; backing off {wait_s}s (retry {retry_idx + 1}/3)")
-                await asyncio.sleep(wait_s)
-                continue
-            raise
+                    model=critic["model"],
+                )
+                results.append(res)
+            except Exception as exc:
+                msg = str(exc)
+                is_rate_limit = "429" in msg or "ResourceExhausted" in msg or "RESOURCE_EXHAUSTED" in msg
+                if is_rate_limit and retry_idx < 3:
+                    wait_s = 30 * (retry_idx + 1)
+                    log(f"Phase {phase_id} critic '{critic['role']}' hit 429; backing off {wait_s}s (retry {retry_idx + 1}/3)")
+                    await asyncio.sleep(wait_s)
+                    rate_limited = True
+                    break
+                raise
+        if rate_limited:
+            # restart the full critic loop for this phase
+            results = []
+            continue
+        return results
 
 
 async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inherit") -> dict:
@@ -355,11 +366,23 @@ async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inher
         share_branch = spec["shareBranch"]
         branch_hint = share_branch
         if RESUME_MODE:
-            cnt_code, cnt_out = run_shell(f"git rev-list --count HEAD..{share_branch} 2>/dev/null || echo 0", cwd=ROOT_DIR)
-            if cnt_code == 0 and cnt_out.strip().isdigit() and int(cnt_out.strip()) > 0:
-                _, sha_out = run_shell(f"git rev-parse {share_branch}", cwd=ROOT_DIR)
-                resumed_share_branch = True
-                log(f"Resuming Phase {phase_id} directly at critics for existing branch `{share_branch}` ({sha_out.strip()[:8]})")
+            # Prefer a -fix branch if one exists (created by a previous fixer agent round)
+            fix_branch = f"{share_branch}-fix"
+            hint_from_state = phase_state.get("shareBranchHint", "")
+            # Priority: explicit hint in state > -fix branch > original share branch
+            for candidate in [hint_from_state, fix_branch, share_branch]:
+                if not candidate:
+                    continue
+                cnt_code, cnt_out = run_shell(
+                    f"git rev-list --count HEAD..{candidate} 2>/dev/null || echo 0", cwd=ROOT_DIR
+                )
+                if cnt_code == 0 and cnt_out.strip().isdigit() and int(cnt_out.strip()) > 0:
+                    share_branch = candidate
+                    branch_hint = candidate
+                    _, sha_out = run_shell(f"git rev-parse {candidate}", cwd=ROOT_DIR)
+                    resumed_share_branch = True
+                    log(f"Resuming Phase {phase_id} directly at critics for existing branch `{candidate}` ({sha_out.strip()[:8]})")
+                    break
 
     if resumed_share_branch:
         plan_res = {"planPath": str(plan_file)}
