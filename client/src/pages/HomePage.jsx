@@ -97,7 +97,8 @@ function HomeKpiGrid({ animationsEnabled, onNavigate }) {
         ariaLabel: 'View all sessions',
         spotlightColor: 'rgba(255, 255, 255, 0.16)',
         focusRing: 'group-focus-visible:ring-google-blue',
-        cardGradient: 'linear-gradient(135deg, rgb(40 119 255) 0%, rgb(54 104 193) 55%, rgb(30 70 143) 100%)',
+        brandColor: '#4285F4',
+        cardGradient: 'linear-gradient(135deg, #4285F4 0%, #3367D6 55%, #1E4D9E 100%)',
         hoverShadow: 'hover:shadow-blue-950/20'
       },
       {
@@ -109,7 +110,8 @@ function HomeKpiGrid({ animationsEnabled, onNavigate }) {
         ariaLabel: 'View active sessions and presence locks',
         spotlightColor: 'rgba(255, 255, 255, 0.16)',
         focusRing: 'group-focus-visible:ring-google-red',
-        cardGradient: 'linear-gradient(135deg, rgb(238 69 57) 0%, rgb(191 66 57) 55%, rgb(143 37 30) 100%)',
+        brandColor: '#EA4335',
+        cardGradient: 'linear-gradient(135deg, #EA4335 0%, #C53929 55%, #962317 100%)',
         hoverShadow: 'hover:shadow-red-950/20',
         isLive: activeLocks > 0
       },
@@ -122,7 +124,8 @@ function HomeKpiGrid({ animationsEnabled, onNavigate }) {
         ariaLabel: 'View sessions ordered by turn count',
         spotlightColor: 'rgba(255, 255, 255, 0.16)',
         focusRing: 'group-focus-visible:ring-google-yellow',
-        cardGradient: 'linear-gradient(135deg, rgb(235 170 20) 0%, rgb(191 135 32) 55%, rgb(143 92 16) 100%)',
+        brandColor: '#FBBC05',
+        cardGradient: 'linear-gradient(135deg, #FBBC05 0%, #D99B04 55%, #9E6800 100%)',
         hoverShadow: 'hover:shadow-amber-950/20'
       },
       {
@@ -134,7 +137,8 @@ function HomeKpiGrid({ animationsEnabled, onNavigate }) {
         ariaLabel: 'View workspace projects',
         spotlightColor: 'rgba(255, 255, 255, 0.16)',
         focusRing: 'group-focus-visible:ring-google-green',
-        cardGradient: 'linear-gradient(135deg, rgb(46 178 86) 0%, rgb(46 138 74) 55%, rgb(28 97 49) 100%)',
+        brandColor: '#34A853',
+        cardGradient: 'linear-gradient(135deg, #34A853 0%, #278B43 55%, #1A6530 100%)',
         hoverShadow: 'hover:shadow-emerald-950/20'
       }
     ],
@@ -162,7 +166,7 @@ function HomeKpiGrid({ animationsEnabled, onNavigate }) {
           >
             <CardSpotlight
               color={card.spotlightColor}
-              style={{ backgroundImage: card.cardGradient }}
+              style={{ backgroundColor: card.brandColor, backgroundImage: card.cardGradient }}
               className={cn(
                 'relative z-10 bg-transparent text-white border-white/20 hover:border-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] transition-all duration-300 ease-out hover:shadow-xl group-hover:shadow-xl focus-visible:outline-none group-focus-visible:ring-2 group-focus-visible:ring-offset-2',
                 animationsEnabled &&
