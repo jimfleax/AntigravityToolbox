@@ -14,6 +14,7 @@ import { ToastProvider } from "./components/ui/toast.jsx";
 
 import { AppLayout } from "./components/layout/AppLayout.jsx";
 import { BootScreen } from "./components/layout/BootScreen.jsx";
+import { GravityEasterEggController } from "./components/easter-egg/GravityEasterEggController.jsx";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { PageSkeleton } from "./components/common/PageSkeleton.jsx";
 import { routeLoaders } from "./lib/routePreload.js";
@@ -114,6 +115,7 @@ export function App() {
             <AuthProvider>
               <BootScreen />
               <AppRoutes />
+              <GravityEasterEggController />
             </AuthProvider>
           </BrowserRouter>
         </ToastProvider>
