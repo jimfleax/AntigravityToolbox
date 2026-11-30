@@ -1,9 +1,9 @@
-import crypto from 'node:crypto';
-import { EventEmitter } from 'node:events';
-import { TokenRevokedError, redactSecrets } from '../../utils/oauth/google.js';
-import { clearDriveCredentials } from './driveAdapter.js';
+import crypto from "node:crypto";
+import { EventEmitter } from "node:events";
+import { TokenRevokedError, redactSecrets } from "../../utils/oauth/google.js";
+import { clearDriveCredentials } from "./driveAdapter.js";
 
-const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled']);
+const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled"]);
 
 function sanitizeJob(job) {
   return {
@@ -23,7 +23,7 @@ function sanitizeJob(job) {
     result: job.result,
     error: job.error,
     createdAt: job.createdAt,
-    completedAt: job.completedAt
+    completedAt: job.completedAt,
   };
 }
 
@@ -32,10 +32,10 @@ export function createSyncJobManager({ hubDb } = {}) {
 
   function emitSnapshot(job, eventName) {
     const snap = sanitizeJob(job);
-    job.emitter.emit('update', { eventName, data: snap });
+    job.emitter.emit("update", { eventName, data: snap });
   }
 
-  function startJob({ ownerId, type = 'backup', restoreId = null, runner }) {
+  function startJob({ ownerId, type = "backup", restoreId = null, runner }) {
     const jobId = `job_${crypto.randomUUID()}`;
     const controller = new AbortController();
     const job = {
@@ -43,8 +43,8 @@ export function createSyncJobManager({ hubDb } = {}) {
       ownerId,
       type,
       restoreId,
-      status: 'running',
-      phase: 'initializing',
+      status: "running",
+      phase: "initializing",
       completed: 0,
       total: 0,
       skipped: 0,
@@ -58,38 +58,38 @@ export function createSyncJobManager({ hubDb } = {}) {
       createdAt: new Date().toISOString(),
       completedAt: null,
       controller,
-      emitter: new EventEmitter()
+      emitter: new EventEmitter(),
     };
     jobs.set(jobId, job);
 
     const updateProgress = (patch) => {
       if (TERMINAL_STATUSES.has(job.status)) return;
       Object.assign(job, patch);
-      emitSnapshot(job, 'progress');
+      emitSnapshot(job, "progress");
     };
 
     Promise.resolve()
       .then(() => runner({ signal: controller.signal, updateProgress, jobId }))
       .then((result) => {
-        if (controller.signal.aborted || job.status === 'cancelled') {
-          job.status = 'cancelled';
-          job.phase = 'cancelled';
+        if (controller.signal.aborted || job.status === "cancelled") {
+          job.status = "cancelled";
+          job.phase = "cancelled";
           job.completedAt = job.completedAt || new Date().toISOString();
-          emitSnapshot(job, 'cancelled');
+          emitSnapshot(job, "cancelled");
           return;
         }
-        job.status = 'completed';
-        job.phase = 'completed';
+        job.status = "completed";
+        job.phase = "completed";
         job.result = result ?? null;
         job.completedAt = new Date().toISOString();
-        emitSnapshot(job, 'completed');
+        emitSnapshot(job, "completed");
       })
       .catch((err) => {
-        if (err?.name === 'AbortError' || controller.signal.aborted) {
-          job.status = 'cancelled';
-          job.phase = 'cancelled';
+        if (err?.name === "AbortError" || controller.signal.aborted) {
+          job.status = "cancelled";
+          job.phase = "cancelled";
           job.completedAt = new Date().toISOString();
-          emitSnapshot(job, 'cancelled');
+          emitSnapshot(job, "cancelled");
           return;
         }
         if (err instanceof TokenRevokedError && hubDb) {
@@ -97,16 +97,25 @@ export function createSyncJobManager({ hubDb } = {}) {
             clearDriveCredentials(hubDb, ownerId);
           } catch {}
         }
-        job.status = 'failed';
-        job.phase = 'failed';
-        const fallbackCode = job.type === 'restore' ? 'RESTORE_FAILED' : 'BACKUP_FAILED';
+        job.status = "failed";
+        job.phase = "failed";
+        const fallbackCode =
+          job.type === "restore" ? "RESTORE_FAILED" : "BACKUP_FAILED";
         job.error = {
-          code: err instanceof TokenRevokedError ? 'INTEGRATION_ERROR' : (err?.code || fallbackCode),
-          message: redactSecrets(err?.message || `${job.type === 'restore' ? 'Restore' : 'Backup'} job failed`),
-          ...(err?.details && typeof err.details === 'object' ? { details: err.details } : {})
+          code:
+            err instanceof TokenRevokedError
+              ? "INTEGRATION_ERROR"
+              : err?.code || fallbackCode,
+          message: redactSecrets(
+            err?.message ||
+              `${job.type === "restore" ? "Restore" : "Backup"} job failed`,
+          ),
+          ...(err?.details && typeof err.details === "object"
+            ? { details: err.details }
+            : {}),
         };
         job.completedAt = new Date().toISOString();
-        emitSnapshot(job, 'failed');
+        emitSnapshot(job, "failed");
       });
 
     return sanitizeJob(job);
@@ -123,10 +132,10 @@ export function createSyncJobManager({ hubDb } = {}) {
     if (!job || job.ownerId !== ownerId) return null;
     if (!TERMINAL_STATUSES.has(job.status)) {
       job.controller.abort();
-      job.status = 'cancelled';
-      job.phase = 'cancelled';
+      job.status = "cancelled";
+      job.phase = "cancelled";
       job.completedAt = new Date().toISOString();
-      emitSnapshot(job, 'cancelled');
+      emitSnapshot(job, "cancelled");
     }
     return sanitizeJob(job);
   }
@@ -139,9 +148,9 @@ export function createSyncJobManager({ hubDb } = {}) {
 
     res.status(200);
     res.set({
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-store, max-age=0',
-      Connection: 'keep-alive'
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-store, max-age=0",
+      Connection: "keep-alive",
     });
     res.flushHeaders?.();
 
@@ -150,7 +159,9 @@ export function createSyncJobManager({ hubDb } = {}) {
       res.write(`event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`);
     };
 
-    const initialEvent = TERMINAL_STATUSES.has(job.status) ? job.status : 'progress';
+    const initialEvent = TERMINAL_STATUSES.has(job.status)
+      ? job.status
+      : "progress";
     writeEvent(initialEvent, sanitizeJob(job));
 
     if (TERMINAL_STATUSES.has(job.status)) {
@@ -167,11 +178,11 @@ export function createSyncJobManager({ hubDb } = {}) {
     };
 
     const cleanup = () => {
-      job.emitter.off('update', onUpdate);
+      job.emitter.off("update", onUpdate);
     };
 
-    job.emitter.on('update', onUpdate);
-    req.on('close', cleanup);
+    job.emitter.on("update", onUpdate);
+    req.on("close", cleanup);
     return true;
   }
 
@@ -179,6 +190,6 @@ export function createSyncJobManager({ hubDb } = {}) {
     startJob,
     getJob,
     cancelJob,
-    subscribe
+    subscribe,
   };
 }

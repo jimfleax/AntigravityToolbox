@@ -1,7 +1,7 @@
-import * as React from 'react';
-import { AlertCircle, RotateCcw, Copy, Check } from 'lucide-react';
-import { Button } from '../ui/button.jsx';
-import { Card } from '../ui/card.jsx';
+import * as React from "react";
+import { AlertCircle, RotateCcw, Copy, Check } from "lucide-react";
+import { Button } from "../ui/button.jsx";
+import { Card } from "../ui/card.jsx";
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -10,7 +10,7 @@ export class ErrorBoundary extends React.Component {
       hasError: false,
       error: null,
       errorInfo: null,
-      copied: false
+      copied: false,
     };
   }
 
@@ -19,7 +19,7 @@ export class ErrorBoundary extends React.Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('Uncaught error in component tree:', error, errorInfo);
+    console.error("Uncaught error in component tree:", error, errorInfo);
     this.setState({ errorInfo });
   }
 
@@ -27,7 +27,9 @@ export class ErrorBoundary extends React.Component {
     if (this.state.hasError && this.props.resetKeys && prevProps.resetKeys) {
       const changed =
         this.props.resetKeys.length !== prevProps.resetKeys.length ||
-        this.props.resetKeys.some((item, idx) => !Object.is(item, prevProps.resetKeys[idx]));
+        this.props.resetKeys.some(
+          (item, idx) => !Object.is(item, prevProps.resetKeys[idx]),
+        );
       if (changed) {
         this.setState({ hasError: false, error: null, errorInfo: null });
       }
@@ -45,7 +47,7 @@ export class ErrorBoundary extends React.Component {
 
   handleCopyDetails = async () => {
     const { error, errorInfo } = this.state;
-    const text = `Error: ${error?.message || error}\n\nStack:\n${error?.stack || ''}\n\nComponent Stack:\n${errorInfo?.componentStack || ''}`;
+    const text = `Error: ${error?.message || error}\n\nStack:\n${error?.stack || ""}\n\nComponent Stack:\n${errorInfo?.componentStack || ""}`;
     try {
       await navigator.clipboard.writeText(text);
       this.setState({ copied: true });
@@ -61,19 +63,25 @@ export class ErrorBoundary extends React.Component {
         return this.props.fallback;
       }
 
-      if (this.props.variant === 'inline') {
+      if (this.props.variant === "inline") {
         return (
           <Card className="p-6 bg-card border border-border-subtle shadow-sm rounded-xl flex flex-col items-center text-center">
             <div className="w-10 h-10 rounded-xl bg-presence-destructive/10 border border-presence-destructive/20 flex items-center justify-center mb-3 text-presence-destructive">
               <AlertCircle className="w-5 h-5" />
             </div>
             <h2 className="text-sm font-semibold text-text-main mb-1">
-              {this.props.title || 'Failed to load section'}
+              {this.props.title || "Failed to load section"}
             </h2>
             <p className="text-xs text-text-muted mb-4 max-w-md">
-              {this.state.error?.message || 'An unexpected error occurred while loading this data.'}
+              {this.state.error?.message ||
+                "An unexpected error occurred while loading this data."}
             </p>
-            <Button variant="outline" size="sm" onClick={this.handleReset} className="gap-1.5 h-8 text-xs">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={this.handleReset}
+              className="gap-1.5 h-8 text-xs"
+            >
               <RotateCcw className="w-3.5 h-3.5" />
               Retry
             </Button>
@@ -93,7 +101,8 @@ export class ErrorBoundary extends React.Component {
             </h1>
 
             <p className="text-sm text-text-muted mb-6 leading-relaxed">
-              Something went wrong while rendering this view. You can reload the page or copy the error details for reporting.
+              Something went wrong while rendering this view. You can reload the
+              page or copy the error details for reporting.
             </p>
 
             {this.state.error?.message && (

@@ -1,5 +1,5 @@
-import * as React from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import * as React from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   MessageSquare,
   FileText,
@@ -16,15 +16,15 @@ import {
   FolderGit2,
   RotateCcw,
   AlertCircle,
-  RefreshCw
-} from 'lucide-react';
-import { Tabs, TabsList, TabsTrigger } from '../ui/tabs.jsx';
-import { Input } from '../ui/input.jsx';
-import { Button } from '../ui/button.jsx';
-import { Skeleton } from '../ui/skeleton.jsx';
-import { Badge } from '../ui/badge.jsx';
-import { Checkbox } from '../ui/checkbox.jsx';
-import { Switch } from '../ui/switch.jsx';
+  RefreshCw,
+} from "lucide-react";
+import { Tabs, TabsList, TabsTrigger } from "../ui/tabs.jsx";
+import { Input } from "../ui/input.jsx";
+import { Button } from "../ui/button.jsx";
+import { Skeleton } from "../ui/skeleton.jsx";
+import { Badge } from "../ui/badge.jsx";
+import { Checkbox } from "../ui/checkbox.jsx";
+import { Switch } from "../ui/switch.jsx";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -32,10 +32,14 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuCheckboxItem,
-  DropdownMenuLabel
-} from '../ui/dropdown-menu.jsx';
-import { formatDate, formatFileSize, formatRelativeTime } from '../../lib/formatters.js';
-import { cn } from '../../lib/utils.js';
+  DropdownMenuLabel,
+} from "../ui/dropdown-menu.jsx";
+import {
+  formatDate,
+  formatFileSize,
+  formatRelativeTime,
+} from "../../lib/formatters.js";
+import { cn } from "../../lib/utils.js";
 import {
   SKILL_ROOT_LABELS,
   SYNC_STATUS_META,
@@ -47,33 +51,39 @@ import {
   normalizeInventoryItems,
   filterNormalizedItems,
   sortNormalizedItems,
-  groupNormalizedItems
-} from './syncFilterUtils.js';
+  groupNormalizedItems,
+} from "./syncFilterUtils.js";
 
 export { SKILL_ROOT_LABELS };
 
 const GROUP_BY_LABELS = {
-  status: 'Sync Status',
-  entityType: 'Entity Type',
-  project: 'Project',
-  none: 'No Grouping'
+  status: "Sync Status",
+  entityType: "Entity Type",
+  project: "Project",
+  none: "No Grouping",
 };
 
 const SORT_LABELS = {
-  modified_desc: 'Modified (Newest)',
-  modified_asc: 'Modified (Oldest)',
-  size_desc: 'Size (Largest)',
-  size_asc: 'Size (Smallest)',
-  name_asc: 'Name (A–Z)',
-  name_desc: 'Name (Z–A)',
-  status: 'Sync Status',
-  steps_desc: 'Steps (Highest)'
+  modified_desc: "Modified (Newest)",
+  modified_asc: "Modified (Oldest)",
+  size_desc: "Size (Largest)",
+  size_asc: "Size (Smallest)",
+  name_asc: "Name (A–Z)",
+  name_desc: "Name (Z–A)",
+  status: "Sync Status",
+  steps_desc: "Steps (Highest)",
 };
 
 function SyncStatusBadge({ status }) {
   const meta = SYNC_STATUS_META[status] || SYNC_STATUS_META.never_backed_up;
   return (
-    <Badge variant="outline" className={cn('text-[10px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap', meta.badgeClass)}>
+    <Badge
+      variant="outline"
+      className={cn(
+        "text-[10px] font-medium px-2 py-0.5 rounded-full whitespace-nowrap",
+        meta.badgeClass,
+      )}
+    >
       {meta.badgeLabel}
     </Badge>
   );
@@ -85,18 +95,18 @@ const GroupHeaderRow = React.memo(function GroupHeaderRow({
   allSelected,
   someSelected,
   onToggleCollapse,
-  onToggleGroupSelect
+  onToggleGroupSelect,
 }) {
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-2 px-3 py-2 border-y border-border-subtle/70 text-xs select-none',
-        group.headerClass
+        "flex items-center justify-between gap-2 px-3 py-2 border-y border-border-subtle/70 text-xs select-none",
+        group.headerClass,
       )}
     >
       <div className="flex items-center gap-2 min-w-0">
         <Checkbox
-          checked={allSelected ? true : someSelected ? 'indeterminate' : false}
+          checked={allSelected ? true : someSelected ? "indeterminate" : false}
           onCheckedChange={() => onToggleGroupSelect(group)}
           aria-label={`Select group ${group.label}`}
         />
@@ -110,7 +120,9 @@ const GroupHeaderRow = React.memo(function GroupHeaderRow({
           ) : (
             <ChevronDown className="h-3.5 w-3.5 shrink-0" />
           )}
-          <span className={cn('h-2 w-2 rounded-full shrink-0', group.dotClass)} />
+          <span
+            className={cn("h-2 w-2 rounded-full shrink-0", group.dotClass)}
+          />
           <span className="truncate">{group.label}</span>
           <span className="inline-flex items-center justify-center rounded-full bg-card/80 border border-border-subtle px-2 py-0.2 text-[10px] font-mono text-text-main">
             {group.items.length}
@@ -125,7 +137,9 @@ const GroupHeaderRow = React.memo(function GroupHeaderRow({
         className="h-6 px-2 text-[11px] font-medium hover:bg-card/70"
         onClick={() => onToggleGroupSelect(group)}
       >
-        {allSelected ? 'Deselect Group' : `Select Group (${group.items.length})`}
+        {allSelected
+          ? "Deselect Group"
+          : `Select Group (${group.items.length})`}
       </Button>
     </div>
   );
@@ -136,10 +150,15 @@ const InventoryTableRow = React.memo(function InventoryTableRow({
   isSelected,
   density,
   visibleCols,
-  onToggleItem
+  onToggleItem,
 }) {
-  const isCompact = density === 'compact';
-  const ariaPrefix = item.entityType === 'chat' ? 'Select chat' : item.entityType === 'artifact' ? 'Select artifact' : 'Select skill';
+  const isCompact = density === "compact";
+  const ariaPrefix =
+    item.entityType === "chat"
+      ? "Select chat"
+      : item.entityType === "artifact"
+        ? "Select artifact"
+        : "Select skill";
 
   return (
     <div
@@ -148,9 +167,10 @@ const InventoryTableRow = React.memo(function InventoryTableRow({
         onToggleItem(item);
       }}
       className={cn(
-        'grid grid-cols-12 items-center gap-2 px-3 border-b border-border-subtle/60 hover:bg-surface-hover/55 transition-colors cursor-pointer text-xs',
-        isCompact ? 'py-1.5' : 'py-2.5',
-        isSelected && 'bg-accent-blue-surface/35 hover:bg-accent-blue-surface/45'
+        "grid grid-cols-12 items-center gap-2 px-3 border-b border-border-subtle/60 hover:bg-surface-hover/55 transition-colors cursor-pointer text-xs",
+        isCompact ? "py-1.5" : "py-2.5",
+        isSelected &&
+          "bg-accent-blue-surface/35 hover:bg-accent-blue-surface/45",
       )}
     >
       {/* Checkbox + Key + Title */}
@@ -166,10 +186,12 @@ const InventoryTableRow = React.memo(function InventoryTableRow({
         <div className="min-w-0 flex-1">
           <p className="font-medium text-text-main truncate">
             {item.title}
-            {item.isSymlink ? ' (symlink)' : ''}
+            {item.isSymlink ? " (symlink)" : ""}
           </p>
           {!isCompact && (
-            <p className="text-[11px] text-text-muted truncate">{item.subtitle}</p>
+            <p className="text-[11px] text-text-muted truncate">
+              {item.subtitle}
+            </p>
           )}
         </div>
       </div>
@@ -189,7 +211,9 @@ const InventoryTableRow = React.memo(function InventoryTableRow({
             </span>
           ) : (
             <span className="text-[11px] text-text-muted truncate">
-              {item.entityType === 'skill' ? (SKILL_ROOT_LABELS[item.sourceRoot] || item.sourceRoot) : 'Global'}
+              {item.entityType === "skill"
+                ? SKILL_ROOT_LABELS[item.sourceRoot] || item.sourceRoot
+                : "Global"}
             </span>
           )}
         </div>
@@ -199,20 +223,23 @@ const InventoryTableRow = React.memo(function InventoryTableRow({
       {visibleCols.modified && (
         <div
           className="hidden md:flex md:col-span-1 items-center text-[11px] text-text-muted truncate"
-          title={item.modifiedAt ? formatDate(item.modifiedAt) : ''}
+          title={item.modifiedAt ? formatDate(item.modifiedAt) : ""}
         >
-          {item.modifiedAt ? formatRelativeTime(item.modifiedAt) : '—'}
+          {item.modifiedAt ? formatRelativeTime(item.modifiedAt) : "—"}
         </div>
       )}
 
       {/* Size & Meta */}
       <div className="col-span-8 sm:col-span-2 flex items-center justify-end gap-2 shrink-0">
         {visibleCols.meta && (
-          <Badge variant="outline" className="text-[10px] font-mono uppercase px-1.5 py-0">
-            {item.entityType === 'chat'
+          <Badge
+            variant="outline"
+            className="text-[10px] font-mono uppercase px-1.5 py-0"
+          >
+            {item.entityType === "chat"
               ? item.source
-              : item.entityType === 'artifact'
-                ? item.category || 'file'
+              : item.entityType === "artifact"
+                ? item.category || "file"
                 : `${item.raw?.fileCount ?? 0}f`}
           </Badge>
         )}
@@ -243,37 +270,43 @@ export function SelectiveBackupPicker({
   onChangeSkills,
   onStartBackup,
   isStarting,
-  disabled
+  disabled,
 }) {
-  const [activeTab, setActiveTab] = React.useState('all');
+  const [activeTab, setActiveTab] = React.useState("all");
   const [filters, setFilters] = React.useState(DEFAULT_INVENTORY_FILTERS);
-  const [groupBy, setGroupBy] = React.useState('status');
-  const [sortBy, setSortBy] = React.useState('modified_desc');
-  const [density, setDensity] = React.useState('comfortable');
+  const [groupBy, setGroupBy] = React.useState("status");
+  const [sortBy, setSortBy] = React.useState("modified_desc");
+  const [density, setDensity] = React.useState("comfortable");
   const [visibleCols, setVisibleCols] = React.useState({
     project: true,
     modified: true,
     size: true,
-    meta: true
+    meta: true,
   });
   const [filterPanelOpen, setFilterPanelOpen] = React.useState(false);
-  const [projectFacetSearch, setProjectFacetSearch] = React.useState('');
+  const [projectFacetSearch, setProjectFacetSearch] = React.useState("");
   const [collapsedGroups, setCollapsedGroups] = React.useState({});
 
   React.useEffect(() => {
     if (!initialPreset?.id) return;
-    if (initialPreset.id === 'needs_backup') {
-      setFilters({ ...DEFAULT_INVENTORY_FILTERS, statuses: ['never_backed_up', 'modified'] });
-    } else if (initialPreset.id === 'modified_only') {
-      setFilters({ ...DEFAULT_INVENTORY_FILTERS, statuses: ['modified'] });
-    } else if (initialPreset.id === 'past_7d') {
-      setFilters({ ...DEFAULT_INVENTORY_FILTERS, dateRange: '7d' });
-    } else if (initialPreset.id === 'large') {
-      setFilters({ ...DEFAULT_INVENTORY_FILTERS, sizeBracket: 'gt_1mb' });
+    if (initialPreset.id === "needs_backup") {
+      setFilters({
+        ...DEFAULT_INVENTORY_FILTERS,
+        statuses: ["never_backed_up", "modified"],
+      });
+    } else if (initialPreset.id === "modified_only") {
+      setFilters({ ...DEFAULT_INVENTORY_FILTERS, statuses: ["modified"] });
+    } else if (initialPreset.id === "past_7d") {
+      setFilters({ ...DEFAULT_INVENTORY_FILTERS, dateRange: "7d" });
+    } else if (initialPreset.id === "large") {
+      setFilters({ ...DEFAULT_INVENTORY_FILTERS, sizeBracket: "gt_1mb" });
     }
   }, [initialPreset]);
 
-  const normalized = React.useMemo(() => normalizeInventoryItems(inventory), [inventory]);
+  const normalized = React.useMemo(
+    () => normalizeInventoryItems(inventory),
+    [inventory],
+  );
 
   const projectOptions = React.useMemo(() => {
     const set = new Set();
@@ -293,32 +326,45 @@ export function SelectiveBackupPicker({
 
   const deferredSearchQuery = React.useDeferredValue(filters.searchQuery);
   const deferredFilters = React.useMemo(
-    () => (deferredSearchQuery === filters.searchQuery ? filters : { ...filters, searchQuery: deferredSearchQuery }),
-    [filters, deferredSearchQuery]
+    () =>
+      deferredSearchQuery === filters.searchQuery
+        ? filters
+        : { ...filters, searchQuery: deferredSearchQuery },
+    [filters, deferredSearchQuery],
   );
 
   const filteredItems = React.useMemo(
-    () => filterNormalizedItems(normalized.all, activeTab, deferredFilters, includeSubagents),
-    [normalized.all, activeTab, deferredFilters, includeSubagents]
+    () =>
+      filterNormalizedItems(
+        normalized.all,
+        activeTab,
+        deferredFilters,
+        includeSubagents,
+      ),
+    [normalized.all, activeTab, deferredFilters, includeSubagents],
   );
 
   const sortedItems = React.useMemo(
     () => sortNormalizedItems(filteredItems, sortBy),
-    [filteredItems, sortBy]
+    [filteredItems, sortBy],
   );
 
   const groups = React.useMemo(
     () => groupNormalizedItems(sortedItems, groupBy),
-    [sortedItems, groupBy]
+    [sortedItems, groupBy],
   );
 
   const flatRows = React.useMemo(() => {
     const rows = [];
     for (const group of groups) {
-      rows.push({ kind: 'group', id: `grp:${group.id}`, group });
+      rows.push({ kind: "group", id: `grp:${group.id}`, group });
       if (!collapsedGroups[group.id]) {
         for (const item of group.items) {
-          rows.push({ kind: 'item', id: `row:${item.entityType}:${item.entityKey}`, item });
+          rows.push({
+            kind: "item",
+            id: `row:${item.entityType}:${item.entityKey}`,
+            item,
+          });
         }
       }
     }
@@ -329,28 +375,30 @@ export function SelectiveBackupPicker({
   const virtualizer = useVirtualizer({
     count: flatRows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (idx) => (flatRows[idx]?.kind === 'group' ? 38 : density === 'compact' ? 38 : 54),
+    estimateSize: (idx) =>
+      flatRows[idx]?.kind === "group" ? 38 : density === "compact" ? 38 : 54,
     overscan: 8,
-    initialRect: { width: 920, height: 420 }
+    initialRect: { width: 920, height: 420 },
   });
 
   const isItemSelected = React.useCallback(
     (item) => {
-      if (item.entityType === 'chat') return selectedChats.has(item.entityKey);
-      if (item.entityType === 'artifact') return selectedArtifacts.has(item.entityKey);
+      if (item.entityType === "chat") return selectedChats.has(item.entityKey);
+      if (item.entityType === "artifact")
+        return selectedArtifacts.has(item.entityKey);
       return selectedSkills.has(item.entityKey);
     },
-    [selectedChats, selectedArtifacts, selectedSkills]
+    [selectedChats, selectedArtifacts, selectedSkills],
   );
 
   const toggleItem = React.useCallback(
     (item) => {
-      if (item.entityType === 'chat') {
+      if (item.entityType === "chat") {
         const next = new Set(selectedChats);
         if (next.has(item.entityKey)) next.delete(item.entityKey);
         else next.add(item.entityKey);
         onChangeChats(next);
-      } else if (item.entityType === 'artifact') {
+      } else if (item.entityType === "artifact") {
         const next = new Set(selectedArtifacts);
         if (next.has(item.entityKey)) next.delete(item.entityKey);
         else next.add(item.entityKey);
@@ -362,7 +410,14 @@ export function SelectiveBackupPicker({
         onChangeSkills(next);
       }
     },
-    [selectedChats, selectedArtifacts, selectedSkills, onChangeChats, onChangeArtifacts, onChangeSkills]
+    [
+      selectedChats,
+      selectedArtifacts,
+      selectedSkills,
+      onChangeChats,
+      onChangeArtifacts,
+      onChangeSkills,
+    ],
   );
 
   const handleToggleCollapse = React.useCallback((groupId) => {
@@ -378,7 +433,11 @@ export function SelectiveBackupPicker({
       const allSelected = group.items.every((item) => isItemSelected(item));
       for (const item of group.items) {
         const target =
-          item.entityType === 'chat' ? nextChats : item.entityType === 'artifact' ? nextArts : nextSkills;
+          item.entityType === "chat"
+            ? nextChats
+            : item.entityType === "artifact"
+              ? nextArts
+              : nextSkills;
         if (allSelected) target.delete(item.entityKey);
         else target.add(item.entityKey);
       }
@@ -386,7 +445,15 @@ export function SelectiveBackupPicker({
       onChangeArtifacts(nextArts);
       onChangeSkills(nextSkills);
     },
-    [selectedChats, selectedArtifacts, selectedSkills, isItemSelected, onChangeChats, onChangeArtifacts, onChangeSkills]
+    [
+      selectedChats,
+      selectedArtifacts,
+      selectedSkills,
+      isItemSelected,
+      onChangeChats,
+      onChangeArtifacts,
+      onChangeSkills,
+    ],
   );
 
   function handleSelectAll() {
@@ -400,8 +467,8 @@ export function SelectiveBackupPicker({
     const nextArts = new Set(selectedArtifacts);
     const nextSkills = new Set(selectedSkills);
     for (const item of filteredItems) {
-      if (item.entityType === 'chat') nextChats.add(item.entityKey);
-      else if (item.entityType === 'artifact') nextArts.add(item.entityKey);
+      if (item.entityType === "chat") nextChats.add(item.entityKey);
+      else if (item.entityType === "artifact") nextArts.add(item.entityKey);
       else nextSkills.add(item.entityKey);
     }
     onChangeChats(nextChats);
@@ -415,10 +482,12 @@ export function SelectiveBackupPicker({
     const nextChats = new Set(selectedChats);
     const nextArts = new Set(selectedArtifacts);
     for (const c of normalized.chats) {
-      if (projectSet.has(c.projectName || '__none__')) nextChats.add(c.entityKey);
+      if (projectSet.has(c.projectName || "__none__"))
+        nextChats.add(c.entityKey);
     }
     for (const a of normalized.artifacts) {
-      if (projectSet.has(a.projectName || '__none__')) nextArts.add(a.entityKey);
+      if (projectSet.has(a.projectName || "__none__"))
+        nextArts.add(a.entityKey);
     }
     onChangeChats(nextChats);
     onChangeArtifacts(nextArts);
@@ -433,27 +502,42 @@ export function SelectiveBackupPicker({
   function toggleArrayFilter(key, value) {
     setFilters((prev) => {
       const list = prev[key];
-      const next = list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+      const next = list.includes(value)
+        ? list.filter((v) => v !== value)
+        : [...list, value];
       return { ...prev, [key]: next };
     });
   }
 
   function togglePreset(presetId) {
-    if (presetId === 'needs_backup') {
+    if (presetId === "needs_backup") {
       const active =
         filters.statuses.length === 2 &&
-        filters.statuses.includes('never_backed_up') &&
-        filters.statuses.includes('modified');
-      setFilters((p) => ({ ...p, statuses: active ? [] : ['never_backed_up', 'modified'] }));
-    } else if (presetId === 'modified_only') {
-      const active = filters.statuses.length === 1 && filters.statuses[0] === 'modified';
-      setFilters((p) => ({ ...p, statuses: active ? [] : ['modified'] }));
-    } else if (presetId === 'past_7d') {
-      setFilters((p) => ({ ...p, dateRange: p.dateRange === '7d' ? 'all' : '7d' }));
-    } else if (presetId === 'large') {
-      setFilters((p) => ({ ...p, sizeBracket: p.sizeBracket === 'gt_1mb' ? 'all' : 'gt_1mb' }));
-    } else if (presetId === 'root_only') {
-      setFilters((p) => ({ ...p, hierarchy: p.hierarchy === 'root_only' ? 'all' : 'root_only' }));
+        filters.statuses.includes("never_backed_up") &&
+        filters.statuses.includes("modified");
+      setFilters((p) => ({
+        ...p,
+        statuses: active ? [] : ["never_backed_up", "modified"],
+      }));
+    } else if (presetId === "modified_only") {
+      const active =
+        filters.statuses.length === 1 && filters.statuses[0] === "modified";
+      setFilters((p) => ({ ...p, statuses: active ? [] : ["modified"] }));
+    } else if (presetId === "past_7d") {
+      setFilters((p) => ({
+        ...p,
+        dateRange: p.dateRange === "7d" ? "all" : "7d",
+      }));
+    } else if (presetId === "large") {
+      setFilters((p) => ({
+        ...p,
+        sizeBracket: p.sizeBracket === "gt_1mb" ? "all" : "gt_1mb",
+      }));
+    } else if (presetId === "root_only") {
+      setFilters((p) => ({
+        ...p,
+        hierarchy: p.hierarchy === "root_only" ? "all" : "root_only",
+      }));
     }
   }
 
@@ -463,13 +547,14 @@ export function SelectiveBackupPicker({
     filters.sources.length +
     filters.categories.length +
     filters.skillRoots.length +
-    (filters.dateRange !== 'all' ? 1 : 0) +
-    (filters.sizeBracket !== 'all' ? 1 : 0) +
-    (filters.stepRange !== 'all' ? 1 : 0) +
-    (filters.hierarchy !== 'all' ? 1 : 0) +
+    (filters.dateRange !== "all" ? 1 : 0) +
+    (filters.sizeBracket !== "all" ? 1 : 0) +
+    (filters.stepRange !== "all" ? 1 : 0) +
+    (filters.hierarchy !== "all" ? 1 : 0) +
     (filters.symlinksOnly ? 1 : 0);
 
-  const hasAnyFilterOrSearch = activeFilterCount > 0 || Boolean(filters.searchQuery.trim());
+  const hasAnyFilterOrSearch =
+    activeFilterCount > 0 || Boolean(filters.searchQuery.trim());
 
   const estimatedBytes = React.useMemo(() => {
     let total = 0;
@@ -485,14 +570,17 @@ export function SelectiveBackupPicker({
     return total;
   }, [normalized, selectedChats, selectedArtifacts, selectedSkills]);
 
-  const totalSelected = selectedChats.size + selectedArtifacts.size + selectedSkills.size;
-  const chatPlural = selectedChats.size === 1 ? 'chat' : 'chats';
-  const artPlural = selectedArtifacts.size === 1 ? 'artifact' : 'artifacts';
-  const skillPlural = selectedSkills.size === 1 ? 'skill' : 'skills';
+  const totalSelected =
+    selectedChats.size + selectedArtifacts.size + selectedSkills.size;
+  const chatPlural = selectedChats.size === 1 ? "chat" : "chats";
+  const artPlural = selectedArtifacts.size === 1 ? "artifact" : "artifacts";
+  const skillPlural = selectedSkills.size === 1 ? "skill" : "skills";
 
   const visibleProjectOptions = React.useMemo(() => {
     const pq = projectFacetSearch.trim().toLowerCase();
-    return pq ? projectOptions.filter((p) => p.toLowerCase().includes(pq)) : projectOptions;
+    return pq
+      ? projectOptions.filter((p) => p.toLowerCase().includes(pq))
+      : projectOptions;
   }, [projectOptions, projectFacetSearch]);
 
   const virtualItems = virtualizer.getVirtualItems();
@@ -527,21 +615,35 @@ export function SelectiveBackupPicker({
         <div className="flex flex-wrap items-center gap-1.5">
           {[
             {
-              id: 'needs_backup',
-              label: 'Needs Backup',
+              id: "needs_backup",
+              label: "Needs Backup",
               active:
                 filters.statuses.length === 2 &&
-                filters.statuses.includes('never_backed_up') &&
-                filters.statuses.includes('modified')
+                filters.statuses.includes("never_backed_up") &&
+                filters.statuses.includes("modified"),
             },
             {
-              id: 'modified_only',
-              label: 'Modified Only',
-              active: filters.statuses.length === 1 && filters.statuses[0] === 'modified'
+              id: "modified_only",
+              label: "Modified Only",
+              active:
+                filters.statuses.length === 1 &&
+                filters.statuses[0] === "modified",
             },
-            { id: 'past_7d', label: 'Past 7 Days', active: filters.dateRange === '7d' },
-            { id: 'large', label: 'Large (> 1 MB)', active: filters.sizeBracket === 'gt_1mb' },
-            { id: 'root_only', label: 'Root Sessions', active: filters.hierarchy === 'root_only' }
+            {
+              id: "past_7d",
+              label: "Past 7 Days",
+              active: filters.dateRange === "7d",
+            },
+            {
+              id: "large",
+              label: "Large (> 1 MB)",
+              active: filters.sizeBracket === "gt_1mb",
+            },
+            {
+              id: "root_only",
+              label: "Root Sessions",
+              active: filters.hierarchy === "root_only",
+            },
           ].map((preset) => (
             <button
               key={preset.id}
@@ -549,10 +651,10 @@ export function SelectiveBackupPicker({
               onClick={() => togglePreset(preset.id)}
               aria-pressed={preset.active}
               className={cn(
-                'rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer',
+                "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
                 preset.active
-                  ? 'border-google-blue bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-2xs'
-                  : 'border-accent-blue-border/80 bg-accent-blue-surface/40 text-accent-blue hover:bg-accent-blue-surface'
+                  ? "border-google-blue bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-2xs"
+                  : "border-accent-blue-border/80 bg-accent-blue-surface/40 text-accent-blue hover:bg-accent-blue-surface",
               )}
             >
               {preset.label}
@@ -568,7 +670,9 @@ export function SelectiveBackupPicker({
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-accent-blue" />
             <Input
               value={filters.searchQuery}
-              onChange={(e) => setFilters((p) => ({ ...p, searchQuery: e.target.value }))}
+              onChange={(e) =>
+                setFilters((p) => ({ ...p, searchQuery: e.target.value }))
+              }
               placeholder="Filter chats, artifacts, or skills..."
               className="pl-8 pr-7 h-9 text-xs bg-accent-blue-surface/20"
             />
@@ -576,7 +680,7 @@ export function SelectiveBackupPicker({
               <button
                 type="button"
                 aria-label="Clear search"
-                onClick={() => setFilters((p) => ({ ...p, searchQuery: '' }))}
+                onClick={() => setFilters((p) => ({ ...p, searchQuery: "" }))}
                 className="absolute right-2.5 top-2.5 text-text-muted hover:text-text-main cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
@@ -588,18 +692,31 @@ export function SelectiveBackupPicker({
             {/* Group by */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" size="sm" variant="outline" className="h-8 text-xs gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs gap-1.5"
+                >
                   <Layers className="h-3.5 w-3.5 text-text-muted" />
                   <span>Group: {GROUP_BY_LABELS[groupBy]}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuLabel className="text-[11px]">Group items by</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[11px]">
+                  Group items by
+                </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {Object.entries(GROUP_BY_LABELS).map(([key, label]) => (
-                  <DropdownMenuItem key={key} onClick={() => setGroupBy(key)} className="text-xs justify-between">
+                  <DropdownMenuItem
+                    key={key}
+                    onClick={() => setGroupBy(key)}
+                    className="text-xs justify-between"
+                  >
                     <span>{label}</span>
-                    {groupBy === key && <Check className="h-3.5 w-3.5 text-accent-blue" />}
+                    {groupBy === key && (
+                      <Check className="h-3.5 w-3.5 text-accent-blue" />
+                    )}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
@@ -608,18 +725,31 @@ export function SelectiveBackupPicker({
             {/* Sort */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" size="sm" variant="outline" className="h-8 text-xs gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs gap-1.5"
+                >
                   <ArrowUpDown className="h-3.5 w-3.5 text-text-muted" />
                   <span>Sort: {SORT_LABELS[sortBy]}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuLabel className="text-[11px]">Sort items by</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[11px]">
+                  Sort items by
+                </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {Object.entries(SORT_LABELS).map(([key, label]) => (
-                  <DropdownMenuItem key={key} onClick={() => setSortBy(key)} className="text-xs justify-between">
+                  <DropdownMenuItem
+                    key={key}
+                    onClick={() => setSortBy(key)}
+                    className="text-xs justify-between"
+                  >
                     <span>{label}</span>
-                    {sortBy === key && <Check className="h-3.5 w-3.5 text-accent-blue" />}
+                    {sortBy === key && (
+                      <Check className="h-3.5 w-3.5 text-accent-blue" />
+                    )}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
@@ -628,47 +758,77 @@ export function SelectiveBackupPicker({
             {/* View (Density & Columns) */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" size="sm" variant="outline" className="h-8 text-xs gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 text-xs gap-1.5"
+                >
                   <LayoutList className="h-3.5 w-3.5 text-text-muted" />
                   <span>View</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuLabel className="text-[11px]">Row Density</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => setDensity('comfortable')} className="text-xs justify-between">
+                <DropdownMenuLabel className="text-[11px]">
+                  Row Density
+                </DropdownMenuLabel>
+                <DropdownMenuItem
+                  onClick={() => setDensity("comfortable")}
+                  className="text-xs justify-between"
+                >
                   <span>Comfortable</span>
-                  {density === 'comfortable' && <Check className="h-3.5 w-3.5 text-accent-blue" />}
+                  {density === "comfortable" && (
+                    <Check className="h-3.5 w-3.5 text-accent-blue" />
+                  )}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setDensity('compact')} className="text-xs justify-between">
+                <DropdownMenuItem
+                  onClick={() => setDensity("compact")}
+                  className="text-xs justify-between"
+                >
                   <span>Compact</span>
-                  {density === 'compact' && <Check className="h-3.5 w-3.5 text-accent-blue" />}
+                  {density === "compact" && (
+                    <Check className="h-3.5 w-3.5 text-accent-blue" />
+                  )}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-[11px]">Visible Columns</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[11px]">
+                  Visible Columns
+                </DropdownMenuLabel>
                 <DropdownMenuCheckboxItem
                   checked={visibleCols.project}
-                  onCheckedChange={(checked) => setVisibleCols((p) => ({ ...p, project: Boolean(checked) }))}
+                  onCheckedChange={(checked) =>
+                    setVisibleCols((p) => ({ ...p, project: Boolean(checked) }))
+                  }
                   className="text-xs"
                 >
                   Workspace / Project
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem
                   checked={visibleCols.modified}
-                  onCheckedChange={(checked) => setVisibleCols((p) => ({ ...p, modified: Boolean(checked) }))}
+                  onCheckedChange={(checked) =>
+                    setVisibleCols((p) => ({
+                      ...p,
+                      modified: Boolean(checked),
+                    }))
+                  }
                   className="text-xs"
                 >
                   Modified Date
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem
                   checked={visibleCols.meta}
-                  onCheckedChange={(checked) => setVisibleCols((p) => ({ ...p, meta: Boolean(checked) }))}
+                  onCheckedChange={(checked) =>
+                    setVisibleCols((p) => ({ ...p, meta: Boolean(checked) }))
+                  }
                   className="text-xs"
                 >
                   Source / Category Tag
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem
                   checked={visibleCols.size}
-                  onCheckedChange={(checked) => setVisibleCols((p) => ({ ...p, size: Boolean(checked) }))}
+                  onCheckedChange={(checked) =>
+                    setVisibleCols((p) => ({ ...p, size: Boolean(checked) }))
+                  }
                   className="text-xs"
                 >
                   Size
@@ -680,7 +840,11 @@ export function SelectiveBackupPicker({
             <Button
               type="button"
               size="sm"
-              variant={filterPanelOpen || activeFilterCount > 0 ? 'secondary' : 'outline'}
+              variant={
+                filterPanelOpen || activeFilterCount > 0
+                  ? "secondary"
+                  : "outline"
+              }
               onClick={() => setFilterPanelOpen((prev) => !prev)}
               aria-expanded={filterPanelOpen}
               className="h-8 text-xs gap-1.5"
@@ -704,16 +868,31 @@ export function SelectiveBackupPicker({
               checked={includeSubagents}
               onCheckedChange={onIncludeSubagentsChange}
             />
-            <label htmlFor="include-subagents-switch" className="text-xs text-text-muted cursor-pointer">
+            <label
+              htmlFor="include-subagents-switch"
+              className="text-xs text-text-muted cursor-pointer"
+            >
               Include Child Subagents
             </label>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button type="button" size="sm" variant="outline" className="h-7 text-[11px]" onClick={handleSelectAll}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-[11px]"
+              onClick={handleSelectAll}
+            >
               Select All
             </Button>
-            <Button type="button" size="sm" variant="outline" className="h-7 text-[11px]" onClick={handleSelectMatching}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-[11px]"
+              onClick={handleSelectMatching}
+            >
               Select All Matching Filter
             </Button>
             <Button
@@ -726,7 +905,13 @@ export function SelectiveBackupPicker({
             >
               Select by Project
             </Button>
-            <Button type="button" size="sm" variant="ghost" className="h-7 text-[11px]" onClick={handleClear}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-7 text-[11px]"
+              onClick={handleClear}
+            >
               Clear
             </Button>
           </div>
@@ -738,7 +923,9 @@ export function SelectiveBackupPicker({
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
               {/* Facet 1: Sync Status */}
               <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Sync Status</p>
+                <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+                  Sync Status
+                </p>
                 <div className="flex flex-wrap gap-1.5">
                   {Object.values(SYNC_STATUS_META).map((st) => {
                     const active = filters.statuses.includes(st.id);
@@ -746,15 +933,20 @@ export function SelectiveBackupPicker({
                       <button
                         key={st.id}
                         type="button"
-                        onClick={() => toggleArrayFilter('statuses', st.id)}
+                        onClick={() => toggleArrayFilter("statuses", st.id)}
                         className={cn(
-                          'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] cursor-pointer transition-colors',
+                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] cursor-pointer transition-colors",
                           active
-                            ? 'border-accent-blue bg-accent-blue-surface text-accent-blue font-medium'
-                            : 'border-border-subtle bg-card text-text-main hover:bg-surface-hover'
+                            ? "border-accent-blue bg-accent-blue-surface text-accent-blue font-medium"
+                            : "border-border-subtle bg-card text-text-main hover:bg-surface-hover",
                         )}
                       >
-                        <span className={cn('h-1.5 w-1.5 rounded-full', st.dotClass)} />
+                        <span
+                          className={cn(
+                            "h-1.5 w-1.5 rounded-full",
+                            st.dotClass,
+                          )}
+                        />
                         {st.badgeLabel}
                       </button>
                     );
@@ -764,7 +956,9 @@ export function SelectiveBackupPicker({
 
               {/* Facet 2: Workspaces / Projects */}
               <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Workspaces & Projects</p>
+                <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+                  Workspaces & Projects
+                </p>
                 {projectOptions.length > 5 && (
                   <Input
                     value={projectFacetSearch}
@@ -780,12 +974,12 @@ export function SelectiveBackupPicker({
                       <button
                         key={proj}
                         type="button"
-                        onClick={() => toggleArrayFilter('projects', proj)}
+                        onClick={() => toggleArrayFilter("projects", proj)}
                         className={cn(
-                          'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] cursor-pointer transition-colors',
+                          "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] cursor-pointer transition-colors",
                           active
-                            ? 'border-accent-blue bg-accent-blue-surface text-accent-blue font-medium'
-                            : 'border-border-subtle bg-card text-text-main hover:bg-surface-hover'
+                            ? "border-accent-blue bg-accent-blue-surface text-accent-blue font-medium"
+                            : "border-border-subtle bg-card text-text-main hover:bg-surface-hover",
                         )}
                       >
                         <FolderGit2 className="h-3 w-3 shrink-0" />
@@ -795,12 +989,12 @@ export function SelectiveBackupPicker({
                   })}
                   <button
                     type="button"
-                    onClick={() => toggleArrayFilter('projects', '__none__')}
+                    onClick={() => toggleArrayFilter("projects", "__none__")}
                     className={cn(
-                      'inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] cursor-pointer transition-colors',
-                      filters.projects.includes('__none__')
-                        ? 'border-accent-blue bg-accent-blue-surface text-accent-blue font-medium'
-                        : 'border-border-subtle bg-card text-text-muted hover:bg-surface-hover'
+                      "inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] cursor-pointer transition-colors",
+                      filters.projects.includes("__none__")
+                        ? "border-accent-blue bg-accent-blue-surface text-accent-blue font-medium"
+                        : "border-border-subtle bg-card text-text-muted hover:bg-surface-hover",
                     )}
                   >
                     Global / Unassigned
@@ -810,20 +1004,22 @@ export function SelectiveBackupPicker({
 
               {/* Facet 3: Source, Categories & Skills */}
               <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Source & Categories</p>
+                <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+                  Source & Categories
+                </p>
                 <div className="flex flex-wrap gap-1">
-                  {['cli', 'ide'].map((src) => {
+                  {["cli", "ide"].map((src) => {
                     const active = filters.sources.includes(src);
                     return (
                       <button
                         key={src}
                         type="button"
-                        onClick={() => toggleArrayFilter('sources', src)}
+                        onClick={() => toggleArrayFilter("sources", src)}
                         className={cn(
-                          'rounded-md border px-2 py-0.5 text-[11px] font-mono uppercase cursor-pointer',
+                          "rounded-md border px-2 py-0.5 text-[11px] font-mono uppercase cursor-pointer",
                           active
-                            ? 'border-accent-blue bg-accent-blue-surface text-accent-blue font-semibold'
-                            : 'border-border-subtle bg-card text-text-main hover:bg-surface-hover'
+                            ? "border-accent-blue bg-accent-blue-surface text-accent-blue font-semibold"
+                            : "border-border-subtle bg-card text-text-main hover:bg-surface-hover",
                         )}
                       >
                         {src}
@@ -836,12 +1032,12 @@ export function SelectiveBackupPicker({
                       <button
                         key={cat}
                         type="button"
-                        onClick={() => toggleArrayFilter('categories', cat)}
+                        onClick={() => toggleArrayFilter("categories", cat)}
                         className={cn(
-                          'rounded-md border px-2 py-0.5 text-[11px] capitalize cursor-pointer',
+                          "rounded-md border px-2 py-0.5 text-[11px] capitalize cursor-pointer",
                           active
-                            ? 'border-accent-blue bg-accent-blue-surface text-accent-blue font-medium'
-                            : 'border-border-subtle bg-card text-text-main hover:bg-surface-hover'
+                            ? "border-accent-blue bg-accent-blue-surface text-accent-blue font-medium"
+                            : "border-border-subtle bg-card text-text-main hover:bg-surface-hover",
                         )}
                       >
                         {cat}
@@ -856,26 +1052,31 @@ export function SelectiveBackupPicker({
                       <button
                         key={key}
                         type="button"
-                        onClick={() => toggleArrayFilter('skillRoots', key)}
+                        onClick={() => toggleArrayFilter("skillRoots", key)}
                         className={cn(
-                          'rounded-md border px-2 py-0.5 text-[10px] font-mono cursor-pointer',
+                          "rounded-md border px-2 py-0.5 text-[10px] font-mono cursor-pointer",
                           active
-                            ? 'border-accent-blue bg-accent-blue-surface text-accent-blue'
-                            : 'border-border-subtle bg-card text-text-muted hover:text-text-main'
+                            ? "border-accent-blue bg-accent-blue-surface text-accent-blue"
+                            : "border-border-subtle bg-card text-text-muted hover:text-text-main",
                         )}
                       >
-                        {label.replace('~/', '')}
+                        {label.replace("~/", "")}
                       </button>
                     );
                   })}
                   <button
                     type="button"
-                    onClick={() => setFilters((p) => ({ ...p, symlinksOnly: !p.symlinksOnly }))}
+                    onClick={() =>
+                      setFilters((p) => ({
+                        ...p,
+                        symlinksOnly: !p.symlinksOnly,
+                      }))
+                    }
                     className={cn(
-                      'rounded-md border px-2 py-0.5 text-[11px] cursor-pointer',
+                      "rounded-md border px-2 py-0.5 text-[11px] cursor-pointer",
                       filters.symlinksOnly
-                        ? 'border-accent-blue bg-accent-blue-surface text-accent-blue font-medium'
-                        : 'border-border-subtle bg-card text-text-muted hover:text-text-main'
+                        ? "border-accent-blue bg-accent-blue-surface text-accent-blue font-medium"
+                        : "border-border-subtle bg-card text-text-muted hover:text-text-main",
                     )}
                   >
                     Symlinks Only
@@ -885,49 +1086,67 @@ export function SelectiveBackupPicker({
 
               {/* Facet 4: Timeframe, Size & Steps */}
               <div className="space-y-2">
-                <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">Date, Size & Depth</p>
+                <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+                  Date, Size & Depth
+                </p>
                 <div className="grid grid-cols-2 gap-1.5">
                   <select
                     aria-label="Filter by date range"
                     value={filters.dateRange}
-                    onChange={(e) => setFilters((p) => ({ ...p, dateRange: e.target.value }))}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, dateRange: e.target.value }))
+                    }
                     className="h-7 rounded-md border border-border-subtle bg-card px-2 text-[11px] text-text-main"
                   >
                     {DATE_RANGE_OPTIONS.map((o) => (
-                      <option key={o.id} value={o.id}>{o.label}</option>
+                      <option key={o.id} value={o.id}>
+                        {o.label}
+                      </option>
                     ))}
                   </select>
 
                   <select
                     aria-label="Filter by size"
                     value={filters.sizeBracket}
-                    onChange={(e) => setFilters((p) => ({ ...p, sizeBracket: e.target.value }))}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, sizeBracket: e.target.value }))
+                    }
                     className="h-7 rounded-md border border-border-subtle bg-card px-2 text-[11px] text-text-main"
                   >
                     {SIZE_BRACKET_OPTIONS.map((o) => (
-                      <option key={o.id} value={o.id}>{o.label}</option>
+                      <option key={o.id} value={o.id}>
+                        {o.label}
+                      </option>
                     ))}
                   </select>
 
                   <select
                     aria-label="Filter by steps"
                     value={filters.stepRange}
-                    onChange={(e) => setFilters((p) => ({ ...p, stepRange: e.target.value }))}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, stepRange: e.target.value }))
+                    }
                     className="h-7 rounded-md border border-border-subtle bg-card px-2 text-[11px] text-text-main"
                   >
                     {STEP_RANGE_OPTIONS.map((o) => (
-                      <option key={o.id} value={o.id}>{o.label}</option>
+                      <option key={o.id} value={o.id}>
+                        {o.label}
+                      </option>
                     ))}
                   </select>
 
                   <select
                     aria-label="Filter by hierarchy"
                     value={filters.hierarchy}
-                    onChange={(e) => setFilters((p) => ({ ...p, hierarchy: e.target.value }))}
+                    onChange={(e) =>
+                      setFilters((p) => ({ ...p, hierarchy: e.target.value }))
+                    }
                     className="h-7 rounded-md border border-border-subtle bg-card px-2 text-[11px] text-text-main"
                   >
                     {HIERARCHY_OPTIONS.map((o) => (
-                      <option key={o.id} value={o.id}>{o.label}</option>
+                      <option key={o.id} value={o.id}>
+                        {o.label}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -941,81 +1160,173 @@ export function SelectiveBackupPicker({
       {hasAnyFilterOrSearch && (
         <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
           {filters.statuses.map((s) => (
-            <Badge key={`st:${s}`} variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
+            <Badge
+              key={`st:${s}`}
+              variant="secondary"
+              className="gap-1 px-2 py-0.5 font-normal"
+            >
               Status: {SYNC_STATUS_META[s]?.badgeLabel || s}
-              <button type="button" onClick={() => toggleArrayFilter('statuses', s)} className="hover:text-presence-destructive cursor-pointer">
+              <button
+                type="button"
+                onClick={() => toggleArrayFilter("statuses", s)}
+                className="hover:text-presence-destructive cursor-pointer"
+              >
                 <X className="h-3 w-3" />
               </button>
             </Badge>
           ))}
           {filters.projects.map((p) => (
-            <Badge key={`pr:${p}`} variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
-              Project: {p === '__none__' ? 'Global' : p}
-              <button type="button" onClick={() => toggleArrayFilter('projects', p)} className="hover:text-presence-destructive cursor-pointer">
+            <Badge
+              key={`pr:${p}`}
+              variant="secondary"
+              className="gap-1 px-2 py-0.5 font-normal"
+            >
+              Project: {p === "__none__" ? "Global" : p}
+              <button
+                type="button"
+                onClick={() => toggleArrayFilter("projects", p)}
+                className="hover:text-presence-destructive cursor-pointer"
+              >
                 <X className="h-3 w-3" />
               </button>
             </Badge>
           ))}
           {filters.sources.map((src) => (
-            <Badge key={`sr:${src}`} variant="secondary" className="gap-1 px-2 py-0.5 font-normal uppercase">
+            <Badge
+              key={`sr:${src}`}
+              variant="secondary"
+              className="gap-1 px-2 py-0.5 font-normal uppercase"
+            >
               Source: {src}
-              <button type="button" onClick={() => toggleArrayFilter('sources', src)} className="hover:text-presence-destructive cursor-pointer">
+              <button
+                type="button"
+                onClick={() => toggleArrayFilter("sources", src)}
+                className="hover:text-presence-destructive cursor-pointer"
+              >
                 <X className="h-3 w-3" />
               </button>
             </Badge>
           ))}
           {filters.categories.map((cat) => (
-            <Badge key={`cat:${cat}`} variant="secondary" className="gap-1 px-2 py-0.5 font-normal capitalize">
+            <Badge
+              key={`cat:${cat}`}
+              variant="secondary"
+              className="gap-1 px-2 py-0.5 font-normal capitalize"
+            >
               Category: {cat}
-              <button type="button" onClick={() => toggleArrayFilter('categories', cat)} className="hover:text-presence-destructive cursor-pointer">
+              <button
+                type="button"
+                onClick={() => toggleArrayFilter("categories", cat)}
+                className="hover:text-presence-destructive cursor-pointer"
+              >
                 <X className="h-3 w-3" />
               </button>
             </Badge>
           ))}
           {filters.skillRoots.map((rt) => (
-            <Badge key={`rt:${rt}`} variant="secondary" className="gap-1 px-2 py-0.5 font-normal font-mono">
+            <Badge
+              key={`rt:${rt}`}
+              variant="secondary"
+              className="gap-1 px-2 py-0.5 font-normal font-mono"
+            >
               Root: {rt}
-              <button type="button" onClick={() => toggleArrayFilter('skillRoots', rt)} className="hover:text-presence-destructive cursor-pointer">
+              <button
+                type="button"
+                onClick={() => toggleArrayFilter("skillRoots", rt)}
+                className="hover:text-presence-destructive cursor-pointer"
+              >
                 <X className="h-3 w-3" />
               </button>
             </Badge>
           ))}
-          {filters.dateRange !== 'all' && (
-            <Badge variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
-              Date: {DATE_RANGE_OPTIONS.find((d) => d.id === filters.dateRange)?.label}
-              <button type="button" onClick={() => setFilters((p) => ({ ...p, dateRange: 'all' }))} className="hover:text-presence-destructive cursor-pointer">
+          {filters.dateRange !== "all" && (
+            <Badge
+              variant="secondary"
+              className="gap-1 px-2 py-0.5 font-normal"
+            >
+              Date:{" "}
+              {
+                DATE_RANGE_OPTIONS.find((d) => d.id === filters.dateRange)
+                  ?.label
+              }
+              <button
+                type="button"
+                onClick={() => setFilters((p) => ({ ...p, dateRange: "all" }))}
+                className="hover:text-presence-destructive cursor-pointer"
+              >
                 <X className="h-3 w-3" />
               </button>
             </Badge>
           )}
-          {filters.sizeBracket !== 'all' && (
-            <Badge variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
-              Size: {SIZE_BRACKET_OPTIONS.find((d) => d.id === filters.sizeBracket)?.label}
-              <button type="button" onClick={() => setFilters((p) => ({ ...p, sizeBracket: 'all' }))} className="hover:text-presence-destructive cursor-pointer">
+          {filters.sizeBracket !== "all" && (
+            <Badge
+              variant="secondary"
+              className="gap-1 px-2 py-0.5 font-normal"
+            >
+              Size:{" "}
+              {
+                SIZE_BRACKET_OPTIONS.find((d) => d.id === filters.sizeBracket)
+                  ?.label
+              }
+              <button
+                type="button"
+                onClick={() =>
+                  setFilters((p) => ({ ...p, sizeBracket: "all" }))
+                }
+                className="hover:text-presence-destructive cursor-pointer"
+              >
                 <X className="h-3 w-3" />
               </button>
             </Badge>
           )}
-          {filters.stepRange !== 'all' && (
-            <Badge variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
-              Steps: {STEP_RANGE_OPTIONS.find((d) => d.id === filters.stepRange)?.label}
-              <button type="button" onClick={() => setFilters((p) => ({ ...p, stepRange: 'all' }))} className="hover:text-presence-destructive cursor-pointer">
+          {filters.stepRange !== "all" && (
+            <Badge
+              variant="secondary"
+              className="gap-1 px-2 py-0.5 font-normal"
+            >
+              Steps:{" "}
+              {
+                STEP_RANGE_OPTIONS.find((d) => d.id === filters.stepRange)
+                  ?.label
+              }
+              <button
+                type="button"
+                onClick={() => setFilters((p) => ({ ...p, stepRange: "all" }))}
+                className="hover:text-presence-destructive cursor-pointer"
+              >
                 <X className="h-3 w-3" />
               </button>
             </Badge>
           )}
-          {filters.hierarchy !== 'all' && (
-            <Badge variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
-              Hierarchy: {HIERARCHY_OPTIONS.find((d) => d.id === filters.hierarchy)?.label}
-              <button type="button" onClick={() => setFilters((p) => ({ ...p, hierarchy: 'all' }))} className="hover:text-presence-destructive cursor-pointer">
+          {filters.hierarchy !== "all" && (
+            <Badge
+              variant="secondary"
+              className="gap-1 px-2 py-0.5 font-normal"
+            >
+              Hierarchy:{" "}
+              {HIERARCHY_OPTIONS.find((d) => d.id === filters.hierarchy)?.label}
+              <button
+                type="button"
+                onClick={() => setFilters((p) => ({ ...p, hierarchy: "all" }))}
+                className="hover:text-presence-destructive cursor-pointer"
+              >
                 <X className="h-3 w-3" />
               </button>
             </Badge>
           )}
           {filters.symlinksOnly && (
-            <Badge variant="secondary" className="gap-1 px-2 py-0.5 font-normal">
+            <Badge
+              variant="secondary"
+              className="gap-1 px-2 py-0.5 font-normal"
+            >
               Symlinks Only
-              <button type="button" onClick={() => setFilters((p) => ({ ...p, symlinksOnly: false }))} className="hover:text-presence-destructive cursor-pointer">
+              <button
+                type="button"
+                onClick={() =>
+                  setFilters((p) => ({ ...p, symlinksOnly: false }))
+                }
+                className="hover:text-presence-destructive cursor-pointer"
+              >
                 <X className="h-3 w-3" />
               </button>
             </Badge>
@@ -1039,19 +1350,30 @@ export function SelectiveBackupPicker({
         <div className="grid grid-cols-12 items-center gap-2 px-3 py-2 bg-gradient-to-r from-accent-blue-surface/55 via-accent-purple-surface/25 to-white border-b border-accent-blue-border/75 text-[11px] font-semibold text-accent-blue uppercase tracking-wider">
           <div className="col-span-12 sm:col-span-5">Item</div>
           <div className="col-span-4 sm:col-span-2">Status</div>
-          {visibleCols.project && <div className="hidden sm:block sm:col-span-2">Workspace</div>}
-          {visibleCols.modified && <div className="hidden md:block md:col-span-1">Modified</div>}
+          {visibleCols.project && (
+            <div className="hidden sm:block sm:col-span-2">Workspace</div>
+          )}
+          {visibleCols.modified && (
+            <div className="hidden md:block md:col-span-1">Modified</div>
+          )}
           <div className="col-span-8 sm:col-span-2 text-right">
-            {visibleCols.size || visibleCols.meta ? 'Details' : ''}
+            {visibleCols.size || visibleCols.meta ? "Details" : ""}
           </div>
         </div>
 
         {/* Scrollable Virtualized Body */}
         <div ref={scrollRef} className="max-h-[440px] overflow-y-auto">
           {isLoading ? (
-            <div className="divide-y divide-border-subtle/60" role="status" aria-label="Loading workspace inventory">
+            <div
+              className="divide-y divide-border-subtle/60"
+              role="status"
+              aria-label="Loading workspace inventory"
+            >
               {Array.from({ length: 6 }).map((_, idx) => (
-                <div key={idx} className="grid grid-cols-12 items-center gap-2 px-4 py-3">
+                <div
+                  key={idx}
+                  className="grid grid-cols-12 items-center gap-2 px-4 py-3"
+                >
                   <div className="col-span-1 flex justify-center">
                     <Skeleton className="h-4 w-4 rounded" />
                   </div>
@@ -1078,7 +1400,8 @@ export function SelectiveBackupPicker({
                 Failed to load workspace inventory
               </p>
               <p className="text-[11px] text-text-muted max-w-md mx-auto">
-                {error?.message || 'An error occurred while scanning workspace items.'}
+                {error?.message ||
+                  "An error occurred while scanning workspace items."}
               </p>
               {onRetry && (
                 <Button
@@ -1095,7 +1418,9 @@ export function SelectiveBackupPicker({
             </div>
           ) : flatRows.length === 0 ? (
             <div className="p-8 text-center space-y-2">
-              <p className="text-xs font-medium text-text-main">No matching items found.</p>
+              <p className="text-xs font-medium text-text-main">
+                No matching items found.
+              </p>
               {hasAnyFilterOrSearch && (
                 <Button
                   type="button"
@@ -1110,35 +1435,43 @@ export function SelectiveBackupPicker({
             </div>
           ) : useFallbackWindow ? (
             <div>
-              {flatRows.slice(0, 12).map((row) =>
-                row.kind === 'group' ? (
-                  <GroupHeaderRow
-                    key={row.id}
-                    group={row.group}
-                    isCollapsed={Boolean(collapsedGroups[row.group.id])}
-                    allSelected={row.group.items.length > 0 && row.group.items.every(isItemSelected)}
-                    someSelected={row.group.items.some(isItemSelected) && !row.group.items.every(isItemSelected)}
-                    onToggleCollapse={handleToggleCollapse}
-                    onToggleGroupSelect={handleToggleGroupSelect}
-                  />
-                ) : (
-                  <InventoryTableRow
-                    key={row.id}
-                    item={row.item}
-                    isSelected={isItemSelected(row.item)}
-                    density={density}
-                    visibleCols={visibleCols}
-                    onToggleItem={toggleItem}
-                  />
-                )
-              )}
+              {flatRows
+                .slice(0, 12)
+                .map((row) =>
+                  row.kind === "group" ? (
+                    <GroupHeaderRow
+                      key={row.id}
+                      group={row.group}
+                      isCollapsed={Boolean(collapsedGroups[row.group.id])}
+                      allSelected={
+                        row.group.items.length > 0 &&
+                        row.group.items.every(isItemSelected)
+                      }
+                      someSelected={
+                        row.group.items.some(isItemSelected) &&
+                        !row.group.items.every(isItemSelected)
+                      }
+                      onToggleCollapse={handleToggleCollapse}
+                      onToggleGroupSelect={handleToggleGroupSelect}
+                    />
+                  ) : (
+                    <InventoryTableRow
+                      key={row.id}
+                      item={row.item}
+                      isSelected={isItemSelected(row.item)}
+                      density={density}
+                      visibleCols={visibleCols}
+                      onToggleItem={toggleItem}
+                    />
+                  ),
+                )}
             </div>
           ) : (
             <div
               style={{
                 height: `${virtualizer.getTotalSize()}px`,
-                width: '100%',
-                position: 'relative'
+                width: "100%",
+                position: "relative",
               }}
             >
               {virtualItems.map((virtualRow) => {
@@ -1150,19 +1483,25 @@ export function SelectiveBackupPicker({
                     ref={virtualizer.measureElement}
                     data-index={virtualRow.index}
                     style={{
-                      position: 'absolute',
+                      position: "absolute",
                       top: 0,
                       left: 0,
-                      width: '100%',
-                      transform: `translateY(${virtualRow.start}px)`
+                      width: "100%",
+                      transform: `translateY(${virtualRow.start}px)`,
                     }}
                   >
-                    {row.kind === 'group' ? (
+                    {row.kind === "group" ? (
                       <GroupHeaderRow
                         group={row.group}
                         isCollapsed={Boolean(collapsedGroups[row.group.id])}
-                        allSelected={row.group.items.length > 0 && row.group.items.every(isItemSelected)}
-                        someSelected={row.group.items.some(isItemSelected) && !row.group.items.every(isItemSelected)}
+                        allSelected={
+                          row.group.items.length > 0 &&
+                          row.group.items.every(isItemSelected)
+                        }
+                        someSelected={
+                          row.group.items.some(isItemSelected) &&
+                          !row.group.items.every(isItemSelected)
+                        }
                         onToggleCollapse={handleToggleCollapse}
                         onToggleGroupSelect={handleToggleGroupSelect}
                       />
@@ -1187,7 +1526,9 @@ export function SelectiveBackupPicker({
       <div className="sticky bottom-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent-blue-border/90 bg-gradient-to-r from-white/95 via-white/95 to-accent-blue-surface/50 backdrop-blur px-4 py-3 shadow-[0_6px_20px_-6px_rgba(26,115,232,0.2)]">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <p className="font-medium text-text-main">
-            {selectedChats.size} {chatPlural} · {selectedArtifacts.size} {artPlural} · {selectedSkills.size} {skillPlural} · Estimated ~{formatFileSize(estimatedBytes)}
+            {selectedChats.size} {chatPlural} · {selectedArtifacts.size}{" "}
+            {artPlural} · {selectedSkills.size} {skillPlural} · Estimated ~
+            {formatFileSize(estimatedBytes)}
           </p>
           <span className="text-[11px] text-text-muted font-mono">
             Showing {filteredItems.length} of {normalized.all.length}
@@ -1199,7 +1540,7 @@ export function SelectiveBackupPicker({
           onClick={onStartBackup}
           disabled={disabled || isStarting || totalSelected === 0}
         >
-          {isStarting ? 'Starting...' : 'Start Backup'}
+          {isStarting ? "Starting..." : "Start Backup"}
         </Button>
       </div>
     </div>

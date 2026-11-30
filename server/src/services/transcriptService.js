@@ -1,34 +1,43 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import readline from 'node:readline';
-import { findBrainDir } from './artifactService.js';
-import { assertCanonicalContainment } from '../utils/pathSecurity.js';
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline";
+import { findBrainDir } from "./artifactService.js";
+import { assertCanonicalContainment } from "../utils/pathSecurity.js";
 
 /**
  * Strips XML wrapping and metadata tags to extract the user's explicit prompt.
  * @param {string} content
  * @returns {string}
  */
-export function cleanUserPrompt(content = '') {
-  if (typeof content !== 'string') {
-    return '';
+export function cleanUserPrompt(content = "") {
+  if (typeof content !== "string") {
+    return "";
   }
 
   let text = content;
-  text = text.replace(/<CONTEXT_SUMMARY>[\s\S]*?<\/CONTEXT_SUMMARY>/gi, '');
-  text = text.replace(/<SYSTEM_REMINDER>[\s\S]*?<\/SYSTEM_REMINDER>/gi, '');
-  text = text.replace(/<TASK_DESCRIPTION>[\s\S]*?<\/TASK_DESCRIPTION>/gi, '');
-  text = text.replace(/<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/gi, '');
-  text = text.replace(/<USER_SETTINGS_CHANGE>[\s\S]*?<\/USER_SETTINGS_CHANGE>/gi, '');
-  text = text.replace(/<USER_PROMPT_HEADER>[\s\S]*?<\/USER_PROMPT_HEADER>/gi, '');
-  text = text.replace(/<GRILL_ME>[\s\S]*?<\/GRILL_ME>/gi, '');
+  text = text.replace(/<CONTEXT_SUMMARY>[\s\S]*?<\/CONTEXT_SUMMARY>/gi, "");
+  text = text.replace(/<SYSTEM_REMINDER>[\s\S]*?<\/SYSTEM_REMINDER>/gi, "");
+  text = text.replace(/<TASK_DESCRIPTION>[\s\S]*?<\/TASK_DESCRIPTION>/gi, "");
+  text = text.replace(
+    /<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/gi,
+    "",
+  );
+  text = text.replace(
+    /<USER_SETTINGS_CHANGE>[\s\S]*?<\/USER_SETTINGS_CHANGE>/gi,
+    "",
+  );
+  text = text.replace(
+    /<USER_PROMPT_HEADER>[\s\S]*?<\/USER_PROMPT_HEADER>/gi,
+    "",
+  );
+  text = text.replace(/<GRILL_ME>[\s\S]*?<\/GRILL_ME>/gi, "");
 
   const match = text.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i);
   if (match) {
     return match[1].trim();
   }
 
-  return text.replace(/<\/?USER_REQUEST>/gi, '').trim();
+  return text.replace(/<\/?USER_REQUEST>/gi, "").trim();
 }
 
 /**
@@ -37,11 +46,11 @@ export function cleanUserPrompt(content = '') {
  * @returns {any}
  */
 export function cleanToolArgValue(val) {
-  if (typeof val === 'string') {
+  if (typeof val === "string") {
     if (
       (val.startsWith('"') && val.endsWith('"')) ||
-      (val.startsWith('{') && val.endsWith('}')) ||
-      (val.startsWith('[') && val.endsWith(']'))
+      (val.startsWith("{") && val.endsWith("}")) ||
+      (val.startsWith("[") && val.endsWith("]"))
     ) {
       try {
         const parsed = JSON.parse(val);
@@ -53,7 +62,7 @@ export function cleanToolArgValue(val) {
     if (/^-?\d+$/.test(val) && Number.isSafeInteger(Number(val))) {
       return Number(val);
     }
-  } else if (val && typeof val === 'object' && !Array.isArray(val)) {
+  } else if (val && typeof val === "object" && !Array.isArray(val)) {
     const cleaned = {};
     for (const [k, v] of Object.entries(val)) {
       cleaned[k] = cleanToolArgValue(v);
@@ -74,7 +83,10 @@ export function cleanToolArgValue(val) {
  */
 export function structureTurns(conversationId, rawSteps = [], options = {}) {
   const offset = Math.max(0, parseInt(options.offset, 10) || 0);
-  const limit = options.limit !== undefined ? Math.max(1, parseInt(options.limit, 10)) : undefined;
+  const limit =
+    options.limit !== undefined
+      ? Math.max(1, parseInt(options.limit, 10))
+      : undefined;
 
   const turns = [];
   const summary = {
@@ -84,7 +96,7 @@ export function structureTurns(conversationId, rawSteps = [], options = {}) {
     total_raw_steps: rawSteps.length,
     total_input_tokens: 0,
     total_output_tokens: 0,
-    total_cache_read_tokens: 0
+    total_cache_read_tokens: 0,
   };
 
   let i = 0;
@@ -93,30 +105,31 @@ export function structureTurns(conversationId, rawSteps = [], options = {}) {
 
     if (step.input_tokens) summary.total_input_tokens += step.input_tokens;
     if (step.output_tokens) summary.total_output_tokens += step.output_tokens;
-    if (step.cache_read_tokens) summary.total_cache_read_tokens += step.cache_read_tokens;
+    if (step.cache_read_tokens)
+      summary.total_cache_read_tokens += step.cache_read_tokens;
 
-    if (step.type === 'USER_INPUT') {
+    if (step.type === "USER_INPUT") {
       summary.user_messages_count++;
       turns.push({
         id: `turn-${turns.length}`,
         step_index: step.step_index ?? i,
-        role: 'user',
-        type: 'user',
-        timestamp: step.created_at || step.timestamp || '',
-        content: step.content || '',
-        clean_prompt: cleanUserPrompt(step.content || ''),
-        status: step.status || 'DONE'
+        role: "user",
+        type: "user",
+        timestamp: step.created_at || step.timestamp || "",
+        content: step.content || "",
+        clean_prompt: cleanUserPrompt(step.content || ""),
+        status: step.status || "DONE",
       });
       i++;
-    } else if (step.type === 'PLANNER_RESPONSE') {
+    } else if (step.type === "PLANNER_RESPONSE") {
       summary.assistant_messages_count++;
 
       const toolCalls = (step.tool_calls || []).map((tc, tcIdx) => ({
         id: tc.id || `tc-${tcIdx}`,
-        name: tc.name || '',
+        name: tc.name || "",
         args: cleanToolArgValue(tc.args || {}),
         output: null,
-        status: 'DONE'
+        status: "DONE",
       }));
 
       summary.tool_calls_count += toolCalls.length;
@@ -124,13 +137,19 @@ export function structureTurns(conversationId, rawSteps = [], options = {}) {
       // Correlate subsequent GENERIC steps as tool call outputs
       let nextStepIdx = i + 1;
       for (const tc of toolCalls) {
-        if (nextStepIdx < rawSteps.length && rawSteps[nextStepIdx].type === 'GENERIC') {
+        if (
+          nextStepIdx < rawSteps.length &&
+          rawSteps[nextStepIdx].type === "GENERIC"
+        ) {
           const genStep = rawSteps[nextStepIdx];
-          tc.output = genStep.content || '';
-          tc.status = genStep.status || 'DONE';
-          if (genStep.input_tokens) summary.total_input_tokens += genStep.input_tokens;
-          if (genStep.output_tokens) summary.total_output_tokens += genStep.output_tokens;
-          if (genStep.cache_read_tokens) summary.total_cache_read_tokens += genStep.cache_read_tokens;
+          tc.output = genStep.content || "";
+          tc.status = genStep.status || "DONE";
+          if (genStep.input_tokens)
+            summary.total_input_tokens += genStep.input_tokens;
+          if (genStep.output_tokens)
+            summary.total_output_tokens += genStep.output_tokens;
+          if (genStep.cache_read_tokens)
+            summary.total_cache_read_tokens += genStep.cache_read_tokens;
           nextStepIdx++;
         }
       }
@@ -138,32 +157,34 @@ export function structureTurns(conversationId, rawSteps = [], options = {}) {
       turns.push({
         id: `turn-${turns.length}`,
         step_index: step.step_index ?? i,
-        role: 'assistant',
-        type: 'assistant',
-        timestamp: step.created_at || step.timestamp || '',
+        role: "assistant",
+        type: "assistant",
+        timestamp: step.created_at || step.timestamp || "",
         thinking: step.thinking
-          ? (Array.isArray(step.thinking) ? step.thinking : [step.thinking])
+          ? Array.isArray(step.thinking)
+            ? step.thinking
+            : [step.thinking]
           : [],
-        content: step.content || '',
+        content: step.content || "",
         tool_calls: toolCalls,
         tokens: {
           input: step.input_tokens || 0,
           output: step.output_tokens || 0,
-          cache_read: step.cache_read_tokens || 0
+          cache_read: step.cache_read_tokens || 0,
         },
-        status: step.status || 'DONE'
+        status: step.status || "DONE",
       });
 
       i = nextStepIdx;
-    } else if (step.type === 'SYSTEM_MESSAGE') {
+    } else if (step.type === "SYSTEM_MESSAGE") {
       turns.push({
         id: `turn-${turns.length}`,
         step_index: step.step_index ?? i,
-        role: 'system',
-        type: 'system',
-        timestamp: step.created_at || step.timestamp || '',
-        content: step.content || '',
-        status: step.status || 'DONE'
+        role: "system",
+        type: "system",
+        timestamp: step.created_at || step.timestamp || "",
+        content: step.content || "",
+        status: step.status || "DONE",
       });
       i++;
     } else {
@@ -173,7 +194,10 @@ export function structureTurns(conversationId, rawSteps = [], options = {}) {
   }
 
   const totalTurns = turns.length;
-  const slicedTurns = limit !== undefined ? turns.slice(offset, offset + limit) : turns.slice(offset);
+  const slicedTurns =
+    limit !== undefined
+      ? turns.slice(offset, offset + limit)
+      : turns.slice(offset);
   const nextOffset = offset + slicedTurns.length;
   const hasMore = nextOffset < totalTurns;
 
@@ -187,8 +211,8 @@ export function structureTurns(conversationId, rawSteps = [], options = {}) {
       limit: limit ?? totalTurns,
       total: totalTurns,
       hasMore,
-      nextOffset: hasMore ? nextOffset : null
-    }
+      nextOffset: hasMore ? nextOffset : null,
+    },
   };
 }
 
@@ -220,10 +244,17 @@ function setCachedTranscript(cacheKey, value) {
   transcriptCache.set(cacheKey, value);
 }
 
-function sliceParsedTranscript(cached, conversationId, { format, limit, offset }) {
-  if (format === 'raw') {
+function sliceParsedTranscript(
+  cached,
+  conversationId,
+  { format, limit, offset },
+) {
+  if (format === "raw") {
     const total = cached.rawSteps.length;
-    const sliced = limit !== undefined ? cached.rawSteps.slice(offset, offset + limit) : cached.rawSteps.slice(offset);
+    const sliced =
+      limit !== undefined
+        ? cached.rawSteps.slice(offset, offset + limit)
+        : cached.rawSteps.slice(offset);
     const nextOffset = offset + sliced.length;
     const hasMore = nextOffset < total;
     return {
@@ -235,14 +266,16 @@ function sliceParsedTranscript(cached, conversationId, { format, limit, offset }
         limit: limit ?? total,
         total,
         hasMore,
-        nextOffset: hasMore ? nextOffset : null
-      }
+        nextOffset: hasMore ? nextOffset : null,
+      },
     };
   }
 
   const total = cached.structured.turns.length;
   const sliced =
-    limit !== undefined ? cached.structured.turns.slice(offset, offset + limit) : cached.structured.turns.slice(offset);
+    limit !== undefined
+      ? cached.structured.turns.slice(offset, offset + limit)
+      : cached.structured.turns.slice(offset);
   const nextOffset = offset + sliced.length;
   const hasMore = nextOffset < total;
   return {
@@ -255,8 +288,8 @@ function sliceParsedTranscript(cached, conversationId, { format, limit, offset }
       limit: limit ?? total,
       total,
       hasMore,
-      nextOffset: hasMore ? nextOffset : null
-    }
+      nextOffset: hasMore ? nextOffset : null,
+    },
   };
 }
 
@@ -267,8 +300,11 @@ function sliceParsedTranscript(cached, conversationId, { format, limit, offset }
 async function hydrateTruncatedSteps(safeFullPath, truncatedByLineIdx) {
   if (!safeFullPath || truncatedByLineIdx.size === 0) return;
 
-  const fullStream = fs.createReadStream(safeFullPath, { encoding: 'utf8' });
-  const fullRl = readline.createInterface({ input: fullStream, crlfDelay: Infinity });
+  const fullStream = fs.createReadStream(safeFullPath, { encoding: "utf8" });
+  const fullRl = readline.createInterface({
+    input: fullStream,
+    crlfDelay: Infinity,
+  });
   let fullIdx = 0;
 
   try {
@@ -306,35 +342,59 @@ async function hydrateTruncatedSteps(safeFullPath, truncatedByLineIdx) {
  * @returns {Promise<object>}
  */
 export async function getConversationTranscript(conversationId, options = {}) {
-  const { format = 'turns', limit, offset = 0, rootDir } = options;
-  const numLimit = limit !== undefined ? Math.max(1, parseInt(limit, 10)) : undefined;
+  const { format = "turns", limit, offset = 0, rootDir } = options;
+  const numLimit =
+    limit !== undefined ? Math.max(1, parseInt(limit, 10)) : undefined;
   const numOffset = Math.max(0, parseInt(offset, 10) || 0);
   const brainDir = findBrainDir(conversationId, rootDir);
 
   if (!brainDir) {
-    const error = new Error(`Transcript not found for conversation ${conversationId}`);
-    error.code = 'TRANSCRIPT_NOT_FOUND';
+    const error = new Error(
+      `Transcript not found for conversation ${conversationId}`,
+    );
+    error.code = "TRANSCRIPT_NOT_FOUND";
     error.status = 404;
     throw error;
   }
 
-  const rawTranscriptPath = path.join(brainDir, '.system_generated', 'logs', 'transcript.jsonl');
-  const rawFullTranscriptPath = path.join(brainDir, '.system_generated', 'logs', 'transcript_full.jsonl');
+  const rawTranscriptPath = path.join(
+    brainDir,
+    ".system_generated",
+    "logs",
+    "transcript.jsonl",
+  );
+  const rawFullTranscriptPath = path.join(
+    brainDir,
+    ".system_generated",
+    "logs",
+    "transcript_full.jsonl",
+  );
 
-  const transcriptPath = assertCanonicalContainment(rawTranscriptPath, [brainDir], {
-    notFoundCode: 'TRANSCRIPT_NOT_FOUND',
-    notFoundMessage: `Transcript file missing for conversation ${conversationId}`
-  });
+  const transcriptPath = assertCanonicalContainment(
+    rawTranscriptPath,
+    [brainDir],
+    {
+      notFoundCode: "TRANSCRIPT_NOT_FOUND",
+      notFoundMessage: `Transcript file missing for conversation ${conversationId}`,
+    },
+  );
 
   let safeFullPath;
   let fullMtimeMs = 0;
   try {
-    safeFullPath = assertCanonicalContainment(rawFullTranscriptPath, [brainDir], {
-      notFoundCode: 'TRANSCRIPT_NOT_FOUND'
-    });
+    safeFullPath = assertCanonicalContainment(
+      rawFullTranscriptPath,
+      [brainDir],
+      {
+        notFoundCode: "TRANSCRIPT_NOT_FOUND",
+      },
+    );
     fullMtimeMs = fs.statSync(safeFullPath).mtimeMs;
   } catch (err) {
-    if (err && (err.code === 'PATH_TRAVERSAL' || err.code === 'FORBIDDEN_PATH')) {
+    if (
+      err &&
+      (err.code === "PATH_TRAVERSAL" || err.code === "FORBIDDEN_PATH")
+    ) {
       throw err;
     }
     safeFullPath = null;
@@ -344,13 +404,20 @@ export async function getConversationTranscript(conversationId, options = {}) {
   const cacheKey = `${brainDir}:${conversationId}:${stat.mtimeMs}:${stat.size}:${fullMtimeMs}`;
   const cached = getCachedTranscript(cacheKey);
   if (cached) {
-    return sliceParsedTranscript(cached, conversationId, { format, limit: numLimit, offset: numOffset });
+    return sliceParsedTranscript(cached, conversationId, {
+      format,
+      limit: numLimit,
+      offset: numOffset,
+    });
   }
 
   const rawSteps = [];
   const truncatedByLineIdx = new Map();
-  const fileStream = fs.createReadStream(transcriptPath, { encoding: 'utf8' });
-  const rl = readline.createInterface({ input: fileStream, crlfDelay: Infinity });
+  const fileStream = fs.createReadStream(transcriptPath, { encoding: "utf8" });
+  const rl = readline.createInterface({
+    input: fileStream,
+    crlfDelay: Infinity,
+  });
 
   let lineIdx = 0;
   for await (const line of rl) {
@@ -368,7 +435,11 @@ export async function getConversationTranscript(conversationId, options = {}) {
       continue;
     }
 
-    if (stepObj.truncated_fields && Array.isArray(stepObj.truncated_fields) && safeFullPath) {
+    if (
+      stepObj.truncated_fields &&
+      Array.isArray(stepObj.truncated_fields) &&
+      safeFullPath
+    ) {
       truncatedByLineIdx.set(lineIdx, stepObj);
     }
 
@@ -382,5 +453,9 @@ export async function getConversationTranscript(conversationId, options = {}) {
   const entry = { rawSteps, structured };
   setCachedTranscript(cacheKey, entry);
 
-  return sliceParsedTranscript(entry, conversationId, { format, limit: numLimit, offset: numOffset });
+  return sliceParsedTranscript(entry, conversationId, {
+    format,
+    limit: numLimit,
+    offset: numOffset,
+  });
 }

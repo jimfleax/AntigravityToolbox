@@ -1,11 +1,14 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { createConnection, executeWriteTransaction } from '../../db/connection.js';
-import { createHttpError } from '../../utils/httpError.js';
-import { assertCanonicalContainment } from '../../utils/pathSecurity.js';
-import { parseWorkspaceUris, resolveProjectName } from '../projectService.js';
-import { cleanUserPrompt } from '../transcriptService.js';
-import { remapPath, remapWorkspaceUris } from './restoreRemapper.js';
+import fs from "node:fs";
+import path from "node:path";
+import {
+  createConnection,
+  executeWriteTransaction,
+} from "../../db/connection.js";
+import { createHttpError } from "../../utils/httpError.js";
+import { assertCanonicalContainment } from "../../utils/pathSecurity.js";
+import { parseWorkspaceUris, resolveProjectName } from "../projectService.js";
+import { cleanUserPrompt } from "../transcriptService.js";
+import { remapPath, remapWorkspaceUris } from "./restoreRemapper.js";
 
 const FTS_CHUNK_BYTE_LIMIT = 32 * 1024;
 
@@ -72,7 +75,12 @@ export function ensureSummariesSchema(db) {
 }
 
 function tableExists(db, tableName) {
-  return Boolean(db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", tableName));
+  return Boolean(
+    db.get(
+      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+      tableName,
+    ),
+  );
 }
 
 /**
@@ -86,10 +94,10 @@ export function readLocalSummariesMap(summariesDbPath) {
   }
   const db = createConnection({ path: summariesDbPath, readonly: true });
   try {
-    if (!tableExists(db, 'conversation_summaries')) {
+    if (!tableExists(db, "conversation_summaries")) {
       return map;
     }
-    const rows = db.all('SELECT * FROM conversation_summaries');
+    const rows = db.all("SELECT * FROM conversation_summaries");
     for (const row of rows) {
       map.set(row.conversation_id, row);
     }
@@ -102,10 +110,10 @@ export function readLocalSummariesMap(summariesDbPath) {
 }
 
 function toUnixNano(val) {
-  if (typeof val === 'number' && Number.isFinite(val)) {
+  if (typeof val === "number" && Number.isFinite(val)) {
     return val;
   }
-  if (typeof val === 'string' && val.trim()) {
+  if (typeof val === "string" && val.trim()) {
     if (/^\d+$/.test(val.trim())) {
       return Number(val.trim());
     }
@@ -118,14 +126,14 @@ function toUnixNano(val) {
 }
 
 function toSqliteBoolInt(val) {
-  if (val === true || val === 1 || val === '1' || val === 'true') return 1;
+  if (val === true || val === 1 || val === "1" || val === "true") return 1;
   return 0;
 }
 
 function readJsonlLines(filePath) {
-  const raw = fs.readFileSync(filePath, 'utf8');
+  const raw = fs.readFileSync(filePath, "utf8");
   const entries = [];
-  for (const line of raw.split('\n')) {
+  for (const line of raw.split("\n")) {
     const trimmed = line.trim();
     if (!trimmed) continue;
     try {
@@ -141,15 +149,15 @@ function readHydratedTranscriptEntries(brainDir) {
   if (!brainDir || !fs.existsSync(brainDir)) {
     return [];
   }
-  const logsDir = path.join(brainDir, '.system_generated', 'logs');
-  const transcriptPath = path.join(logsDir, 'transcript.jsonl');
+  const logsDir = path.join(brainDir, ".system_generated", "logs");
+  const transcriptPath = path.join(logsDir, "transcript.jsonl");
   if (!fs.existsSync(transcriptPath)) {
     return [];
   }
   const safeTranscript = assertCanonicalContainment(transcriptPath, [brainDir]);
   const entries = readJsonlLines(safeTranscript);
 
-  const fullPath = path.join(logsDir, 'transcript_full.jsonl');
+  const fullPath = path.join(logsDir, "transcript_full.jsonl");
   if (!fs.existsSync(fullPath)) {
     return entries;
   }
@@ -163,7 +171,10 @@ function readHydratedTranscriptEntries(brainDir) {
   }
 
   return entries.map((entry, i) => {
-    if (!Array.isArray(entry.truncated_fields) || entry.truncated_fields.length === 0) {
+    if (
+      !Array.isArray(entry.truncated_fields) ||
+      entry.truncated_fields.length === 0
+    ) {
       return entry;
     }
     const fullEntry = fullByIdx.get(entry.idx ?? i);
@@ -181,10 +192,16 @@ function readHydratedTranscriptEntries(brainDir) {
 /**
  * Deterministically synthesizes FTS5 header + body chunks when fts_chunks.json is absent/empty.
  */
-export function synthesizeFtsChunksForChat({ summary, brainDir, projectsMap = {} }) {
+export function synthesizeFtsChunksForChat({
+  summary,
+  brainDir,
+  projectsMap = {},
+}) {
   const workspacePaths = parseWorkspaceUris(summary.workspace_uris);
-  const primaryWorkspace = workspacePaths[0] || '';
-  const project = resolveProjectName(primaryWorkspace, summary.project_id, { projects: projectsMap });
+  const primaryWorkspace = workspacePaths[0] || "";
+  const project = resolveProjectName(primaryWorkspace, summary.project_id, {
+    projects: projectsMap,
+  });
 
   const rows = [
     {
@@ -194,16 +211,18 @@ export function synthesizeFtsChunksForChat({ summary, brainDir, projectsMap = {}
       chunk_last_step: 0,
       last_modified_time: toUnixNano(summary.last_modified_time),
       step_count: Number(summary.step_count || 0),
-      last_step_created_at: toUnixNano(summary.last_user_input_time || summary.last_modified_time),
+      last_step_created_at: toUnixNano(
+        summary.last_user_input_time || summary.last_modified_time,
+      ),
       archived: 0,
       user_step_byte_offsets: null,
       agent_step_byte_offsets: null,
-      title: String(summary.title || ''),
+      title: String(summary.title || ""),
       workspace: primaryWorkspace,
-      project: String(project || ''),
-      user_body: '',
-      agent_body: ''
-    }
+      project: String(project || ""),
+      user_body: "",
+      agent_body: "",
+    },
   ];
 
   const entries = readHydratedTranscriptEntries(brainDir);
@@ -227,11 +246,11 @@ export function synthesizeFtsChunksForChat({ summary, brainDir, projectsMap = {}
       archived: 0,
       user_step_byte_offsets: null,
       agent_step_byte_offsets: null,
-      title: '',
-      workspace: '',
-      project: '',
-      user_body: userParts.join('\n'),
-      agent_body: agentParts.join('\n')
+      title: "",
+      workspace: "",
+      project: "",
+      user_body: userParts.join("\n"),
+      agent_body: agentParts.join("\n"),
     });
     chunkIndex += 1;
     userParts = [];
@@ -244,20 +263,20 @@ export function synthesizeFtsChunksForChat({ summary, brainDir, projectsMap = {}
     const entry = entries[i];
     const stepIdx = Number(entry.idx ?? i);
     lastStep = stepIdx;
-    const type = String(entry.type || entry.step_type || '').toUpperCase();
-    const rawText = String(entry.content || entry.text || '');
+    const type = String(entry.type || entry.step_type || "").toUpperCase();
+    const rawText = String(entry.content || entry.text || "");
     if (!rawText) continue;
 
-    if (type.includes('USER_INPUT')) {
+    if (type.includes("USER_INPUT")) {
       const cleaned = cleanUserPrompt(rawText);
-      const len = Buffer.byteLength(cleaned, 'utf8');
+      const len = Buffer.byteLength(cleaned, "utf8");
       if (currentBytes > 0 && currentBytes + len > FTS_CHUNK_BYTE_LIMIT) {
         flushChunk();
       }
       userParts.push(cleaned);
       currentBytes += len;
-    } else if (type.includes('PLANNER_RESPONSE')) {
-      const len = Buffer.byteLength(rawText, 'utf8');
+    } else if (type.includes("PLANNER_RESPONSE")) {
+      const len = Buffer.byteLength(rawText, "utf8");
       if (currentBytes > 0 && currentBytes + len > FTS_CHUNK_BYTE_LIMIT) {
         flushChunk();
       }
@@ -279,11 +298,11 @@ export function synthesizeFtsChunksForChat({ summary, brainDir, projectsMap = {}
       archived: 0,
       user_step_byte_offsets: null,
       agent_step_byte_offsets: null,
-      title: '',
-      workspace: '',
-      project: '',
+      title: "",
+      workspace: "",
+      project: "",
       user_body: String(summary.preview),
-      agent_body: ''
+      agent_body: "",
     });
   }
 
@@ -339,134 +358,176 @@ export function applyRestoredChatsTransaction({
   restoredChats = [],
   pathRemaps = [],
   projectsMap = {},
-  beforeCommitHook = null
+  beforeCommitHook = null,
 }) {
-  return executeWriteTransaction(() => {
-    const hasFts = tableExists(db, 'conversations_fts');
-    const hasParents = tableExists(db, 'conversation_parents');
+  return executeWriteTransaction(
+    () => {
+      const hasFts = tableExists(db, "conversations_fts");
+      const hasParents = tableExists(db, "conversation_parents");
 
-    const upsertStmt = db.prepare(UPSERT_SUMMARY_SQL);
-    const deleteFtsStmt = hasFts ? db.prepare('DELETE FROM conversations_fts WHERE conversation_id = ?') : null;
-    const insertFtsStmt = hasFts ? db.prepare(INSERT_FTS_SQL) : null;
-    const deleteParentStmt = hasParents ? db.prepare('DELETE FROM conversation_parents WHERE conversation_id = ?') : null;
-    const insertParentStmt = hasParents
-      ? db.prepare('INSERT INTO conversation_parents (conversation_id, parent_id) VALUES (?, ?)')
-      : null;
+      const upsertStmt = db.prepare(UPSERT_SUMMARY_SQL);
+      const deleteFtsStmt = hasFts
+        ? db.prepare("DELETE FROM conversations_fts WHERE conversation_id = ?")
+        : null;
+      const insertFtsStmt = hasFts ? db.prepare(INSERT_FTS_SQL) : null;
+      const deleteParentStmt = hasParents
+        ? db.prepare(
+            "DELETE FROM conversation_parents WHERE conversation_id = ?",
+          )
+        : null;
+      const insertParentStmt = hasParents
+        ? db.prepare(
+            "INSERT INTO conversation_parents (conversation_id, parent_id) VALUES (?, ?)",
+          )
+        : null;
 
-    for (const chat of restoredChats) {
-      const summary = chat.metaObj?.summary || {};
-      const conversationId = chat.metaObj?.conversationId || summary.conversation_id;
-      const appDataDir = chat.metaObj?.appDataDir || summary.app_data_dir || 'antigravity-cli';
-      const { workspaceUrisJson } = remapWorkspaceUris(summary.workspace_uris || '[]', pathRemaps);
+      for (const chat of restoredChats) {
+        const summary = chat.metaObj?.summary || {};
+        const conversationId =
+          chat.metaObj?.conversationId || summary.conversation_id;
+        const appDataDir =
+          chat.metaObj?.appDataDir || summary.app_data_dir || "antigravity-cli";
+        const { workspaceUrisJson } = remapWorkspaceUris(
+          summary.workspace_uris || "[]",
+          pathRemaps,
+        );
 
-      upsertStmt.run(
-        conversationId,
-        String(summary.title ?? ''),
-        String(summary.preview ?? ''),
-        Number(summary.step_count ?? 0),
-        String(summary.last_modified_time ?? new Date(0).toISOString()),
-        workspaceUrisJson,
-        String(summary.status ?? ''),
-        String(summary.source ?? ''),
-        String(summary.project_id ?? ''),
-        String(summary.agent_name ?? ''),
-        String(summary.parent_conversation_id ?? ''),
-        Number(summary.nesting_depth ?? 0),
-        String(summary.battle_id ?? ''),
-        String(summary.winning_conversation_id ?? ''),
-        toSqliteBoolInt(summary.not_fully_idle),
-        toSqliteBoolInt(summary.killed),
-        String(summary.last_user_input_time ?? summary.last_modified_time ?? new Date(0).toISOString()),
-        Number(summary.last_user_input_step_index ?? -1),
-        String(appDataDir),
-        chat.rawSummaryBuf ?? null,
-        String(summary.group_id ?? '')
-      );
+        upsertStmt.run(
+          conversationId,
+          String(summary.title ?? ""),
+          String(summary.preview ?? ""),
+          Number(summary.step_count ?? 0),
+          String(summary.last_modified_time ?? new Date(0).toISOString()),
+          workspaceUrisJson,
+          String(summary.status ?? ""),
+          String(summary.source ?? ""),
+          String(summary.project_id ?? ""),
+          String(summary.agent_name ?? ""),
+          String(summary.parent_conversation_id ?? ""),
+          Number(summary.nesting_depth ?? 0),
+          String(summary.battle_id ?? ""),
+          String(summary.winning_conversation_id ?? ""),
+          toSqliteBoolInt(summary.not_fully_idle),
+          toSqliteBoolInt(summary.killed),
+          String(
+            summary.last_user_input_time ??
+              summary.last_modified_time ??
+              new Date(0).toISOString(),
+          ),
+          Number(summary.last_user_input_step_index ?? -1),
+          String(appDataDir),
+          chat.rawSummaryBuf ?? null,
+          String(summary.group_id ?? ""),
+        );
 
-      if (hasFts) {
-        deleteFtsStmt.run(conversationId);
-        const rows = Array.isArray(chat.ftsChunks) && chat.ftsChunks.length > 0
-          ? chat.ftsChunks
-          : synthesizeFtsChunksForChat({
-              summary: { ...summary, conversation_id: conversationId, workspace_uris: workspaceUrisJson },
-              brainDir: chat.brainDir,
-              projectsMap
-            });
+        if (hasFts) {
+          deleteFtsStmt.run(conversationId);
+          const rows =
+            Array.isArray(chat.ftsChunks) && chat.ftsChunks.length > 0
+              ? chat.ftsChunks
+              : synthesizeFtsChunksForChat({
+                  summary: {
+                    ...summary,
+                    conversation_id: conversationId,
+                    workspace_uris: workspaceUrisJson,
+                  },
+                  brainDir: chat.brainDir,
+                  projectsMap,
+                });
 
-        for (const row of rows) {
-          const userOffsets = typeof row.user_step_byte_offsets === 'string' && row.user_step_byte_offsets.length > 0
-            ? Buffer.from(row.user_step_byte_offsets, 'base64')
-            : (Buffer.isBuffer(row.user_step_byte_offsets) ? row.user_step_byte_offsets : null);
-          const agentOffsets = typeof row.agent_step_byte_offsets === 'string' && row.agent_step_byte_offsets.length > 0
-            ? Buffer.from(row.agent_step_byte_offsets, 'base64')
-            : (Buffer.isBuffer(row.agent_step_byte_offsets) ? row.agent_step_byte_offsets : null);
-          const workspace = Number(row.chunk_index) === -1 && row.workspace
-            ? remapPath(String(row.workspace), pathRemaps)
-            : String(row.workspace ?? '');
+          for (const row of rows) {
+            const userOffsets =
+              typeof row.user_step_byte_offsets === "string" &&
+              row.user_step_byte_offsets.length > 0
+                ? Buffer.from(row.user_step_byte_offsets, "base64")
+                : Buffer.isBuffer(row.user_step_byte_offsets)
+                  ? row.user_step_byte_offsets
+                  : null;
+            const agentOffsets =
+              typeof row.agent_step_byte_offsets === "string" &&
+              row.agent_step_byte_offsets.length > 0
+                ? Buffer.from(row.agent_step_byte_offsets, "base64")
+                : Buffer.isBuffer(row.agent_step_byte_offsets)
+                  ? row.agent_step_byte_offsets
+                  : null;
+            const workspace =
+              Number(row.chunk_index) === -1 && row.workspace
+                ? remapPath(String(row.workspace), pathRemaps)
+                : String(row.workspace ?? "");
 
-          insertFtsStmt.run(
-            conversationId,
-            Number(row.chunk_index ?? 0),
-            Number(row.chunk_first_step ?? 0),
-            Number(row.chunk_last_step ?? 0),
-            row.last_modified_time ?? 0,
-            Number(row.step_count ?? 0),
-            row.last_step_created_at ?? 0,
-            Number(row.archived ?? 0),
-            userOffsets,
-            agentOffsets,
-            String(row.title ?? ''),
-            workspace,
-            String(row.project ?? ''),
-            String(row.user_body ?? ''),
-            String(row.agent_body ?? '')
-          );
+            insertFtsStmt.run(
+              conversationId,
+              Number(row.chunk_index ?? 0),
+              Number(row.chunk_first_step ?? 0),
+              Number(row.chunk_last_step ?? 0),
+              row.last_modified_time ?? 0,
+              Number(row.step_count ?? 0),
+              row.last_step_created_at ?? 0,
+              Number(row.archived ?? 0),
+              userOffsets,
+              agentOffsets,
+              String(row.title ?? ""),
+              workspace,
+              String(row.project ?? ""),
+              String(row.user_body ?? ""),
+              String(row.agent_body ?? ""),
+            );
+          }
+        }
+
+        if (hasParents) {
+          deleteParentStmt.run(conversationId);
+          const parentId =
+            chat.parentLink?.parent_id || summary.parent_conversation_id;
+          if (parentId) {
+            insertParentStmt.run(conversationId, String(parentId));
+          }
         }
       }
 
-      if (hasParents) {
-        deleteParentStmt.run(conversationId);
-        const parentId = chat.parentLink?.parent_id || summary.parent_conversation_id;
-        if (parentId) {
-          insertParentStmt.run(conversationId, String(parentId));
-        }
+      if (typeof beforeCommitHook === "function") {
+        beforeCommitHook();
       }
-    }
-
-    if (typeof beforeCommitHook === 'function') {
-      beforeCommitHook();
-    }
-  }, { db });
+    },
+    { db },
+  );
 }
 
 /**
  * Stage 7: Runs PRAGMA quick_check, verifies restored row counts, and exercises FTS5 MATCH.
  */
 export function verifyPostRestoreDb({ db, restoredChatIds = [] }) {
-  const quickRows = db.pragma('quick_check');
-  const quickResult = Array.isArray(quickRows) && quickRows.length === 1 && quickRows[0]
-    ? Object.values(quickRows[0])[0]
-    : null;
-  if (quickResult !== 'ok') {
-    throw createHttpError(500, 'INTEGRITY_CHECK_FAILED', `Post-restore quick_check failed: ${quickResult}`);
+  const quickRows = db.pragma("quick_check");
+  const quickResult =
+    Array.isArray(quickRows) && quickRows.length === 1 && quickRows[0]
+      ? Object.values(quickRows[0])[0]
+      : null;
+  if (quickResult !== "ok") {
+    throw createHttpError(
+      500,
+      "INTEGRITY_CHECK_FAILED",
+      `Post-restore quick_check failed: ${quickResult}`,
+    );
   }
 
   if (restoredChatIds.length > 0) {
-    const placeholders = restoredChatIds.map(() => '?').join(', ');
+    const placeholders = restoredChatIds.map(() => "?").join(", ");
     const countRow = db.get(
       `SELECT COUNT(*) AS cnt FROM conversation_summaries WHERE conversation_id IN (${placeholders})`,
-      ...restoredChatIds
+      ...restoredChatIds,
     );
     if (Number(countRow?.cnt || 0) !== restoredChatIds.length) {
       throw createHttpError(
         500,
-        'INTEGRITY_CHECK_FAILED',
-        `Post-restore row count mismatch: expected ${restoredChatIds.length}, got ${countRow?.cnt || 0}`
+        "INTEGRITY_CHECK_FAILED",
+        `Post-restore row count mismatch: expected ${restoredChatIds.length}, got ${countRow?.cnt || 0}`,
       );
     }
 
-    if (tableExists(db, 'conversations_fts')) {
-      db.get("SELECT COUNT(*) AS cnt FROM conversations_fts WHERE conversations_fts MATCH 'a* OR 1*'");
+    if (tableExists(db, "conversations_fts")) {
+      db.get(
+        "SELECT COUNT(*) AS cnt FROM conversations_fts WHERE conversations_fts MATCH 'a* OR 1*'",
+      );
     }
   }
 

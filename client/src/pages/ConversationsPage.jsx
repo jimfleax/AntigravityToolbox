@@ -1,34 +1,32 @@
-import * as React from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import { useSuspenseInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { fetchConversations } from '../api/conversations.js';
-import { launchConversation } from '../api/operations.js';
-import { PageLayout } from '../components/layout/PageLayout.jsx';
-import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
-import { ConversationListSkeleton } from '../components/common/Skeletons.jsx';
-import { InfiniteScrollSentinel } from '../components/common/InfiniteScrollSentinel.jsx';
-import { useToast } from '../components/ui/toast.jsx';
-import { useSettings } from '../hooks/useSettings.js';
-import { useDebouncedSearch } from '../hooks/useDebouncedSearch.js';
-import { useClipboardAction } from '../hooks/useClipboardAction.js';
+import * as React from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import {
+  useSuspenseInfiniteQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { fetchConversations } from "../api/conversations.js";
+import { launchConversation } from "../api/operations.js";
+import { PageLayout } from "../components/layout/PageLayout.jsx";
+import { AsyncBoundary } from "../components/common/AsyncBoundary.jsx";
+import { ConversationListSkeleton } from "../components/common/Skeletons.jsx";
+import { InfiniteScrollSentinel } from "../components/common/InfiniteScrollSentinel.jsx";
+import { useToast } from "../components/ui/toast.jsx";
+import { useSettings } from "../hooks/useSettings.js";
+import { useDebouncedSearch } from "../hooks/useDebouncedSearch.js";
+import { useClipboardAction } from "../hooks/useClipboardAction.js";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
-  SelectItem
-} from '../components/ui/select.jsx';
-import { DeleteModal } from '../components/modals/DeleteModal.jsx';
-import { Button } from '../components/ui/button.jsx';
-import { ConversationCard } from '../components/conversations/ConversationCard.jsx';
-import { ProjectsView } from '../components/conversations/ProjectsView.jsx';
-import {
-  MessageSquare,
-  FolderGit2,
-  GitBranch,
-  RotateCcw
-} from 'lucide-react';
-import { cn } from '../lib/utils.js';
+  SelectItem,
+} from "../components/ui/select.jsx";
+import { DeleteModal } from "../components/modals/DeleteModal.jsx";
+import { Button } from "../components/ui/button.jsx";
+import { ConversationCard } from "../components/conversations/ConversationCard.jsx";
+import { ProjectsView } from "../components/conversations/ProjectsView.jsx";
+import { MessageSquare, FolderGit2, GitBranch, RotateCcw } from "lucide-react";
+import { cn } from "../lib/utils.js";
 
 function ConversationsFeed({
   filterParams,
@@ -40,32 +38,30 @@ function ConversationsFeed({
   onLaunchTerminal,
   onBackupConversation,
   onDeleteConversation,
-  launchingId
+  launchingId,
 }) {
-  const {
-    data,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-    isFetching
-  } = useSuspenseInfiniteQuery({
-    queryKey: ['conversations', filterParams],
-    initialPageParam: 1,
-    queryFn: ({ pageParam }) => fetchConversations({ ...filterParams, page: pageParam }),
-    getNextPageParam: (lastPage) => {
-      const pag = lastPage?.pagination;
-      if (!pag) return undefined;
-      if (pag.hasMore) return (pag.page || 1) + 1;
-      if (pag.page && pag.totalPages && pag.page < pag.totalPages) return pag.page + 1;
-      return undefined;
-    }
-  });
+  const { data, hasNextPage, isFetchingNextPage, fetchNextPage, isFetching } =
+    useSuspenseInfiniteQuery({
+      queryKey: ["conversations", filterParams],
+      initialPageParam: 1,
+      queryFn: ({ pageParam }) =>
+        fetchConversations({ ...filterParams, page: pageParam }),
+      getNextPageParam: (lastPage) => {
+        const pag = lastPage?.pagination;
+        if (!pag) return undefined;
+        if (pag.hasMore) return (pag.page || 1) + 1;
+        if (pag.page && pag.totalPages && pag.page < pag.totalPages)
+          return pag.page + 1;
+        return undefined;
+      },
+    });
 
   const conversations = React.useMemo(
     () => (data?.pages || []).flatMap((p) => p.data || []),
-    [data]
+    [data],
   );
-  const totalCount = data?.pages?.[0]?.pagination?.total ?? conversations.length;
+  const totalCount =
+    data?.pages?.[0]?.pagination?.total ?? conversations.length;
 
   if (conversations.length === 0) {
     return (
@@ -74,10 +70,10 @@ function ConversationsFeed({
         title="No Conversations Found"
         description={
           hasActiveFilters
-            ? 'No conversations match the currently applied filters. Try adjusting or clearing search terms.'
-            : 'No Antigravity conversations cataloged in database.'
+            ? "No conversations match the currently applied filters. Try adjusting or clearing search terms."
+            : "No Antigravity conversations cataloged in database."
         }
-        actionLabel={hasActiveFilters ? 'Clear All Filters' : undefined}
+        actionLabel={hasActiveFilters ? "Clear All Filters" : undefined}
         onAction={clearAllFilters}
       />
     );
@@ -85,7 +81,12 @@ function ConversationsFeed({
 
   return (
     <>
-      <div className={cn('space-y-3 transition-opacity duration-150', isFetching && !isFetchingNextPage && 'opacity-70')}>
+      <div
+        className={cn(
+          "space-y-3 transition-opacity duration-150",
+          isFetching && !isFetchingNextPage && "opacity-70",
+        )}
+      >
         {conversations.map((conv) => (
           <ConversationCard
             key={conv.conversation_id}
@@ -125,47 +126,49 @@ export function ConversationsPage() {
   const { settings } = useSettings();
 
   // View mode: defaults to settings preference, toggleable via URL 'view' param
-  const defaultView = settings?.conversationsDefaultView || 'conversations';
-  const viewParam = searchParams.get('view');
-  const viewMode = viewParam === 'projects' || viewParam === 'conversations' ? viewParam : defaultView;
+  const defaultView = settings?.conversationsDefaultView || "conversations";
+  const viewParam = searchParams.get("view");
+  const viewMode =
+    viewParam === "projects" || viewParam === "conversations"
+      ? viewParam
+      : defaultView;
 
   // ----------------------------------------------------
   // CONVERSATIONS VIEW STATE & FILTERS
   // ----------------------------------------------------
-  const pageSize = Number(searchParams.get('pageSize')) || settings?.pageSize || 15;
-  const search = searchParams.get('search') || '';
-  const project = searchParams.get('project') || '';
-  const source = searchParams.get('source') || '';
-  const status = searchParams.get('status') || '';
-  const nesting = searchParams.get('nesting') || '';
-  const sort = searchParams.get('sort') || 'last_modified_time';
-  const order = searchParams.get('order') || 'desc';
+  const pageSize =
+    Number(searchParams.get("pageSize")) || settings?.pageSize || 15;
+  const search = searchParams.get("search") || "";
+  const project = searchParams.get("project") || "";
+  const source = searchParams.get("source") || "";
+  const status = searchParams.get("status") || "";
+  const nesting = searchParams.get("nesting") || "";
+  const sort = searchParams.get("sort") || "last_modified_time";
+  const order = searchParams.get("order") || "desc";
 
   const setFilter = React.useCallback(
     (key, value) => {
       const next = new URLSearchParams(searchParams);
-      if (value && value !== 'all') {
+      if (value && value !== "all") {
         next.set(key, value);
       } else {
         next.delete(key);
       }
-      next.delete('page');
+      next.delete("page");
       setSearchParams(next);
     },
-    [searchParams, setSearchParams]
+    [searchParams, setSearchParams],
   );
 
-  const [searchInput, setSearchInput] = useDebouncedSearch(
-    search,
-    300,
-    (val) => setFilter('search', val)
+  const [searchInput, setSearchInput] = useDebouncedSearch(search, 300, (val) =>
+    setFilter("search", val),
   );
 
   const clearAllFilters = React.useCallback(() => {
-    setSearchInput('');
+    setSearchInput("");
     const next = new URLSearchParams();
-    if (viewMode === 'projects') {
-      next.set('view', 'projects');
+    if (viewMode === "projects") {
+      next.set("view", "projects");
     }
     setSearchParams(next);
   }, [setSearchInput, viewMode, setSearchParams]);
@@ -180,25 +183,32 @@ export function ConversationsPage() {
       project: project || undefined,
       source: source || undefined,
       status: status || undefined,
-      nesting: nesting || undefined
+      nesting: nesting || undefined,
     }),
-    [pageSize, sort, order, search, project, source, status, nesting]
+    [pageSize, sort, order, search, project, source, status, nesting],
   );
 
   const handleOpenConversation = React.useCallback(
     (conv) => navigate(`/conversations/${conv.conversation_id}`),
-    [navigate]
+    [navigate],
   );
 
   const handleBackupConversation = React.useCallback(
     (conv) => {
-      const appDir = conv.app_data_dir || (conv.source === 'ide' ? 'antigravity' : 'antigravity-cli');
-      navigate(`/sync?preselect=${encodeURIComponent(`chat:${appDir}:${conv.conversation_id}`)}`);
+      const appDir =
+        conv.app_data_dir ||
+        (conv.source === "ide" ? "antigravity" : "antigravity-cli");
+      navigate(
+        `/sync?preselect=${encodeURIComponent(`chat:${appDir}:${conv.conversation_id}`)}`,
+      );
     },
-    [navigate]
+    [navigate],
   );
 
-  const handleDeleteConversation = React.useCallback((conv) => setDeleteTarget(conv), []);
+  const handleDeleteConversation = React.useCallback(
+    (conv) => setDeleteTarget(conv),
+    [],
+  );
 
   const handleLaunchTerminal = React.useCallback(
     async (id, e) => {
@@ -206,117 +216,155 @@ export function ConversationsPage() {
       try {
         setLaunchingId(id);
         await launchConversation(id);
-        showSuccess('Launched session in terminal', `Conversation: ${id.slice(0, 8)}...`);
+        showSuccess(
+          "Launched session in terminal",
+          `Conversation: ${id.slice(0, 8)}...`,
+        );
       } catch (err) {
-        showError('Failed to launch terminal', err.message);
+        showError("Failed to launch terminal", err.message);
       } finally {
         setLaunchingId(null);
       }
     },
-    [showSuccess, showError]
+    [showSuccess, showError],
   );
 
   const handleCopyId = React.useCallback(
-    (id) => copyToClipboard(id, 'Conversation ID copied'),
-    [copyToClipboard]
+    (id) => copyToClipboard(id, "Conversation ID copied"),
+    [copyToClipboard],
   );
 
   const handleCopyResume = React.useCallback(
-    (id) => copyToClipboard(`agy --conversation ${id}`, 'Resume command copied'),
-    [copyToClipboard]
+    (id) =>
+      copyToClipboard(`agy --conversation ${id}`, "Resume command copied"),
+    [copyToClipboard],
   );
 
   const hasActiveConversationFilters = Boolean(
-    search || (project && project !== 'all') || (source && source !== 'all') ||
-    (status && status !== 'all') || (nesting && nesting !== 'all') ||
-    order === 'asc' || sort !== 'last_modified_time'
+    search ||
+    (project && project !== "all") ||
+    (source && source !== "all") ||
+    (status && status !== "all") ||
+    (nesting && nesting !== "all") ||
+    order === "asc" ||
+    sort !== "last_modified_time",
   );
 
   const conversationFilterChips = React.useMemo(() => {
     const chips = [];
     if (search) {
       chips.push({
-        id: 'search',
+        id: "search",
         label: `Search: "${search}"`,
         onRemove: () => {
-          setSearchInput('');
-          setFilter('search', '');
-        }
+          setSearchInput("");
+          setFilter("search", "");
+        },
       });
     }
-    if (project && project !== 'all') {
+    if (project && project !== "all") {
       chips.push({
-        id: 'project',
+        id: "project",
         label: `Project: ${project}`,
-        onRemove: () => setFilter('project', 'all')
+        onRemove: () => setFilter("project", "all"),
       });
     }
-    if (status && status !== 'all') {
-      const labels = { running: 'Running', active: 'Active Locks', idle: 'Idle', completed: 'Completed', killed: 'Killed' };
+    if (status && status !== "all") {
+      const labels = {
+        running: "Running",
+        active: "Active Locks",
+        idle: "Idle",
+        completed: "Completed",
+        killed: "Killed",
+      };
       chips.push({
-        id: 'status',
+        id: "status",
         label: `Status: ${labels[status] || status}`,
-        onRemove: () => setFilter('status', 'all')
+        onRemove: () => setFilter("status", "all"),
       });
     }
-    if (source && source !== 'all') {
+    if (source && source !== "all") {
       chips.push({
-        id: 'source',
-        label: `Source: ${source === 'cli' ? 'Antigravity CLI' : 'Antigravity IDE'}`,
-        onRemove: () => setFilter('source', 'all')
+        id: "source",
+        label: `Source: ${source === "cli" ? "Antigravity CLI" : "Antigravity IDE"}`,
+        onRemove: () => setFilter("source", "all"),
       });
     }
-    if (nesting && nesting !== 'all') {
+    if (nesting && nesting !== "all") {
       chips.push({
-        id: 'nesting',
-        label: `Structure: ${nesting === 'root' ? 'Root Only' : 'Subagents'}`,
-        onRemove: () => setFilter('nesting', 'all')
+        id: "nesting",
+        label: `Structure: ${nesting === "root" ? "Root Only" : "Subagents"}`,
+        onRemove: () => setFilter("nesting", "all"),
       });
     }
-    if (order === 'asc') {
+    if (order === "asc") {
       chips.push({
-        id: 'order',
-        label: 'Order: Ascending',
-        onRemove: () => setFilter('order', 'desc')
+        id: "order",
+        label: "Order: Ascending",
+        onRemove: () => setFilter("order", "desc"),
       });
     }
-    if (sort !== 'last_modified_time') {
-      const sortLabels = { step_count: 'Turn Count', title: 'Title', last_user_input_time: 'User Input Time' };
+    if (sort !== "last_modified_time") {
+      const sortLabels = {
+        step_count: "Turn Count",
+        title: "Title",
+        last_user_input_time: "User Input Time",
+      };
       chips.push({
-        id: 'sort',
+        id: "sort",
         label: `Sorted: ${sortLabels[sort] || sort}`,
-        onRemove: () => setFilter('sort', 'last_modified_time')
+        onRemove: () => setFilter("sort", "last_modified_time"),
       });
     }
     return chips;
-  }, [search, project, status, source, nesting, order, sort, setFilter, setSearchInput]);
+  }, [
+    search,
+    project,
+    status,
+    source,
+    nesting,
+    order,
+    sort,
+    setFilter,
+    setSearchInput,
+  ]);
 
   return (
     <PageLayout size="default">
       {/* Page Title & View Toggle */}
       <PageLayout.Header
-        icon={viewMode === 'projects' ? FolderGit2 : MessageSquare}
-        title={viewMode === 'projects' ? 'Projects Directory' : 'Conversations'}
+        icon={viewMode === "projects" ? FolderGit2 : MessageSquare}
+        title={viewMode === "projects" ? "Projects Directory" : "Conversations"}
         description="Catalog, filter, and inspect agent workflows across all discovered projects."
         actions={
           <PageLayout.ViewToggle
             value={viewMode}
             onChange={(newView) => {
               const next = new URLSearchParams(searchParams);
-              next.set('view', newView);
+              next.set("view", newView);
               setSearchParams(next);
             }}
             layoutId="conversationsViewToggle"
             options={[
-              { value: 'conversations', label: 'Conversations', icon: MessageSquare, title: 'Conversations feed' },
-              { value: 'projects', label: 'Projects', icon: FolderGit2, title: 'Projects directory' }
+              {
+                value: "conversations",
+                label: "Conversations",
+                icon: MessageSquare,
+                title: "Conversations feed",
+              },
+              {
+                value: "projects",
+                label: "Projects",
+                icon: FolderGit2,
+                title: "Projects directory",
+              },
             ]}
           />
         }
       />
 
       {/* Main Content Area */}
-      {viewMode === 'conversations' ? (
+      {viewMode === "conversations" ? (
         <>
           {/* CONVERSATIONS CONTROL PANEL */}
           <PageLayout.Toolbar>
@@ -327,22 +375,24 @@ export function ConversationsPage() {
                 value={searchInput}
                 onChange={setSearchInput}
                 onClear={() => {
-                  setSearchInput('');
-                  setFilter('search', '');
+                  setSearchInput("");
+                  setFilter("search", "");
                 }}
               />
 
               <PageLayout.SortControls
                 sort={sort}
-                onSortChange={(val) => setFilter('sort', val)}
+                onSortChange={(val) => setFilter("sort", val)}
                 sortOptions={[
-                  { value: 'last_modified_time', label: 'Last Active' },
-                  { value: 'step_count', label: 'Turn Count' },
-                  { value: 'title', label: 'Title (A-Z)' },
-                  { value: 'last_user_input_time', label: 'User Input Time' }
+                  { value: "last_modified_time", label: "Last Active" },
+                  { value: "step_count", label: "Turn Count" },
+                  { value: "title", label: "Title (A-Z)" },
+                  { value: "last_user_input_time", label: "User Input Time" },
                 ]}
                 order={order}
-                onOrderToggle={() => setFilter('order', order === 'desc' ? 'asc' : 'desc')}
+                onOrderToggle={() =>
+                  setFilter("order", order === "desc" ? "asc" : "desc")
+                }
               />
             </div>
 
@@ -350,26 +400,28 @@ export function ConversationsPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-accent-blue-border/60">
               <div className="flex flex-wrap items-center gap-3 sm:gap-4 text-xs">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-accent-blue font-semibold text-[11px]">Status:</span>
+                  <span className="text-accent-blue font-semibold text-[11px]">
+                    Status:
+                  </span>
                   <div className="inline-flex p-0.5 rounded-lg bg-accent-blue-surface/60 border border-accent-blue-border/80">
                     {[
-                      { id: 'all', label: 'All' },
-                      { id: 'running', label: 'Running' },
-                      { id: 'active', label: 'Active' },
-                      { id: 'idle', label: 'Idle' },
-                      { id: 'completed', label: 'Completed' }
+                      { id: "all", label: "All" },
+                      { id: "running", label: "Running" },
+                      { id: "active", label: "Active" },
+                      { id: "idle", label: "Idle" },
+                      { id: "completed", label: "Completed" },
                     ].map((item) => {
-                      const isActive = (status || 'all') === item.id;
+                      const isActive = (status || "all") === item.id;
                       return (
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() => setFilter('status', item.id)}
+                          onClick={() => setFilter("status", item.id)}
                           className={cn(
-                            'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
+                            "px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5",
                             isActive
-                              ? 'bg-accent-blue text-white shadow-xs font-semibold'
-                              : 'text-accent-blue/80 hover:text-accent-blue hover:bg-white/75'
+                              ? "bg-accent-blue text-white shadow-xs font-semibold"
+                              : "text-accent-blue/80 hover:text-accent-blue hover:bg-white/75",
                           )}
                         >
                           <span>{item.label}</span>
@@ -380,29 +432,36 @@ export function ConversationsPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="text-accent-purple font-semibold text-[11px]">Structure:</span>
+                  <span className="text-accent-purple font-semibold text-[11px]">
+                    Structure:
+                  </span>
                   <div className="inline-flex p-0.5 rounded-lg bg-accent-purple-surface/55 border border-accent-purple-border/80">
                     {[
-                      { id: 'all', label: 'All' },
-                      { id: 'root', label: 'Root Sessions' },
-                      { id: 'subagents', label: 'Subagents', icon: GitBranch }
+                      { id: "all", label: "All" },
+                      { id: "root", label: "Root Sessions" },
+                      { id: "subagents", label: "Subagents", icon: GitBranch },
                     ].map((item) => {
-                      const isActive = (nesting || 'all') === item.id;
+                      const isActive = (nesting || "all") === item.id;
                       const IconComp = item.icon;
                       return (
                         <button
                           key={item.id}
                           type="button"
-                          onClick={() => setFilter('nesting', item.id)}
+                          onClick={() => setFilter("nesting", item.id)}
                           className={cn(
-                            'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
+                            "px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5",
                             isActive
-                              ? 'bg-accent-purple text-white shadow-xs font-semibold'
-                              : 'text-accent-purple/85 hover:text-accent-purple hover:bg-white/75'
+                              ? "bg-accent-purple text-white shadow-xs font-semibold"
+                              : "text-accent-purple/85 hover:text-accent-purple hover:bg-white/75",
                           )}
                         >
                           {IconComp && (
-                            <IconComp className={cn('h-3 w-3', isActive ? 'text-white' : 'text-accent-purple')} />
+                            <IconComp
+                              className={cn(
+                                "h-3 w-3",
+                                isActive ? "text-white" : "text-accent-purple",
+                              )}
+                            />
                           )}
                           <span>{item.label}</span>
                         </button>
@@ -412,15 +471,26 @@ export function ConversationsPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="text-accent-blue font-semibold text-[11px]">Source:</span>
-                  <Select value={source || 'all'} onValueChange={(val) => setFilter('source', val)}>
+                  <span className="text-accent-blue font-semibold text-[11px]">
+                    Source:
+                  </span>
+                  <Select
+                    value={source || "all"}
+                    onValueChange={(val) => setFilter("source", val)}
+                  >
                     <SelectTrigger className="h-7 w-[130px] px-2 py-0 text-[11px]">
                       <SelectValue placeholder="All Sources" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all" className="text-xs">All Sources</SelectItem>
-                      <SelectItem value="cli" className="text-xs">Antigravity CLI</SelectItem>
-                      <SelectItem value="ide" className="text-xs">Antigravity IDE</SelectItem>
+                      <SelectItem value="all" className="text-xs">
+                        All Sources
+                      </SelectItem>
+                      <SelectItem value="cli" className="text-xs">
+                        Antigravity CLI
+                      </SelectItem>
+                      <SelectItem value="ide" className="text-xs">
+                        Antigravity IDE
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -439,7 +509,10 @@ export function ConversationsPage() {
               )}
             </div>
 
-            <PageLayout.FilterChips chips={conversationFilterChips} onClearAll={clearAllFilters} />
+            <PageLayout.FilterChips
+              chips={conversationFilterChips}
+              onClearAll={clearAllFilters}
+            />
           </PageLayout.Toolbar>
 
           {/* Conversations Feed (Suspense + Infinite Scroll) */}
@@ -467,8 +540,8 @@ export function ConversationsPage() {
         <ProjectsView
           onSelectProject={(proj) => {
             const next = new URLSearchParams();
-            next.set('view', 'conversations');
-            next.set('project', proj.name);
+            next.set("view", "conversations");
+            next.set("project", proj.name);
             setSearchParams(next);
           }}
         />
@@ -481,7 +554,7 @@ export function ConversationsPage() {
         conversation={deleteTarget}
         onSuccess={() => {
           setDeleteTarget(null);
-          queryClient.invalidateQueries({ queryKey: ['conversations'] });
+          queryClient.invalidateQueries({ queryKey: ["conversations"] });
         }}
       />
     </PageLayout>

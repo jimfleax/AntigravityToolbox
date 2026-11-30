@@ -1,14 +1,14 @@
-import '@testing-library/jest-dom/vitest';
-import { afterEach } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import "@testing-library/jest-dom/vitest";
+import { afterEach } from "vitest";
+import { cleanup } from "@testing-library/react";
 
 afterEach(() => {
   cleanup();
 });
 
-if (typeof window !== 'undefined') {
+if (typeof window !== "undefined") {
   if (!window.matchMedia) {
-    Object.defineProperty(window, 'matchMedia', {
+    Object.defineProperty(window, "matchMedia", {
       writable: true,
       configurable: true,
       value: (query) => ({
@@ -19,8 +19,8 @@ if (typeof window !== 'undefined') {
         removeListener: () => {},
         addEventListener: () => {},
         removeEventListener: () => {},
-        dispatchEvent: () => false
-      })
+        dispatchEvent: () => false,
+      }),
     });
   }
 
@@ -30,7 +30,7 @@ if (typeof window !== 'undefined') {
         this._callback = callback;
       }
       observe(target) {
-        if (typeof this._callback === 'function') {
+        if (typeof this._callback === "function") {
           this._callback([{ isIntersecting: true, target }]);
         }
       }
@@ -47,7 +47,7 @@ if (typeof window !== 'undefined') {
     };
   }
 
-  if (typeof HTMLElement !== 'undefined') {
+  if (typeof HTMLElement !== "undefined") {
     if (!HTMLElement.prototype.hasPointerCapture) {
       HTMLElement.prototype.hasPointerCapture = () => false;
     }

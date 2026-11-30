@@ -3,8 +3,8 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogDescription
-} from '../ui/dialog.jsx';
+  DialogDescription,
+} from "../ui/dialog.jsx";
 import {
   ExternalLink,
   Mail,
@@ -12,64 +12,64 @@ import {
   Linkedin,
   Globe,
   MessageCircle,
-  BookOpen
-} from 'lucide-react';
+  BookOpen,
+} from "lucide-react";
 
 const DEVELOPER_LINKS = [
   {
-    id: 'portfolio',
-    label: 'Portfolio',
-    href: 'https://jimfleax.in',
-    icon: Globe
+    id: "portfolio",
+    label: "Portfolio",
+    href: "https://jimfleax.in",
+    icon: Globe,
   },
   {
-    id: 'github',
-    label: 'GitHub',
-    href: 'https://github.com/jimfleax',
-    icon: Github
+    id: "github",
+    label: "GitHub",
+    href: "https://github.com/jimfleax",
+    icon: Github,
   },
   {
-    id: 'linkedin',
-    label: 'LinkedIn',
-    href: 'https://www.linkedin.com/in/jimfleax',
-    icon: Linkedin
+    id: "linkedin",
+    label: "LinkedIn",
+    href: "https://www.linkedin.com/in/jimfleax",
+    icon: Linkedin,
   },
   {
-    id: 'x',
-    label: 'X (Twitter)',
-    href: 'https://x.com/jimfleax',
-    icon: ExternalLink
+    id: "x",
+    label: "X (Twitter)",
+    href: "https://x.com/jimfleax",
+    icon: ExternalLink,
   },
   {
-    id: 'substack',
-    label: 'Substack',
-    href: 'https://jimfleax.substack.com',
-    icon: BookOpen
+    id: "substack",
+    label: "Substack",
+    href: "https://jimfleax.substack.com",
+    icon: BookOpen,
   },
   {
-    id: 'whatsapp',
-    label: 'WhatsApp',
-    href: 'https://wa.link/q4kxyg',
-    icon: MessageCircle
+    id: "whatsapp",
+    label: "WhatsApp",
+    href: "https://wa.link/q4kxyg",
+    icon: MessageCircle,
   },
   {
-    id: 'email',
-    label: 'Email',
-    href: 'mailto:reetabrata.bhandari@gmail.com',
-    icon: Mail
-  }
+    id: "email",
+    label: "Email",
+    href: "mailto:reetabrata.bhandari@gmail.com",
+    icon: Mail,
+  },
 ];
 
 const APP_HIGHLIGHTS = [
-  'Browse and organize Antigravity conversations across all workspaces',
-  'Instant full-text search across titles, messages, and projects',
-  'Clean turn-by-turn transcript viewer and artifact previewer',
-  'Optional encrypted Google Drive backup and restore'
+  "Browse and organize Antigravity conversations across all workspaces",
+  "Instant full-text search across titles, messages, and projects",
+  "Clean turn-by-turn transcript viewer and artifact previewer",
+  "Optional encrypted Google Drive backup and restore",
 ];
 
 export function AboutModal({ isOpen, onClose, appVersion }) {
   const handleLinkClick = (event, href) => {
-    if (href.startsWith('http') && window.electronAPI?.openExternal) {
+    if (href.startsWith("http") && window.electronAPI?.openExternal) {
       event.preventDefault();
       window.electronAPI.openExternal(href);
     }
@@ -100,7 +100,8 @@ export function AboutModal({ isOpen, onClose, appVersion }) {
                 )}
               </div>
               <DialogDescription className="text-xs text-text-muted mt-1 leading-relaxed">
-                Your local hub to catalog, search, view, and organize Antigravity agent conversations across all workspaces.
+                Your local hub to catalog, search, view, and organize
+                Antigravity agent conversations across all workspaces.
               </DialogDescription>
             </div>
           </div>
@@ -108,7 +109,10 @@ export function AboutModal({ isOpen, onClose, appVersion }) {
           <ul className="mt-4 grid grid-cols-1 gap-1.5 text-xs text-text-muted">
             {APP_HIGHLIGHTS.map((item) => (
               <li key={item} className="flex items-start gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent-blue shrink-0 mt-1.5" aria-hidden="true" />
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-accent-blue shrink-0 mt-1.5"
+                  aria-hidden="true"
+                />
                 <span>{item}</span>
               </li>
             ))}
@@ -137,7 +141,9 @@ export function AboutModal({ isOpen, onClose, appVersion }) {
                 </span>
               </div>
               <p className="text-xs text-text-muted mt-1 leading-relaxed">
-                Self-taught full-stack developer passionate about crafting sleek, intuitive interfaces and reliable apps that make everyday workflows simpler and more enjoyable.
+                Self-taught full-stack developer passionate about crafting
+                sleek, intuitive interfaces and reliable apps that make everyday
+                workflows simpler and more enjoyable.
               </p>
             </div>
           </div>

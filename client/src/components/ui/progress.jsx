@@ -1,9 +1,9 @@
-import * as React from 'react';
-import { cn } from '../../lib/utils';
+import * as React from "react";
+import { cn } from "../../lib/utils";
 
 const Progress = React.forwardRef(function Progress(
   { className, indicatorClassName, value = 0, max = 100, ...props },
-  ref
+  ref,
 ) {
   const safeMax = Number(max) > 0 ? Number(max) : 100;
   const numericValue = Number(value);
@@ -20,15 +20,15 @@ const Progress = React.forwardRef(function Progress(
       aria-valuemax={safeMax}
       aria-valuenow={Math.round(clampedValue)}
       className={cn(
-        'relative h-2 w-full overflow-hidden rounded-full bg-accent-blue-surface border border-accent-blue-border/50',
-        className
+        "relative h-2 w-full overflow-hidden rounded-full bg-accent-blue-surface border border-accent-blue-border/50",
+        className,
       )}
       {...props}
     >
       <div
         className={cn(
-          'h-full rounded-full bg-accent-blue transition-all duration-300',
-          indicatorClassName
+          "h-full rounded-full bg-accent-blue transition-all duration-300",
+          indicatorClassName,
         )}
         style={{ width: `${pct}%` }}
       />

@@ -1,13 +1,13 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import { pipeline } from 'node:stream/promises';
+import crypto from "node:crypto";
+import fs from "node:fs";
+import { pipeline } from "node:stream/promises";
 
 export const SALT_LENGTH = 64;
 export const IV_LENGTH = 16;
 export const TAG_LENGTH = 16;
 export const KEY_LENGTH = 32;
-export const ALGORITHM = 'aes-256-gcm';
-export const CANARY_PLAINTEXT = 'antigravity-hub-canary-v1';
+export const ALGORITHM = "aes-256-gcm";
+export const CANARY_PLAINTEXT = "antigravity-hub-canary-v1";
 
 function createCryptoError(code, message) {
   const err = new Error(`${code}: ${message}`);
@@ -16,8 +16,11 @@ function createCryptoError(code, message) {
 }
 
 function assertMasterKey(masterKey) {
-  if (typeof masterKey !== 'string' || masterKey.length === 0) {
-    throw createCryptoError('CRYPTO_KEY_MISSING', 'Master encryption key is missing or empty.');
+  if (typeof masterKey !== "string" || masterKey.length === 0) {
+    throw createCryptoError(
+      "CRYPTO_KEY_MISSING",
+      "Master encryption key is missing or empty.",
+    );
   }
 }
 
@@ -29,8 +32,11 @@ function assertMasterKey(masterKey) {
  */
 export function encrypt(plaintext, masterKey) {
   assertMasterKey(masterKey);
-  if (typeof plaintext !== 'string') {
-    throw createCryptoError('CRYPTO_ENCRYPT_ERROR', 'Plaintext must be a string.');
+  if (typeof plaintext !== "string") {
+    throw createCryptoError(
+      "CRYPTO_ENCRYPT_ERROR",
+      "Plaintext must be a string.",
+    );
   }
 
   const salt = crypto.randomBytes(SALT_LENGTH);
@@ -38,10 +44,13 @@ export function encrypt(plaintext, masterKey) {
   const key = crypto.scryptSync(masterKey, salt, KEY_LENGTH);
 
   const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
-  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const encrypted = Buffer.concat([
+    cipher.update(plaintext, "utf8"),
+    cipher.final(),
+  ]);
   const authTag = cipher.getAuthTag();
 
-  return Buffer.concat([salt, iv, authTag, encrypted]).toString('base64');
+  return Buffer.concat([salt, iv, authTag, encrypted]).toString("base64");
 }
 
 /**
@@ -52,20 +61,26 @@ export function encrypt(plaintext, masterKey) {
  */
 export function decrypt(encodedPayload, masterKey) {
   assertMasterKey(masterKey);
-  if (typeof encodedPayload !== 'string' || encodedPayload.length === 0) {
-    throw createCryptoError('CRYPTO_DECRYPT_ERROR', 'Encrypted payload is empty.');
+  if (typeof encodedPayload !== "string" || encodedPayload.length === 0) {
+    throw createCryptoError(
+      "CRYPTO_DECRYPT_ERROR",
+      "Encrypted payload is empty.",
+    );
   }
 
   const minLength = SALT_LENGTH + IV_LENGTH + TAG_LENGTH;
   let data;
   try {
-    data = Buffer.from(encodedPayload, 'base64');
+    data = Buffer.from(encodedPayload, "base64");
   } catch {
-    throw createCryptoError('CRYPTO_DECRYPT_ERROR', 'Invalid base64 payload.');
+    throw createCryptoError("CRYPTO_DECRYPT_ERROR", "Invalid base64 payload.");
   }
 
   if (data.length < minLength) {
-    throw createCryptoError('CRYPTO_DECRYPT_ERROR', 'Encrypted payload is truncated.');
+    throw createCryptoError(
+      "CRYPTO_DECRYPT_ERROR",
+      "Encrypted payload is truncated.",
+    );
   }
 
   const salt = data.subarray(0, SALT_LENGTH);
@@ -77,10 +92,16 @@ export function decrypt(encodedPayload, masterKey) {
     const key = crypto.scryptSync(masterKey, salt, KEY_LENGTH);
     const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
     decipher.setAuthTag(authTag);
-    const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
-    return decrypted.toString('utf8');
+    const decrypted = Buffer.concat([
+      decipher.update(ciphertext),
+      decipher.final(),
+    ]);
+    return decrypted.toString("utf8");
   } catch {
-    throw createCryptoError('CRYPTO_DECRYPT_ERROR', 'Failed to decrypt payload.');
+    throw createCryptoError(
+      "CRYPTO_DECRYPT_ERROR",
+      "Failed to decrypt payload.",
+    );
   }
 }
 
@@ -90,7 +111,7 @@ export function decrypt(encodedPayload, masterKey) {
  * @returns {string}
  */
 export function sha256Hex(value) {
-  return crypto.createHash('sha256').update(value).digest('hex');
+  return crypto.createHash("sha256").update(value).digest("hex");
 }
 
 /**
@@ -100,11 +121,11 @@ export function sha256Hex(value) {
  * @returns {boolean}
  */
 export function timingSafeEqualStrings(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string') {
+  if (typeof a !== "string" || typeof b !== "string") {
     return false;
   }
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
   if (bufA.length !== bufB.length) {
     return false;
   }
@@ -127,7 +148,7 @@ export function createPassphraseCanary(passphrase) {
  * @returns {boolean}
  */
 export function verifyPassphraseCanary(canary, passphrase) {
-  if (!canary || typeof passphrase !== 'string' || !passphrase) {
+  if (!canary || typeof passphrase !== "string" || !passphrase) {
     return false;
   }
   try {
@@ -157,7 +178,7 @@ export async function encryptFileAes256Gcm(srcPath, destPath, passphrase) {
     out.write(Buffer.concat([salt, iv, Buffer.alloc(TAG_LENGTH)]));
     await pipeline(fs.createReadStream(srcPath), cipher, out);
     const authTag = cipher.getAuthTag();
-    const fd = fs.openSync(tmpDest, 'r+');
+    const fd = fs.openSync(tmpDest, "r+");
     try {
       fs.writeSync(fd, authTag, 0, TAG_LENGTH, SALT_LENGTH + IV_LENGTH);
     } finally {
@@ -183,11 +204,14 @@ export async function decryptFileAes256Gcm(srcPath, destPath, passphrase) {
   const headerLen = SALT_LENGTH + IV_LENGTH + TAG_LENGTH;
   const stat = fs.statSync(srcPath);
   if (stat.size < headerLen) {
-    throw createCryptoError('CRYPTO_DECRYPT_ERROR', 'Encrypted file is truncated.');
+    throw createCryptoError(
+      "CRYPTO_DECRYPT_ERROR",
+      "Encrypted file is truncated.",
+    );
   }
 
   const header = Buffer.alloc(headerLen);
-  const fd = fs.openSync(srcPath, 'r');
+  const fd = fs.openSync(srcPath, "r");
   try {
     fs.readSync(fd, header, 0, headerLen, 0);
   } finally {
@@ -206,12 +230,12 @@ export async function decryptFileAes256Gcm(srcPath, destPath, passphrase) {
     await pipeline(
       fs.createReadStream(srcPath, { start: headerLen }),
       decipher,
-      fs.createWriteStream(tmpDest)
+      fs.createWriteStream(tmpDest),
     );
     fs.renameSync(tmpDest, destPath);
   } catch {
     fs.rmSync(tmpDest, { force: true });
     fs.rmSync(destPath, { force: true });
-    throw createCryptoError('CRYPTO_DECRYPT_ERROR', 'Failed to decrypt file.');
+    throw createCryptoError("CRYPTO_DECRYPT_ERROR", "Failed to decrypt file.");
   }
 }

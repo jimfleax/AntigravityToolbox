@@ -1,8 +1,8 @@
-import * as React from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { Brain, ChevronDown, Copy, Check, Cpu, Clock } from 'lucide-react';
-import { useSettings } from '../../hooks/useSettings.js';
-import { cn } from '../../lib/utils.js';
+import * as React from "react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { Brain, ChevronDown, Copy, Check, Cpu, Clock } from "lucide-react";
+import { useSettings } from "../../hooks/useSettings.js";
+import { cn } from "../../lib/utils.js";
 
 /**
  * ThoughtLine: Specialized AI reasoning trace header & collapsible drawer
@@ -28,15 +28,18 @@ export const ThoughtLine = React.memo(function ThoughtLine({
 }) {
   const { settings } = useSettings();
   const prefersReducedMotion = useReducedMotion();
-  const disableMotion = prefersReducedMotion || settings?.animationsEnabled === false;
-  const [internalExpanded, setInternalExpanded] = React.useState(defaultExpanded);
+  const disableMotion =
+    prefersReducedMotion || settings?.animationsEnabled === false;
+  const [internalExpanded, setInternalExpanded] =
+    React.useState(defaultExpanded);
   const [copied, setCopied] = React.useState(false);
 
   React.useEffect(() => {
     setInternalExpanded(defaultExpanded);
   }, [defaultExpanded]);
 
-  const isExpanded = controlledExpanded !== undefined ? controlledExpanded : internalExpanded;
+  const isExpanded =
+    controlledExpanded !== undefined ? controlledExpanded : internalExpanded;
   const handleToggle = () => {
     if (onToggle) {
       onToggle();
@@ -51,7 +54,7 @@ export const ThoughtLine = React.memo(function ThoughtLine({
     return [thinking.trim()];
   }, [thinking]);
 
-  const fullThoughtText = thoughtsArray.join('\n\n').trim();
+  const fullThoughtText = thoughtsArray.join("\n\n").trim();
   if (!fullThoughtText) return null;
 
   const handleCopy = async (e) => {
@@ -61,15 +64,15 @@ export const ThoughtLine = React.memo(function ThoughtLine({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
-      console.error('Failed to copy thought text:', err);
+      console.error("Failed to copy thought text:", err);
     }
   };
 
   return (
     <div
       className={cn(
-        'rounded-lg border border-presence-warning-border bg-presence-warning-surface/40 overflow-hidden transition-all',
-        className
+        "rounded-lg border border-presence-warning-border bg-presence-warning-surface/40 overflow-hidden transition-all",
+        className,
       )}
     >
       {/* Header Bar */}
@@ -89,7 +92,8 @@ export const ThoughtLine = React.memo(function ThoughtLine({
           </span>
 
           <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-presence-warning-surface text-presence-warning border border-presence-warning-border">
-            {thoughtsArray.length} {thoughtsArray.length === 1 ? 'thought' : 'steps'}
+            {thoughtsArray.length}{" "}
+            {thoughtsArray.length === 1 ? "thought" : "steps"}
           </span>
         </div>
 
@@ -123,9 +127,13 @@ export const ThoughtLine = React.memo(function ThoughtLine({
         {isExpanded && (
           <motion.div
             initial={disableMotion ? false : { height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={disableMotion ? { height: 0, opacity: 0 } : { height: 0, opacity: 0 }}
-            transition={{ duration: disableMotion ? 0 : 0.25, ease: 'easeOut' }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={
+              disableMotion
+                ? { height: 0, opacity: 0 }
+                : { height: 0, opacity: 0 }
+            }
+            transition={{ duration: disableMotion ? 0 : 0.25, ease: "easeOut" }}
             className="overflow-hidden border-t border-presence-warning-border bg-card p-3.5"
           >
             <div className="flex items-center justify-between pb-2 text-[11px] font-medium text-text-muted border-b border-border-subtle/50 mb-2">
@@ -143,13 +151,16 @@ export const ThoughtLine = React.memo(function ThoughtLine({
                 ) : (
                   <Copy className="h-3 w-3" />
                 )}
-                <span>{copied ? 'Copied' : 'Copy'}</span>
+                <span>{copied ? "Copied" : "Copy"}</span>
               </button>
             </div>
 
             <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
               {thoughtsArray.map((thought, idx) => (
-                <div key={idx} className="relative pl-3 border-l-2 border-presence-warning-border text-xs font-mono text-text-main leading-relaxed whitespace-pre-wrap">
+                <div
+                  key={idx}
+                  className="relative pl-3 border-l-2 border-presence-warning-border text-xs font-mono text-text-main leading-relaxed whitespace-pre-wrap"
+                >
                   {thoughtsArray.length > 1 && (
                     <div className="text-[10px] font-bold text-presence-warning uppercase tracking-wider mb-0.5 font-sans">
                       Step {idx + 1}

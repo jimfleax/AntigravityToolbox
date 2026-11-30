@@ -1,8 +1,8 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { getAntigravityPaths } from '../config/paths.js';
-import { getSummariesDb } from '../db/connection.js';
-import { isLockFileHeld, getLivePresenceLocks } from './presenceLockService.js';
+import fs from "node:fs/promises";
+import path from "node:path";
+import { getAntigravityPaths } from "../config/paths.js";
+import { getSummariesDb } from "../db/connection.js";
+import { isLockFileHeld, getLivePresenceLocks } from "./presenceLockService.js";
 
 /**
  * Scans physical directories across CLI and IDE storage roots.
@@ -24,12 +24,12 @@ export async function scanDiskConversations(options = {}) {
         hasBrainDir: false,
         brainPath: null,
         hasPresenceLock: false,
-        lockPath: null
+        lockPath: null,
       });
     }
     const entry = diskMap.get(id);
-    if (entry.source !== source && entry.source !== 'both') {
-      entry.source = 'both';
+    if (entry.source !== source && entry.source !== "both") {
+      entry.source = "both";
     }
     return entry;
   }
@@ -38,9 +38,9 @@ export async function scanDiskConversations(options = {}) {
   try {
     const cliDbFiles = await fs.readdir(paths.cli.conversationsDir);
     for (const file of cliDbFiles) {
-      if (file.endsWith('.db')) {
+      if (file.endsWith(".db")) {
         const id = file.slice(0, -3);
-        const entry = getOrCreateEntry(id, 'antigravity-cli');
+        const entry = getOrCreateEntry(id, "antigravity-cli");
         entry.hasDbFile = true;
         entry.dbPath = path.join(paths.cli.conversationsDir, file);
       }
@@ -51,7 +51,7 @@ export async function scanDiskConversations(options = {}) {
   try {
     const cliBrainDirs = await fs.readdir(paths.cli.brainDir);
     for (const dir of cliBrainDirs) {
-      const entry = getOrCreateEntry(dir, 'antigravity-cli');
+      const entry = getOrCreateEntry(dir, "antigravity-cli");
       entry.hasBrainDir = true;
       entry.brainPath = path.join(paths.cli.brainDir, dir);
     }
@@ -61,9 +61,9 @@ export async function scanDiskConversations(options = {}) {
   try {
     const ideDbFiles = await fs.readdir(paths.ide.conversationsDir);
     for (const file of ideDbFiles) {
-      if (file.endsWith('.db')) {
+      if (file.endsWith(".db")) {
         const id = file.slice(0, -3);
-        const entry = getOrCreateEntry(id, 'antigravity');
+        const entry = getOrCreateEntry(id, "antigravity");
         entry.hasDbFile = true;
         entry.dbPath = path.join(paths.ide.conversationsDir, file);
       }
@@ -74,7 +74,7 @@ export async function scanDiskConversations(options = {}) {
   try {
     const ideBrainDirs = await fs.readdir(paths.ide.brainDir);
     for (const dir of ideBrainDirs) {
-      const entry = getOrCreateEntry(dir, 'antigravity');
+      const entry = getOrCreateEntry(dir, "antigravity");
       entry.hasBrainDir = true;
       entry.brainPath = path.join(paths.ide.brainDir, dir);
     }
@@ -84,13 +84,16 @@ export async function scanDiskConversations(options = {}) {
   try {
     const locks = await fs.readdir(paths.cli.presenceDir);
     for (const file of locks) {
-      if (file.endsWith('.lock')) {
+      if (file.endsWith(".lock")) {
         const id = file.slice(0, -5);
-        const entry = getOrCreateEntry(id, 'antigravity-cli');
+        const entry = getOrCreateEntry(id, "antigravity-cli");
         const lockFilePath = path.join(paths.cli.presenceDir, file);
         entry.lockPath = lockFilePath;
         if (verifyLive) {
-          const isHeld = isLockFileHeld(lockFilePath, { heldInodes, procLocksPath });
+          const isHeld = isLockFileHeld(lockFilePath, {
+            heldInodes,
+            procLocksPath,
+          });
           entry.hasPresenceLock = isHeld;
           entry.isPresenceLockStale = !isHeld;
         } else {
@@ -112,7 +115,11 @@ export async function scanDiskConversations(options = {}) {
 export async function getActiveLocks(options = {}) {
   const { rootDir, verifyLive = true, heldInodes, procLocksPath } = options;
   const paths = getAntigravityPaths(rootDir);
-  const live = getLivePresenceLocks(paths.cli.presenceDir, { verifyLive, heldInodes, procLocksPath });
+  const live = getLivePresenceLocks(paths.cli.presenceDir, {
+    verifyLive,
+    heldInodes,
+    procLocksPath,
+  });
   return Array.from(live);
 }
 
@@ -122,10 +129,21 @@ export async function getActiveLocks(options = {}) {
  * @returns {Promise<object>}
  */
 export async function auditConversations(options = {}) {
-  const { rootDir, dbInstance, verifyLive = true, heldInodes, procLocksPath } = options;
+  const {
+    rootDir,
+    dbInstance,
+    verifyLive = true,
+    heldInodes,
+    procLocksPath,
+  } = options;
   const db = dbInstance || getSummariesDb({ rootDir });
 
-  const diskMap = await scanDiskConversations({ rootDir, verifyLive, heldInodes, procLocksPath });
+  const diskMap = await scanDiskConversations({
+    rootDir,
+    verifyLive,
+    heldInodes,
+    procLocksPath,
+  });
   const dbRows = db.all(`
     SELECT conversation_id, title, step_count, last_modified_time, app_data_dir 
     FROM conversation_summaries
@@ -144,9 +162,9 @@ export async function auditConversations(options = {}) {
     } else {
       missingOnDisk.push({
         conversationId: row.conversation_id,
-        appDataDir: row.app_data_dir || 'antigravity-cli',
-        title: row.title || '',
-        stepCount: row.step_count || 0
+        appDataDir: row.app_data_dir || "antigravity-cli",
+        title: row.title || "",
+        stepCount: row.step_count || 0,
       });
     }
   }
@@ -176,12 +194,12 @@ export async function auditConversations(options = {}) {
       orphanedCount: orphanedOnDisk.length,
       missingCount: missingOnDisk.length,
       activeLocksCount: activeLocks.length,
-      staleLocksCount: staleLocks.length
+      staleLocksCount: staleLocks.length,
     },
     orphanedOnDisk,
     missingOnDisk,
     activeLocks,
-    staleLocks
+    staleLocks,
   };
 }
 

@@ -1,7 +1,12 @@
-import crypto from 'node:crypto';
-import { SignJWT, jwtVerify } from 'jose';
-import { encrypt, decrypt, sha256Hex, timingSafeEqualStrings } from '../../utils/crypto.js';
-import { createHttpError } from '../../utils/httpError.js';
+import crypto from "node:crypto";
+import { SignJWT, jwtVerify } from "jose";
+import {
+  encrypt,
+  decrypt,
+  sha256Hex,
+  timingSafeEqualStrings,
+} from "../../utils/crypto.js";
+import { createHttpError } from "../../utils/httpError.js";
 import {
   DRIVE_FILE_SCOPE,
   OAuthNotConfiguredError,
@@ -12,62 +17,84 @@ import {
   generateTxSecret,
   hasDriveFileScope,
   redactSecrets,
-  resolveGoogleOAuthConfig
-} from '../../utils/oauth/google.js';
+  resolveGoogleOAuthConfig,
+} from "../../utils/oauth/google.js";
 import {
   OAUTH_TX_TTL_MS,
   buildLoopbackCallbackUri,
   resolveFrontendOrigin,
-  sanitizeRedirectTo
-} from '../authService.js';
-import { clearDriveCredentials } from './driveAdapter.js';
+  sanitizeRedirectTo,
+} from "../authService.js";
+import { clearDriveCredentials } from "./driveAdapter.js";
 
-export const INTEGRATION_STATE_COOKIE_NAME = 'agy_integration_state';
+export const INTEGRATION_STATE_COOKIE_NAME = "agy_integration_state";
 const quotaCache = new Map();
 const QUOTA_CACHE_TTL_MS = 15_000;
 
 function buildDriveCallbackUri(req) {
-  return buildLoopbackCallbackUri(req, '/api/integrations/google-drive/callback');
+  return buildLoopbackCallbackUri(
+    req,
+    "/api/integrations/google-drive/callback",
+  );
 }
 
 function appendDriveError(redirectPath, errorCode) {
-  const sep = redirectPath.includes('?') ? '&' : '?';
+  const sep = redirectPath.includes("?") ? "&" : "?";
   return `${redirectPath}${sep}drive_error=${encodeURIComponent(errorCode)}`;
 }
 
 function appendDriveConnected(redirectPath) {
-  const sep = redirectPath.includes('?') ? '&' : '?';
+  const sep = redirectPath.includes("?") ? "&" : "?";
   return `${redirectPath}${sep}drive_connected=1`;
 }
 
-async function signDriveStateJwt({ secretStore, nonce, ownerId, mode, txId, nowMs = Date.now() }) {
+async function signDriveStateJwt({
+  secretStore,
+  nonce,
+  ownerId,
+  mode,
+  txId,
+  nowMs = Date.now(),
+}) {
   const authSecretBytes = secretStore.getAuthSecretBytes();
   return new SignJWT({
     nonce,
     ownerId,
-    flow: 'drive',
+    flow: "drive",
     mode,
-    ...(txId ? { txId } : {})
+    ...(txId ? { txId } : {}),
   })
-    .setProtectedHeader({ alg: 'HS256' })
+    .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt(Math.floor(nowMs / 1000))
-    .setExpirationTime('5m')
+    .setExpirationTime("5m")
     .sign(authSecretBytes);
 }
 
-export async function initiateWebDriveConnect({ hubDb, secretStore, env, req, ownerId, email }) {
-  const redirectTo = sanitizeRedirectTo(req.query?.redirectTo || '/sync');
+export async function initiateWebDriveConnect({
+  hubDb,
+  secretStore,
+  env,
+  req,
+  ownerId,
+  email,
+}) {
+  const redirectTo = sanitizeRedirectTo(req.query?.redirectTo || "/sync");
   const oauthConfig = resolveGoogleOAuthConfig({ hubDb, secretStore, env });
   if (!oauthConfig.configured) {
     return {
       configured: false,
-      redirectUrl: appendDriveError(redirectTo, 'oauth_not_configured')
+      redirectUrl: appendDriveError(redirectTo, "oauth_not_configured"),
     };
   }
 
   const nonce = generateOAuthState();
   const { codeVerifier, codeChallenge } = generatePkcePair();
-  const stateJwt = await signDriveStateJwt({ secretStore, nonce, ownerId, mode: 'web' });
+  const stateJwt = await signDriveStateJwt({
+    secretStore,
+    nonce,
+    ownerId,
+    mode: "web",
+  });
   const nowMs = Date.now();
   const txId = crypto.randomUUID();
 
@@ -82,7 +109,7 @@ export async function initiateWebDriveConnect({ hubDb, secretStore, env, req, ow
     encrypt(codeVerifier, secretStore.getMasterKey()),
     redirectTo,
     new Date(nowMs + OAUTH_TX_TTL_MS).toISOString(),
-    new Date(nowMs).toISOString()
+    new Date(nowMs).toISOString(),
   );
 
   const callbackUri = buildDriveCallbackUri(req);
@@ -92,21 +119,28 @@ export async function initiateWebDriveConnect({ hubDb, secretStore, env, req, ow
     state: stateJwt,
     codeChallenge,
     scopes: [DRIVE_FILE_SCOPE],
-    accessType: 'offline',
-    prompt: 'consent',
+    accessType: "offline",
+    prompt: "consent",
     includeGrantedScopes: true,
-    loginHint: email
+    loginHint: email,
   });
 
   return {
     configured: true,
     nonce,
     stateJwt,
-    authUrl
+    authUrl,
   };
 }
 
-export async function initiateElectronDriveTx({ hubDb, secretStore, env, req, ownerId, email }) {
+export async function initiateElectronDriveTx({
+  hubDb,
+  secretStore,
+  env,
+  req,
+  ownerId,
+  email,
+}) {
   const oauthConfig = resolveGoogleOAuthConfig({ hubDb, secretStore, env });
   if (!oauthConfig.configured) {
     throw new OAuthNotConfiguredError();
@@ -116,7 +150,13 @@ export async function initiateElectronDriveTx({ hubDb, secretStore, env, req, ow
   const txSecret = generateTxSecret();
   const nonce = generateOAuthState();
   const { codeVerifier, codeChallenge } = generatePkcePair();
-  const stateJwt = await signDriveStateJwt({ secretStore, nonce, ownerId, mode: 'electron', txId });
+  const stateJwt = await signDriveStateJwt({
+    secretStore,
+    nonce,
+    ownerId,
+    mode: "electron",
+    txId,
+  });
   const nowMs = Date.now();
   const expiresAt = new Date(nowMs + OAUTH_TX_TTL_MS).toISOString();
 
@@ -130,7 +170,7 @@ export async function initiateElectronDriveTx({ hubDb, secretStore, env, req, ow
     nonce,
     encrypt(codeVerifier, secretStore.getMasterKey()),
     expiresAt,
-    new Date(nowMs).toISOString()
+    new Date(nowMs).toISOString(),
   );
 
   const redirectUri = buildDriveCallbackUri(req);
@@ -140,50 +180,102 @@ export async function initiateElectronDriveTx({ hubDb, secretStore, env, req, ow
     state: stateJwt,
     codeChallenge,
     scopes: [DRIVE_FILE_SCOPE],
-    accessType: 'offline',
-    prompt: 'consent',
+    accessType: "offline",
+    prompt: "consent",
     includeGrantedScopes: true,
-    loginHint: email
+    loginHint: email,
   });
 
   return { txId, txSecret, authUrl, expiresAt };
 }
 
-export async function handleDriveCallback({ hubDb, secretStore, oauthProvider, env, req, electronHooks }) {
+export async function handleDriveCallback({
+  hubDb,
+  secretStore,
+  oauthProvider,
+  env,
+  req,
+  electronHooks,
+}) {
   const { code, state: rawState, error: oauthError } = req.query || {};
-  const frontendOrigin = resolveFrontendOrigin(req) || '';
+  const frontendOrigin = resolveFrontendOrigin(req) || "";
 
-  const buildWebRedirect = (targetPath) => (frontendOrigin ? `${frontendOrigin}${targetPath}` : targetPath);
+  const buildWebRedirect = (targetPath) =>
+    frontendOrigin ? `${frontendOrigin}${targetPath}` : targetPath;
 
-  if (!rawState || typeof rawState !== 'string') {
-    return { kind: 'redirect', clearStateCookie: true, location: buildWebRedirect(appendDriveError('/sync', 'drive_failed_state')) };
+  if (!rawState || typeof rawState !== "string") {
+    return {
+      kind: "redirect",
+      clearStateCookie: true,
+      location: buildWebRedirect(
+        appendDriveError("/sync", "drive_failed_state"),
+      ),
+    };
   }
 
   let claims;
   try {
-    const verified = await jwtVerify(rawState, secretStore.getAuthSecretBytes(), { algorithms: ['HS256'] });
+    const verified = await jwtVerify(
+      rawState,
+      secretStore.getAuthSecretBytes(),
+      { algorithms: ["HS256"] },
+    );
     claims = verified.payload;
   } catch {
-    return { kind: 'redirect', clearStateCookie: true, location: buildWebRedirect(appendDriveError('/sync', 'drive_failed_state')) };
+    return {
+      kind: "redirect",
+      clearStateCookie: true,
+      location: buildWebRedirect(
+        appendDriveError("/sync", "drive_failed_state"),
+      ),
+    };
   }
 
-  if (claims?.flow !== 'drive' || !claims?.nonce || !claims?.ownerId) {
-    return { kind: 'redirect', clearStateCookie: true, location: buildWebRedirect(appendDriveError('/sync', 'drive_failed_state')) };
+  if (claims?.flow !== "drive" || !claims?.nonce || !claims?.ownerId) {
+    return {
+      kind: "redirect",
+      clearStateCookie: true,
+      location: buildWebRedirect(
+        appendDriveError("/sync", "drive_failed_state"),
+      ),
+    };
   }
 
-  const isElectron = claims.mode === 'electron';
+  const isElectron = claims.mode === "electron";
   if (!isElectron) {
     const cookieNonce = req.cookies?.[INTEGRATION_STATE_COOKIE_NAME];
     if (!timingSafeEqualStrings(cookieNonce, claims.nonce)) {
-      return { kind: 'redirect', clearStateCookie: true, location: buildWebRedirect(appendDriveError('/sync', 'drive_failed_state')) };
+      return {
+        kind: "redirect",
+        clearStateCookie: true,
+        location: buildWebRedirect(
+          appendDriveError("/sync", "drive_failed_state"),
+        ),
+      };
     }
   }
 
-  const txRow = hubDb.get('SELECT * FROM oauth_transactions WHERE state = ? AND flow = ?', claims.nonce, 'drive');
+  const txRow = hubDb.get(
+    "SELECT * FROM oauth_transactions WHERE state = ? AND flow = ?",
+    claims.nonce,
+    "drive",
+  );
   if (!txRow || txRow.owner_id !== claims.ownerId) {
     return isElectron
-      ? { kind: 'electron_html', status: 400, success: false, errorCode: 'drive_failed_state', clearStateCookie: false }
-      : { kind: 'redirect', clearStateCookie: true, location: buildWebRedirect(appendDriveError('/sync', 'drive_failed_state')) };
+      ? {
+          kind: "electron_html",
+          status: 400,
+          success: false,
+          errorCode: "drive_failed_state",
+          clearStateCookie: false,
+        }
+      : {
+          kind: "redirect",
+          clearStateCookie: true,
+          location: buildWebRedirect(
+            appendDriveError("/sync", "drive_failed_state"),
+          ),
+        };
   }
 
   const nowIso = new Date().toISOString();
@@ -191,45 +283,72 @@ export async function handleDriveCallback({ hubDb, secretStore, oauthProvider, e
     `UPDATE oauth_transactions SET status = 'processing'
      WHERE tx_id = ? AND status = 'pending' AND expires_at > ?`,
     txRow.tx_id,
-    nowIso
+    nowIso,
   );
 
   if (!claimResult?.changes) {
     return isElectron
-      ? { kind: 'electron_html', status: 400, success: false, errorCode: 'drive_tx_expired', clearStateCookie: false }
-      : { kind: 'redirect', clearStateCookie: true, location: buildWebRedirect(appendDriveError(txRow.redirect_to || '/sync', 'drive_tx_expired')) };
+      ? {
+          kind: "electron_html",
+          status: 400,
+          success: false,
+          errorCode: "drive_tx_expired",
+          clearStateCookie: false,
+        }
+      : {
+          kind: "redirect",
+          clearStateCookie: true,
+          location: buildWebRedirect(
+            appendDriveError(txRow.redirect_to || "/sync", "drive_tx_expired"),
+          ),
+        };
   }
 
   const fail = (errorCode) => {
-    hubDb.run('UPDATE oauth_transactions SET status = ?, error_code = ? WHERE tx_id = ?', 'failed', errorCode, txRow.tx_id);
+    hubDb.run(
+      "UPDATE oauth_transactions SET status = ?, error_code = ? WHERE tx_id = ?",
+      "failed",
+      errorCode,
+      txRow.tx_id,
+    );
     if (isElectron) {
       electronHooks?.focusWindow?.();
-      return { kind: 'electron_html', status: 400, success: false, errorCode, clearStateCookie: false };
+      return {
+        kind: "electron_html",
+        status: 400,
+        success: false,
+        errorCode,
+        clearStateCookie: false,
+      };
     }
     return {
-      kind: 'redirect',
+      kind: "redirect",
       clearStateCookie: true,
-      location: buildWebRedirect(appendDriveError(txRow.redirect_to || '/sync', errorCode))
+      location: buildWebRedirect(
+        appendDriveError(txRow.redirect_to || "/sync", errorCode),
+      ),
     };
   };
 
   if (oauthError) {
-    return fail(oauthError === 'access_denied' ? 'drive_cancelled' : 'drive_oauth_error');
+    return fail(
+      oauthError === "access_denied" ? "drive_cancelled" : "drive_oauth_error",
+    );
   }
-  if (!code || typeof code !== 'string') {
-    return fail('drive_missing_code');
+  if (!code || typeof code !== "string") {
+    return fail("drive_missing_code");
   }
 
   const oauthConfig = resolveGoogleOAuthConfig({ hubDb, secretStore, env });
   if (!oauthConfig.configured) {
-    return fail('oauth_not_configured');
+    return fail("oauth_not_configured");
   }
 
   let codeVerifier;
   try {
     codeVerifier = decrypt(txRow.code_verifier_enc, secretStore.getMasterKey());
   } catch {
-    return fail('drive_failed_state');
+    return fail("drive_failed_state");
   }
   const redirectUri = buildDriveCallbackUri(req);
 
@@ -240,48 +359,68 @@ export async function handleDriveCallback({ hubDb, secretStore, oauthProvider, e
       codeVerifier,
       clientId: oauthConfig.clientId,
       clientSecret: oauthConfig.clientSecret,
-      redirectUri
+      redirectUri,
     });
   } catch {
-    return fail('drive_exchange_failed');
+    return fail("drive_exchange_failed");
   }
 
   if (!hasDriveFileScope(tokens?.scope)) {
-    return fail('drive_scope_missing');
+    return fail("drive_scope_missing");
   }
 
   if (!tokens?.refresh_token) {
-    return fail('drive_token_missing');
+    return fail("drive_token_missing");
   }
 
   const refreshEnc = encrypt(tokens.refresh_token, secretStore.getMasterKey());
   hubDb.run(
-    'UPDATE users SET drive_refresh_token_enc = ?, drive_connected_at = ?, updated_at = ? WHERE owner_id = ?',
+    "UPDATE users SET drive_refresh_token_enc = ?, drive_connected_at = ?, updated_at = ? WHERE owner_id = ?",
     refreshEnc,
     nowIso,
     nowIso,
-    claims.ownerId
+    claims.ownerId,
   );
-  hubDb.run('UPDATE oauth_transactions SET status = ? WHERE tx_id = ?', 'completed', txRow.tx_id);
+  hubDb.run(
+    "UPDATE oauth_transactions SET status = ? WHERE tx_id = ?",
+    "completed",
+    txRow.tx_id,
+  );
   quotaCache.delete(claims.ownerId);
 
   if (isElectron) {
     electronHooks?.focusWindow?.();
-    const user = hubDb.get('SELECT email, name FROM users WHERE owner_id = ?', claims.ownerId);
-    return { kind: 'electron_html', status: 200, success: true, user, clearStateCookie: false };
+    const user = hubDb.get(
+      "SELECT email, name FROM users WHERE owner_id = ?",
+      claims.ownerId,
+    );
+    return {
+      kind: "electron_html",
+      status: 200,
+      success: true,
+      user,
+      clearStateCookie: false,
+    };
   }
 
   return {
-    kind: 'redirect',
+    kind: "redirect",
     clearStateCookie: true,
-    location: buildWebRedirect(appendDriveConnected(txRow.redirect_to || '/sync'))
+    location: buildWebRedirect(
+      appendDriveConnected(txRow.redirect_to || "/sync"),
+    ),
   };
 }
 
-export async function getDriveStatus({ hubDb, driveAdapter, ownerId, refresh = false }) {
+export async function getDriveStatus({
+  hubDb,
+  driveAdapter,
+  ownerId,
+  refresh = false,
+}) {
   const user = hubDb.get(
-    'SELECT drive_refresh_token_enc, drive_folder_id FROM users WHERE owner_id = ?',
-    ownerId
+    "SELECT drive_refresh_token_enc, drive_folder_id FROM users WHERE owner_id = ?",
+    ownerId,
   );
   if (!user?.drive_refresh_token_enc) {
     return {
@@ -289,7 +428,7 @@ export async function getDriveStatus({ hubDb, driveAdapter, ownerId, refresh = f
       folderId: null,
       folderUrl: null,
       quota: null,
-      networkOnline: true
+      networkOnline: true,
     };
   }
 
@@ -298,9 +437,11 @@ export async function getDriveStatus({ hubDb, driveAdapter, ownerId, refresh = f
     return {
       connected: true,
       folderId: cached.folderId,
-      folderUrl: cached.folderId ? `https://drive.google.com/drive/folders/${cached.folderId}` : null,
+      folderUrl: cached.folderId
+        ? `https://drive.google.com/drive/folders/${cached.folderId}`
+        : null,
       quota: cached.quota,
-      networkOnline: true
+      networkOnline: true,
     };
   }
 
@@ -311,58 +452,80 @@ export async function getDriveStatus({ hubDb, driveAdapter, ownerId, refresh = f
     return {
       connected: true,
       folderId,
-      folderUrl: folderId ? `https://drive.google.com/drive/folders/${folderId}` : null,
+      folderUrl: folderId
+        ? `https://drive.google.com/drive/folders/${folderId}`
+        : null,
       quota,
-      networkOnline: true
+      networkOnline: true,
     };
   } catch (err) {
     if (err instanceof TokenRevokedError) {
       clearDriveCredentials(hubDb, ownerId);
       quotaCache.delete(ownerId);
-      throw createHttpError(401, 'INTEGRATION_ERROR', 'Google Drive authorization was revoked or expired. Please reconnect Drive.');
+      throw createHttpError(
+        401,
+        "INTEGRATION_ERROR",
+        "Google Drive authorization was revoked or expired. Please reconnect Drive.",
+      );
     }
-    if (err?.code === 'CRYPTO_DECRYPT_ERROR') {
+    if (err?.code === "CRYPTO_DECRYPT_ERROR") {
       clearDriveCredentials(hubDb, ownerId);
       quotaCache.delete(ownerId);
       throw createHttpError(
         401,
-        'INTEGRATION_ERROR',
-        'Stored Google Drive credentials could not be decrypted with the current encryption key. Please reconnect Drive.'
+        "INTEGRATION_ERROR",
+        "Stored Google Drive credentials could not be decrypted with the current encryption key. Please reconnect Drive.",
       );
     }
     if (
       err instanceof OAuthNotConfiguredError ||
-      err?.code === 'OAUTH_NOT_CONFIGURED' ||
-      err?.code === 'INTEGRATION_NOT_CONNECTED'
+      err?.code === "OAUTH_NOT_CONFIGURED" ||
+      err?.code === "INTEGRATION_NOT_CONNECTED"
     ) {
       throw err;
     }
     return {
       connected: true,
       folderId: user.drive_folder_id || cached?.folderId || null,
-      folderUrl: (user.drive_folder_id || cached?.folderId)
-        ? `https://drive.google.com/drive/folders/${user.drive_folder_id || cached?.folderId}`
-        : null,
+      folderUrl:
+        user.drive_folder_id || cached?.folderId
+          ? `https://drive.google.com/drive/folders/${user.drive_folder_id || cached?.folderId}`
+          : null,
       quota: cached?.quota || null,
-      networkOnline: false
+      networkOnline: false,
     };
   }
 }
 
-export async function disconnectDrive({ hubDb, secretStore, oauthProvider, env, ownerId }) {
-  const user = hubDb.get('SELECT drive_refresh_token_enc FROM users WHERE owner_id = ?', ownerId);
-  if (user?.drive_refresh_token_enc && typeof oauthProvider?.revokeToken === 'function') {
+export async function disconnectDrive({
+  hubDb,
+  secretStore,
+  oauthProvider,
+  env,
+  ownerId,
+}) {
+  const user = hubDb.get(
+    "SELECT drive_refresh_token_enc FROM users WHERE owner_id = ?",
+    ownerId,
+  );
+  if (
+    user?.drive_refresh_token_enc &&
+    typeof oauthProvider?.revokeToken === "function"
+  ) {
     let refreshToken = null;
     let clientSecret = null;
     try {
-      refreshToken = decrypt(user.drive_refresh_token_enc, secretStore.getMasterKey());
+      refreshToken = decrypt(
+        user.drive_refresh_token_enc,
+        secretStore.getMasterKey(),
+      );
       const oauthConfig = resolveGoogleOAuthConfig({ hubDb, secretStore, env });
       clientSecret = oauthConfig?.clientSecret || null;
       await oauthProvider.revokeToken({ token: refreshToken, clientSecret });
     } catch (err) {
       console.warn(
-        '[driveIntegration] Remote token revocation failed:',
-        redactSecrets(err, [refreshToken, clientSecret].filter(Boolean))
+        "[driveIntegration] Remote token revocation failed:",
+        redactSecrets(err, [refreshToken, clientSecret].filter(Boolean)),
       );
     }
   }

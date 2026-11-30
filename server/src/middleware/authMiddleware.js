@@ -1,21 +1,27 @@
-import path from 'node:path';
-import { sendApiError } from '../utils/httpError.js';
-import { SESSION_COOKIE_NAME, verifyRequestSession } from '../services/authService.js';
+import path from "node:path";
+import { sendApiError } from "../utils/httpError.js";
+import {
+  SESSION_COOKIE_NAME,
+  verifyRequestSession,
+} from "../services/authService.js";
 
 export function normalizeApiPathname(rawUrl) {
-  const pathOnly = String(rawUrl || '/').split('?')[0];
-  const collapsed = pathOnly.replace(/\/{2,}/g, '/');
+  const pathOnly = String(rawUrl || "/").split("?")[0];
+  const collapsed = pathOnly.replace(/\/{2,}/g, "/");
   return path.posix.normalize(collapsed);
 }
 
 export function isPublicApiPath(normalizedPath) {
-  if (normalizedPath === '/api/health') {
+  if (normalizedPath === "/api/health") {
     return true;
   }
-  if (normalizedPath === '/api/auth' || normalizedPath.startsWith('/api/auth/')) {
+  if (
+    normalizedPath === "/api/auth" ||
+    normalizedPath.startsWith("/api/auth/")
+  ) {
     return true;
   }
-  if (normalizedPath === '/api/integrations/google-drive/callback') {
+  if (normalizedPath === "/api/integrations/google-drive/callback") {
     return true;
   }
   return false;
@@ -23,14 +29,14 @@ export function isPublicApiPath(normalizedPath) {
 
 export function extractRequestToken(req) {
   const authHeader = req.headers?.authorization;
-  if (typeof authHeader === 'string') {
+  if (typeof authHeader === "string") {
     const match = authHeader.match(/^Bearer\s+(.+)$/i);
     if (match && match[1].trim()) {
       return match[1].trim();
     }
   }
   const cookieToken = req.cookies?.[SESSION_COOKIE_NAME];
-  if (typeof cookieToken === 'string' && cookieToken.trim()) {
+  if (typeof cookieToken === "string" && cookieToken.trim()) {
     return cookieToken.trim();
   }
   return null;
@@ -39,13 +45,22 @@ export function extractRequestToken(req) {
 async function authenticateRequest(req, res, next, options = {}) {
   try {
     const token = extractRequestToken(req);
-    const hubDb = options.getHubDb ? options.getHubDb(req) : req.app.locals.hubDb;
-    const secretStore = options.getSecretStore ? options.getSecretStore(req) : req.app.locals.secretStore;
+    const hubDb = options.getHubDb
+      ? options.getHubDb(req)
+      : req.app.locals.hubDb;
+    const secretStore = options.getSecretStore
+      ? options.getSecretStore(req)
+      : req.app.locals.secretStore;
 
     const session = await verifyRequestSession({ token, hubDb, secretStore });
     if (!session) {
-      res.set('Cache-Control', 'no-store, max-age=0');
-      return sendApiError(res, 401, 'UNAUTHENTICATED', 'Authentication required');
+      res.set("Cache-Control", "no-store, max-age=0");
+      return sendApiError(
+        res,
+        401,
+        "UNAUTHENTICATED",
+        "Authentication required",
+      );
     }
 
     req.ownerId = session.ownerId;

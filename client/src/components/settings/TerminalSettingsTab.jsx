@@ -1,17 +1,21 @@
-import * as React from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { fetchSystemConfig, fetchSystemStatus, updateSystemConfig } from '../../api/system.js';
-import { SettingsSection, SettingsRow } from './SettingsPrimitives.jsx';
-import { Button } from '../ui/button.jsx';
-import { Input } from '../ui/input.jsx';
+import * as React from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  fetchSystemConfig,
+  fetchSystemStatus,
+  updateSystemConfig,
+} from "../../api/system.js";
+import { SettingsSection, SettingsRow } from "./SettingsPrimitives.jsx";
+import { Button } from "../ui/button.jsx";
+import { Input } from "../ui/input.jsx";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
-  SelectItem
-} from '../ui/select.jsx';
-import { useToast } from '../ui/toast.jsx';
+  SelectItem,
+} from "../ui/select.jsx";
+import { useToast } from "../ui/toast.jsx";
 import {
   Terminal,
   Play,
@@ -21,16 +25,16 @@ import {
   AlertCircle,
   FolderGit2,
   Sliders,
-  Code2
-} from 'lucide-react';
+  Code2,
+} from "lucide-react";
 
 const COMMON_TERMINALS = [
-  'ptyxis',
-  'gnome-terminal',
-  'kitty',
-  'alacritty',
-  'konsole',
-  'xterm'
+  "ptyxis",
+  "gnome-terminal",
+  "kitty",
+  "alacritty",
+  "konsole",
+  "xterm",
 ];
 
 export function TerminalSettingsTab() {
@@ -38,20 +42,20 @@ export function TerminalSettingsTab() {
   const { showSuccess, showError } = useToast();
 
   const { data: configData, isLoading: configLoading } = useQuery({
-    queryKey: ['systemConfig'],
-    queryFn: fetchSystemConfig
+    queryKey: ["systemConfig"],
+    queryFn: fetchSystemConfig,
   });
 
   const { data: statusData, isLoading: statusLoading } = useQuery({
-    queryKey: ['systemStatus'],
-    queryFn: fetchSystemStatus
+    queryKey: ["systemStatus"],
+    queryFn: fetchSystemStatus,
   });
 
   const [formState, setFormState] = React.useState({
-    terminal_emulator: 'auto',
-    custom_terminal_command: '',
-    cli_resume_template: 'agy --conversation {id}',
-    launch_cwd_mode: 'workspace'
+    terminal_emulator: "auto",
+    custom_terminal_command: "",
+    cli_resume_template: "agy --conversation {id}",
+    launch_cwd_mode: "workspace",
   });
 
   const [isDirty, setIsDirty] = React.useState(false);
@@ -60,10 +64,12 @@ export function TerminalSettingsTab() {
   React.useEffect(() => {
     if (configData?.config) {
       setFormState({
-        terminal_emulator: configData.config.terminal_emulator || 'auto',
-        custom_terminal_command: configData.config.custom_terminal_command || '',
-        cli_resume_template: configData.config.cli_resume_template || 'agy --conversation {id}',
-        launch_cwd_mode: configData.config.launch_cwd_mode || 'workspace'
+        terminal_emulator: configData.config.terminal_emulator || "auto",
+        custom_terminal_command:
+          configData.config.custom_terminal_command || "",
+        cli_resume_template:
+          configData.config.cli_resume_template || "agy --conversation {id}",
+        launch_cwd_mode: configData.config.launch_cwd_mode || "workspace",
       });
       setIsDirty(false);
     }
@@ -72,14 +78,20 @@ export function TerminalSettingsTab() {
   const updateMutation = useMutation({
     mutationFn: updateSystemConfig,
     onSuccess: (data) => {
-      queryClient.setQueryData(['systemConfig'], data);
-      queryClient.invalidateQueries({ queryKey: ['systemConfig'] });
+      queryClient.setQueryData(["systemConfig"], data);
+      queryClient.invalidateQueries({ queryKey: ["systemConfig"] });
       setIsDirty(false);
-      showSuccess('Terminal Settings Saved', 'Server configuration updated in hub-config.json');
+      showSuccess(
+        "Terminal Settings Saved",
+        "Server configuration updated in hub-config.json",
+      );
     },
     onError: (err) => {
-      showError('Failed to Save', err.message || 'Could not update terminal configuration');
-    }
+      showError(
+        "Failed to Save",
+        err.message || "Could not update terminal configuration",
+      );
+    },
   });
 
   const handleChange = (field, value) => {
@@ -93,7 +105,7 @@ export function TerminalSettingsTab() {
       if (current.includes(placeholder)) return prev;
       return {
         ...prev,
-        cli_resume_template: `${current.trim()} ${placeholder}`.trim()
+        cli_resume_template: `${current.trim()} ${placeholder}`.trim(),
       };
     });
     setIsDirty(true);
@@ -102,44 +114,52 @@ export function TerminalSettingsTab() {
   const handleReset = () => {
     if (configData?.config) {
       setFormState({
-        terminal_emulator: configData.config.terminal_emulator || 'auto',
-        custom_terminal_command: configData.config.custom_terminal_command || '',
-        cli_resume_template: configData.config.cli_resume_template || 'agy --conversation {id}',
-        launch_cwd_mode: configData.config.launch_cwd_mode || 'workspace'
+        terminal_emulator: configData.config.terminal_emulator || "auto",
+        custom_terminal_command:
+          configData.config.custom_terminal_command || "",
+        cli_resume_template:
+          configData.config.cli_resume_template || "agy --conversation {id}",
+        launch_cwd_mode: configData.config.launch_cwd_mode || "workspace",
       });
       setIsDirty(false);
     }
   };
 
   const handleTestLauncher = () => {
-    const emulatorName = formState.terminal_emulator === 'custom'
-      ? (formState.custom_terminal_command || 'custom-command')
-      : (formState.terminal_emulator === 'auto' ? (statusData?.terminal?.detected || 'auto-detected') : formState.terminal_emulator);
+    const emulatorName =
+      formState.terminal_emulator === "custom"
+        ? formState.custom_terminal_command || "custom-command"
+        : formState.terminal_emulator === "auto"
+          ? statusData?.terminal?.detected || "auto-detected"
+          : formState.terminal_emulator;
 
     const sampleCommand = formState.cli_resume_template
-      .replaceAll('{id}', 'conv_demo123')
-      .replaceAll('{workspace}', '~/Projects/my-app');
+      .replaceAll("{id}", "conv_demo123")
+      .replaceAll("{workspace}", "~/Projects/my-app");
 
     showSuccess(
-      'Launcher Test Validated',
-      `Target Emulator: ${emulatorName} | Launch Command: ${sampleCommand}`
+      "Launcher Test Validated",
+      `Target Emulator: ${emulatorName} | Launch Command: ${sampleCommand}`,
     );
   };
 
   // Compile list of available terminal options
   const detectedAvailable = statusData?.terminal?.available || [];
-  const allTerminals = Array.from(new Set([...COMMON_TERMINALS, ...detectedAvailable]));
+  const allTerminals = Array.from(
+    new Set([...COMMON_TERMINALS, ...detectedAvailable]),
+  );
 
   const trimmedTemplate = formState.cli_resume_template.trim();
-  const isTemplateValid = trimmedTemplate.includes('{id}');
+  const isTemplateValid = trimmedTemplate.includes("{id}");
 
   const previewCliCommand = formState.cli_resume_template
-    .replaceAll('{id}', 'conv_demo123')
-    .replaceAll('{workspace}', '~/Projects/my-app');
+    .replaceAll("{id}", "conv_demo123")
+    .replaceAll("{workspace}", "~/Projects/my-app");
 
-  const previewCommand = formState.terminal_emulator === 'custom'
-    ? `${formState.custom_terminal_command || 'custom-term'} bash -c "${previewCliCommand}; exec bash"`
-    : `${formState.terminal_emulator === 'auto' ? (statusData?.terminal?.detected || 'x-terminal-emulator') : formState.terminal_emulator} -- bash -c "${previewCliCommand}; exec bash"`;
+  const previewCommand =
+    formState.terminal_emulator === "custom"
+      ? `${formState.custom_terminal_command || "custom-term"} bash -c "${previewCliCommand}; exec bash"`
+      : `${formState.terminal_emulator === "auto" ? statusData?.terminal?.detected || "x-terminal-emulator" : formState.terminal_emulator} -- bash -c "${previewCliCommand}; exec bash"`;
 
   return (
     <div className="space-y-6">
@@ -148,40 +168,51 @@ export function TerminalSettingsTab() {
         iconColor="presence-active"
         title="Terminal & CLI Launcher"
         description="Configure external terminal emulator execution when resuming CLI conversations from the Hub."
-        badge={statusData?.terminal?.detected ? `Detected: ${statusData.terminal.detected}` : null}
+        badge={
+          statusData?.terminal?.detected
+            ? `Detected: ${statusData.terminal.detected}`
+            : null
+        }
         badgeVariant="success"
       >
         {/* Terminal Emulator Selection */}
         <SettingsRow
           label="Terminal Emulator"
-          description={statusLoading ? 'Detecting host terminal emulators...' : `${detectedAvailable.length} installed terminal(s) detected on system.`}
+          description={
+            statusLoading
+              ? "Detecting host terminal emulators..."
+              : `${detectedAvailable.length} installed terminal(s) detected on system.`
+          }
         >
           <Select
             value={formState.terminal_emulator}
-            onValueChange={(val) => handleChange('terminal_emulator', val)}
+            onValueChange={(val) => handleChange("terminal_emulator", val)}
           >
             <SelectTrigger className="w-64 bg-card border-border-subtle text-xs">
               <SelectValue placeholder="Choose a terminal emulator" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="auto">
-                Auto-detect ({statusData?.terminal?.detected || 'Default System Terminal'})
+                Auto-detect (
+                {statusData?.terminal?.detected || "Default System Terminal"})
               </SelectItem>
               {allTerminals.map((term) => {
                 const isDetected = detectedAvailable.includes(term);
                 return (
                   <SelectItem key={term} value={term}>
-                    {term} {isDetected ? '(Installed)' : ''}
+                    {term} {isDetected ? "(Installed)" : ""}
                   </SelectItem>
                 );
               })}
-              <SelectItem value="custom">Custom Command / Custom Emulator...</SelectItem>
+              <SelectItem value="custom">
+                Custom Command / Custom Emulator...
+              </SelectItem>
             </SelectContent>
           </Select>
         </SettingsRow>
 
         {/* Custom Terminal Command (Shown when "custom" is selected) */}
-        {formState.terminal_emulator === 'custom' && (
+        {formState.terminal_emulator === "custom" && (
           <SettingsRow
             icon={Sliders}
             label="Custom Terminal Launch Command"
@@ -189,7 +220,9 @@ export function TerminalSettingsTab() {
           >
             <Input
               value={formState.custom_terminal_command}
-              onChange={(e) => handleChange('custom_terminal_command', e.target.value)}
+              onChange={(e) =>
+                handleChange("custom_terminal_command", e.target.value)
+              }
               placeholder="e.g. wezterm start -- or alacritty -e"
               className="w-64 font-mono text-xs bg-card"
             />
@@ -205,26 +238,28 @@ export function TerminalSettingsTab() {
               <span>Insert:</span>
               <button
                 type="button"
-                onClick={() => handleInsertPlaceholder('{id}')}
+                onClick={() => handleInsertPlaceholder("{id}")}
                 className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-accent-blue-surface text-accent-blue hover:bg-accent-blue-surface/80 transition-colors border border-accent-blue-border cursor-pointer select-none"
                 title="Insert Conversation ID placeholder"
               >
-                {'{id}'}
+                {"{id}"}
               </button>
               <button
                 type="button"
-                onClick={() => handleInsertPlaceholder('{workspace}')}
+                onClick={() => handleInsertPlaceholder("{workspace}")}
                 className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-accent-purple-surface text-accent-purple hover:bg-accent-purple-surface/80 transition-colors border border-accent-purple-border cursor-pointer select-none"
                 title="Insert Workspace Directory placeholder"
               >
-                {'{workspace}'}
+                {"{workspace}"}
               </button>
             </span>
           }
         >
           <Input
             value={formState.cli_resume_template}
-            onChange={(e) => handleChange('cli_resume_template', e.target.value)}
+            onChange={(e) =>
+              handleChange("cli_resume_template", e.target.value)
+            }
             placeholder="agy --conversation {id}"
             className="w-64 font-mono text-xs bg-card"
           />
@@ -238,7 +273,7 @@ export function TerminalSettingsTab() {
         >
           <Select
             value={formState.launch_cwd_mode}
-            onValueChange={(val) => handleChange('launch_cwd_mode', val)}
+            onValueChange={(val) => handleChange("launch_cwd_mode", val)}
           >
             <SelectTrigger className="w-64 bg-card border-border-subtle text-xs">
               <SelectValue placeholder="Choose working directory policy" />
@@ -268,7 +303,7 @@ export function TerminalSettingsTab() {
             ) : (
               <span className="flex items-center gap-1 text-presence-warning font-medium">
                 <AlertCircle className="h-3.5 w-3.5" />
-                Include {'{id}'} placeholder
+                Include {"{id}"} placeholder
               </span>
             )}
           </div>
@@ -310,7 +345,9 @@ export function TerminalSettingsTab() {
               className="gap-1.5 bg-accent-blue hover:bg-accent-blue-hover text-white cursor-pointer text-xs"
             >
               <Save className="h-3.5 w-3.5" />
-              <span>{updateMutation.isPending ? 'Saving...' : 'Save Changes'}</span>
+              <span>
+                {updateMutation.isPending ? "Saving..." : "Save Changes"}
+              </span>
             </Button>
           </div>
         </div>

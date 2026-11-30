@@ -1,7 +1,7 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { getAntigravityPaths } from '../config/paths.js';
-import { createConnection, registerConnectionCloseHook } from './connection.js';
+import fs from "node:fs";
+import path from "node:path";
+import { getAntigravityPaths } from "../config/paths.js";
+import { createConnection, registerConnectionCloseHook } from "./connection.js";
 
 const cachedHubDbs = new Map();
 
@@ -125,26 +125,26 @@ const MIGRATIONS = [
           completed_at TEXT
         );
       `);
-    }
+    },
   },
   {
     version: 2,
     up(db) {
       db.run(
-        "DELETE FROM app_settings WHERE key IN ('google_oauth_client_id', 'google_oauth_client_secret')"
+        "DELETE FROM app_settings WHERE key IN ('google_oauth_client_id', 'google_oauth_client_secret')",
       );
-    }
-  }
+    },
+  },
 ];
 
 export function getHubSchemaVersion(db) {
   const tableExists = db.get(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'",
   );
   if (!tableExists) {
     return 0;
   }
-  const row = db.get('SELECT MAX(version) AS version FROM schema_migrations');
+  const row = db.get("SELECT MAX(version) AS version FROM schema_migrations");
   return Number(row?.version || 0);
 }
 
@@ -155,9 +155,9 @@ function applyMigrations(db) {
       db.transaction(() => {
         migration.up(db);
         db.run(
-          'INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)',
+          "INSERT OR REPLACE INTO schema_migrations (version, applied_at) VALUES (?, ?)",
           migration.version,
-          new Date().toISOString()
+          new Date().toISOString(),
         );
       });
     }
@@ -172,7 +172,10 @@ function applyMigrations(db) {
  */
 export function sweepExpiredOAuthTransactions(db, nowMs = Date.now()) {
   const cutoffIso = new Date(nowMs - 3600 * 1000).toISOString();
-  const res = db.run('DELETE FROM oauth_transactions WHERE expires_at < ?', cutoffIso);
+  const res = db.run(
+    "DELETE FROM oauth_transactions WHERE expires_at < ?",
+    cutoffIso,
+  );
   return Number(res?.changes || 0);
 }
 
@@ -184,14 +187,18 @@ export const ROLLBACK_KEEP_LAST_N_MIN = 1;
 export const ROLLBACK_KEEP_LAST_N_MAX = 100;
 
 export function readRollbackRetentionFromDb(db) {
-  if (!db || typeof db.get !== 'function') {
+  if (!db || typeof db.get !== "function") {
     return {
       maxAgeDays: DEFAULT_ROLLBACK_MAX_AGE_DAYS,
-      keepLastN: DEFAULT_ROLLBACK_KEEP_LAST_N
+      keepLastN: DEFAULT_ROLLBACK_KEEP_LAST_N,
     };
   }
-  const ageRow = db.get("SELECT value FROM app_settings WHERE key = 'rollback_max_age_days'");
-  const keepRow = db.get("SELECT value FROM app_settings WHERE key = 'rollback_keep_last_n'");
+  const ageRow = db.get(
+    "SELECT value FROM app_settings WHERE key = 'rollback_max_age_days'",
+  );
+  const keepRow = db.get(
+    "SELECT value FROM app_settings WHERE key = 'rollback_keep_last_n'",
+  );
   const parsedAge = Number.parseInt(ageRow?.value, 10);
   const parsedKeep = Number.parseInt(keepRow?.value, 10);
   return {
@@ -206,7 +213,7 @@ export function readRollbackRetentionFromDb(db) {
       parsedKeep >= ROLLBACK_KEEP_LAST_N_MIN &&
       parsedKeep <= ROLLBACK_KEEP_LAST_N_MAX
         ? parsedKeep
-        : DEFAULT_ROLLBACK_KEEP_LAST_N
+        : DEFAULT_ROLLBACK_KEEP_LAST_N,
   };
 }
 
@@ -221,14 +228,15 @@ export function pruneStaleRollbackDirs(options = {}) {
     rollbackRoot = getAntigravityPaths(rootDir).hub.rollbackDir,
     maxAgeDays = 7,
     keepLastN = 5,
-    nowMs = Date.now()
+    nowMs = Date.now(),
   } = options;
 
   if (!fs.existsSync(rollbackRoot)) {
     return [];
   }
 
-  const entries = fs.readdirSync(rollbackRoot, { withFileTypes: true })
+  const entries = fs
+    .readdirSync(rollbackRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => {
       const fullPath = path.join(rollbackRoot, entry.name);
@@ -236,7 +244,7 @@ export function pruneStaleRollbackDirs(options = {}) {
       return {
         name: entry.name,
         fullPath,
-        mtimeMs: stat.mtimeMs
+        mtimeMs: stat.mtimeMs,
       };
     })
     .sort((a, b) => b.mtimeMs - a.mtimeMs);
@@ -266,16 +274,17 @@ export function openHubDb(options = {}) {
   const {
     rootDir,
     path: customPath,
-    driver = 'auto',
+    driver = "auto",
     busyTimeout = 5000,
-    walMode = true
+    walMode = true,
   } = options;
 
-  const targetPath = customPath === ':memory:'
-    ? ':memory:'
-    : path.resolve(customPath || getAntigravityPaths(rootDir).hub.hubDb);
+  const targetPath =
+    customPath === ":memory:"
+      ? ":memory:"
+      : path.resolve(customPath || getAntigravityPaths(rootDir).hub.hubDb);
 
-  if (targetPath !== ':memory:') {
+  if (targetPath !== ":memory:") {
     fs.mkdirSync(path.dirname(targetPath), { recursive: true, mode: 0o700 });
   }
 
@@ -284,20 +293,23 @@ export function openHubDb(options = {}) {
     readonly: false,
     driver,
     busyTimeout,
-    walMode: targetPath !== ':memory:' && walMode
+    walMode: targetPath !== ":memory:" && walMode,
   });
 
-  if (db.driver === 'better-sqlite3') {
-    db.pragma('foreign_keys = ON');
+  if (db.driver === "better-sqlite3") {
+    db.pragma("foreign_keys = ON");
   } else {
-    db.exec('PRAGMA foreign_keys = ON;');
+    db.exec("PRAGMA foreign_keys = ON;");
   }
 
   applyMigrations(db);
   sweepExpiredOAuthTransactions(db);
-  if (targetPath !== ':memory:') {
-    const rollbackRoot = path.join(path.dirname(targetPath), 'rollback');
-    pruneStaleRollbackDirs({ rollbackRoot, ...readRollbackRetentionFromDb(db) });
+  if (targetPath !== ":memory:") {
+    const rollbackRoot = path.join(path.dirname(targetPath), "rollback");
+    pruneStaleRollbackDirs({
+      rollbackRoot,
+      ...readRollbackRetentionFromDb(db),
+    });
   }
 
   return db;
@@ -308,12 +320,13 @@ export function openHubDb(options = {}) {
  */
 export function getHubDb(options = {}) {
   const { refresh = false, rootDir, path: customPath, ...rest } = options;
-  const targetPath = customPath === ':memory:'
-    ? ':memory:'
-    : path.resolve(customPath || getAntigravityPaths(rootDir).hub.hubDb);
+  const targetPath =
+    customPath === ":memory:"
+      ? ":memory:"
+      : path.resolve(customPath || getAntigravityPaths(rootDir).hub.hubDb);
 
-  if (targetPath === ':memory:') {
-    return openHubDb({ path: ':memory:', ...rest });
+  if (targetPath === ":memory:") {
+    return openHubDb({ path: ":memory:", ...rest });
   }
 
   const existing = cachedHubDbs.get(targetPath);

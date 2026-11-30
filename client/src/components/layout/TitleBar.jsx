@@ -1,7 +1,7 @@
-import { useContext, useEffect, useRef, useState } from 'react';
-import { QueryClientContext } from '@tanstack/react-query';
-import { Minus, Square, Copy, X, RotateCw, Info } from 'lucide-react';
-import { AboutModal } from '../modals/AboutModal.jsx';
+import { useContext, useEffect, useRef, useState } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { Minus, Square, Copy, X, RotateCw, Info } from "lucide-react";
+import { AboutModal } from "../modals/AboutModal.jsx";
 
 const LONG_PRESS_MS = 600;
 const MIN_SPIN_MS = 500;
@@ -11,7 +11,7 @@ export function TitleBar() {
   const queryClient = useContext(QueryClientContext);
   const [isElectron, setIsElectron] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
-  const [appVersion, setAppVersion] = useState('');
+  const [appVersion, setAppVersion] = useState("");
   const [isAboutOpen, setIsAboutOpen] = useState(false);
   const [isReloading, setIsReloading] = useState(false);
   const [isHolding, setIsHolding] = useState(false);
@@ -24,7 +24,7 @@ export function TitleBar() {
     isMountedRef.current = true;
     let unsubscribe;
 
-    if (typeof window !== 'undefined' && window.electronAPI?.isElectron) {
+    if (typeof window !== "undefined" && window.electronAPI?.isElectron) {
       setIsElectron(true);
 
       // Check initial maximized state
@@ -45,7 +45,7 @@ export function TitleBar() {
 
     return () => {
       isMountedRef.current = false;
-      if (typeof unsubscribe === 'function') unsubscribe();
+      if (typeof unsubscribe === "function") unsubscribe();
       if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
       if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
     };
@@ -88,7 +88,7 @@ export function TitleBar() {
     try {
       await Promise.all([
         minSpinPromise,
-        queryClient ? queryClient.invalidateQueries() : Promise.resolve()
+        queryClient ? queryClient.invalidateQueries() : Promise.resolve(),
       ]);
     } finally {
       if (isMountedRef.current) {
@@ -99,7 +99,7 @@ export function TitleBar() {
 
   const handleReloadPointerDown = (e) => {
     if (isReloading) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
 
     clearHoldTimer();
     longPressTriggeredRef.current = false;
@@ -135,7 +135,7 @@ export function TitleBar() {
     <>
       <header
         className="h-9 w-full bg-card border-b border-border-subtle select-none flex items-center justify-between px-3 text-xs text-text-muted z-50 shrink-0 [contain:layout_style_paint]"
-        style={{ WebkitAppRegion: 'drag' }}
+        style={{ WebkitAppRegion: "drag" }}
       >
         {/* Brand & App Title */}
         <div className="flex items-center gap-2">
@@ -155,7 +155,7 @@ export function TitleBar() {
         {/* Utility & Window Controls */}
         <div
           className="flex items-center h-full -mr-3"
-          style={{ WebkitAppRegion: 'no-drag' }}
+          style={{ WebkitAppRegion: "no-drag" }}
         >
           <button
             type="button"
@@ -173,10 +173,10 @@ export function TitleBar() {
             <RotateCw
               className={`w-3.5 h-3.5 motion-reduce:transition-none ${
                 isReloading
-                  ? 'animate-spin motion-reduce:animate-none'
+                  ? "animate-spin motion-reduce:animate-none"
                   : isHolding
-                    ? 'rotate-180 scale-90 transition-transform duration-500 ease-in'
-                    : 'transition-transform duration-300 ease-out group-hover:rotate-45'
+                    ? "rotate-180 scale-90 transition-transform duration-500 ease-in"
+                    : "transition-transform duration-300 ease-out group-hover:rotate-45"
               }`}
             />
           </button>
@@ -207,8 +207,8 @@ export function TitleBar() {
             type="button"
             onClick={handleMaximize}
             className="h-9 w-11 flex items-center justify-center text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors focus:outline-none"
-            title={isMaximized ? 'Restore' : 'Maximize'}
-            aria-label={isMaximized ? 'Restore Window' : 'Maximize Window'}
+            title={isMaximized ? "Restore" : "Maximize"}
+            aria-label={isMaximized ? "Restore Window" : "Maximize Window"}
           >
             {isMaximized ? (
               <Copy className="w-3.5 h-3.5 rotate-180 scale-90" />

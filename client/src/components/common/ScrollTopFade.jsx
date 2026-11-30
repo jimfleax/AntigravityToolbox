@@ -1,5 +1,5 @@
-import * as React from 'react';
-import { cn } from '../../lib/utils.js';
+import * as React from "react";
+import { cn } from "../../lib/utils.js";
 
 /**
  * Tracks whether a scrollable element has been scrolled past `threshold` pixels.
@@ -28,8 +28,8 @@ export function useScrollRefState(threshold = 2) {
     };
 
     update();
-    node.addEventListener('scroll', update, { passive: true });
-    return () => node.removeEventListener('scroll', update);
+    node.addEventListener("scroll", update, { passive: true });
+    return () => node.removeEventListener("scroll", update);
   }, [node, threshold]);
 
   return { ref, setRef, isScrolled };
@@ -50,17 +50,19 @@ export function ScrollTopFade({
     <div
       aria-hidden="true"
       data-testid="scroll-top-fade"
-      data-visible={visible ? 'true' : 'false'}
+      data-visible={visible ? "true" : "false"}
       className={cn(
-        'pointer-events-none select-none z-20 transition-opacity duration-200 motion-reduce:transition-none',
-        sticky ? 'sticky top-0 left-0 right-0 h-10 -mb-10' : 'absolute top-0 left-0 right-0 h-10',
-        visible ? 'opacity-100' : 'opacity-0',
-        className
+        "pointer-events-none select-none z-20 transition-opacity duration-200 motion-reduce:transition-none",
+        sticky
+          ? "sticky top-0 left-0 right-0 h-10 -mb-10"
+          : "absolute top-0 left-0 right-0 h-10",
+        visible ? "opacity-100" : "opacity-0",
+        className,
       )}
       style={{
         background:
-          'linear-gradient(to bottom, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.78) 28%, rgba(255, 255, 255, 0.28) 64%, rgba(255, 255, 255, 0) 100%)',
-        ...style
+          "linear-gradient(to bottom, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.78) 28%, rgba(255, 255, 255, 0.28) 64%, rgba(255, 255, 255, 0) 100%)",
+        ...style,
       }}
       {...props}
     />

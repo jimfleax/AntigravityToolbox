@@ -1,4 +1,4 @@
-import { apiClient, buildApiUrl } from './client.js';
+import { apiClient, buildApiUrl } from "./client.js";
 
 let browserRedirectHandler = null;
 
@@ -7,7 +7,7 @@ let browserRedirectHandler = null;
  * @param {((url: string) => void) | null} handler
  */
 export function setBrowserRedirectHandler(handler) {
-  browserRedirectHandler = typeof handler === 'function' ? handler : null;
+  browserRedirectHandler = typeof handler === "function" ? handler : null;
 }
 
 /**
@@ -19,7 +19,7 @@ export function redirectBrowserTo(url) {
     browserRedirectHandler(url);
     return;
   }
-  if (typeof window !== 'undefined' && window.location) {
+  if (typeof window !== "undefined" && window.location) {
     window.location.assign(url);
   }
 }
@@ -30,81 +30,81 @@ export function redirectBrowserTo(url) {
  * @returns {string}
  */
 export function sanitizeRedirectPath(rawPath) {
-  if (typeof rawPath !== 'string') return '/';
+  if (typeof rawPath !== "string") return "/";
   const trimmed = rawPath.trim();
-  if (!trimmed || !trimmed.startsWith('/')) return '/';
-  if (trimmed.startsWith('//') || trimmed.includes('\\')) return '/';
+  if (!trimmed || !trimmed.startsWith("/")) return "/";
+  if (trimmed.startsWith("//") || trimmed.includes("\\")) return "/";
 
   for (let i = 0; i < trimmed.length; i += 1) {
     const code = trimmed.charCodeAt(i);
-    if (code < 0x20 || code === 0x7f) return '/';
+    if (code < 0x20 || code === 0x7f) return "/";
   }
 
   if (/^\/signin(?:$|[/?#])/i.test(trimmed)) {
-    return '/';
+    return "/";
   }
 
   return trimmed;
 }
 
 export function fetchAuthConfig() {
-  return apiClient('/api/auth/config', { skipAuthRedirect: true });
+  return apiClient("/api/auth/config", { skipAuthRedirect: true });
 }
 
 export function fetchAuthSession() {
-  return apiClient('/api/auth/session', { skipAuthRedirect: true });
+  return apiClient("/api/auth/session", { skipAuthRedirect: true });
 }
 
-export function getGoogleAuthStartUrl(redirectTo = '/') {
+export function getGoogleAuthStartUrl(redirectTo = "/") {
   const safePath = sanitizeRedirectPath(redirectTo);
-  return buildApiUrl('/api/auth/google', {
+  return buildApiUrl("/api/auth/google", {
     redirectTo: safePath,
-    mode: 'web'
+    mode: "web",
   });
 }
 
-export function createElectronAuthTx({ redirectTo = '/' } = {}) {
+export function createElectronAuthTx({ redirectTo = "/" } = {}) {
   const safePath = sanitizeRedirectPath(redirectTo);
-  return apiClient('/api/auth/tx', {
-    method: 'POST',
+  return apiClient("/api/auth/tx", {
+    method: "POST",
     body: {
-      mode: 'electron',
-      redirectTo: safePath
+      mode: "electron",
+      redirectTo: safePath,
     },
-    skipAuthRedirect: true
+    skipAuthRedirect: true,
   });
 }
 
 export function pollElectronAuthTx(txId, txSecret, { signal } = {}) {
   return apiClient(`/api/auth/tx/${encodeURIComponent(txId)}`, {
     headers: {
-      'X-Tx-Secret': txSecret
+      "X-Tx-Secret": txSecret,
     },
     signal,
-    skipAuthRedirect: true
+    skipAuthRedirect: true,
   });
 }
 
 export function claimElectronAuthTx(txId, txSecret, { signal } = {}) {
   return apiClient(`/api/auth/tx/${encodeURIComponent(txId)}/claim`, {
-    method: 'POST',
+    method: "POST",
     body: { txSecret },
     signal,
-    skipAuthRedirect: true
+    skipAuthRedirect: true,
   });
 }
 
 export function cancelElectronAuthTx(txId, txSecret) {
   return apiClient(`/api/auth/tx/${encodeURIComponent(txId)}/cancel`, {
-    method: 'POST',
+    method: "POST",
     body: { txSecret },
-    skipAuthRedirect: true
+    skipAuthRedirect: true,
   });
 }
 
 export function signOutAuth() {
-  return apiClient('/api/auth/signout', {
-    method: 'POST',
-    skipAuthRedirect: true
+  return apiClient("/api/auth/signout", {
+    method: "POST",
+    skipAuthRedirect: true,
   });
 }

@@ -1,4 +1,4 @@
-import { Skeleton } from '../ui/skeleton.jsx';
+import { Skeleton } from "../ui/skeleton.jsx";
 
 export function PageSkeleton() {
   return (

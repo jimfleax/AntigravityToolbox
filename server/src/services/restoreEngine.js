@@ -1,7 +1,7 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import fsp from 'node:fs/promises';
-import path from 'node:path';
+import crypto from "node:crypto";
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import path from "node:path";
 import {
   getAntigravityPaths,
   getBackupSkillRoots,
@@ -9,80 +9,131 @@ import {
   resolveBrainDirPath,
   resolveConversationDbPath,
   resolveImplicitPath,
-  resolvePresenceLockPath
-} from '../config/paths.js';
+  resolvePresenceLockPath,
+} from "../config/paths.js";
 import {
   closeSummariesConnections,
   getSummariesDb,
   getWritableDb,
   removeWalSidecars,
-  verifySqliteIntegrity
-} from '../db/connection.js';
-import { pruneStaleRollbackDirs, readRollbackRetentionFromDb } from '../db/hubConnection.js';
-import { verifyPassphraseCanary } from '../utils/crypto.js';
-import { createHttpError } from '../utils/httpError.js';
-import { redactSecrets } from '../utils/oauth/google.js';
-import { assertCanonicalContainment, assertValidConversationId } from '../utils/pathSecurity.js';
-import { clearArtifactCache } from './artifactService.js';
-import { getSnapshotManifest } from './drive/backupEngine.js';
-import { getHeldInodes, isLockFileHeld } from './presenceLockService.js';
-import { loadProjectsMap } from './projectService.js';
-import { downloadAndVerifyBundle } from './restore/restoreArchive.js';
+  verifySqliteIntegrity,
+} from "../db/connection.js";
+import {
+  pruneStaleRollbackDirs,
+  readRollbackRetentionFromDb,
+} from "../db/hubConnection.js";
+import { verifyPassphraseCanary } from "../utils/crypto.js";
+import { createHttpError } from "../utils/httpError.js";
+import { redactSecrets } from "../utils/oauth/google.js";
+import {
+  assertCanonicalContainment,
+  assertValidConversationId,
+} from "../utils/pathSecurity.js";
+import { clearArtifactCache } from "./artifactService.js";
+import { getSnapshotManifest } from "./drive/backupEngine.js";
+import { getHeldInodes, isLockFileHeld } from "./presenceLockService.js";
+import { loadProjectsMap } from "./projectService.js";
+import { downloadAndVerifyBundle } from "./restore/restoreArchive.js";
 import {
   copyDirWithoutSymlinks,
   resolveSafeArtifactTarget,
   resolveSafeSkillDir,
-  throwIfAborted
-} from './restore/restoreFsUtils.js';
+  throwIfAborted,
+} from "./restore/restoreFsUtils.js";
 import {
   detectUnmappedPrefixes,
   mergeProjectsJsonAdditive,
-  validatePathRemaps
-} from './restore/restoreRemapper.js';
-import { captureRollbackSnapshot, replayRollbackSnapshot } from './restore/restoreRollback.js';
+  validatePathRemaps,
+} from "./restore/restoreRemapper.js";
+import {
+  captureRollbackSnapshot,
+  replayRollbackSnapshot,
+} from "./restore/restoreRollback.js";
 import {
   applyRestoredChatsTransaction,
   ensureSummariesSchema,
   readLocalSummariesMap,
-  verifyPostRestoreDb
-} from './restore/restoreSqlite.js';
-import { clearStorageCache } from './systemService.js';
+  verifyPostRestoreDb,
+} from "./restore/restoreSqlite.js";
+import { clearStorageCache } from "./systemService.js";
 
 const MAX_ENTITY_KEYS = 10_000;
-const VALID_CONFLICT_POLICIES = new Set(['skip', 'overwrite_newer', 'force']);
-const VALID_ITEM_OVERRIDES = new Set(['skip', 'overwrite', 'overwrite_newer', 'force']);
+const VALID_CONFLICT_POLICIES = new Set(["skip", "overwrite_newer", "force"]);
+const VALID_ITEM_OVERRIDES = new Set([
+  "skip",
+  "overwrite",
+  "overwrite_newer",
+  "force",
+]);
 
 function assertDriveConnected(hubDb, ownerId) {
-  const userRow = hubDb.get('SELECT drive_refresh_token_enc FROM users WHERE owner_id = ?', ownerId);
+  const userRow = hubDb.get(
+    "SELECT drive_refresh_token_enc FROM users WHERE owner_id = ?",
+    ownerId,
+  );
   if (!userRow?.drive_refresh_token_enc) {
-    throw createHttpError(400, 'INTEGRATION_NOT_CONNECTED', 'Google Drive is not connected');
+    throw createHttpError(
+      400,
+      "INTEGRATION_NOT_CONNECTED",
+      "Google Drive is not connected",
+    );
   }
 }
 
 export function validateRestorePreviewInput(body = {}) {
-  const { snapshotId, selectionMode, entityKeys, conflictPolicy = 'skip', passphrase } = body || {};
-  if (typeof snapshotId !== 'string' || !snapshotId.trim()) {
-    throw createHttpError(400, 'VALIDATION_ERROR', 'snapshotId is required');
+  const {
+    snapshotId,
+    selectionMode,
+    entityKeys,
+    conflictPolicy = "skip",
+    passphrase,
+  } = body || {};
+  if (typeof snapshotId !== "string" || !snapshotId.trim()) {
+    throw createHttpError(400, "VALIDATION_ERROR", "snapshotId is required");
   }
-  if (selectionMode !== 'all' && selectionMode !== 'selected') {
-    throw createHttpError(400, 'VALIDATION_ERROR', "selectionMode must be 'all' or 'selected'");
+  if (selectionMode !== "all" && selectionMode !== "selected") {
+    throw createHttpError(
+      400,
+      "VALIDATION_ERROR",
+      "selectionMode must be 'all' or 'selected'",
+    );
   }
   if (!VALID_CONFLICT_POLICIES.has(conflictPolicy)) {
-    throw createHttpError(400, 'VALIDATION_ERROR', "conflictPolicy must be 'skip', 'overwrite_newer', or 'force'");
+    throw createHttpError(
+      400,
+      "VALIDATION_ERROR",
+      "conflictPolicy must be 'skip', 'overwrite_newer', or 'force'",
+    );
   }
 
   let normalizedKeys = [];
   if (entityKeys !== undefined) {
-    if (!Array.isArray(entityKeys) || entityKeys.length > MAX_ENTITY_KEYS || !entityKeys.every((k) => typeof k === 'string')) {
-      throw createHttpError(400, 'VALIDATION_ERROR', `entityKeys must be an array of at most ${MAX_ENTITY_KEYS} strings`);
+    if (
+      !Array.isArray(entityKeys) ||
+      entityKeys.length > MAX_ENTITY_KEYS ||
+      !entityKeys.every((k) => typeof k === "string")
+    ) {
+      throw createHttpError(
+        400,
+        "VALIDATION_ERROR",
+        `entityKeys must be an array of at most ${MAX_ENTITY_KEYS} strings`,
+      );
     }
     normalizedKeys = entityKeys;
   }
-  if (selectionMode === 'selected' && normalizedKeys.length === 0) {
-    throw createHttpError(400, 'VALIDATION_ERROR', "entityKeys must be non-empty when selectionMode is 'selected'");
+  if (selectionMode === "selected" && normalizedKeys.length === 0) {
+    throw createHttpError(
+      400,
+      "VALIDATION_ERROR",
+      "entityKeys must be non-empty when selectionMode is 'selected'",
+    );
   }
-  if (passphrase !== undefined && typeof passphrase !== 'string') {
-    throw createHttpError(400, 'VALIDATION_ERROR', 'passphrase must be a string');
+  if (passphrase !== undefined && typeof passphrase !== "string") {
+    throw createHttpError(
+      400,
+      "VALIDATION_ERROR",
+      "passphrase must be a string",
+    );
   }
 
   return {
@@ -90,38 +141,55 @@ export function validateRestorePreviewInput(body = {}) {
     selectionMode,
     entityKeys: normalizedKeys,
     conflictPolicy,
-    passphrase: passphrase || null
+    passphrase: passphrase || null,
   };
 }
 
 export function validateRestoreExecuteInput(body = {}) {
-  const { planId, conflictPolicy, pathRemaps, itemOverrides, passphrase } = body || {};
-  if (typeof planId !== 'string' || !planId.trim()) {
-    throw createHttpError(400, 'VALIDATION_ERROR', 'planId is required');
+  const { planId, conflictPolicy, pathRemaps, itemOverrides, passphrase } =
+    body || {};
+  if (typeof planId !== "string" || !planId.trim()) {
+    throw createHttpError(400, "VALIDATION_ERROR", "planId is required");
   }
   if (!VALID_CONFLICT_POLICIES.has(conflictPolicy)) {
-    throw createHttpError(400, 'VALIDATION_ERROR', "conflictPolicy must be 'skip', 'overwrite_newer', or 'force'");
+    throw createHttpError(
+      400,
+      "VALIDATION_ERROR",
+      "conflictPolicy must be 'skip', 'overwrite_newer', or 'force'",
+    );
   }
   const normalizedRemaps = validatePathRemaps(pathRemaps);
 
   const normalizedOverrides = {};
   if (itemOverrides !== undefined) {
-    if (!itemOverrides || typeof itemOverrides !== 'object' || Array.isArray(itemOverrides)) {
-      throw createHttpError(400, 'VALIDATION_ERROR', 'itemOverrides must be a key-value map');
+    if (
+      !itemOverrides ||
+      typeof itemOverrides !== "object" ||
+      Array.isArray(itemOverrides)
+    ) {
+      throw createHttpError(
+        400,
+        "VALIDATION_ERROR",
+        "itemOverrides must be a key-value map",
+      );
     }
     for (const [k, v] of Object.entries(itemOverrides)) {
       if (!VALID_ITEM_OVERRIDES.has(v)) {
         throw createHttpError(
           400,
-          'VALIDATION_ERROR',
-          `Invalid itemOverrides value "${v}" for "${k}"; expected 'skip', 'overwrite', 'overwrite_newer', or 'force'`
+          "VALIDATION_ERROR",
+          `Invalid itemOverrides value "${v}" for "${k}"; expected 'skip', 'overwrite', 'overwrite_newer', or 'force'`,
         );
       }
       normalizedOverrides[k] = v;
     }
   }
-  if (passphrase !== undefined && typeof passphrase !== 'string') {
-    throw createHttpError(400, 'VALIDATION_ERROR', 'passphrase must be a string');
+  if (passphrase !== undefined && typeof passphrase !== "string") {
+    throw createHttpError(
+      400,
+      "VALIDATION_ERROR",
+      "passphrase must be a string",
+    );
   }
 
   return {
@@ -129,17 +197,25 @@ export function validateRestoreExecuteInput(body = {}) {
     conflictPolicy,
     pathRemaps: normalizedRemaps,
     itemOverrides: normalizedOverrides,
-    passphrase: passphrase || null
+    passphrase: passphrase || null,
   };
 }
 
-function getLockPid(conversationId, rootDir, { heldInodes, procLocksPath } = {}) {
+function getLockPid(
+  conversationId,
+  rootDir,
+  { heldInodes, procLocksPath } = {},
+) {
   const lockPath = resolvePresenceLockPath(conversationId, rootDir);
   if (!fs.existsSync(lockPath)) {
     return { locked: false, pid: null };
   }
-  const resolvedInodes = heldInodes !== undefined ? heldInodes : getHeldInodes(procLocksPath);
-  const locked = isLockFileHeld(lockPath, { heldInodes: resolvedInodes, procLocksPath });
+  const resolvedInodes =
+    heldInodes !== undefined ? heldInodes : getHeldInodes(procLocksPath);
+  const locked = isLockFileHeld(lockPath, {
+    heldInodes: resolvedInodes,
+    procLocksPath,
+  });
   if (!locked) {
     return { locked: false, pid: null };
   }
@@ -154,33 +230,51 @@ function getLockPid(conversationId, rootDir, { heldInodes, procLocksPath } = {})
 }
 
 function localItemExists(item, localSummaries, paths, rootDir) {
-  if (item.entityType === 'chat') {
+  if (item.entityType === "chat") {
     const cid = item.conversationId;
-    const appDataDir = item.appDataDir || 'antigravity-cli';
-    const convDir = appDataDir === 'antigravity' ? paths.ide.conversationsDir : paths.cli.conversationsDir;
+    const appDataDir = item.appDataDir || "antigravity-cli";
+    const convDir =
+      appDataDir === "antigravity"
+        ? paths.ide.conversationsDir
+        : paths.cli.conversationsDir;
     const hasRow = localSummaries.has(cid);
-    const hasDb = fs.existsSync(resolveConversationDbPath(cid, appDataDir, rootDir));
+    const hasDb = fs.existsSync(
+      resolveConversationDbPath(cid, appDataDir, rootDir),
+    );
     const hasPb = fs.existsSync(path.join(convDir, `${cid}.pb`));
-    const hasBrain = fs.existsSync(resolveBrainDirPath(cid, appDataDir, rootDir));
+    const hasBrain = fs.existsSync(
+      resolveBrainDirPath(cid, appDataDir, rootDir),
+    );
     return {
       exists: hasRow || hasDb || hasPb || hasBrain,
       localRow: localSummaries.get(cid) || null,
       hasDiskDb: hasDb,
-      hasBrainDir: hasBrain
+      hasBrainDir: hasBrain,
     };
   }
-  if (item.entityType === 'artifact') {
-    const brainDir = resolveBrainDirPath(item.conversationId, item.appDataDir, rootDir);
+  if (item.entityType === "artifact") {
+    const brainDir = resolveBrainDirPath(
+      item.conversationId,
+      item.appDataDir,
+      rootDir,
+    );
     const exists = fs.existsSync(path.join(brainDir, item.relativePath));
     return { exists, localRow: null, hasDiskDb: false, hasBrainDir: exists };
   }
-  if (item.entityType === 'skill') {
+  if (item.entityType === "skill") {
     const roots = getBackupSkillRoots({ rootDir });
     const rootEntry = roots.find((r) => r.sourceRoot === item.sourceRoot);
-    const exists = Boolean(rootEntry && fs.existsSync(path.join(rootEntry.dir, item.slug)));
+    const exists = Boolean(
+      rootEntry && fs.existsSync(path.join(rootEntry.dir, item.slug)),
+    );
     return { exists, localRow: null, hasDiskDb: false, hasBrainDir: false };
   }
-  return { exists: false, localRow: null, hasDiskDb: false, hasBrainDir: false };
+  return {
+    exists: false,
+    localRow: null,
+    hasDiskDb: false,
+    hasBrainDir: false,
+  };
 }
 
 export async function previewRestore({
@@ -188,64 +282,99 @@ export async function previewRestore({
   snapshotId,
   selectionMode,
   entityKeys = [],
-  conflictPolicy = 'skip',
+  conflictPolicy = "skip",
   passphrase = null,
   hubDb,
   driveAdapter,
   rootDir,
   restorePlanStore,
   heldInodes,
-  procLocksPath
+  procLocksPath,
 }) {
   assertDriveConnected(hubDb, ownerId);
   const paths = getAntigravityPaths(rootDir);
-  const { driveManifestFileId, manifest } = await getSnapshotManifest({ driveAdapter, ownerId, snapshotId });
+  const { driveManifestFileId, manifest } = await getSnapshotManifest({
+    driveAdapter,
+    ownerId,
+    snapshotId,
+  });
 
-  if (manifest?.manifestVersion !== 1 || Number(manifest?.schemaCompatibility?.searchSchemaVersion ?? 3) > 3) {
-    throw createHttpError(400, 'UNSUPPORTED_SCHEMA', 'Snapshot manifest schema version is not supported');
+  if (
+    manifest?.manifestVersion !== 1 ||
+    Number(manifest?.schemaCompatibility?.searchSchemaVersion ?? 3) > 3
+  ) {
+    throw createHttpError(
+      400,
+      "UNSUPPORTED_SCHEMA",
+      "Snapshot manifest schema version is not supported",
+    );
   }
 
   const encryptionEnabled = Boolean(manifest.encryption?.enabled);
   const canary = manifest.encryption?.canary || null;
   if (encryptionEnabled) {
     if (!passphrase) {
-      throw createHttpError(400, 'PASSPHRASE_REQUIRED', 'Passphrase is required to preview encrypted snapshot');
+      throw createHttpError(
+        400,
+        "PASSPHRASE_REQUIRED",
+        "Passphrase is required to preview encrypted snapshot",
+      );
     }
     if (canary && !verifyPassphraseCanary(canary, passphrase)) {
-      throw createHttpError(400, 'INVALID_PASSPHRASE', 'Incorrect encryption passphrase for snapshot');
+      throw createHttpError(
+        400,
+        "INVALID_PASSPHRASE",
+        "Incorrect encryption passphrase for snapshot",
+      );
     }
   }
 
   const allItems = Array.isArray(manifest.items) ? manifest.items : [];
   let selectedItems = allItems;
-  if (selectionMode === 'selected') {
+  if (selectionMode === "selected") {
     const wanted = new Set(entityKeys);
-    selectedItems = allItems.filter((item) => wanted.has(item.entityKey) || (item.conversationId && wanted.has(item.conversationId)));
+    selectedItems = allItems.filter(
+      (item) =>
+        wanted.has(item.entityKey) ||
+        (item.conversationId && wanted.has(item.conversationId)),
+    );
   }
 
   const localSummaries = readLocalSummariesMap(paths.cli.summariesDb);
-  const resolvedInodes = heldInodes !== undefined ? heldInodes : getHeldInodes(procLocksPath);
-  const selectedChatIds = new Set(selectedItems.filter((i) => i.entityType === 'chat').map((i) => i.conversationId));
+  const resolvedInodes =
+    heldInodes !== undefined ? heldInodes : getHeldInodes(procLocksPath);
+  const selectedChatIds = new Set(
+    selectedItems
+      .filter((i) => i.entityType === "chat")
+      .map((i) => i.conversationId),
+  );
 
   const classification = {
     new: [],
     conflicts: [],
     blocked: [],
-    orphanedSubagents: []
+    orphanedSubagents: [],
   };
 
   for (const item of selectedItems) {
-    if (item.entityType === 'chat') {
-      const lockInfo = getLockPid(item.conversationId, rootDir, { heldInodes: resolvedInodes, procLocksPath });
+    if (item.entityType === "chat") {
+      const lockInfo = getLockPid(item.conversationId, rootDir, {
+        heldInodes: resolvedInodes,
+        procLocksPath,
+      });
       if (lockInfo.locked) {
         classification.blocked.push({
           ...item,
-          code: 'BLOCKED_ACTIVE_LOCK',
-          pid: lockInfo.pid
+          code: "BLOCKED_ACTIVE_LOCK",
+          pid: lockInfo.pid,
         });
         continue;
       }
-      if (item.parentConversationId && !selectedChatIds.has(item.parentConversationId) && !localSummaries.has(item.parentConversationId)) {
+      if (
+        item.parentConversationId &&
+        !selectedChatIds.has(item.parentConversationId) &&
+        !localSummaries.has(item.parentConversationId)
+      ) {
         classification.orphanedSubagents.push(item);
       }
     }
@@ -254,17 +383,19 @@ export async function previewRestore({
     if (localState.exists) {
       classification.conflicts.push({
         ...item,
-        local: localState.localRow ? {
-          stepCount: Number(localState.localRow.step_count || 0),
-          lastModifiedTime: localState.localRow.last_modified_time || '',
-          hasDiskDb: localState.hasDiskDb,
-          hasBrainDir: localState.hasBrainDir
-        } : {
-          stepCount: 0,
-          lastModifiedTime: '',
-          hasDiskDb: localState.hasDiskDb,
-          hasBrainDir: localState.hasBrainDir
-        }
+        local: localState.localRow
+          ? {
+              stepCount: Number(localState.localRow.step_count || 0),
+              lastModifiedTime: localState.localRow.last_modified_time || "",
+              hasDiskDb: localState.hasDiskDb,
+              hasBrainDir: localState.hasBrainDir,
+            }
+          : {
+              stepCount: 0,
+              lastModifiedTime: "",
+              hasDiskDb: localState.hasDiskDb,
+              hasBrainDir: localState.hasBrainDir,
+            },
       });
     } else {
       classification.new.push(item);
@@ -274,9 +405,9 @@ export async function previewRestore({
   const warnings = [];
   if (classification.orphanedSubagents.length > 0) {
     warnings.push({
-      code: 'ORPHANED_SUBAGENT_PARENT',
+      code: "ORPHANED_SUBAGENT_PARENT",
       message: `${classification.orphanedSubagents.length} selected subagent chat(s) reference a parent chat not present locally or in the restore selection`,
-      items: classification.orphanedSubagents.map((i) => i.entityKey)
+      items: classification.orphanedSubagents.map((i) => i.entityKey),
     });
   }
 
@@ -284,7 +415,7 @@ export async function previewRestore({
   const { unmappedPrefixes, suggestedRemaps } = detectUnmappedPrefixes({
     items: selectedItems,
     manifestProjects: manifest.projects || {},
-    localProjectsMap
+    localProjectsMap,
   });
 
   const plan = restorePlanStore.savePlan({
@@ -299,7 +430,7 @@ export async function previewRestore({
     suggestedRemaps,
     conflictPolicy,
     encryptionEnabled,
-    canary
+    canary,
   });
 
   return {
@@ -313,94 +444,128 @@ export async function previewRestore({
       conflictCount: classification.conflicts.length,
       blockedCount: classification.blocked.length,
       orphanedSubagentCount: classification.orphanedSubagents.length,
-      unmappedPrefixCount: unmappedPrefixes.length
+      unmappedPrefixCount: unmappedPrefixes.length,
     },
     items: classification,
     warnings,
     unmappedPrefixes,
-    suggestedRemaps
+    suggestedRemaps,
   };
 }
 
 function shouldApplyItem(item, classification, conflictPolicy, itemOverrides) {
   if (classification.blocked.some((b) => b.entityKey === item.entityKey)) {
-    return { apply: false, reason: 'blocked' };
+    return { apply: false, reason: "blocked" };
   }
-  const conflictEntry = classification.conflicts.find((c) => c.entityKey === item.entityKey);
+  const conflictEntry = classification.conflicts.find(
+    (c) => c.entityKey === item.entityKey,
+  );
   if (!conflictEntry) {
     return { apply: true, isUpdate: false };
   }
   const effectivePolicy = itemOverrides[item.entityKey] || conflictPolicy;
-  if (effectivePolicy === 'skip') {
-    return { apply: false, reason: 'skipped' };
+  if (effectivePolicy === "skip") {
+    return { apply: false, reason: "skipped" };
   }
-  if (effectivePolicy === 'force' || effectivePolicy === 'overwrite') {
+  if (effectivePolicy === "force" || effectivePolicy === "overwrite") {
     return { apply: true, isUpdate: true };
   }
-  if (effectivePolicy === 'overwrite_newer') {
-    const backupMs = Date.parse(item.lastModifiedTime || item.modifiedAt || '') || 0;
-    const localMs = Date.parse(conflictEntry.local?.lastModifiedTime || '') || 0;
+  if (effectivePolicy === "overwrite_newer") {
+    const backupMs =
+      Date.parse(item.lastModifiedTime || item.modifiedAt || "") || 0;
+    const localMs =
+      Date.parse(conflictEntry.local?.lastModifiedTime || "") || 0;
     if (backupMs > localMs) {
       return { apply: true, isUpdate: true };
     }
-    return { apply: false, reason: 'skipped' };
+    return { apply: false, reason: "skipped" };
   }
-  return { apply: false, reason: 'skipped' };
+  return { apply: false, reason: "skipped" };
 }
 
 function swapChatFiles({ item, extractDir, paths, rootDir }) {
   const cid = item.conversationId;
   assertValidConversationId(cid);
-  const appDataDir = item.appDataDir || 'antigravity-cli';
-  const convDir = appDataDir === 'antigravity' ? paths.ide.conversationsDir : paths.cli.conversationsDir;
-  const brainRoot = appDataDir === 'antigravity' ? paths.ide.brainDir : paths.cli.brainDir;
-  const annDir = appDataDir === 'antigravity' ? paths.ide.annotationsDir : paths.cli.annotationsDir;
-  const impDir = appDataDir === 'antigravity' ? paths.ide.implicitDir : paths.cli.implicitDir;
+  const appDataDir = item.appDataDir || "antigravity-cli";
+  const convDir =
+    appDataDir === "antigravity"
+      ? paths.ide.conversationsDir
+      : paths.cli.conversationsDir;
+  const brainRoot =
+    appDataDir === "antigravity" ? paths.ide.brainDir : paths.cli.brainDir;
+  const annDir =
+    appDataDir === "antigravity"
+      ? paths.ide.annotationsDir
+      : paths.cli.annotationsDir;
+  const impDir =
+    appDataDir === "antigravity"
+      ? paths.ide.implicitDir
+      : paths.cli.implicitDir;
 
-  const stagedDb = path.join(extractDir, 'trajectory.db');
+  const stagedDb = path.join(extractDir, "trajectory.db");
   if (fs.existsSync(stagedDb)) {
     fs.mkdirSync(convDir, { recursive: true });
-    const targetDb = assertCanonicalContainment(resolveConversationDbPath(cid, appDataDir, rootDir), [convDir], {
-      allowNonExistent: true
-    });
+    const targetDb = assertCanonicalContainment(
+      resolveConversationDbPath(cid, appDataDir, rootDir),
+      [convDir],
+      {
+        allowNonExistent: true,
+      },
+    );
     // CRITICAL WAL CLEANUP before placing restored <id>.db
     removeWalSidecars(targetDb);
     fs.copyFileSync(stagedDb, targetDb);
   }
 
-  const stagedPb = path.join(extractDir, 'trajectory.pb');
+  const stagedPb = path.join(extractDir, "trajectory.pb");
   if (fs.existsSync(stagedPb)) {
     fs.mkdirSync(convDir, { recursive: true });
-    const targetPb = assertCanonicalContainment(path.join(convDir, `${cid}.pb`), [convDir], {
-      allowNonExistent: true
-    });
+    const targetPb = assertCanonicalContainment(
+      path.join(convDir, `${cid}.pb`),
+      [convDir],
+      {
+        allowNonExistent: true,
+      },
+    );
     fs.copyFileSync(stagedPb, targetPb);
   }
 
-  const stagedAnn = path.join(extractDir, 'annotations.pbtxt');
+  const stagedAnn = path.join(extractDir, "annotations.pbtxt");
   if (fs.existsSync(stagedAnn)) {
     fs.mkdirSync(annDir, { recursive: true });
-    const targetAnn = assertCanonicalContainment(resolveAnnotationsPath(cid, appDataDir, rootDir), [annDir], {
-      allowNonExistent: true
-    });
+    const targetAnn = assertCanonicalContainment(
+      resolveAnnotationsPath(cid, appDataDir, rootDir),
+      [annDir],
+      {
+        allowNonExistent: true,
+      },
+    );
     fs.copyFileSync(stagedAnn, targetAnn);
   }
 
-  const stagedImp = path.join(extractDir, 'implicit.pb');
+  const stagedImp = path.join(extractDir, "implicit.pb");
   if (fs.existsSync(stagedImp)) {
     fs.mkdirSync(impDir, { recursive: true });
-    const targetImp = assertCanonicalContainment(resolveImplicitPath(cid, appDataDir, rootDir), [impDir], {
-      allowNonExistent: true
-    });
+    const targetImp = assertCanonicalContainment(
+      resolveImplicitPath(cid, appDataDir, rootDir),
+      [impDir],
+      {
+        allowNonExistent: true,
+      },
+    );
     fs.copyFileSync(stagedImp, targetImp);
   }
 
-  const stagedBrain = path.join(extractDir, 'brain');
+  const stagedBrain = path.join(extractDir, "brain");
   if (fs.existsSync(stagedBrain)) {
     fs.mkdirSync(brainRoot, { recursive: true });
-    const targetBrain = assertCanonicalContainment(resolveBrainDirPath(cid, appDataDir, rootDir), [brainRoot], {
-      allowNonExistent: true
-    });
+    const targetBrain = assertCanonicalContainment(
+      resolveBrainDirPath(cid, appDataDir, rootDir),
+      [brainRoot],
+      {
+        allowNonExistent: true,
+      },
+    );
     fs.rmSync(targetBrain, { recursive: true, force: true });
     copyDirWithoutSymlinks(stagedBrain, targetBrain);
   }
@@ -421,7 +586,7 @@ export async function executeRestore({
   procLocksPath,
   beforeCommitHook = null,
   signal,
-  updateProgress
+  updateProgress,
 }) {
   const paths = getAntigravityPaths(rootDir);
   const createdAt = new Date().toISOString();
@@ -436,7 +601,7 @@ export async function executeRestore({
     plan.snapshotId,
     conflictPolicy,
     JSON.stringify(pathRemaps),
-    createdAt
+    createdAt,
   );
 
   const stagingRoot = path.join(paths.hub.stagingDir, restoreId);
@@ -451,21 +616,35 @@ export async function executeRestore({
   try {
     const toApply = [];
     for (const item of plan.selectedItems) {
-      const decision = shouldApplyItem(item, plan.classification, conflictPolicy, itemOverrides);
+      const decision = shouldApplyItem(
+        item,
+        plan.classification,
+        conflictPolicy,
+        itemOverrides,
+      );
       if (!decision.apply) {
-        if (decision.reason === 'skipped') skippedCount += 1;
+        if (decision.reason === "skipped") skippedCount += 1;
         continue;
       }
       toApply.push({ item, isUpdate: decision.isUpdate });
     }
 
     // Stage 2: Download, verify SHA-256, decrypt, audit tar, and extract
-    updateProgress?.({ phase: 'downloading', total: toApply.length, completed: 0 });
+    updateProgress?.({
+      phase: "downloading",
+      total: toApply.length,
+      completed: 0,
+    });
     const stagedItems = [];
     for (let i = 0; i < toApply.length; i += 1) {
       throwIfAborted(signal);
       const { item, isUpdate } = toApply[i];
-      updateProgress?.({ phase: 'verifying', currentItem: item.entityKey, completed: i, total: toApply.length });
+      updateProgress?.({
+        phase: "verifying",
+        currentItem: item.entityKey,
+        completed: i,
+        total: toApply.length,
+      });
       const itemWorkDir = path.join(stagingRoot, `item-${i}`);
       const extracted = await downloadAndVerifyBundle({
         ownerId,
@@ -473,38 +652,42 @@ export async function executeRestore({
         driveAdapter,
         workDir: itemWorkDir,
         passphrase,
-        signal
+        signal,
       });
       stagedItems.push({ item, isUpdate, ...extracted });
     }
 
     // Stage 3: Capture local pre-restore rollback snapshot BEFORE Stage 4+ mutations/checks
-    updateProgress?.({ phase: 'snapshotting_rollback' });
+    updateProgress?.({ phase: "snapshotting_rollback" });
     const rb = await captureRollbackSnapshot({
       restoreId,
       ownerId,
       snapshotId: plan.snapshotId,
       toApply,
       paths,
-      rootDir
+      rootDir,
     });
     rollbackDir = rb.rollbackDir;
-    hubDb.run('UPDATE restore_jobs SET rollback_dir = ? WHERE restore_id = ?', rollbackDir, restoreId);
+    hubDb.run(
+      "UPDATE restore_jobs SET rollback_dir = ? WHERE restore_id = ?",
+      rollbackDir,
+      restoreId,
+    );
 
     // Stages 4–7 wrapped in automatic Stage 8 rollback on any fault!
     try {
       // Stage 4: Integrity check every staged <id>.db
-      updateProgress?.({ phase: 'validating_sqlite' });
+      updateProgress?.({ phase: "validating_sqlite" });
       for (const staged of stagedItems) {
-        if (staged.item.entityType === 'chat') {
-          const stagedDb = path.join(staged.extractDir, 'trajectory.db');
+        if (staged.item.entityType === "chat") {
+          const stagedDb = path.join(staged.extractDir, "trajectory.db");
           if (fs.existsSync(stagedDb)) {
             const check = verifySqliteIntegrity(stagedDb, { full: true });
             if (!check.ok) {
               const err = createHttpError(
                 400,
-                'INTEGRITY_CHECK_FAILED',
-                `Staged SQLite integrity check failed for ${staged.item.conversationId}: ${check.result}`
+                "INTEGRITY_CHECK_FAILED",
+                `Staged SQLite integrity check failed for ${staged.item.conversationId}: ${check.result}`,
               );
               err.integrityFailed = true;
               throw err;
@@ -514,14 +697,17 @@ export async function executeRestore({
       }
 
       // Stage 5: TOCTOU lock check, WAL/SHM cleanup, file swaps & additive projects.json merge
-      updateProgress?.({ phase: 'swapping_files' });
+      updateProgress?.({ phase: "swapping_files" });
       const appliedChats = [];
       for (const staged of stagedItems) {
         throwIfAborted(signal);
         const { item, extractDir, metaObj, isUpdate } = staged;
 
-        if (item.entityType === 'chat') {
-          const lockPath = resolvePresenceLockPath(item.conversationId, rootDir);
+        if (item.entityType === "chat") {
+          const lockPath = resolvePresenceLockPath(
+            item.conversationId,
+            rootDir,
+          );
           if (isLockFileHeld(lockPath, { heldInodes, procLocksPath })) {
             blockedCount += 1;
             continue;
@@ -529,51 +715,66 @@ export async function executeRestore({
 
           swapChatFiles({ item, extractDir, paths, rootDir });
 
-          const rawSummaryPath = path.join(extractDir, 'raw_summary.bin');
-          const rawSummaryBuf = fs.existsSync(rawSummaryPath) ? fs.readFileSync(rawSummaryPath) : null;
-          const ftsPath = path.join(extractDir, 'fts_chunks.json');
-          const ftsChunks = fs.existsSync(ftsPath) ? JSON.parse(fs.readFileSync(ftsPath, 'utf8')) : [];
-          const parentPath = path.join(extractDir, 'parent_link.json');
-          const parentLink = fs.existsSync(parentPath) ? JSON.parse(fs.readFileSync(parentPath, 'utf8')) : null;
-          const targetBrainDir = resolveBrainDirPath(item.conversationId, item.appDataDir || 'antigravity-cli', rootDir);
+          const rawSummaryPath = path.join(extractDir, "raw_summary.bin");
+          const rawSummaryBuf = fs.existsSync(rawSummaryPath)
+            ? fs.readFileSync(rawSummaryPath)
+            : null;
+          const ftsPath = path.join(extractDir, "fts_chunks.json");
+          const ftsChunks = fs.existsSync(ftsPath)
+            ? JSON.parse(fs.readFileSync(ftsPath, "utf8"))
+            : [];
+          const parentPath = path.join(extractDir, "parent_link.json");
+          const parentLink = fs.existsSync(parentPath)
+            ? JSON.parse(fs.readFileSync(parentPath, "utf8"))
+            : null;
+          const targetBrainDir = resolveBrainDirPath(
+            item.conversationId,
+            item.appDataDir || "antigravity-cli",
+            rootDir,
+          );
 
           appliedChats.push({
             metaObj,
             rawSummaryBuf,
             ftsChunks,
             parentLink,
-            brainDir: targetBrainDir
+            brainDir: targetBrainDir,
           });
-        } else if (item.entityType === 'artifact') {
+        } else if (item.entityType === "artifact") {
           const { safeBrainDir, safeTargetFile } = resolveSafeArtifactTarget({
             conversationId: item.conversationId,
             appDataDir: item.appDataDir,
             relativePath: item.relativePath,
             paths,
             resolveBrainDirPathFn: resolveBrainDirPath,
-            rootDir
+            rootDir,
           });
-          const stagedFilesRoot = path.join(extractDir, 'files');
+          const stagedFilesRoot = path.join(extractDir, "files");
           const srcFile = assertCanonicalContainment(
             path.join(stagedFilesRoot, item.relativePath),
-            [stagedFilesRoot]
+            [stagedFilesRoot],
           );
           fs.mkdirSync(safeBrainDir, { recursive: true });
           fs.mkdirSync(path.dirname(safeTargetFile), { recursive: true });
           fs.copyFileSync(srcFile, safeTargetFile);
           const stagedMeta = `${srcFile}.metadata.json`;
           if (fs.existsSync(stagedMeta)) {
-            const safeMeta = assertCanonicalContainment(stagedMeta, [stagedFilesRoot]);
+            const safeMeta = assertCanonicalContainment(stagedMeta, [
+              stagedFilesRoot,
+            ]);
             fs.copyFileSync(safeMeta, `${safeTargetFile}.metadata.json`);
           }
-        } else if (item.entityType === 'skill') {
+        } else if (item.entityType === "skill") {
           const roots = getBackupSkillRoots({ rootDir });
           const rootEntry = roots.find((r) => r.sourceRoot === item.sourceRoot);
           if (rootEntry) {
             const targetSkillDir = resolveSafeSkillDir(item.slug, rootEntry);
             fs.mkdirSync(rootEntry.dir, { recursive: true });
             fs.rmSync(targetSkillDir, { recursive: true, force: true });
-            copyDirWithoutSymlinks(path.join(extractDir, 'files'), targetSkillDir);
+            copyDirWithoutSymlinks(
+              path.join(extractDir, "files"),
+              targetSkillDir,
+            );
           }
         }
 
@@ -584,18 +785,24 @@ export async function executeRestore({
       mergeProjectsJsonAdditive({
         projectsJsonPath: paths.projectsJson,
         incomingProjects: plan.manifest.projects || {},
-        pathRemaps
+        pathRemaps,
       });
 
       // Stage 6: Central SQLite BEGIN IMMEDIATE transaction
-      updateProgress?.({ phase: 'updating_database' });
+      updateProgress?.({ phase: "updating_database" });
       if (appliedChats.length > 0) {
         const summariesExisted = fs.existsSync(paths.cli.summariesDb);
         if (!summariesExisted) {
-          fs.mkdirSync(path.dirname(paths.cli.summariesDb), { recursive: true });
+          fs.mkdirSync(path.dirname(paths.cli.summariesDb), {
+            recursive: true,
+          });
         }
         closeSummariesConnections({ rootDir, path: paths.cli.summariesDb });
-        const db = getWritableDb({ refresh: true, rootDir, path: paths.cli.summariesDb });
+        const db = getWritableDb({
+          refresh: true,
+          rootDir,
+          path: paths.cli.summariesDb,
+        });
         if (!summariesExisted) {
           ensureSummariesSchema(db);
         }
@@ -605,14 +812,17 @@ export async function executeRestore({
           restoredChats: appliedChats,
           pathRemaps,
           projectsMap: loadProjectsMap(paths.projectsJson),
-          beforeCommitHook
+          beforeCommitHook,
         });
 
         // Stage 7: Post-restore integrity audit & cache refresh
-        updateProgress?.({ phase: 'verifying_post_restore' });
+        updateProgress?.({ phase: "verifying_post_restore" });
         verifyPostRestoreDb({
           db,
-          restoredChatIds: appliedChats.map((c) => c.metaObj?.conversationId || c.metaObj?.summary?.conversation_id)
+          restoredChatIds: appliedChats.map(
+            (c) =>
+              c.metaObj?.conversationId || c.metaObj?.summary?.conversation_id,
+          ),
         });
         getSummariesDb({ refresh: true, rootDir, path: paths.cli.summariesDb });
       } else if (fs.existsSync(paths.cli.summariesDb)) {
@@ -625,7 +835,7 @@ export async function executeRestore({
       try {
         pruneStaleRollbackDirs({
           rollbackRoot: paths.hub.rollbackDir,
-          ...readRollbackRetentionFromDb(hubDb)
+          ...readRollbackRetentionFromDb(hubDb),
         });
       } catch {
         // non-fatal rollback retention pruning
@@ -647,18 +857,18 @@ export async function executeRestore({
         skippedCount,
         blockedCount,
         completedAt,
-        restoreId
+        restoreId,
       );
 
       return {
         restoreId,
         snapshotId: plan.snapshotId,
-        status: 'completed',
+        status: "completed",
         insertedCount,
         updatedCount,
         skippedCount,
         blockedCount,
-        integrityStatus: 'ok'
+        integrityStatus: "ok",
       };
     } catch (faultErr) {
       if (rollbackDir) {
@@ -669,10 +879,13 @@ export async function executeRestore({
             rootDir,
             heldInodes,
             procLocksPath,
-            forceBypassLocks: true
+            forceBypassLocks: true,
           });
         } catch (rbErr) {
-          console.error('[restoreEngine] Stage 8 automatic rollback failed:', rbErr);
+          console.error(
+            "[restoreEngine] Stage 8 automatic rollback failed:",
+            rbErr,
+          );
         }
       }
       hubDb.run(
@@ -682,11 +895,11 @@ export async function executeRestore({
           error_message = ?,
           completed_at = ?
          WHERE restore_id = ?`,
-        rollbackDir ? 'rolled_back' : 'failed',
-        faultErr?.integrityFailed ? 'failed' : null,
-        redactSecrets(faultErr?.message || 'Restore failed'),
+        rollbackDir ? "rolled_back" : "failed",
+        faultErr?.integrityFailed ? "failed" : null,
+        redactSecrets(faultErr?.message || "Restore failed"),
         new Date().toISOString(),
-        restoreId
+        restoreId,
       );
       throw faultErr;
     }
@@ -694,9 +907,9 @@ export async function executeRestore({
     if (!rollbackDir) {
       hubDb.run(
         `UPDATE restore_jobs SET status = 'failed', error_message = ?, completed_at = ? WHERE restore_id = ?`,
-        redactSecrets(err?.message || 'Restore failed'),
+        redactSecrets(err?.message || "Restore failed"),
         new Date().toISOString(),
-        restoreId
+        restoreId,
       );
     }
     throw err;
@@ -707,15 +920,15 @@ export async function executeRestore({
 
 export async function listRestoreJobs({ hubDb, ownerId }) {
   const rows = hubDb.all(
-    'SELECT * FROM restore_jobs WHERE owner_id = ? ORDER BY created_at DESC',
-    ownerId
+    "SELECT * FROM restore_jobs WHERE owner_id = ? ORDER BY created_at DESC",
+    ownerId,
   );
   const jobs = await Promise.all(
     rows.map(async (r) => {
       let canRollback = false;
-      if (r.status === 'completed' && r.rollback_dir) {
+      if (r.status === "completed" && r.rollback_dir) {
         try {
-          await fsp.access(path.join(r.rollback_dir, 'rollback-manifest.json'));
+          await fsp.access(path.join(r.rollback_dir, "rollback-manifest.json"));
           canRollback = true;
         } catch {
           canRollback = false;
@@ -727,7 +940,7 @@ export async function listRestoreJobs({ hubDb, ownerId }) {
         conflictPolicy: r.conflict_policy,
         pathRemaps: (() => {
           try {
-            return JSON.parse(r.path_remaps_json || '[]');
+            return JSON.parse(r.path_remaps_json || "[]");
           } catch {
             return [];
           }
@@ -742,9 +955,9 @@ export async function listRestoreJobs({ hubDb, ownerId }) {
         errorMessage: r.error_message || null,
         canRollback,
         createdAt: r.created_at,
-        completedAt: r.completed_at || null
+        completedAt: r.completed_at || null,
       };
-    })
+    }),
   );
   return { jobs };
 }
@@ -755,21 +968,33 @@ export async function rollbackRestore({
   hubDb,
   rootDir,
   heldInodes,
-  procLocksPath
+  procLocksPath,
 }) {
   const row = hubDb.get(
-    'SELECT * FROM restore_jobs WHERE restore_id = ? AND owner_id = ?',
+    "SELECT * FROM restore_jobs WHERE restore_id = ? AND owner_id = ?",
     restoreId,
-    ownerId
+    ownerId,
   );
   if (!row) {
-    throw createHttpError(404, 'RESTORE_JOB_NOT_FOUND', `Restore job "${restoreId}" was not found`);
+    throw createHttpError(
+      404,
+      "RESTORE_JOB_NOT_FOUND",
+      `Restore job "${restoreId}" was not found`,
+    );
   }
-  if (row.status === 'rolled_back') {
-    throw createHttpError(409, 'ALREADY_ROLLED_BACK', `Restore job "${restoreId}" has already been rolled back`);
+  if (row.status === "rolled_back") {
+    throw createHttpError(
+      409,
+      "ALREADY_ROLLED_BACK",
+      `Restore job "${restoreId}" has already been rolled back`,
+    );
   }
-  if (row.status === 'running') {
-    throw createHttpError(409, 'RESTORE_IN_PROGRESS', `Restore job "${restoreId}" is currently running`);
+  if (row.status === "running") {
+    throw createHttpError(
+      409,
+      "RESTORE_IN_PROGRESS",
+      `Restore job "${restoreId}" is currently running`,
+    );
   }
 
   const paths = getAntigravityPaths(rootDir);
@@ -779,19 +1004,19 @@ export async function rollbackRestore({
     rootDir,
     heldInodes,
     procLocksPath,
-    forceBypassLocks: false
+    forceBypassLocks: false,
   });
 
   hubDb.run(
     `UPDATE restore_jobs SET status = 'rolled_back', completed_at = ? WHERE restore_id = ?`,
     new Date().toISOString(),
-    restoreId
+    restoreId,
   );
 
   return {
     restoreId,
-    status: 'rolled_back',
+    status: "rolled_back",
     restoredFiles,
-    restoredDbRows
+    restoredDbRows,
   };
 }

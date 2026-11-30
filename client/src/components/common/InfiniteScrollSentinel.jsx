@@ -1,6 +1,6 @@
-import * as React from 'react';
-import { Loader2, ChevronDown } from 'lucide-react';
-import { Button } from '../ui/button.jsx';
+import * as React from "react";
+import { Loader2, ChevronDown } from "lucide-react";
+import { Button } from "../ui/button.jsx";
 
 /**
  * IntersectionObserver-driven sentinel for seamless infinite scroll pagination
@@ -12,15 +12,15 @@ export function InfiniteScrollSentinel({
   fetchNextPage,
   totalLoaded = 0,
   totalCount,
-  itemLabel = 'items',
-  rootRef = null
+  itemLabel = "items",
+  rootRef = null,
 }) {
   const sentinelRef = React.useRef(null);
 
   React.useEffect(() => {
     if (!hasNextPage || isFetchingNextPage || !fetchNextPage) return;
     const node = sentinelRef.current;
-    if (!node || typeof IntersectionObserver === 'undefined') return;
+    if (!node || typeof IntersectionObserver === "undefined") return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -30,8 +30,8 @@ export function InfiniteScrollSentinel({
       },
       {
         root: rootRef?.current || null,
-        rootMargin: '250px'
-      }
+        rootMargin: "250px",
+      },
     );
 
     observer.observe(node);

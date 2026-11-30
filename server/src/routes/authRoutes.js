@@ -1,4 +1,4 @@
-import express from 'express';
+import express from "express";
 import {
   SESSION_COOKIE_NAME,
   OAUTH_STATE_COOKIE_NAME,
@@ -11,31 +11,36 @@ import {
   claimElectronTx,
   cancelElectronTx,
   handleGoogleCallback,
-  signOutSession
-} from '../services/authService.js';
-import { extractRequestToken, requireAuth } from '../middleware/authMiddleware.js';
+  signOutSession,
+} from "../services/authService.js";
+import {
+  extractRequestToken,
+  requireAuth,
+} from "../middleware/authMiddleware.js";
 import {
   resolveGoogleOAuthConfig,
   createDefaultOAuthProvider,
-  renderElectronOAuthHtml
-} from '../utils/oauth/google.js';
+  renderElectronOAuthHtml,
+} from "../utils/oauth/google.js";
 
 function renderElectronCallbackHtml({ success, user, errorCode }) {
-  const title = success ? 'Sign-in Complete' : 'Sign-in Failed';
-  const heading = success ? 'Signed in to Antigravity Toolbox' : 'Google Sign-in Could Not Complete';
+  const title = success ? "Sign-in Complete" : "Sign-in Failed";
+  const heading = success
+    ? "Signed in to Antigravity Toolbox"
+    : "Google Sign-in Could Not Complete";
   const detail = success
-    ? 'Your Google account is now authenticated. Return to the Antigravity Toolbox app to continue.'
-    : 'Google sign-in did not finish. Please return to Antigravity Toolbox and try again.';
+    ? "Your Google account is now authenticated. Return to the Antigravity Toolbox app to continue."
+    : "Google sign-in did not finish. Please return to Antigravity Toolbox and try again.";
 
   return renderElectronOAuthHtml({
     success,
-    flow: 'signin',
+    flow: "signin",
     title,
     heading,
     detail,
     user,
-    errorCode: success ? null : errorCode || 'auth_failed_state',
-    badgeText: success ? 'Sign-in Complete' : 'Sign-in Failed'
+    errorCode: success ? null : errorCode || "auth_failed_state",
+    badgeText: success ? "Sign-in Complete" : "Sign-in Failed",
   });
 }
 
@@ -43,7 +48,7 @@ export function createAuthRouter() {
   const router = express.Router();
 
   router.use((_req, res, next) => {
-    res.set('Cache-Control', 'no-store, max-age=0');
+    res.set("Cache-Control", "no-store, max-age=0");
     next();
   });
 
@@ -51,23 +56,24 @@ export function createAuthRouter() {
     return {
       hubDb: req.app.locals.hubDb,
       secretStore: req.app.locals.secretStore,
-      oauthProvider: req.app.locals.oauthProvider || createDefaultOAuthProvider(),
+      oauthProvider:
+        req.app.locals.oauthProvider || createDefaultOAuthProvider(),
       env: req.app.locals.env || process.env,
-      electronHooks: req.app.locals.electronHooks
+      electronHooks: req.app.locals.electronHooks,
     };
   }
 
-  router.get('/config', (req, res) => {
+  router.get("/config", (req, res) => {
     const { hubDb, secretStore, env } = getContext(req);
     const resolved = resolveGoogleOAuthConfig({ hubDb, secretStore, env });
     res.json({
       configured: resolved.configured,
       credentialSource: resolved.credentialSource,
-      electronLoopback: true
+      electronLoopback: true,
     });
   });
 
-  router.get('/session', async (req, res, next) => {
+  router.get("/session", async (req, res, next) => {
     try {
       const { hubDb, secretStore } = getContext(req);
       const token = extractRequestToken(req);
@@ -78,7 +84,7 @@ export function createAuthRouter() {
           authenticated: false,
           offlineGrace: false,
           user: null,
-          driveConnected: false
+          driveConnected: false,
         });
       }
 
@@ -86,14 +92,14 @@ export function createAuthRouter() {
         authenticated: true,
         offlineGrace: false,
         user: session.user,
-        driveConnected: session.driveConnected
+        driveConnected: session.driveConnected,
       });
     } catch (err) {
       return next(err);
     }
   });
 
-  router.get('/google', (req, res) => {
+  router.get("/google", (req, res) => {
     const { hubDb, secretStore, env } = getContext(req);
     const result = initiateWebAuth({ hubDb, secretStore, env, req });
     if (!result.configured) {
@@ -102,15 +108,15 @@ export function createAuthRouter() {
 
     res.cookie(OAUTH_STATE_COOKIE_NAME, result.state, {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: "lax",
       secure: isHttpsRequest(req),
-      path: '/',
-      maxAge: 300_000
+      path: "/",
+      maxAge: 300_000,
     });
     return res.redirect(302, result.authUrl);
   });
 
-  router.post('/tx', (req, res, next) => {
+  router.post("/tx", (req, res, next) => {
     try {
       const { hubDb, secretStore, env } = getContext(req);
       const result = initiateElectronTx({ hubDb, secretStore, env, req });
@@ -120,10 +126,10 @@ export function createAuthRouter() {
     }
   });
 
-  router.get('/tx/:txId', (req, res, next) => {
+  router.get("/tx/:txId", (req, res, next) => {
     try {
       const { hubDb } = getContext(req);
-      const txSecret = req.get('X-Tx-Secret');
+      const txSecret = req.get("X-Tx-Secret");
       const result = pollElectronTx({ hubDb, txId: req.params.txId, txSecret });
       return res.json(result);
     } catch (err) {
@@ -131,22 +137,22 @@ export function createAuthRouter() {
     }
   });
 
-  router.post('/tx/:txId/claim', (req, res, next) => {
+  router.post("/tx/:txId/claim", (req, res, next) => {
     try {
       const { hubDb, secretStore } = getContext(req);
       const result = claimElectronTx({
         hubDb,
         secretStore,
         txId: req.params.txId,
-        txSecret: req.body?.txSecret
+        txSecret: req.body?.txSecret,
       });
 
       res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
         httpOnly: true,
-        sameSite: 'lax',
+        sameSite: "lax",
         secure: isHttpsRequest(req),
-        path: '/',
-        maxAge: SESSION_TTL_SECONDS * 1000
+        path: "/",
+        maxAge: SESSION_TTL_SECONDS * 1000,
       });
 
       return res.json(result);
@@ -155,13 +161,13 @@ export function createAuthRouter() {
     }
   });
 
-  router.post('/tx/:txId/cancel', (req, res, next) => {
+  router.post("/tx/:txId/cancel", (req, res, next) => {
     try {
       const { hubDb } = getContext(req);
       const result = cancelElectronTx({
         hubDb,
         txId: req.params.txId,
-        txSecret: req.body?.txSecret
+        txSecret: req.body?.txSecret,
       });
       return res.json(result);
     } catch (err) {
@@ -169,40 +175,47 @@ export function createAuthRouter() {
     }
   });
 
-  router.get('/callback/google', async (req, res, next) => {
+  router.get("/callback/google", async (req, res, next) => {
     try {
-      const { hubDb, secretStore, oauthProvider, env, electronHooks } = getContext(req);
+      const { hubDb, secretStore, oauthProvider, env, electronHooks } =
+        getContext(req);
       const result = await handleGoogleCallback({
         hubDb,
         secretStore,
         oauthProvider,
         env,
         req,
-        electronHooks
+        electronHooks,
       });
 
       if (result.clearStateCookie) {
-        res.cookie(OAUTH_STATE_COOKIE_NAME, '', {
+        res.cookie(OAUTH_STATE_COOKIE_NAME, "", {
           httpOnly: true,
-          sameSite: 'lax',
+          sameSite: "lax",
           secure: isHttpsRequest(req),
-          path: '/',
-          maxAge: 0
+          path: "/",
+          maxAge: 0,
         });
       }
 
-      if (result.kind === 'electron_html') {
-        res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
-        return res.status(result.status).type('html').send(renderElectronCallbackHtml(result));
+      if (result.kind === "electron_html") {
+        res.set(
+          "Content-Security-Policy",
+          "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+        );
+        return res
+          .status(result.status)
+          .type("html")
+          .send(renderElectronCallbackHtml(result));
       }
 
       if (result.sessionToken) {
         res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
           httpOnly: true,
-          sameSite: 'lax',
+          sameSite: "lax",
           secure: isHttpsRequest(req),
-          path: '/',
-          maxAge: SESSION_TTL_SECONDS * 1000
+          path: "/",
+          maxAge: SESSION_TTL_SECONDS * 1000,
         });
       }
 
@@ -212,15 +225,15 @@ export function createAuthRouter() {
     }
   });
 
-  router.post('/signout', requireAuth, (req, res) => {
+  router.post("/signout", requireAuth, (req, res) => {
     const { hubDb } = getContext(req);
     const result = signOutSession({ hubDb, sessionId: req.sessionId });
-    res.cookie(SESSION_COOKIE_NAME, '', {
+    res.cookie(SESSION_COOKIE_NAME, "", {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: "lax",
       secure: isHttpsRequest(req),
-      path: '/',
-      maxAge: 0
+      path: "/",
+      maxAge: 0,
     });
     return res.json(result);
   });

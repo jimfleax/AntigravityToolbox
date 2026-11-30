@@ -1,21 +1,25 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { createHttpError } from '../../utils/httpError.js';
-import { loadProjectsMap, normalizeWorkspaceUri, parseWorkspaceUris } from '../projectService.js';
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { createHttpError } from "../../utils/httpError.js";
+import {
+  loadProjectsMap,
+  normalizeWorkspaceUri,
+  parseWorkspaceUris,
+} from "../projectService.js";
 
 function stripTrailingSlash(p) {
-  if (typeof p !== 'string') return '';
+  if (typeof p !== "string") return "";
   const trimmed = p.trim();
-  if (trimmed.length > 1 && (trimmed.endsWith('/') || trimmed.endsWith('\\'))) {
+  if (trimmed.length > 1 && (trimmed.endsWith("/") || trimmed.endsWith("\\"))) {
     return trimmed.slice(0, -1);
   }
   return trimmed;
 }
 
 function hasParentTraversal(p) {
-  return p.split(/[\\/]/).some((seg) => seg === '..');
+  return p.split(/[\\/]/).some((seg) => seg === "..");
 }
 
 /**
@@ -28,36 +32,56 @@ export function validatePathRemaps(pathRemaps) {
     return [];
   }
   if (!Array.isArray(pathRemaps) || pathRemaps.length > 500) {
-    throw createHttpError(400, 'VALIDATION_ERROR', 'pathRemaps must be an array of at most 500 remap rules');
+    throw createHttpError(
+      400,
+      "VALIDATION_ERROR",
+      "pathRemaps must be an array of at most 500 remap rules",
+    );
   }
 
   const normalized = [];
   for (let i = 0; i < pathRemaps.length; i += 1) {
     const entry = pathRemaps[i];
-    if (!entry || typeof entry !== 'object') {
-      throw createHttpError(400, 'VALIDATION_ERROR', `pathRemaps[${i}] must be an object`);
+    if (!entry || typeof entry !== "object") {
+      throw createHttpError(
+        400,
+        "VALIDATION_ERROR",
+        `pathRemaps[${i}] must be an object`,
+      );
     }
     const { fromPrefix, toPrefix } = entry;
     if (
-      typeof fromPrefix !== 'string' ||
-      typeof toPrefix !== 'string' ||
+      typeof fromPrefix !== "string" ||
+      typeof toPrefix !== "string" ||
       !fromPrefix.trim() ||
       !toPrefix.trim() ||
-      fromPrefix.includes('\0') ||
-      toPrefix.includes('\0')
+      fromPrefix.includes("\0") ||
+      toPrefix.includes("\0")
     ) {
-      throw createHttpError(400, 'VALIDATION_ERROR', `pathRemaps[${i}] must have non-empty fromPrefix and toPrefix`);
+      throw createHttpError(
+        400,
+        "VALIDATION_ERROR",
+        `pathRemaps[${i}] must have non-empty fromPrefix and toPrefix`,
+      );
     }
     if (hasParentTraversal(fromPrefix) || hasParentTraversal(toPrefix)) {
-      throw createHttpError(400, 'VALIDATION_ERROR', `pathRemaps[${i}] must not contain '..' segments`);
+      throw createHttpError(
+        400,
+        "VALIDATION_ERROR",
+        `pathRemaps[${i}] must not contain '..' segments`,
+      );
     }
     const cleanTo = stripTrailingSlash(toPrefix);
     if (!path.isAbsolute(cleanTo) && !path.posix.isAbsolute(cleanTo)) {
-      throw createHttpError(400, 'VALIDATION_ERROR', `pathRemaps[${i}].toPrefix must be an absolute path`);
+      throw createHttpError(
+        400,
+        "VALIDATION_ERROR",
+        `pathRemaps[${i}].toPrefix must be an absolute path`,
+      );
     }
     normalized.push({
       fromPrefix: stripTrailingSlash(fromPrefix),
-      toPrefix: cleanTo
+      toPrefix: cleanTo,
     });
   }
   return normalized;
@@ -70,16 +94,23 @@ export function validatePathRemaps(pathRemaps) {
  * @returns {string}
  */
 export function remapPath(targetPath, pathRemaps = []) {
-  if (!targetPath || typeof targetPath !== 'string' || !Array.isArray(pathRemaps) || pathRemaps.length === 0) {
+  if (
+    !targetPath ||
+    typeof targetPath !== "string" ||
+    !Array.isArray(pathRemaps) ||
+    pathRemaps.length === 0
+  ) {
     return targetPath;
   }
-  const sorted = [...pathRemaps].sort((a, b) => b.fromPrefix.length - a.fromPrefix.length);
+  const sorted = [...pathRemaps].sort(
+    (a, b) => b.fromPrefix.length - a.fromPrefix.length,
+  );
   for (const { fromPrefix, toPrefix } of sorted) {
     if (!fromPrefix) continue;
     if (targetPath === fromPrefix) {
       return toPrefix;
     }
-    const boundary = fromPrefix === '/' ? '/' : `${fromPrefix}/`;
+    const boundary = fromPrefix === "/" ? "/" : `${fromPrefix}/`;
     if (targetPath.startsWith(boundary)) {
       const rest = targetPath.slice(fromPrefix.length);
       return `${toPrefix}${rest}`;
@@ -98,7 +129,7 @@ export function remapWorkspaceUris(rawUris, pathRemaps = []) {
   let list = [];
   if (Array.isArray(rawUris)) {
     list = rawUris;
-  } else if (typeof rawUris === 'string' && rawUris.trim()) {
+  } else if (typeof rawUris === "string" && rawUris.trim()) {
     try {
       const parsed = JSON.parse(rawUris);
       list = Array.isArray(parsed) ? parsed : [rawUris];
@@ -111,8 +142,8 @@ export function remapWorkspaceUris(rawUris, pathRemaps = []) {
   const workspacePaths = [];
 
   for (const item of list) {
-    if (typeof item !== 'string' || !item.trim()) continue;
-    const isFileUri = item.trim().startsWith('file://');
+    if (typeof item !== "string" || !item.trim()) continue;
+    const isFileUri = item.trim().startsWith("file://");
     const diskPath = normalizeWorkspaceUri(item);
     if (!diskPath) continue;
     const remappedDisk = remapPath(diskPath, pathRemaps);
@@ -130,7 +161,7 @@ export function remapWorkspaceUris(rawUris, pathRemaps = []) {
 
   return {
     workspaceUrisJson: JSON.stringify(remappedUris),
-    workspacePaths
+    workspacePaths,
   };
 }
 
@@ -142,11 +173,11 @@ export function detectUnmappedPrefixes({
   manifestProjects = {},
   localProjectsMap = {},
   homeDir = os.homedir(),
-  cwd = process.cwd()
+  cwd = process.cwd(),
 } = {}) {
   const candidatePaths = new Set(Object.keys(manifestProjects || {}));
   for (const item of items) {
-    if (item?.entityType !== 'chat') continue;
+    if (item?.entityType !== "chat") continue;
     for (const p of parseWorkspaceUris(item.workspaceUris)) {
       candidatePaths.add(p);
     }
@@ -162,7 +193,7 @@ export function detectUnmappedPrefixes({
   const prefixSet = new Set();
   for (const mp of missingPaths) {
     const parent = path.posix.dirname(mp);
-    if (parent && parent !== '.') {
+    if (parent && parent !== ".") {
       prefixSet.add(parent);
     }
   }
@@ -177,7 +208,9 @@ export function detectUnmappedPrefixes({
 
   const suggestedRemaps = [];
   const seenRemapKeys = new Set();
-  const searchRoots = [homeDir, path.join(homeDir, 'Projects'), cwd].filter(Boolean);
+  const searchRoots = [homeDir, path.join(homeDir, "Projects"), cwd].filter(
+    Boolean,
+  );
 
   for (const mp of missingPaths) {
     const base = path.basename(mp);
@@ -201,7 +234,7 @@ export function detectUnmappedPrefixes({
         suggestedRemaps.push({
           fromPrefix,
           toPrefix,
-          matchedProject: base
+          matchedProject: base,
         });
       }
     }
@@ -209,20 +242,24 @@ export function detectUnmappedPrefixes({
 
   return {
     unmappedPrefixes: Array.from(prefixSet).sort(),
-    suggestedRemaps
+    suggestedRemaps,
   };
 }
 
 /**
  * Atomically merges incoming projects into ~/.gemini/projects.json without overwriting existing keys.
  */
-export function mergeProjectsJsonAdditive({ projectsJsonPath, incomingProjects = {}, pathRemaps = [] }) {
+export function mergeProjectsJsonAdditive({
+  projectsJsonPath,
+  incomingProjects = {},
+  pathRemaps = [],
+}) {
   const existing = loadProjectsMap(projectsJsonPath);
   const merged = { ...existing };
   let addedCount = 0;
 
   for (const [rawPath, slug] of Object.entries(incomingProjects || {})) {
-    if (!rawPath || typeof slug !== 'string') continue;
+    if (!rawPath || typeof slug !== "string") continue;
     const remapped = remapPath(rawPath, pathRemaps);
     if (!Object.prototype.hasOwnProperty.call(merged, remapped)) {
       merged[remapped] = slug;
@@ -237,6 +274,6 @@ export function mergeProjectsJsonAdditive({ projectsJsonPath, incomingProjects =
 
   return {
     addedCount,
-    totalCount: Object.keys(merged).length
+    totalCount: Object.keys(merged).length,
   };
 }

@@ -1,25 +1,31 @@
-import * as React from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useSettings } from './hooks/useSettings.js';
-import { AuthProvider } from './hooks/useAuth.jsx';
-import { ProtectedRoute } from './components/auth/ProtectedRoute.jsx';
-import { ToastProvider } from './components/ui/toast.jsx';
+import * as React from "react";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+} from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useSettings } from "./hooks/useSettings.js";
+import { AuthProvider } from "./hooks/useAuth.jsx";
+import { ProtectedRoute } from "./components/auth/ProtectedRoute.jsx";
+import { ToastProvider } from "./components/ui/toast.jsx";
 
-import { AppLayout } from './components/layout/AppLayout.jsx';
-import { BootScreen } from './components/layout/BootScreen.jsx';
-import { ErrorBoundary } from './components/common/ErrorBoundary.jsx';
-import { PageSkeleton } from './components/common/PageSkeleton.jsx';
-import { routeLoaders } from './lib/routePreload.js';
+import { AppLayout } from "./components/layout/AppLayout.jsx";
+import { BootScreen } from "./components/layout/BootScreen.jsx";
+import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
+import { PageSkeleton } from "./components/common/PageSkeleton.jsx";
+import { routeLoaders } from "./lib/routePreload.js";
 
-const SignInPage = React.lazy(routeLoaders['/signin']);
-const HomePage = React.lazy(routeLoaders['/']);
-const ConversationsPage = React.lazy(routeLoaders['/conversations']);
-const ArtifactsPage = React.lazy(routeLoaders['/artifacts']);
-const SkillsPage = React.lazy(routeLoaders['/skills']);
-const TranscriptPage = React.lazy(routeLoaders['/transcript']);
-const SyncPage = React.lazy(routeLoaders['/sync']);
-const SettingsPage = React.lazy(routeLoaders['/settings']);
+const SignInPage = React.lazy(routeLoaders["/signin"]);
+const HomePage = React.lazy(routeLoaders["/"]);
+const ConversationsPage = React.lazy(routeLoaders["/conversations"]);
+const ArtifactsPage = React.lazy(routeLoaders["/artifacts"]);
+const SkillsPage = React.lazy(routeLoaders["/skills"]);
+const TranscriptPage = React.lazy(routeLoaders["/transcript"]);
+const SyncPage = React.lazy(routeLoaders["/sync"]);
+const SettingsPage = React.lazy(routeLoaders["/settings"]);
 
 function AppQueryProvider({ children }) {
   const { settings } = useSettings();
@@ -31,10 +37,10 @@ function AppQueryProvider({ children }) {
             staleTime: 30 * 1000,
             gcTime: 5 * 60 * 1000,
             refetchOnWindowFocus: Boolean(settings?.refetchOnWindowFocus),
-            retry: 1
-          }
-        }
-      })
+            retry: 1,
+          },
+        },
+      }),
   );
 
   React.useEffect(() => {
@@ -43,8 +49,8 @@ function AppQueryProvider({ children }) {
         staleTime: 30 * 1000,
         gcTime: 5 * 60 * 1000,
         refetchOnWindowFocus: Boolean(settings?.refetchOnWindowFocus),
-        retry: 1
-      }
+        retry: 1,
+      },
     });
   }, [client, settings?.refetchOnWindowFocus]);
 
@@ -57,7 +63,7 @@ function LandingRoute() {
   const target = settings?.defaultLandingPage;
   const shouldRedirect =
     !location.state?.explicitHome &&
-    (target === '/conversations' || target === '/artifacts');
+    (target === "/conversations" || target === "/artifacts");
 
   if (shouldRedirect) {
     return <Navigate to={target} replace />;

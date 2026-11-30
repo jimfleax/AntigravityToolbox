@@ -1,27 +1,40 @@
-import * as React from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { motion, useReducedMotion } from 'framer-motion';
-import { Cloud, Lock, UploadCloud, DownloadCloud, History, AlertTriangle } from 'lucide-react';
-import { PageLayout } from '../components/layout/PageLayout.jsx';
-import { Button } from '../components/ui/button.jsx';
-import { Badge } from '../components/ui/badge.jsx';
-import { Card, CardContent } from '../components/ui/card.jsx';
-import { Switch } from '../components/ui/switch.jsx';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.jsx';
+import * as React from "react";
+import { useSearchParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { motion, useReducedMotion } from "framer-motion";
+import {
+  Cloud,
+  Lock,
+  UploadCloud,
+  DownloadCloud,
+  History,
+  AlertTriangle,
+} from "lucide-react";
+import { PageLayout } from "../components/layout/PageLayout.jsx";
+import { Button } from "../components/ui/button.jsx";
+import { Badge } from "../components/ui/badge.jsx";
+import { Card, CardContent } from "../components/ui/card.jsx";
+import { Switch } from "../components/ui/switch.jsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../components/ui/select.jsx";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogTitle
-} from '../components/ui/dialog.jsx';
-import { formatFileSize } from '../lib/formatters.js';
-import { useToast } from '../components/ui/toast.jsx';
-import { useAuth } from '../hooks/useAuth.jsx';
-import { useSettings } from '../hooks/useSettings.js';
-import { useSyncJobProgress } from '../hooks/useSyncJobProgress.js';
+  DialogTitle,
+} from "../components/ui/dialog.jsx";
+import { formatFileSize } from "../lib/formatters.js";
+import { useToast } from "../components/ui/toast.jsx";
+import { useAuth } from "../hooks/useAuth.jsx";
+import { useSettings } from "../hooks/useSettings.js";
+import { useSyncJobProgress } from "../hooks/useSyncJobProgress.js";
 import {
   cancelSyncJob,
   fetchDriveStatus,
@@ -31,50 +44,54 @@ import {
   fetchSyncInventory,
   rollbackRestoreJob,
   startBackup,
-  updateSyncConfig
-} from '../api/sync.js';
-import { DriveStatusCard } from '../components/sync/DriveStatusCard.jsx';
-import { PassphraseDialog } from '../components/sync/PassphraseDialog.jsx';
-import { SelectiveBackupPicker } from '../components/sync/SelectiveBackupPicker.jsx';
-import { BackupProgressPanel } from '../components/sync/BackupProgressPanel.jsx';
-import { SnapshotsList } from '../components/sync/SnapshotsList.jsx';
-import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
-import { Skeleton } from '../components/ui/skeleton.jsx';
-import { TableRowsSkeleton } from '../components/common/Skeletons.jsx';
+  updateSyncConfig,
+} from "../api/sync.js";
+import { DriveStatusCard } from "../components/sync/DriveStatusCard.jsx";
+import { PassphraseDialog } from "../components/sync/PassphraseDialog.jsx";
+import { SelectiveBackupPicker } from "../components/sync/SelectiveBackupPicker.jsx";
+import { BackupProgressPanel } from "../components/sync/BackupProgressPanel.jsx";
+import { SnapshotsList } from "../components/sync/SnapshotsList.jsx";
+import { AsyncBoundary } from "../components/common/AsyncBoundary.jsx";
+import { Skeleton } from "../components/ui/skeleton.jsx";
+import { TableRowsSkeleton } from "../components/common/Skeletons.jsx";
 
 const LazyRestorePreviewModal = React.lazy(() =>
-  import('../components/sync/RestorePreviewModal.jsx').then((m) => ({ default: m.RestorePreviewModal }))
+  import("../components/sync/RestorePreviewModal.jsx").then((m) => ({
+    default: m.RestorePreviewModal,
+  })),
 );
 const LazyRestoreHistoryTable = React.lazy(() =>
-  import('../components/sync/RestoreHistoryTable.jsx').then((m) => ({ default: m.RestoreHistoryTable }))
+  import("../components/sync/RestoreHistoryTable.jsx").then((m) => ({
+    default: m.RestoreHistoryTable,
+  })),
 );
 
 const MODE_TABS = [
-  { id: 'backup', label: 'Backup Now', icon: UploadCloud },
-  { id: 'restore', label: 'Restore from Drive', icon: DownloadCloud },
-  { id: 'history', label: 'History & Schedule', icon: History }
+  { id: "backup", label: "Backup Now", icon: UploadCloud },
+  { id: "restore", label: "Restore from Drive", icon: DownloadCloud },
+  { id: "history", label: "History & Schedule", icon: History },
 ];
 
 const POST_RESTORE_INVALIDATION_KEYS = [
-  ['conversations'],
-  ['conversationStats'],
-  ['projects'],
-  ['artifacts'],
-  ['skills'],
-  ['restore', 'jobs'],
-  ['sync', 'inventory'],
-  ['systemStatus'],
-  ['storageBreakdown']
+  ["conversations"],
+  ["conversationStats"],
+  ["projects"],
+  ["artifacts"],
+  ["skills"],
+  ["restore", "jobs"],
+  ["sync", "inventory"],
+  ["systemStatus"],
+  ["storageBreakdown"],
 ];
 
 function parsePreselectToken(raw) {
-  if (typeof raw !== 'string') return null;
-  const idx = raw.indexOf(':');
+  if (typeof raw !== "string") return null;
+  const idx = raw.indexOf(":");
   if (idx <= 0) return null;
   const type = raw.slice(0, idx);
   const key = raw.slice(idx + 1);
   if (!key) return null;
-  if (type === 'chat' || type === 'artifact' || type === 'skill') {
+  if (type === "chat" || type === "artifact" || type === "skill") {
     return { type, key };
   }
   return null;
@@ -87,18 +104,23 @@ export function SyncPage() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const prefersReducedMotion = useReducedMotion();
-  const disableMotion = prefersReducedMotion || settings?.animationsEnabled === false;
+  const disableMotion =
+    prefersReducedMotion || settings?.animationsEnabled === false;
 
-  const [mode, setMode] = React.useState('backup');
-  const [selectionMode, setSelectionMode] = React.useState('all');
+  const [mode, setMode] = React.useState("backup");
+  const [selectionMode, setSelectionMode] = React.useState("all");
   const [selectedChats, setSelectedChats] = React.useState(() => new Set());
-  const [selectedArtifacts, setSelectedArtifacts] = React.useState(() => new Set());
+  const [selectedArtifacts, setSelectedArtifacts] = React.useState(
+    () => new Set(),
+  );
   const [selectedSkills, setSelectedSkills] = React.useState(() => new Set());
   const [pendingPreselect, setPendingPreselect] = React.useState(() =>
-    parsePreselectToken(searchParams.get('preselect'))
+    parsePreselectToken(searchParams.get("preselect")),
   );
 
-  const [driveErrorCode, setDriveErrorCode] = React.useState(() => searchParams.get('drive_error'));
+  const [driveErrorCode, setDriveErrorCode] = React.useState(() =>
+    searchParams.get("drive_error"),
+  );
   const [integrationRevoked, setIntegrationRevoked] = React.useState(false);
 
   const [passphraseDialogMode, setPassphraseDialogMode] = React.useState(null);
@@ -115,33 +137,36 @@ export function SyncPage() {
 
   // Handle ?drive_connected=1 or ?drive_error=... on mount
   React.useEffect(() => {
-    const errParam = searchParams.get('drive_error');
-    const connParam = searchParams.get('drive_connected');
+    const errParam = searchParams.get("drive_error");
+    const connParam = searchParams.get("drive_connected");
     if (errParam) {
       setDriveErrorCode(errParam);
     }
-    if (connParam === '1') {
+    if (connParam === "1") {
       setIntegrationRevoked(false);
-      showSuccess('Google Drive connected', 'Your Google Drive backup folder is ready.');
-      queryClient.invalidateQueries({ queryKey: ['drive', 'status'] });
-      queryClient.invalidateQueries({ queryKey: ['auth', 'session'] });
+      showSuccess(
+        "Google Drive connected",
+        "Your Google Drive backup folder is ready.",
+      );
+      queryClient.invalidateQueries({ queryKey: ["drive", "status"] });
+      queryClient.invalidateQueries({ queryKey: ["auth", "session"] });
     }
     if (errParam || connParam) {
       const next = new URLSearchParams(searchParams);
-      next.delete('drive_error');
-      next.delete('drive_connected');
+      next.delete("drive_error");
+      next.delete("drive_connected");
       setSearchParams(next, { replace: true });
     }
   }, []);
 
   const handleApiError = React.useCallback((err) => {
-    if (err?.code === 'INTEGRATION_ERROR') {
+    if (err?.code === "INTEGRATION_ERROR") {
       setIntegrationRevoked(true);
     }
   }, []);
 
   const driveStatusQuery = useQuery({
-    queryKey: ['drive', 'status'],
+    queryKey: ["drive", "status"],
     queryFn: async () => {
       try {
         const res = await fetchDriveStatus();
@@ -152,28 +177,31 @@ export function SyncPage() {
         throw err;
       }
     },
-    retry: false
+    retry: false,
   });
 
   const syncConfigQuery = useQuery({
-    queryKey: ['sync', 'config'],
+    queryKey: ["sync", "config"],
     queryFn: fetchSyncConfig,
-    retry: false
+    retry: false,
   });
 
-  const needsFullInventory = selectionMode === 'custom' || Boolean(pendingPreselect);
+  const needsFullInventory =
+    selectionMode === "custom" || Boolean(pendingPreselect);
 
   const inventoryQuery = useQuery({
-    queryKey: ['sync', 'inventory', needsFullInventory ? 'full' : 'summary'],
-    queryFn: () => fetchSyncInventory(needsFullInventory ? {} : { summaryOnly: '1' }),
-    enabled: mode === 'backup',
-    retry: false
+    queryKey: ["sync", "inventory", needsFullInventory ? "full" : "summary"],
+    queryFn: () =>
+      fetchSyncInventory(needsFullInventory ? {} : { summaryOnly: "1" }),
+    enabled: mode === "backup",
+    retry: false,
   });
 
-  const isConnected = Boolean(driveStatusQuery.data?.connected) && !integrationRevoked;
+  const isConnected =
+    Boolean(driveStatusQuery.data?.connected) && !integrationRevoked;
 
   const snapshotsQuery = useQuery({
-    queryKey: ['sync', 'snapshots'],
+    queryKey: ["sync", "snapshots"],
     queryFn: async () => {
       try {
         return await fetchSnapshots();
@@ -182,38 +210,46 @@ export function SyncPage() {
         throw err;
       }
     },
-    enabled: isConnected && mode === 'restore',
-    retry: false
+    enabled: isConnected && mode === "restore",
+    retry: false,
   });
 
   const restoreJobsQuery = useQuery({
-    queryKey: ['restore', 'jobs'],
+    queryKey: ["restore", "jobs"],
     queryFn: fetchRestoreJobs,
-    enabled: mode === 'history',
-    retry: false
+    enabled: mode === "history",
+    retry: false,
   });
 
   // Hydrate ?preselect= once inventory resolves
   React.useEffect(() => {
     if (!pendingPreselect || !inventoryQuery.data) return;
     const inv = inventoryQuery.data;
-    if (pendingPreselect.type === 'chat') {
-      const found = inv.chats?.find((c) => c.entityKey === pendingPreselect.key);
+    if (pendingPreselect.type === "chat") {
+      const found = inv.chats?.find(
+        (c) => c.entityKey === pendingPreselect.key,
+      );
       if (found) setSelectedChats((prev) => new Set(prev).add(found.entityKey));
-    } else if (pendingPreselect.type === 'artifact') {
-      const found = inv.artifacts?.find((a) => a.entityKey === pendingPreselect.key);
-      if (found) setSelectedArtifacts((prev) => new Set(prev).add(found.entityKey));
-    } else if (pendingPreselect.type === 'skill') {
-      const found = inv.skills?.find((s) => s.entityKey === pendingPreselect.key);
-      if (found) setSelectedSkills((prev) => new Set(prev).add(found.entityKey));
+    } else if (pendingPreselect.type === "artifact") {
+      const found = inv.artifacts?.find(
+        (a) => a.entityKey === pendingPreselect.key,
+      );
+      if (found)
+        setSelectedArtifacts((prev) => new Set(prev).add(found.entityKey));
+    } else if (pendingPreselect.type === "skill") {
+      const found = inv.skills?.find(
+        (s) => s.entityKey === pendingPreselect.key,
+      );
+      if (found)
+        setSelectedSkills((prev) => new Set(prev).add(found.entityKey));
     }
-    setSelectionMode('custom');
-    setMode('backup');
+    setSelectionMode("custom");
+    setMode("backup");
     setPendingPreselect(null);
 
-    if (searchParams.has('preselect')) {
+    if (searchParams.has("preselect")) {
       const next = new URLSearchParams(searchParams);
-      next.delete('preselect');
+      next.delete("preselect");
       setSearchParams(next, { replace: true });
     }
   }, [pendingPreselect, inventoryQuery.data, searchParams, setSearchParams]);
@@ -221,47 +257,53 @@ export function SyncPage() {
   const invalidatePostRestore = React.useCallback(async () => {
     await Promise.all(
       POST_RESTORE_INVALIDATION_KEYS.map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey })
-      )
+        queryClient.invalidateQueries({ queryKey }),
+      ),
     );
   }, [queryClient]);
 
   const { job: liveJob, transport } = useSyncJobProgress({
     jobId: activeJobMeta?.jobId || null,
-    type: activeJobMeta?.type || 'backup',
+    type: activeJobMeta?.type || "backup",
     restoreId: activeJobMeta?.restoreId || null,
     onIntegrationError: () => setIntegrationRevoked(true),
     onTerminal: async (finishedJob) => {
-      if (finishedJob.status === 'completed') {
-        if (finishedJob.type === 'backup') {
-          showSuccess('Backup completed', 'Your snapshot has been uploaded to Google Drive.');
+      if (finishedJob.status === "completed") {
+        if (finishedJob.type === "backup") {
+          showSuccess(
+            "Backup completed",
+            "Your snapshot has been uploaded to Google Drive.",
+          );
           await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ['sync', 'snapshots'] }),
-            queryClient.invalidateQueries({ queryKey: ['sync', 'inventory'] }),
-            queryClient.invalidateQueries({ queryKey: ['drive', 'status'] })
+            queryClient.invalidateQueries({ queryKey: ["sync", "snapshots"] }),
+            queryClient.invalidateQueries({ queryKey: ["sync", "inventory"] }),
+            queryClient.invalidateQueries({ queryKey: ["drive", "status"] }),
           ]);
         } else {
-          showSuccess('Restore completed', 'Files and conversation index updated cleanly.');
+          showSuccess(
+            "Restore completed",
+            "Files and conversation index updated cleanly.",
+          );
           await invalidatePostRestore();
         }
-      } else if (finishedJob.status === 'cancelled') {
-        showSuccess('Job cancelled', 'The sync operation stopped safely.');
+      } else if (finishedJob.status === "cancelled") {
+        showSuccess("Job cancelled", "The sync operation stopped safely.");
       }
-    }
+    },
   });
 
   const syncConfig = syncConfigQuery.data || {
-    scheduleMode: 'off',
+    scheduleMode: "off",
     includeSubagents: true,
     encryptionEnabled: false,
     hasEncryptionCanary: false,
-    hasRememberedPassphrase: false
+    hasRememberedPassphrase: false,
   };
 
   async function handleRefreshQuota() {
     try {
       const fresh = await fetchDriveStatus({ refresh: true });
-      queryClient.setQueryData(['drive', 'status'], fresh);
+      queryClient.setQueryData(["drive", "status"], fresh);
       setIntegrationRevoked(false);
     } catch (err) {
       handleApiError(err);
@@ -271,32 +313,42 @@ export function SyncPage() {
   async function handleScheduleChange(newMode) {
     try {
       const updated = await updateSyncConfig({ scheduleMode: newMode });
-      queryClient.setQueryData(['sync', 'config'], updated);
-      showSuccess('Schedule updated', `Auto-backup schedule set to "${newMode}".`);
+      queryClient.setQueryData(["sync", "config"], updated);
+      showSuccess(
+        "Schedule updated",
+        `Auto-backup schedule set to "${newMode}".`,
+      );
     } catch (err) {
-      showError('Update failed', err?.message || 'Could not update schedule');
+      showError("Update failed", err?.message || "Could not update schedule");
     }
   }
 
   async function handleIncludeSubagentsChange(val) {
     try {
-      const updated = await updateSyncConfig({ includeSubagents: Boolean(val) });
-      queryClient.setQueryData(['sync', 'config'], updated);
+      const updated = await updateSyncConfig({
+        includeSubagents: Boolean(val),
+      });
+      queryClient.setQueryData(["sync", "config"], updated);
     } catch (err) {
-      showError('Update failed', err?.message || 'Could not update setting');
+      showError("Update failed", err?.message || "Could not update setting");
     }
   }
 
   async function handleEncryptionToggle(enabled) {
     if (enabled && !syncConfig.hasEncryptionCanary) {
-      setPassphraseDialogMode('setup');
+      setPassphraseDialogMode("setup");
       return;
     }
     try {
-      const updated = await updateSyncConfig({ encryptionEnabled: Boolean(enabled) });
-      queryClient.setQueryData(['sync', 'config'], updated);
+      const updated = await updateSyncConfig({
+        encryptionEnabled: Boolean(enabled),
+      });
+      queryClient.setQueryData(["sync", "config"], updated);
     } catch (err) {
-      showError('Update failed', err?.message || 'Could not update encryption setting');
+      showError(
+        "Update failed",
+        err?.message || "Could not update encryption setting",
+      );
     }
   }
 
@@ -304,21 +356,24 @@ export function SyncPage() {
     setSavingPassphrase(true);
     setPassphraseError(null);
     try {
-      if (passphraseDialogMode === 'setup') {
+      if (passphraseDialogMode === "setup") {
         const updated = await updateSyncConfig({
           encryptionEnabled: true,
           passphrase,
-          rememberPassphrase
+          rememberPassphrase,
         });
-        queryClient.setQueryData(['sync', 'config'], updated);
+        queryClient.setQueryData(["sync", "config"], updated);
         setPassphraseDialogMode(null);
-        showSuccess('Encryption enabled', 'New backup snapshots will be encrypted with AES-256-GCM.');
-      } else if (passphraseDialogMode === 'unlock_backup') {
+        showSuccess(
+          "Encryption enabled",
+          "New backup snapshots will be encrypted with AES-256-GCM.",
+        );
+      } else if (passphraseDialogMode === "unlock_backup") {
         await executeStartBackup(passphrase);
         setPassphraseDialogMode(null);
       }
     } catch (err) {
-      setPassphraseError(err?.message || 'Invalid passphrase');
+      setPassphraseError(err?.message || "Invalid passphrase");
     } finally {
       setSavingPassphrase(false);
     }
@@ -328,31 +383,37 @@ export function SyncPage() {
     setStartingBackup(true);
     try {
       const payload =
-        selectionMode === 'all'
+        selectionMode === "all"
           ? {
-              selectionMode: 'all',
+              selectionMode: "all",
               includeSubagents: syncConfig.includeSubagents,
-              ...(passphrase ? { passphrase } : {})
+              ...(passphrase ? { passphrase } : {}),
             }
           : {
-              selectionMode: 'selected',
+              selectionMode: "selected",
               chatIds: Array.from(selectedChats),
               artifactIds: Array.from(selectedArtifacts),
               skillKeys: Array.from(selectedSkills),
               includeSubagents: syncConfig.includeSubagents,
-              ...(passphrase ? { passphrase } : {})
+              ...(passphrase ? { passphrase } : {}),
             };
 
       const res = await startBackup(payload);
-      setActiveJobMeta({ jobId: res.jobId, type: 'backup', restoreId: null });
+      setActiveJobMeta({ jobId: res.jobId, type: "backup", restoreId: null });
     } catch (err) {
-      if (err?.code === 'PASSPHRASE_REQUIRED' || err?.code === 'INVALID_PASSPHRASE') {
+      if (
+        err?.code === "PASSPHRASE_REQUIRED" ||
+        err?.code === "INVALID_PASSPHRASE"
+      ) {
         setPassphraseError(err.message);
-        setPassphraseDialogMode('unlock_backup');
+        setPassphraseDialogMode("unlock_backup");
         return;
       }
       handleApiError(err);
-      showError('Backup failed to start', err?.message || 'Could not start backup job');
+      showError(
+        "Backup failed to start",
+        err?.message || "Could not start backup job",
+      );
     } finally {
       setStartingBackup(false);
     }
@@ -364,16 +425,28 @@ export function SyncPage() {
     const allArtifacts = inv?.artifacts || [];
     const allSkills = inv?.skills || [];
 
-    if (selectionMode === 'all') {
-      const chatBytes = allChats.reduce((sum, c) => sum + Number(c.estimatedBytes || 0), 0);
-      const artBytes = allArtifacts.reduce((sum, a) => sum + Number(a.size || 0), 0);
-      const skillBytes = allSkills.reduce((sum, s) => sum + Number(s.size || 0), 0);
+    if (selectionMode === "all") {
+      const chatBytes = allChats.reduce(
+        (sum, c) => sum + Number(c.estimatedBytes || 0),
+        0,
+      );
+      const artBytes = allArtifacts.reduce(
+        (sum, a) => sum + Number(a.size || 0),
+        0,
+      );
+      const skillBytes = allSkills.reduce(
+        (sum, s) => sum + Number(s.size || 0),
+        0,
+      );
       const computedBytes = chatBytes + artBytes + skillBytes;
       return {
-        estimatedBytes: computedBytes > 0 ? computedBytes : Number(inv?.summary?.estimatedTotalBytes || 0),
+        estimatedBytes:
+          computedBytes > 0
+            ? computedBytes
+            : Number(inv?.summary?.estimatedTotalBytes || 0),
         chatsCount: allChats.length || inv?.summary?.chats || 0,
         artifactsCount: allArtifacts.length || inv?.summary?.artifacts || 0,
-        skillsCount: allSkills.length || inv?.summary?.skills || 0
+        skillsCount: allSkills.length || inv?.summary?.skills || 0,
       };
     }
 
@@ -391,13 +464,25 @@ export function SyncPage() {
       estimatedBytes: chatBytes + artBytes + skillBytes,
       chatsCount: selectedChats.size,
       artifactsCount: selectedArtifacts.size,
-      skillsCount: selectedSkills.size
+      skillsCount: selectedSkills.size,
     };
-  }, [inventoryQuery.data, selectionMode, selectedChats, selectedArtifacts, selectedSkills]);
+  }, [
+    inventoryQuery.data,
+    selectionMode,
+    selectedChats,
+    selectedArtifacts,
+    selectedSkills,
+  ]);
 
   const driveQuota = driveStatusQuery.data?.quota || null;
-  const hasNumericRemaining = driveQuota && driveQuota.limit !== null && driveQuota.remaining !== null && driveQuota.remaining !== undefined;
-  const exceedsDriveSpace = hasNumericRemaining && uploadPreview.estimatedBytes > Number(driveQuota.remaining);
+  const hasNumericRemaining =
+    driveQuota &&
+    driveQuota.limit !== null &&
+    driveQuota.remaining !== null &&
+    driveQuota.remaining !== undefined;
+  const exceedsDriveSpace =
+    hasNumericRemaining &&
+    uploadPreview.estimatedBytes > Number(driveQuota.remaining);
 
   async function handleStartBackupClick() {
     setConfirmUploadOpen(true);
@@ -406,7 +491,7 @@ export function SyncPage() {
   async function handleConfirmUpload() {
     setConfirmUploadOpen(false);
     if (syncConfig.encryptionEnabled && !syncConfig.hasRememberedPassphrase) {
-      setPassphraseDialogMode('unlock_backup');
+      setPassphraseDialogMode("unlock_backup");
       return;
     }
     await executeStartBackup();
@@ -417,7 +502,7 @@ export function SyncPage() {
     try {
       await cancelSyncJob(jobId);
     } catch (err) {
-      showError('Cancel failed', err?.message || 'Could not cancel job');
+      showError("Cancel failed", err?.message || "Could not cancel job");
     } finally {
       setCancellingJob(false);
     }
@@ -426,10 +511,16 @@ export function SyncPage() {
   async function handlePanelRollback(restoreId) {
     try {
       await rollbackRestoreJob(restoreId);
-      showSuccess('Rollback completed', 'Local data restored to pre-restore state.');
+      showSuccess(
+        "Rollback completed",
+        "Local data restored to pre-restore state.",
+      );
       await invalidatePostRestore();
     } catch (err) {
-      showError('Rollback failed', err?.message || 'Could not roll back restore');
+      showError(
+        "Rollback failed",
+        err?.message || "Could not roll back restore",
+      );
     }
   }
 
@@ -460,16 +551,16 @@ export function SyncPage() {
         onConnected={async () => {
           setIntegrationRevoked(false);
           await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ['drive', 'status'] }),
-            queryClient.invalidateQueries({ queryKey: ['auth', 'session'] }),
-            queryClient.invalidateQueries({ queryKey: ['sync', 'snapshots'] })
+            queryClient.invalidateQueries({ queryKey: ["drive", "status"] }),
+            queryClient.invalidateQueries({ queryKey: ["auth", "session"] }),
+            queryClient.invalidateQueries({ queryKey: ["sync", "snapshots"] }),
           ]);
         }}
         onDisconnected={async () => {
           setIntegrationRevoked(false);
           await Promise.all([
-            queryClient.invalidateQueries({ queryKey: ['drive', 'status'] }),
-            queryClient.invalidateQueries({ queryKey: ['auth', 'session'] })
+            queryClient.invalidateQueries({ queryKey: ["drive", "status"] }),
+            queryClient.invalidateQueries({ queryKey: ["auth", "session"] }),
           ]);
         }}
       />
@@ -498,14 +589,20 @@ export function SyncPage() {
                   type="button"
                   onClick={() => setMode(tab.id)}
                   className={`relative flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    active ? 'text-white' : 'text-accent-blue/80 hover:text-accent-blue'
+                    active
+                      ? "text-white"
+                      : "text-accent-blue/80 hover:text-accent-blue"
                   }`}
                 >
                   {active && (
                     <motion.span
-                      layoutId={disableMotion ? undefined : 'sync-mode-pill'}
+                      layoutId={disableMotion ? undefined : "sync-mode-pill"}
                       className="absolute inset-0 rounded-md bg-accent-blue shadow-sm"
-                      transition={disableMotion ? { duration: 0 } : { type: 'spring', bounce: 0.2, duration: 0.35 }}
+                      transition={
+                        disableMotion
+                          ? { duration: 0 }
+                          : { type: "spring", bounce: 0.2, duration: 0.35 }
+                      }
                     />
                   )}
                   <Icon className="relative z-10 h-3.5 w-3.5" />
@@ -515,14 +612,14 @@ export function SyncPage() {
             })}
           </div>
 
-          {mode === 'backup' && (
+          {mode === "backup" && (
             <div className="inline-flex items-center gap-1.5">
               <Button
                 type="button"
                 size="sm"
                 className="h-8 text-xs"
-                variant={selectionMode === 'all' ? 'default' : 'outline'}
-                onClick={() => setSelectionMode('all')}
+                variant={selectionMode === "all" ? "default" : "outline"}
+                onClick={() => setSelectionMode("all")}
               >
                 Backup Everything
               </Button>
@@ -530,8 +627,8 @@ export function SyncPage() {
                 type="button"
                 size="sm"
                 className="h-8 text-xs"
-                variant={selectionMode === 'custom' ? 'default' : 'outline'}
-                onClick={() => setSelectionMode('custom')}
+                variant={selectionMode === "custom" ? "default" : "outline"}
+                onClick={() => setSelectionMode("custom")}
               >
                 Custom Selection
               </Button>
@@ -549,7 +646,10 @@ export function SyncPage() {
             <>
               <div className="flex items-center gap-2 rounded-lg border border-accent-purple-border/80 bg-accent-purple-surface/35 px-2.5 py-1">
                 <Lock className="h-3.5 w-3.5 text-accent-purple" />
-                <label htmlFor="sync-encryption-switch" className="text-xs font-medium text-accent-purple cursor-pointer">
+                <label
+                  htmlFor="sync-encryption-switch"
+                  className="text-xs font-medium text-accent-purple cursor-pointer"
+                >
                   Encrypt Backups
                 </label>
                 <Switch
@@ -563,7 +663,7 @@ export function SyncPage() {
                     size="sm"
                     variant="ghost"
                     className="h-6 px-2 text-[11px]"
-                    onClick={() => setPassphraseDialogMode('setup')}
+                    onClick={() => setPassphraseDialogMode("setup")}
                   >
                     Change Passphrase
                   </Button>
@@ -571,9 +671,17 @@ export function SyncPage() {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-accent-blue">Schedule:</span>
-                <Select value={syncConfig.scheduleMode} onValueChange={handleScheduleChange}>
-                  <SelectTrigger className="h-8 w-[140px] text-xs bg-accent-blue-surface/25" aria-label="Auto-backup schedule">
+                <span className="text-xs font-medium text-accent-blue">
+                  Schedule:
+                </span>
+                <Select
+                  value={syncConfig.scheduleMode}
+                  onValueChange={handleScheduleChange}
+                >
+                  <SelectTrigger
+                    className="h-8 w-[140px] text-xs bg-accent-blue-surface/25"
+                    aria-label="Auto-backup schedule"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -590,21 +698,26 @@ export function SyncPage() {
         </div>
       </div>
 
-      {mode === 'backup' && (
+      {mode === "backup" && (
         <div className="space-y-4">
-          {selectionMode === 'all' ? (
+          {selectionMode === "all" ? (
             <Card accent="blue" className="shadow-xs">
               <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-google-blue" />
-                    <h3 className="text-sm font-semibold text-text-main">Full Workspace Backup</h3>
+                    <h3 className="text-sm font-semibold text-text-main">
+                      Full Workspace Backup
+                    </h3>
                   </div>
                   <div className="text-xs text-text-muted">
                     {inventoryQuery.data ? (
                       `${inventoryQuery.data.summary.chats} chats · ${inventoryQuery.data.summary.artifacts} artifacts · ${inventoryQuery.data.summary.skills} skills · ~${formatFileSize(uploadPreview.estimatedBytes)}`
                     ) : inventoryQuery.isError ? (
-                      <span className="inline-flex items-center gap-2 text-presence-destructive" role="alert">
+                      <span
+                        className="inline-flex items-center gap-2 text-presence-destructive"
+                        role="alert"
+                      >
                         <span>Failed to scan workspace inventory.</span>
                         <button
                           type="button"
@@ -620,17 +733,37 @@ export function SyncPage() {
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     {[
-                      { id: 'needs_backup', label: 'Filter: Needs Backup', pillClass: 'border-accent-blue-border bg-accent-blue-surface/65 text-accent-blue hover:bg-accent-blue-surface' },
-                      { id: 'modified_only', label: 'Modified Only', pillClass: 'border-presence-warning-border bg-presence-warning-surface/75 text-presence-warning hover:bg-presence-warning-surface' },
-                      { id: 'past_7d', label: 'Past 7 Days', pillClass: 'border-accent-purple-border bg-accent-purple-surface/65 text-accent-purple hover:bg-accent-purple-surface' },
-                      { id: 'large', label: 'Large (> 1 MB)', pillClass: 'border-presence-active-border bg-presence-active-surface/70 text-presence-active hover:bg-presence-active-surface' }
+                      {
+                        id: "needs_backup",
+                        label: "Filter: Needs Backup",
+                        pillClass:
+                          "border-accent-blue-border bg-accent-blue-surface/65 text-accent-blue hover:bg-accent-blue-surface",
+                      },
+                      {
+                        id: "modified_only",
+                        label: "Modified Only",
+                        pillClass:
+                          "border-presence-warning-border bg-presence-warning-surface/75 text-presence-warning hover:bg-presence-warning-surface",
+                      },
+                      {
+                        id: "past_7d",
+                        label: "Past 7 Days",
+                        pillClass:
+                          "border-accent-purple-border bg-accent-purple-surface/65 text-accent-purple hover:bg-accent-purple-surface",
+                      },
+                      {
+                        id: "large",
+                        label: "Large (> 1 MB)",
+                        pillClass:
+                          "border-presence-active-border bg-presence-active-surface/70 text-presence-active hover:bg-presence-active-surface",
+                      },
                     ].map((preset) => (
                       <button
                         key={preset.id}
                         type="button"
                         onClick={() => {
                           setPickerPreset({ id: preset.id, seq: Date.now() });
-                          setSelectionMode('custom');
+                          setSelectionMode("custom");
                         }}
                         className={`rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${preset.pillClass}`}
                       >
@@ -641,7 +774,7 @@ export function SyncPage() {
                       type="button"
                       onClick={() => {
                         setPickerPreset(null);
-                        setSelectionMode('custom');
+                        setSelectionMode("custom");
                       }}
                       className="rounded-full border border-accent-blue bg-accent-blue px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-accent-blue-hover cursor-pointer transition-colors shadow-2xs"
                     >
@@ -654,7 +787,7 @@ export function SyncPage() {
                   onClick={handleStartBackupClick}
                   disabled={!isConnected || startingBackup}
                 >
-                  {startingBackup ? 'Starting...' : 'Start Backup'}
+                  {startingBackup ? "Starting..." : "Start Backup"}
                 </Button>
               </CardContent>
             </Card>
@@ -682,7 +815,7 @@ export function SyncPage() {
         </div>
       )}
 
-      {mode === 'restore' && (
+      {mode === "restore" && (
         <SnapshotsList
           snapshots={snapshotsQuery.data?.snapshots || []}
           networkOnline={snapshotsQuery.data?.networkOnline ?? true}
@@ -690,15 +823,20 @@ export function SyncPage() {
           isError={snapshotsQuery.isError}
           error={snapshotsQuery.error}
           onRefresh={() => snapshotsQuery.refetch()}
-          onRestoreSnapshot={(snap, opts) => setRestoreTarget({ snapshot: snap, ...opts })}
+          onRestoreSnapshot={(snap, opts) =>
+            setRestoreTarget({ snapshot: snap, ...opts })
+          }
           onDeleted={() => {
-            showSuccess('Snapshot deleted', 'Remote snapshot removed from Google Drive.');
-            queryClient.invalidateQueries({ queryKey: ['sync', 'snapshots'] });
+            showSuccess(
+              "Snapshot deleted",
+              "Remote snapshot removed from Google Drive.",
+            );
+            queryClient.invalidateQueries({ queryKey: ["sync", "snapshots"] });
           }}
         />
       )}
 
-      {mode === 'history' && (
+      {mode === "history" && (
         <AsyncBoundary
           errorTitle="Failed to load restore history"
           fallback={
@@ -714,7 +852,10 @@ export function SyncPage() {
             error={restoreJobsQuery.error}
             onRetry={() => restoreJobsQuery.refetch()}
             onRolledBack={async () => {
-              showSuccess('Rollback completed', 'Local files and database restored.');
+              showSuccess(
+                "Rollback completed",
+                "Local files and database restored.",
+              );
               await invalidatePostRestore();
             }}
           />
@@ -729,7 +870,7 @@ export function SyncPage() {
             setPassphraseError(null);
           }
         }}
-        mode={passphraseDialogMode || 'setup'}
+        mode={passphraseDialogMode || "setup"}
         errorMessage={passphraseError}
         isSubmitting={savingPassphrase}
         onClearError={() => setPassphraseError(null)}
@@ -742,11 +883,11 @@ export function SyncPage() {
             open={Boolean(restoreTarget)}
             onOpenChange={(open) => !open && setRestoreTarget(null)}
             snapshot={restoreTarget?.snapshot}
-            selectionMode={restoreTarget?.selectionMode || 'all'}
+            selectionMode={restoreTarget?.selectionMode || "all"}
             entityKeys={restoreTarget?.entityKeys || []}
             onIntegrationError={() => setIntegrationRevoked(true)}
             onRestoreStarted={({ jobId, restoreId }) => {
-              setActiveJobMeta({ jobId, type: 'restore', restoreId });
+              setActiveJobMeta({ jobId, type: "restore", restoreId });
             }}
           />
         </React.Suspense>
@@ -760,7 +901,8 @@ export function SyncPage() {
               Confirm Backup Upload
             </DialogTitle>
             <DialogDescription className="text-xs text-text-muted">
-              Review the estimated upload size and remaining Google Drive storage before starting.
+              Review the estimated upload size and remaining Google Drive
+              storage before starting.
             </DialogDescription>
           </DialogHeader>
 
@@ -769,7 +911,9 @@ export function SyncPage() {
               <div className="flex items-center justify-between gap-2">
                 <span className="text-text-muted">Selection</span>
                 <span className="font-medium text-text-main">
-                  {uploadPreview.chatsCount} chats · {uploadPreview.artifactsCount} artifacts · {uploadPreview.skillsCount} skills
+                  {uploadPreview.chatsCount} chats ·{" "}
+                  {uploadPreview.artifactsCount} artifacts ·{" "}
+                  {uploadPreview.skillsCount} skills
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
@@ -782,10 +926,10 @@ export function SyncPage() {
                 <span className="text-text-muted">Remaining Drive Space</span>
                 <Badge variant="outline" className="font-mono text-xs">
                   {driveQuota?.limit === null
-                    ? 'Unlimited (Google Workspace)'
+                    ? "Unlimited (Google Workspace)"
                     : hasNumericRemaining
                       ? formatFileSize(driveQuota.remaining)
-                      : 'Unknown'}
+                      : "Unknown"}
                 </Badge>
               </div>
             </div>
@@ -797,14 +941,22 @@ export function SyncPage() {
               >
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>
-                  Estimated upload size ({formatFileSize(uploadPreview.estimatedBytes)}) exceeds remaining Drive space ({formatFileSize(driveQuota.remaining)}).
+                  Estimated upload size (
+                  {formatFileSize(uploadPreview.estimatedBytes)}) exceeds
+                  remaining Drive space ({formatFileSize(driveQuota.remaining)}
+                  ).
                 </span>
               </div>
             )}
           </div>
 
           <DialogFooter className="gap-2 sm:gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setConfirmUploadOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmUploadOpen(false)}
+            >
               Cancel
             </Button>
             <Button
@@ -813,7 +965,7 @@ export function SyncPage() {
               onClick={handleConfirmUpload}
               disabled={startingBackup}
             >
-              {startingBackup ? 'Starting...' : 'Confirm & Upload'}
+              {startingBackup ? "Starting..." : "Confirm & Upload"}
             </Button>
           </DialogFooter>
         </DialogContent>

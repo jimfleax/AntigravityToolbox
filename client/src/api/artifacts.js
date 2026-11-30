@@ -1,4 +1,4 @@
-import { apiClient, buildQueryString } from './client.js';
+import { apiClient, buildQueryString } from "./client.js";
 
 /**
  * Fetch global catalog of artifacts with filtering, search, and pagination.
@@ -14,7 +14,7 @@ import { apiClient, buildQueryString } from './client.js';
  * @returns {Promise<{ data: Array, pagination: Object, stats: Object }>}
  */
 export async function fetchArtifacts(params = {}) {
-  return apiClient('/api/artifacts', { params });
+  return apiClient("/api/artifacts", { params });
 }
 
 /**
@@ -25,10 +25,12 @@ export async function fetchArtifacts(params = {}) {
  */
 export async function fetchArtifactContent(conversationId, path) {
   if (!conversationId || !path) {
-    throw new Error('conversationId and path are required to fetch artifact content');
+    throw new Error(
+      "conversationId and path are required to fetch artifact content",
+    );
   }
-  return apiClient('/api/artifacts/content', {
-    params: { conversationId, path }
+  return apiClient("/api/artifacts/content", {
+    params: { conversationId, path },
   });
 }
 
@@ -39,7 +41,7 @@ export async function fetchArtifactContent(conversationId, path) {
  * @returns {string}
  */
 export function getArtifactRawUrl(conversationId, path) {
-  if (!conversationId || !path) return '';
+  if (!conversationId || !path) return "";
   const query = buildQueryString({ conversationId, path });
   return `/api/artifacts/raw${query}`;
 }

@@ -1,14 +1,17 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { createHttpError } from '../../utils/httpError.js';
-import { assertCanonicalContainment, assertValidConversationId } from '../../utils/pathSecurity.js';
+import fs from "node:fs";
+import path from "node:path";
+import { createHttpError } from "../../utils/httpError.js";
+import {
+  assertCanonicalContainment,
+  assertValidConversationId,
+} from "../../utils/pathSecurity.js";
 
 /**
  * Throws an AbortError if the provided AbortSignal is aborted.
  */
 export function throwIfAborted(signal) {
   if (signal?.aborted) {
-    throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
+    throw Object.assign(new Error("Aborted"), { name: "AbortError" });
   }
 }
 
@@ -17,15 +20,19 @@ export function throwIfAborted(signal) {
  */
 export function assertValidSkillSlug(slug) {
   if (
-    typeof slug !== 'string' ||
+    typeof slug !== "string" ||
     !slug.trim() ||
-    slug === '.' ||
-    slug === '..' ||
-    slug.includes('/') ||
-    slug.includes('\\') ||
-    slug.includes('\0')
+    slug === "." ||
+    slug === ".." ||
+    slug.includes("/") ||
+    slug.includes("\\") ||
+    slug.includes("\0")
   ) {
-    throw createHttpError(400, 'INVALID_PATH', `Invalid skill slug: "${String(slug)}"`);
+    throw createHttpError(
+      400,
+      "INVALID_PATH",
+      `Invalid skill slug: "${String(slug)}"`,
+    );
   }
   return slug;
 }
@@ -33,19 +40,43 @@ export function assertValidSkillSlug(slug) {
 /**
  * Resolves and validates an artifact's brain dir and target file path with canonical containment BEFORE any mkdir/write/read.
  */
-export function resolveSafeArtifactTarget({ conversationId, appDataDir, relativePath, paths, resolveBrainDirPathFn, rootDir }) {
+export function resolveSafeArtifactTarget({
+  conversationId,
+  appDataDir,
+  relativePath,
+  paths,
+  resolveBrainDirPathFn,
+  rootDir,
+}) {
   assertValidConversationId(conversationId);
-  if (typeof relativePath !== 'string' || !relativePath.trim() || relativePath.includes('\0')) {
-    throw createHttpError(400, 'INVALID_PATH', 'Artifact relativePath must be a valid non-empty string');
+  if (
+    typeof relativePath !== "string" ||
+    !relativePath.trim() ||
+    relativePath.includes("\0")
+  ) {
+    throw createHttpError(
+      400,
+      "INVALID_PATH",
+      "Artifact relativePath must be a valid non-empty string",
+    );
   }
-  const brainRoot = appDataDir === 'antigravity' ? paths.ide.brainDir : paths.cli.brainDir;
-  const rawBrainDir = resolveBrainDirPathFn(conversationId, appDataDir, rootDir);
+  const brainRoot =
+    appDataDir === "antigravity" ? paths.ide.brainDir : paths.cli.brainDir;
+  const rawBrainDir = resolveBrainDirPathFn(
+    conversationId,
+    appDataDir,
+    rootDir,
+  );
   const safeBrainDir = assertCanonicalContainment(rawBrainDir, [brainRoot], {
-    allowNonExistent: true
+    allowNonExistent: true,
   });
-  const safeTargetFile = assertCanonicalContainment(path.join(safeBrainDir, relativePath), [safeBrainDir], {
-    allowNonExistent: true
-  });
+  const safeTargetFile = assertCanonicalContainment(
+    path.join(safeBrainDir, relativePath),
+    [safeBrainDir],
+    {
+      allowNonExistent: true,
+    },
+  );
   return { safeBrainDir, safeTargetFile };
 }
 
@@ -54,9 +85,13 @@ export function resolveSafeArtifactTarget({ conversationId, appDataDir, relative
  */
 export function resolveSafeSkillDir(slug, rootDirEntry) {
   assertValidSkillSlug(slug);
-  return assertCanonicalContainment(path.join(rootDirEntry.dir, slug), [rootDirEntry.dir], {
-    allowNonExistent: true
-  });
+  return assertCanonicalContainment(
+    path.join(rootDirEntry.dir, slug),
+    [rootDirEntry.dir],
+    {
+      allowNonExistent: true,
+    },
+  );
 }
 
 /**

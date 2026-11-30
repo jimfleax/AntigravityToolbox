@@ -1,33 +1,39 @@
-import path from 'node:path';
+import path from "node:path";
 
 export const ALLOWED_TERMINALS = new Set([
-  'ptyxis',
-  'gnome-terminal',
-  'x-terminal-emulator',
-  'konsole',
-  'kitty',
-  'alacritty',
-  'xterm',
-  'wezterm',
-  'ghostty',
-  'foot',
-  'terminator',
-  'tilix',
-  'xfce4-terminal',
-  'mate-terminal',
-  'urxvt',
-  'rxvt',
-  'st',
-  'open',
-  'cmd.exe',
-  'powershell.exe',
-  'pwsh',
-  'wt.exe'
+  "ptyxis",
+  "gnome-terminal",
+  "x-terminal-emulator",
+  "konsole",
+  "kitty",
+  "alacritty",
+  "xterm",
+  "wezterm",
+  "ghostty",
+  "foot",
+  "terminator",
+  "tilix",
+  "xfce4-terminal",
+  "mate-terminal",
+  "urxvt",
+  "rxvt",
+  "st",
+  "open",
+  "cmd.exe",
+  "powershell.exe",
+  "pwsh",
+  "wt.exe",
 ]);
 
-const ALLOWED_TERMINAL_ARGS = new Set(['--', '-e', '-x', 'start', '--working-directory']);
+const ALLOWED_TERMINAL_ARGS = new Set([
+  "--",
+  "-e",
+  "-x",
+  "start",
+  "--working-directory",
+]);
 
-export const ALLOWED_CLI_BINARIES = new Set(['agy', 'antigravity']);
+export const ALLOWED_CLI_BINARIES = new Set(["agy", "antigravity"]);
 const CLI_TEMPLATE_ARG_REGEX = /^(\{id\}|\{workspace\}|resume|--[a-z0-9-]+)$/i;
 export const SHELL_METACHARS_REGEX = /[;&|`$<>()\n\r\\'"\0]/;
 
@@ -45,36 +51,54 @@ function createCommandError(code, message) {
  * @param {boolean} [options.allowPathBasename=false]
  * @returns {{ bin: string, args: string[] }}
  */
-export function validateTerminalCommand(rawCommand, { allowPathBasename = false } = {}) {
-  if (typeof rawCommand !== 'string') {
-    throw createCommandError('INVALID_TERMINAL', 'Invalid terminal command: must be a string');
+export function validateTerminalCommand(
+  rawCommand,
+  { allowPathBasename = false } = {},
+) {
+  if (typeof rawCommand !== "string") {
+    throw createCommandError(
+      "INVALID_TERMINAL",
+      "Invalid terminal command: must be a string",
+    );
   }
 
   const trimmed = rawCommand.trim();
   if (!trimmed || SHELL_METACHARS_REGEX.test(trimmed)) {
-    throw createCommandError('INVALID_TERMINAL', `Invalid or unsafe terminal command: "${rawCommand}"`);
+    throw createCommandError(
+      "INVALID_TERMINAL",
+      `Invalid or unsafe terminal command: "${rawCommand}"`,
+    );
   }
 
   const [rawBin, ...rawArgs] = trimmed.split(/\s+/);
-  if (!allowPathBasename && rawBin.includes('/')) {
-    throw createCommandError('INVALID_TERMINAL', `Invalid terminal executable path: "${rawBin}"`);
+  if (!allowPathBasename && rawBin.includes("/")) {
+    throw createCommandError(
+      "INVALID_TERMINAL",
+      `Invalid terminal executable path: "${rawBin}"`,
+    );
   }
 
   const binCandidate = allowPathBasename ? path.posix.basename(rawBin) : rawBin;
   const binLower = binCandidate.toLowerCase();
   if (!ALLOWED_TERMINALS.has(binLower)) {
-    throw createCommandError('INVALID_TERMINAL', `Terminal "${binCandidate}" is not in the allowed terminals list`);
+    throw createCommandError(
+      "INVALID_TERMINAL",
+      `Terminal "${binCandidate}" is not in the allowed terminals list`,
+    );
   }
 
   for (const arg of rawArgs) {
     if (!ALLOWED_TERMINAL_ARGS.has(arg)) {
-      throw createCommandError('INVALID_TERMINAL', `Disallowed terminal argument: "${arg}"`);
+      throw createCommandError(
+        "INVALID_TERMINAL",
+        `Disallowed terminal argument: "${arg}"`,
+      );
     }
   }
 
   return {
     bin: binLower,
-    args: rawArgs
+    args: rawArgs,
   };
 }
 
@@ -85,38 +109,41 @@ export function validateTerminalCommand(rawCommand, { allowPathBasename = false 
  * @returns {{ bin: string, args: string[] }}
  */
 export function validateCliResumeTemplate(rawTemplate) {
-  if (typeof rawTemplate !== 'string') {
-    throw createCommandError('INVALID_CLI_RESUME_TEMPLATE', 'Invalid cli_resume_template: must be a string');
+  if (typeof rawTemplate !== "string") {
+    throw createCommandError(
+      "INVALID_CLI_RESUME_TEMPLATE",
+      "Invalid cli_resume_template: must be a string",
+    );
   }
 
   const trimmed = rawTemplate.trim();
   if (!trimmed || SHELL_METACHARS_REGEX.test(trimmed)) {
     throw createCommandError(
-      'INVALID_CLI_RESUME_TEMPLATE',
-      `Invalid or unsafe cli_resume_template: "${rawTemplate}"`
+      "INVALID_CLI_RESUME_TEMPLATE",
+      `Invalid or unsafe cli_resume_template: "${rawTemplate}"`,
     );
   }
 
   const [rawBin, ...rawArgs] = trimmed.split(/\s+/);
-  if (rawBin.includes('/') || !ALLOWED_CLI_BINARIES.has(rawBin.toLowerCase())) {
+  if (rawBin.includes("/") || !ALLOWED_CLI_BINARIES.has(rawBin.toLowerCase())) {
     throw createCommandError(
-      'INVALID_CLI_RESUME_TEMPLATE',
-      `CLI resume binary "${rawBin}" is not allowed (permitted: agy, antigravity)`
+      "INVALID_CLI_RESUME_TEMPLATE",
+      `CLI resume binary "${rawBin}" is not allowed (permitted: agy, antigravity)`,
     );
   }
 
   for (const arg of rawArgs) {
     if (!CLI_TEMPLATE_ARG_REGEX.test(arg)) {
       throw createCommandError(
-        'INVALID_CLI_RESUME_TEMPLATE',
-        `Disallowed cli_resume_template token: "${arg}"`
+        "INVALID_CLI_RESUME_TEMPLATE",
+        `Disallowed cli_resume_template token: "${arg}"`,
       );
     }
   }
 
   return {
     bin: rawBin.toLowerCase(),
-    args: rawArgs
+    args: rawArgs,
   };
 }
 
@@ -131,12 +158,12 @@ export function validateCliResumeTemplate(rawTemplate) {
 export function spawnDetachedProcess(spawnFn, bin, args, spawnOptions = {}) {
   const child = spawnFn(bin, args, {
     detached: true,
-    stdio: 'ignore',
-    ...spawnOptions
+    stdio: "ignore",
+    ...spawnOptions,
   });
 
   if (child && child.on) {
-    child.on('error', () => {
+    child.on("error", () => {
       // Prevent unhandled error event from crashing process
     });
   }

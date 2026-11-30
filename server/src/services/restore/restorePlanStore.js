@@ -1,5 +1,5 @@
-import crypto from 'node:crypto';
-import { createHttpError } from '../../utils/httpError.js';
+import crypto from "node:crypto";
+import { createHttpError } from "../../utils/httpError.js";
 
 const DEFAULT_PLAN_TTL_MS = 15 * 60 * 1000;
 
@@ -7,7 +7,10 @@ const DEFAULT_PLAN_TTL_MS = 15 * 60 * 1000;
  * Creates an in-memory, owner-scoped, single-use RestorePlan store with TTL enforcement.
  * Never persists plaintext passphrases.
  */
-export function createRestorePlanStore({ ttlMs = DEFAULT_PLAN_TTL_MS, nowFn = Date.now } = {}) {
+export function createRestorePlanStore({
+  ttlMs = DEFAULT_PLAN_TTL_MS,
+  nowFn = Date.now,
+} = {}) {
   const plans = new Map();
 
   function pruneExpired(nowMs = nowFn()) {
@@ -32,7 +35,7 @@ export function createRestorePlanStore({ ttlMs = DEFAULT_PLAN_TTL_MS, nowFn = Da
       expiresAt: new Date(expiresAtMs).toISOString(),
       expiresAtMs,
       consumed: false,
-      consumedAt: null
+      consumedAt: null,
     };
     plans.set(planId, plan);
     return plan;
@@ -50,13 +53,25 @@ export function createRestorePlanStore({ ttlMs = DEFAULT_PLAN_TTL_MS, nowFn = Da
     pruneExpired(nowMs);
     const plan = plans.get(planId);
     if (!plan || plan.ownerId !== ownerId) {
-      throw createHttpError(404, 'PLAN_NOT_FOUND', `Restore plan "${planId}" was not found`);
+      throw createHttpError(
+        404,
+        "PLAN_NOT_FOUND",
+        `Restore plan "${planId}" was not found`,
+      );
     }
     if (plan.consumed) {
-      throw createHttpError(409, 'PLAN_ALREADY_CONSUMED', `Restore plan "${planId}" has already been executed`);
+      throw createHttpError(
+        409,
+        "PLAN_ALREADY_CONSUMED",
+        `Restore plan "${planId}" has already been executed`,
+      );
     }
     if (nowMs >= plan.expiresAtMs) {
-      throw createHttpError(410, 'PLAN_EXPIRED', `Restore plan "${planId}" has expired; run preview again`);
+      throw createHttpError(
+        410,
+        "PLAN_EXPIRED",
+        `Restore plan "${planId}" has expired; run preview again`,
+      );
     }
     plan.consumed = true;
     plan.consumedAt = new Date(nowMs).toISOString();
@@ -67,6 +82,6 @@ export function createRestorePlanStore({ ttlMs = DEFAULT_PLAN_TTL_MS, nowFn = Da
     savePlan,
     getPlan,
     consumePlan,
-    pruneExpired
+    pruneExpired,
   };
 }

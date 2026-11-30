@@ -1,10 +1,10 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import dotenv from 'dotenv';
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DEFAULT_ENV_PATH = path.resolve(__dirname, '../../../.env');
+const DEFAULT_ENV_PATH = path.resolve(__dirname, "../../../.env");
 
 let envLoaded = false;
 
@@ -15,7 +15,12 @@ let envLoaded = false;
  */
 export function loadProjectEnv(options = {}) {
   const { envPath = DEFAULT_ENV_PATH, force = false } = options;
-  if (!force && (envLoaded || process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST))) {
+  if (
+    !force &&
+    (envLoaded ||
+      process.env.NODE_ENV === "test" ||
+      Boolean(process.env.VITEST))
+  ) {
     return false;
   }
   dotenv.config({ path: envPath });

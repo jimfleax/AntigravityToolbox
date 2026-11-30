@@ -1,24 +1,27 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import express from 'express';
-import { getAntigravityPaths } from '../config/paths.js';
-import { pruneStaleRollbackDirs, readRollbackRetentionFromDb } from '../db/hubConnection.js';
-import { verifyPassphraseCanary } from '../utils/crypto.js';
-import { createHttpError } from '../utils/httpError.js';
+import crypto from "node:crypto";
+import fs from "node:fs";
+import express from "express";
+import { getAntigravityPaths } from "../config/paths.js";
+import {
+  pruneStaleRollbackDirs,
+  readRollbackRetentionFromDb,
+} from "../db/hubConnection.js";
+import { verifyPassphraseCanary } from "../utils/crypto.js";
+import { createHttpError } from "../utils/httpError.js";
 import {
   executeRestore,
   listRestoreJobs,
   previewRestore,
   rollbackRestore,
   validateRestoreExecuteInput,
-  validateRestorePreviewInput
-} from '../services/restoreEngine.js';
+  validateRestorePreviewInput,
+} from "../services/restoreEngine.js";
 
 export function createRestoreRouter({ resolveDriveAdapter } = {}) {
   const router = express.Router();
 
-  router.use('/restore', (_req, res, next) => {
-    res.set('Cache-Control', 'no-store, max-age=0');
+  router.use("/restore", (_req, res, next) => {
+    res.set("Cache-Control", "no-store, max-age=0");
     next();
   });
 
@@ -27,17 +30,19 @@ export function createRestoreRouter({ resolveDriveAdapter } = {}) {
       hubDb: req.app.locals.hubDb,
       secretStore: req.app.locals.secretStore,
       rootDir: req.app.locals.rootDir,
-      driveAdapter: resolveDriveAdapter ? resolveDriveAdapter(req) : req.app.locals.driveAdapter,
+      driveAdapter: resolveDriveAdapter
+        ? resolveDriveAdapter(req)
+        : req.app.locals.driveAdapter,
       syncJobManager: req.app.locals.syncJobManager,
       restorePlanStore: req.app.locals.restorePlanStore,
       presenceLocks: req.app.locals.presenceLocks,
       heldInodes: req.app.locals.heldInodes,
       procLocksPath: req.app.locals.procLocksPath,
-      beforeCommitHook: req.app.locals.restoreBeforeCommitHook
+      beforeCommitHook: req.app.locals.restoreBeforeCommitHook,
     };
   }
 
-  router.post('/restore/preview', async (req, res, next) => {
+  router.post("/restore/preview", async (req, res, next) => {
     try {
       const ctx = getContext(req);
       const input = validateRestorePreviewInput(req.body);
@@ -49,7 +54,7 @@ export function createRestoreRouter({ resolveDriveAdapter } = {}) {
         rootDir: ctx.rootDir,
         restorePlanStore: ctx.restorePlanStore,
         heldInodes: ctx.heldInodes,
-        procLocksPath: ctx.procLocksPath
+        procLocksPath: ctx.procLocksPath,
       });
       return res.json(result);
     } catch (err) {
@@ -57,31 +62,49 @@ export function createRestoreRouter({ resolveDriveAdapter } = {}) {
     }
   });
 
-  router.post('/restore/execute', (req, res, next) => {
+  router.post("/restore/execute", (req, res, next) => {
     try {
       const ctx = getContext(req);
       const input = validateRestoreExecuteInput(req.body);
 
-      const userRow = ctx.hubDb.get('SELECT drive_refresh_token_enc FROM users WHERE owner_id = ?', req.ownerId);
+      const userRow = ctx.hubDb.get(
+        "SELECT drive_refresh_token_enc FROM users WHERE owner_id = ?",
+        req.ownerId,
+      );
       if (!userRow?.drive_refresh_token_enc) {
-        throw createHttpError(400, 'INTEGRATION_NOT_CONNECTED', 'Google Drive is not connected');
+        throw createHttpError(
+          400,
+          "INTEGRATION_NOT_CONNECTED",
+          "Google Drive is not connected",
+        );
       }
 
       const plan = ctx.restorePlanStore.consumePlan(req.ownerId, input.planId);
 
       if (plan.encryptionEnabled) {
         if (!input.passphrase) {
-          throw createHttpError(400, 'PASSPHRASE_REQUIRED', 'Passphrase is required to execute encrypted restore');
+          throw createHttpError(
+            400,
+            "PASSPHRASE_REQUIRED",
+            "Passphrase is required to execute encrypted restore",
+          );
         }
-        if (plan.canary && !verifyPassphraseCanary(plan.canary, input.passphrase)) {
-          throw createHttpError(400, 'INVALID_PASSPHRASE', 'Incorrect encryption passphrase for snapshot');
+        if (
+          plan.canary &&
+          !verifyPassphraseCanary(plan.canary, input.passphrase)
+        ) {
+          throw createHttpError(
+            400,
+            "INVALID_PASSPHRASE",
+            "Incorrect encryption passphrase for snapshot",
+          );
         }
       }
 
       const restoreId = `rest_${crypto.randomUUID()}`;
       const job = ctx.syncJobManager.startJob({
         ownerId: req.ownerId,
-        type: 'restore',
+        type: "restore",
         restoreId,
         runner: ({ signal, updateProgress }) =>
           executeRestore({
@@ -99,29 +122,31 @@ export function createRestoreRouter({ resolveDriveAdapter } = {}) {
             procLocksPath: ctx.procLocksPath,
             beforeCommitHook: ctx.beforeCommitHook,
             signal,
-            updateProgress
-          })
+            updateProgress,
+          }),
       });
 
       return res.status(202).json({
         jobId: job.jobId,
-        restoreId
+        restoreId,
       });
     } catch (err) {
       return next(err);
     }
   });
 
-  router.get('/restore/jobs', async (req, res, next) => {
+  router.get("/restore/jobs", async (req, res, next) => {
     try {
       const ctx = getContext(req);
-      return res.json(await listRestoreJobs({ hubDb: ctx.hubDb, ownerId: req.ownerId }));
+      return res.json(
+        await listRestoreJobs({ hubDb: ctx.hubDb, ownerId: req.ownerId }),
+      );
     } catch (err) {
       return next(err);
     }
   });
 
-  router.post('/restore/jobs/:restoreId/rollback', async (req, res, next) => {
+  router.post("/restore/jobs/:restoreId/rollback", async (req, res, next) => {
     try {
       const ctx = getContext(req);
       const result = await rollbackRestore({
@@ -130,7 +155,7 @@ export function createRestoreRouter({ resolveDriveAdapter } = {}) {
         hubDb: ctx.hubDb,
         rootDir: ctx.rootDir,
         heldInodes: ctx.heldInodes,
-        procLocksPath: ctx.procLocksPath
+        procLocksPath: ctx.procLocksPath,
       });
       return res.json(result);
     } catch (err) {
@@ -138,18 +163,19 @@ export function createRestoreRouter({ resolveDriveAdapter } = {}) {
     }
   });
 
-  router.post('/restore/rollback-prune', (req, res, next) => {
+  router.post("/restore/rollback-prune", (req, res, next) => {
     try {
       const ctx = getContext(req);
       const paths = getAntigravityPaths(ctx.rootDir);
       const retention = readRollbackRetentionFromDb(ctx.hubDb);
       const pruned = pruneStaleRollbackDirs({
         rollbackRoot: paths.hub.rollbackDir,
-        ...retention
+        ...retention,
       });
       let remainingCount = 0;
       if (fs.existsSync(paths.hub.rollbackDir)) {
-        remainingCount = fs.readdirSync(paths.hub.rollbackDir, { withFileTypes: true })
+        remainingCount = fs
+          .readdirSync(paths.hub.rollbackDir, { withFileTypes: true })
           .filter((entry) => entry.isDirectory()).length;
       }
       return res.json({ pruned, remainingCount });

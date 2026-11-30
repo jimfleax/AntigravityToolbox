@@ -1,11 +1,11 @@
-import * as React from 'react';
-import { cn } from '../../lib/utils.js';
-import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import * as React from "react";
+import { cn } from "../../lib/utils.js";
+import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
 
 const ToastContext = React.createContext({
   showToast: () => {},
   showSuccess: () => {},
-  showError: () => {}
+  showError: () => {},
 });
 
 export const ToastProviderMarkerContext = React.createContext(false);
@@ -18,30 +18,39 @@ export function ToastProvider({ children }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const showToast = React.useCallback(({ title, description, variant = 'default', duration = 3500 }) => {
-    const id = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-    const newToast = { id, title, description, variant };
+  const showToast = React.useCallback(
+    ({ title, description, variant = "default", duration = 3500 }) => {
+      const id = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+      const newToast = { id, title, description, variant };
 
-    setToasts((prev) => [...prev, newToast]);
+      setToasts((prev) => [...prev, newToast]);
 
-    if (duration > 0) {
-      setTimeout(() => {
-        removeToast(id);
-      }, duration);
-    }
-  }, [removeToast]);
+      if (duration > 0) {
+        setTimeout(() => {
+          removeToast(id);
+        }, duration);
+      }
+    },
+    [removeToast],
+  );
 
-  const showSuccess = React.useCallback((title, description) => {
-    showToast({ title, description, variant: 'success' });
-  }, [showToast]);
+  const showSuccess = React.useCallback(
+    (title, description) => {
+      showToast({ title, description, variant: "success" });
+    },
+    [showToast],
+  );
 
-  const showError = React.useCallback((title, description) => {
-    showToast({ title, description, variant: 'destructive' });
-  }, [showToast]);
+  const showError = React.useCallback(
+    (title, description) => {
+      showToast({ title, description, variant: "destructive" });
+    },
+    [showToast],
+  );
 
   const contextValue = React.useMemo(
     () => ({ showToast, showSuccess, showError }),
-    [showToast, showSuccess, showError]
+    [showToast, showSuccess, showError],
   );
 
   if (hasParentProvider) {
@@ -62,19 +71,30 @@ export function ToastProvider({ children }) {
             <div
               key={t.id}
               className={cn(
-                'pointer-events-auto flex items-start gap-3 rounded-lg border p-3.5 shadow-xl transition-all duration-200 animate-in slide-in-from-bottom-3',
-                t.variant === 'success' && 'bg-presence-active-surface border-presence-active-border text-presence-active',
-                t.variant === 'destructive' && 'bg-presence-destructive-surface border-presence-destructive-border text-presence-destructive',
-                t.variant === 'default' && 'bg-card border-border-subtle text-text-main shadow-md'
+                "pointer-events-auto flex items-start gap-3 rounded-lg border p-3.5 shadow-xl transition-all duration-200 animate-in slide-in-from-bottom-3",
+                t.variant === "success" &&
+                  "bg-presence-active-surface border-presence-active-border text-presence-active",
+                t.variant === "destructive" &&
+                  "bg-presence-destructive-surface border-presence-destructive-border text-presence-destructive",
+                t.variant === "default" &&
+                  "bg-card border-border-subtle text-text-main shadow-md",
               )}
             >
-              {t.variant === 'success' && <CheckCircle2 className="h-5 w-5 text-presence-active shrink-0 mt-0.5" />}
-              {t.variant === 'destructive' && <AlertCircle className="h-5 w-5 text-presence-destructive shrink-0 mt-0.5" />}
-              {t.variant === 'default' && <Info className="h-5 w-5 text-accent-blue shrink-0 mt-0.5" />}
+              {t.variant === "success" && (
+                <CheckCircle2 className="h-5 w-5 text-presence-active shrink-0 mt-0.5" />
+              )}
+              {t.variant === "destructive" && (
+                <AlertCircle className="h-5 w-5 text-presence-destructive shrink-0 mt-0.5" />
+              )}
+              {t.variant === "default" && (
+                <Info className="h-5 w-5 text-accent-blue shrink-0 mt-0.5" />
+              )}
 
               <div className="flex-1">
                 <h5 className="text-xs font-semibold">{t.title}</h5>
-                {t.description && <p className="text-xs opacity-90 mt-0.5">{t.description}</p>}
+                {t.description && (
+                  <p className="text-xs opacity-90 mt-0.5">{t.description}</p>
+                )}
               </div>
 
               <button
@@ -95,7 +115,7 @@ export function ToastProvider({ children }) {
 export function useToast() {
   const context = React.useContext(ToastContext);
   if (!context) {
-    throw new Error('useToast must be used within a ToastProvider');
+    throw new Error("useToast must be used within a ToastProvider");
   }
   return context;
 }

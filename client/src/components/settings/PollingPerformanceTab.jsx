@@ -1,19 +1,14 @@
-import { useSettings } from '../../hooks/useSettings.js';
-import { SettingsSection, SettingsRow } from './SettingsPrimitives.jsx';
-import { Switch } from '../ui/switch.jsx';
+import { useSettings } from "../../hooks/useSettings.js";
+import { SettingsSection, SettingsRow } from "./SettingsPrimitives.jsx";
+import { Switch } from "../ui/switch.jsx";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
-  SelectItem
-} from '../ui/select.jsx';
-import {
-  Activity,
-  Zap,
-  SlidersHorizontal,
-  RefreshCw
-} from 'lucide-react';
+  SelectItem,
+} from "../ui/select.jsx";
+import { Activity, Zap, SlidersHorizontal, RefreshCw } from "lucide-react";
 
 export function PollingPerformanceTab() {
   const { settings, updateSetting } = useSettings();
@@ -35,14 +30,18 @@ export function PollingPerformanceTab() {
         >
           <Select
             value={String(settings.pollingIntervalMs ?? 5000)}
-            onValueChange={(val) => updateSetting('pollingIntervalMs', parseInt(val, 10))}
+            onValueChange={(val) =>
+              updateSetting("pollingIntervalMs", parseInt(val, 10))
+            }
           >
             <SelectTrigger className="w-56 bg-card border-border-subtle text-xs">
               <SelectValue placeholder="Select polling frequency" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="3000">Every 3s (High Frequency)</SelectItem>
-              <SelectItem value="5000">Every 5s (Recommended Default)</SelectItem>
+              <SelectItem value="5000">
+                Every 5s (Recommended Default)
+              </SelectItem>
               <SelectItem value="15000">Every 15s (Battery Saver)</SelectItem>
               <SelectItem value="0">Off (Manual Refresh Only)</SelectItem>
             </SelectContent>
@@ -57,7 +56,9 @@ export function PollingPerformanceTab() {
         >
           <Switch
             checked={settings.refetchOnWindowFocus ?? false}
-            onCheckedChange={(checked) => updateSetting('refetchOnWindowFocus', checked)}
+            onCheckedChange={(checked) =>
+              updateSetting("refetchOnWindowFocus", checked)
+            }
           />
         </SettingsRow>
       </SettingsSection>
@@ -75,7 +76,9 @@ export function PollingPerformanceTab() {
         >
           <Switch
             checked={settings.animationsEnabled ?? true}
-            onCheckedChange={(checked) => updateSetting('animationsEnabled', checked)}
+            onCheckedChange={(checked) =>
+              updateSetting("animationsEnabled", checked)
+            }
           />
         </SettingsRow>
       </SettingsSection>

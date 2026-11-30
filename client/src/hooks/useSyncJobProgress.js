@@ -1,16 +1,18 @@
-import * as React from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { getApiBaseUrl, getAuthToken } from '../api/client.js';
-import { fetchSyncJob, getSyncJobEventsUrl } from '../api/sync.js';
+import * as React from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { getApiBaseUrl, getAuthToken } from "../api/client.js";
+import { fetchSyncJob, getSyncJobEventsUrl } from "../api/sync.js";
 
-const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled']);
+const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled"]);
 
 function isCrossOriginApi() {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === "undefined") return false;
   const apiBase = getApiBaseUrl();
   if (!apiBase) return false;
   try {
-    return new URL(apiBase, window.location.origin).origin !== window.location.origin;
+    return (
+      new URL(apiBase, window.location.origin).origin !== window.location.origin
+    );
   } catch {
     return false;
   }
@@ -18,14 +20,14 @@ function isCrossOriginApi() {
 
 export function useSyncJobProgress({
   jobId,
-  type = 'backup',
+  type = "backup",
   restoreId = null,
   onTerminal,
-  onIntegrationError
+  onIntegrationError,
 } = {}) {
   const queryClient = useQueryClient();
   const [job, setJob] = React.useState(null);
-  const [transport, setTransport] = React.useState('idle');
+  const [transport, setTransport] = React.useState("idle");
   const [pollError, setPollError] = React.useState(null);
 
   const onTerminalRef = React.useRef(onTerminal);
@@ -36,7 +38,7 @@ export function useSyncJobProgress({
   React.useEffect(() => {
     if (!jobId) {
       setJob(null);
-      setTransport('idle');
+      setTransport("idle");
       setPollError(null);
       return undefined;
     }
@@ -46,15 +48,20 @@ export function useSyncJobProgress({
     let eventSource = null;
     let pollTimer = null;
 
-    queryClient.setQueryData(['sync', 'activeJob'], { active: true, jobId, type, restoreId });
+    queryClient.setQueryData(["sync", "activeJob"], {
+      active: true,
+      jobId,
+      type,
+      restoreId,
+    });
 
     function handleJobPayload(payload) {
       if (cancelled || !payload) return;
       setJob(payload);
       if (TERMINAL_STATUSES.has(payload.status) && !terminalHandled) {
         terminalHandled = true;
-        queryClient.setQueryData(['sync', 'activeJob'], { active: false });
-        if (payload.error?.code === 'INTEGRATION_ERROR') {
+        queryClient.setQueryData(["sync", "activeJob"], { active: false });
+        if (payload.error?.code === "INTEGRATION_ERROR") {
           onIntegrationErrorRef.current?.(payload.error);
         }
         onTerminalRef.current?.(payload);
@@ -63,7 +70,7 @@ export function useSyncJobProgress({
 
     function startPolling() {
       if (cancelled || terminalHandled) return;
-      setTransport('polling');
+      setTransport("polling");
 
       const pollOnce = async () => {
         if (cancelled || terminalHandled) return;
@@ -77,9 +84,9 @@ export function useSyncJobProgress({
           }
         } catch (err) {
           if (cancelled) return;
-          if (err?.code === 'INTEGRATION_ERROR') {
+          if (err?.code === "INTEGRATION_ERROR") {
             terminalHandled = true;
-            queryClient.setQueryData(['sync', 'activeJob'], { active: false });
+            queryClient.setQueryData(["sync", "activeJob"], { active: false });
             onIntegrationErrorRef.current?.(err);
             return;
           }
@@ -92,14 +99,17 @@ export function useSyncJobProgress({
     }
 
     const usePollingOnly =
-      typeof EventSource === 'undefined' || Boolean(getAuthToken() && isCrossOriginApi());
+      typeof EventSource === "undefined" ||
+      Boolean(getAuthToken() && isCrossOriginApi());
 
     if (usePollingOnly) {
       startPolling();
     } else {
-      setTransport('sse');
+      setTransport("sse");
       try {
-        eventSource = new EventSource(getSyncJobEventsUrl(jobId), { withCredentials: true });
+        eventSource = new EventSource(getSyncJobEventsUrl(jobId), {
+          withCredentials: true,
+        });
         const handleEvent = (e) => {
           if (cancelled) return;
           try {
@@ -114,11 +124,11 @@ export function useSyncJobProgress({
           }
         };
 
-        eventSource.addEventListener('progress', handleEvent);
-        eventSource.addEventListener('completed', handleEvent);
-        eventSource.addEventListener('failed', handleEvent);
-        eventSource.addEventListener('cancelled', handleEvent);
-        eventSource.addEventListener('error', () => {
+        eventSource.addEventListener("progress", handleEvent);
+        eventSource.addEventListener("completed", handleEvent);
+        eventSource.addEventListener("failed", handleEvent);
+        eventSource.addEventListener("cancelled", handleEvent);
+        eventSource.addEventListener("error", () => {
           if (cancelled || terminalHandled) return;
           if (eventSource) {
             eventSource.close();
@@ -142,7 +152,7 @@ export function useSyncJobProgress({
         pollTimer = null;
       }
       if (!terminalHandled) {
-        queryClient.setQueryData(['sync', 'activeJob'], { active: false });
+        queryClient.setQueryData(["sync", "activeJob"], { active: false });
       }
     };
   }, [jobId, type, restoreId, queryClient]);

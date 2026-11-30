@@ -1,17 +1,17 @@
-import { apiClient } from './client.js';
+import { apiClient } from "./client.js";
 
 /**
  * Fetch real-time system diagnostics (driver, database, paths, terminal, system).
  */
 export async function fetchSystemStatus() {
-  return apiClient('/api/system/status');
+  return apiClient("/api/system/status");
 }
 
 /**
  * Fetch persistent server configuration from hub-config.json.
  */
 export async function fetchSystemConfig() {
-  return apiClient('/api/system/config');
+  return apiClient("/api/system/config");
 }
 
 /**
@@ -19,9 +19,9 @@ export async function fetchSystemConfig() {
  * @param {Record<string, any>} config
  */
 export async function updateSystemConfig(config) {
-  return apiClient('/api/system/config', {
-    method: 'POST',
-    body: config
+  return apiClient("/api/system/config", {
+    method: "POST",
+    body: config,
   });
 }
 
@@ -29,8 +29,8 @@ export async function updateSystemConfig(config) {
  * Run SQLite PRAGMA quick_check integrity verification.
  */
 export async function checkDatabaseIntegrity() {
-  return apiClient('/api/system/check-db', {
-    method: 'POST'
+  return apiClient("/api/system/check-db", {
+    method: "POST",
   });
 }
 
@@ -38,8 +38,8 @@ export async function checkDatabaseIntegrity() {
  * Refresh cached database connection instance.
  */
 export async function refreshDatabaseConnection() {
-  return apiClient('/api/system/refresh-db', {
-    method: 'POST'
+  return apiClient("/api/system/refresh-db", {
+    method: "POST",
   });
 }
 
@@ -49,9 +49,9 @@ export async function refreshDatabaseConnection() {
  * @param {boolean} [options.dryRun=false]
  */
 export async function prunePresenceLocks(options = {}) {
-  return apiClient('/api/presence/prune', {
-    method: 'POST',
-    body: options
+  return apiClient("/api/presence/prune", {
+    method: "POST",
+    body: options,
   });
 }
 
@@ -61,10 +61,10 @@ export async function prunePresenceLocks(options = {}) {
  * @param {boolean} [options.refresh=false]
  */
 export async function fetchStorageBreakdown(options = {}) {
-  return apiClient('/api/system/storage', {
+  return apiClient("/api/system/storage", {
     params: {
-      refresh: options.refresh ? 'true' : undefined
-    }
+      refresh: options.refresh ? "true" : undefined,
+    },
   });
 }
 
@@ -75,9 +75,9 @@ export async function fetchStorageBreakdown(options = {}) {
  * @param {boolean} [params.dryRun=false]
  */
 export async function executeStorageClean({ target, dryRun = false }) {
-  return apiClient('/api/system/storage/clean', {
-    method: 'POST',
-    body: { target, dryRun }
+  return apiClient("/api/system/storage/clean", {
+    method: "POST",
+    body: { target, dryRun },
   });
 }
 
@@ -86,9 +86,9 @@ export async function executeStorageClean({ target, dryRun = false }) {
  * @param {string} dirPath
  */
 export async function openDirectoryInFileManager(dirPath) {
-  return apiClient('/api/operations/open-directory', {
-    method: 'POST',
-    body: { path: dirPath }
+  return apiClient("/api/operations/open-directory", {
+    method: "POST",
+    body: { path: dirPath },
   });
 }
 
@@ -97,8 +97,8 @@ export async function openDirectoryInFileManager(dirPath) {
  * @param {string} dirPath
  */
 export async function openDirectoryInTerminal(dirPath) {
-  return apiClient('/api/operations/open-terminal-directory', {
-    method: 'POST',
-    body: { path: dirPath }
+  return apiClient("/api/operations/open-terminal-directory", {
+    method: "POST",
+    body: { path: dirPath },
   });
 }

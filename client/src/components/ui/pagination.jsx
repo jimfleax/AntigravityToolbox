@@ -1,20 +1,20 @@
-import * as React from 'react';
+import * as React from "react";
 import {
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  MoreHorizontal
-} from 'lucide-react';
-import { cn } from '../../lib/utils.js';
-import { buttonVariants } from './button.jsx';
+  MoreHorizontal,
+} from "lucide-react";
+import { cn } from "../../lib/utils.js";
+import { buttonVariants } from "./button.jsx";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
-  SelectItem
-} from './select.jsx';
+  SelectItem,
+} from "./select.jsx";
 
 export function Pagination({ className, ...props }) {
   return (
@@ -22,51 +22,55 @@ export function Pagination({ className, ...props }) {
       role="navigation"
       aria-label="pagination"
       data-slot="pagination"
-      className={cn('mx-auto flex w-full justify-center', className)}
+      className={cn("mx-auto flex w-full justify-center", className)}
       {...props}
     />
   );
 }
 
-export const PaginationContent = React.forwardRef(({ className, ...props }, ref) => (
-  <ul
-    ref={ref}
-    data-slot="pagination-content"
-    className={cn('flex flex-row items-center gap-1', className)}
-    {...props}
-  />
-));
-PaginationContent.displayName = 'PaginationContent';
+export const PaginationContent = React.forwardRef(
+  ({ className, ...props }, ref) => (
+    <ul
+      ref={ref}
+      data-slot="pagination-content"
+      className={cn("flex flex-row items-center gap-1", className)}
+      {...props}
+    />
+  ),
+);
+PaginationContent.displayName = "PaginationContent";
 
-export const PaginationItem = React.forwardRef(({ className, ...props }, ref) => (
-  <li
-    ref={ref}
-    data-slot="pagination-item"
-    className={cn('list-none', className)}
-    {...props}
-  />
-));
-PaginationItem.displayName = 'PaginationItem';
+export const PaginationItem = React.forwardRef(
+  ({ className, ...props }, ref) => (
+    <li
+      ref={ref}
+      data-slot="pagination-item"
+      className={cn("list-none", className)}
+      {...props}
+    />
+  ),
+);
+PaginationItem.displayName = "PaginationItem";
 
 export function PaginationLink({
   className,
   isActive,
-  size = 'icon',
-  type = 'button',
+  size = "icon",
+  type = "button",
   ...props
 }) {
   return (
     <button
       type={type}
-      aria-current={isActive ? 'page' : undefined}
+      aria-current={isActive ? "page" : undefined}
       data-slot="pagination-link"
       data-active={isActive}
       className={cn(
         buttonVariants({
-          variant: isActive ? 'outline' : 'ghost',
-          size
+          variant: isActive ? "outline" : "ghost",
+          size,
         }),
-        className
+        className,
       )}
       {...props}
     />
@@ -78,7 +82,7 @@ export function PaginationFirst({ className, ...props }) {
     <PaginationLink
       aria-label="Go to first page"
       size="icon"
-      className={cn('h-8 w-8', className)}
+      className={cn("h-8 w-8", className)}
       {...props}
     >
       <ChevronsLeft className="h-3.5 w-3.5" />
@@ -92,7 +96,7 @@ export function PaginationPrevious({ className, ...props }) {
     <PaginationLink
       aria-label="Go to previous page"
       size="icon"
-      className={cn('h-8 w-8', className)}
+      className={cn("h-8 w-8", className)}
       {...props}
     >
       <ChevronLeft className="h-3.5 w-3.5" />
@@ -106,7 +110,7 @@ export function PaginationNext({ className, ...props }) {
     <PaginationLink
       aria-label="Go to next page"
       size="icon"
-      className={cn('h-8 w-8', className)}
+      className={cn("h-8 w-8", className)}
       {...props}
     >
       <ChevronRight className="h-3.5 w-3.5" />
@@ -120,7 +124,7 @@ export function PaginationLast({ className, ...props }) {
     <PaginationLink
       aria-label="Go to last page"
       size="icon"
-      className={cn('h-8 w-8', className)}
+      className={cn("h-8 w-8", className)}
       {...props}
     >
       <ChevronsRight className="h-3.5 w-3.5" />
@@ -134,7 +138,10 @@ export function PaginationEllipsis({ className, ...props }) {
     <span
       aria-hidden
       data-slot="pagination-ellipsis"
-      className={cn('flex h-8 w-7 items-center justify-center text-text-muted', className)}
+      className={cn(
+        "flex h-8 w-7 items-center justify-center text-text-muted",
+        className,
+      )}
       {...props}
     >
       <MoreHorizontal className="h-3.5 w-3.5" />
@@ -155,12 +162,22 @@ export function getPaginationRange(currentPage, totalPages, maxVisible = 5) {
   const showRightDots = right < totalPages - 1;
 
   if (!showLeftDots && showRightDots) {
-    return [...Array.from({ length: 3 }, (_, i) => i + 1), '...', totalPages];
+    return [...Array.from({ length: 3 }, (_, i) => i + 1), "...", totalPages];
   }
   if (showLeftDots && !showRightDots) {
-    return [1, '...', ...Array.from({ length: 3 }, (_, i) => totalPages - 2 + i)];
+    return [
+      1,
+      "...",
+      ...Array.from({ length: 3 }, (_, i) => totalPages - 2 + i),
+    ];
   }
-  return [1, '...', ...Array.from({ length: right - left + 1 }, (_, i) => left + i), '...', totalPages];
+  return [
+    1,
+    "...",
+    ...Array.from({ length: right - left + 1 }, (_, i) => left + i),
+    "...",
+    totalPages,
+  ];
 }
 
 export function PaginationControls({
@@ -172,12 +189,13 @@ export function PaginationControls({
   onPageChange,
   onPageSizeChange,
   pageSizeOptions = [15, 25, 50, 100],
-  itemLabel = 'items',
+  itemLabel = "items",
   compact = false,
-  className
+  className,
 }) {
   const activePage = currentPage || page;
-  const effectiveTotal = total > 0 ? total : (totalPages > 0 ? totalPages * pageSize : 0);
+  const effectiveTotal =
+    total > 0 ? total : totalPages > 0 ? totalPages * pageSize : 0;
   if (effectiveTotal <= 0 && totalPages <= 1) return null;
 
   const from = Math.min((activePage - 1) * pageSize + 1, effectiveTotal);
@@ -187,29 +205,40 @@ export function PaginationControls({
   return (
     <div
       className={cn(
-        'flex items-center justify-between gap-3 select-none',
-        compact ? 'pt-1' : 'pt-2 flex-col sm:flex-row',
-        className
+        "flex items-center justify-between gap-3 select-none",
+        compact ? "pt-1" : "pt-2 flex-col sm:flex-row",
+        className,
       )}
     >
       {/* Summary & Page Size */}
       <div className="flex items-center gap-2 text-xs text-text-muted">
-        <span className="font-semibold text-text-main font-mono">{from}–{to}</span>
+        <span className="font-semibold text-text-main font-mono">
+          {from}–{to}
+        </span>
         <span>of</span>
-        <span className="font-semibold text-text-main font-mono">{effectiveTotal.toLocaleString()}</span>
+        <span className="font-semibold text-text-main font-mono">
+          {effectiveTotal.toLocaleString()}
+        </span>
         {!compact && <span>{itemLabel}</span>}
 
         {onPageSizeChange && pageSizeOptions?.length > 0 && (
           <div className="flex items-center gap-1.5 ml-1">
             <span className="text-border-subtle">•</span>
             {!compact && <span>Rows:</span>}
-            <Select value={String(pageSize)} onValueChange={(val) => onPageSizeChange(Number(val))}>
+            <Select
+              value={String(pageSize)}
+              onValueChange={(val) => onPageSizeChange(Number(val))}
+            >
               <SelectTrigger className="h-7 w-[58px] px-2 py-0 text-xs font-mono bg-card border-border-subtle shadow-xs rounded-lg">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {pageSizeOptions.map((opt) => (
-                  <SelectItem key={opt} value={String(opt)} className="text-xs font-mono">
+                  <SelectItem
+                    key={opt}
+                    value={String(opt)}
+                    className="text-xs font-mono"
+                  >
                     {opt}
                   </SelectItem>
                 ))}
@@ -245,7 +274,7 @@ export function PaginationControls({
             </PaginationItem>
           ) : (
             pageRange.map((p, idx) =>
-              p === '...' ? (
+              p === "..." ? (
                 <PaginationItem key={`dots-${idx}`}>
                   <PaginationEllipsis />
                 </PaginationItem>
@@ -254,17 +283,17 @@ export function PaginationControls({
                   <PaginationLink
                     isActive={p === activePage}
                     className={cn(
-                      'h-8 min-w-[32px] px-2 text-xs font-mono rounded-lg shadow-xs',
+                      "h-8 min-w-[32px] px-2 text-xs font-mono rounded-lg shadow-xs",
                       p === activePage
-                        ? 'bg-accent-blue text-white border border-accent-blue hover:bg-accent-blue-hover hover:text-white'
-                        : 'border border-border-subtle bg-card text-text-main hover:bg-surface-hover'
+                        ? "bg-accent-blue text-white border border-accent-blue hover:bg-accent-blue-hover hover:text-white"
+                        : "border border-border-subtle bg-card text-text-main hover:bg-surface-hover",
                     )}
                     onClick={() => onPageChange(p)}
                   >
                     {p}
                   </PaginationLink>
                 </PaginationItem>
-              )
+              ),
             )
           )}
 

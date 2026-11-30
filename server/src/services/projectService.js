@@ -1,7 +1,7 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { PATHS, getAntigravityPaths } from '../config/paths.js';
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { PATHS, getAntigravityPaths } from "../config/paths.js";
 
 /**
  * Loads projects.json mapping from disk.
@@ -13,11 +13,14 @@ export function loadProjectsMap(filePath = PATHS.projectsJson) {
     if (!fs.existsSync(filePath)) {
       return {};
     }
-    const raw = fs.readFileSync(filePath, 'utf8');
+    const raw = fs.readFileSync(filePath, "utf8");
     const parsed = JSON.parse(raw);
     return parsed.projects || {};
   } catch (err) {
-    console.warn(`[projectService] Failed to read projects.json at "${filePath}":`, err.message);
+    console.warn(
+      `[projectService] Failed to read projects.json at "${filePath}":`,
+      err.message,
+    );
     return {};
   }
 }
@@ -35,16 +38,16 @@ export function loadProjectsJson(projectsJsonPath = PATHS.projectsJson) {
  * @returns {string}
  */
 export function normalizeWorkspaceUri(uri) {
-  if (!uri || typeof uri !== 'string') return '';
+  if (!uri || typeof uri !== "string") return "";
   const trimmed = uri.trim();
   let diskPath;
 
-  if (trimmed.startsWith('file://')) {
+  if (trimmed.startsWith("file://")) {
     try {
       diskPath = fileURLToPath(trimmed);
     } catch {
       // Fallback manual strip and decode
-      diskPath = decodeURIComponent(trimmed.replace(/^file:\/\//, ''));
+      diskPath = decodeURIComponent(trimmed.replace(/^file:\/\//, ""));
     }
   } else {
     diskPath = trimmed;
@@ -52,7 +55,10 @@ export function normalizeWorkspaceUri(uri) {
 
   // Normalize path separators and remove trailing slash (except root)
   const normalized = path.normalize(diskPath);
-  if (normalized.length > 1 && (normalized.endsWith('/') || normalized.endsWith('\\'))) {
+  if (
+    normalized.length > 1 &&
+    (normalized.endsWith("/") || normalized.endsWith("\\"))
+  ) {
     return normalized.slice(0, -1);
   }
   return normalized;
@@ -80,9 +86,9 @@ export function parseWorkspaceUris(input) {
   let rawList = [];
   if (Array.isArray(input)) {
     rawList = input;
-  } else if (typeof input === 'string') {
+  } else if (typeof input === "string") {
     const trimmed = input.trim();
-    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
       try {
         rawList = JSON.parse(trimmed);
       } catch {
@@ -93,9 +99,7 @@ export function parseWorkspaceUris(input) {
     }
   }
 
-  return rawList
-    .map(normalizeWorkspaceUri)
-    .filter(Boolean);
+  return rawList.map(normalizeWorkspaceUri).filter(Boolean);
 }
 
 /**
@@ -106,33 +110,45 @@ export function parseWorkspaceUris(input) {
 function slugify(name) {
   return name
     .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
+    .replace(/[^a-z0-9_-]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
 /**
  * Resolves project display name from workspace path and project ID.
  */
-export function resolveProjectName(workspacePath, projectId, projectsJson = {}) {
-  const map = projectsJson.projects || (typeof projectsJson === 'object' && !projectsJson.projects ? projectsJson : {});
+export function resolveProjectName(
+  workspacePath,
+  projectId,
+  projectsJson = {},
+) {
+  const map =
+    projectsJson.projects ||
+    (typeof projectsJson === "object" && !projectsJson.projects
+      ? projectsJson
+      : {});
   if (workspacePath) {
     if (map[workspacePath]) return map[workspacePath];
     for (const [configuredPath, slug] of Object.entries(map)) {
       const relative = path.relative(configuredPath, workspacePath);
-      if (!relative.startsWith('..') && !path.isAbsolute(relative)) {
+      if (!relative.startsWith("..") && !path.isAbsolute(relative)) {
         return slug;
       }
     }
     const base = path.basename(workspacePath);
-    if (base && !base.startsWith('subagent-') && !base.includes('.system_generated')) {
+    if (
+      base &&
+      !base.startsWith("subagent-") &&
+      !base.includes(".system_generated")
+    ) {
       return base;
     }
   }
-  if (projectId && projectId !== 'default-cli-project') {
+  if (projectId && projectId !== "default-cli-project") {
     return projectId;
   }
-  return 'default';
+  return "default";
 }
 
 /**
@@ -142,17 +158,17 @@ export function resolveProjectName(workspacePath, projectId, projectsJson = {}) 
  * @returns {object}
  */
 export function resolveProject(workspaceUrisInput, options = {}) {
-  const { projectIdFallback = 'unknown-project', customProjectsMap } = options;
+  const { projectIdFallback = "unknown-project", customProjectsMap } = options;
   const projectsMap = customProjectsMap || loadProjectsMap();
   const allPaths = parseWorkspaceUris(workspaceUrisInput);
 
   if (allPaths.length === 0) {
     return {
-      slug: slugify(projectIdFallback) || 'unknown-project',
+      slug: slugify(projectIdFallback) || "unknown-project",
       name: projectIdFallback,
       primaryPath: null,
       allPaths: [],
-      isConfigured: false
+      isConfigured: false,
     };
   }
 
@@ -166,34 +182,35 @@ export function resolveProject(workspaceUrisInput, options = {}) {
       name: slug,
       primaryPath,
       allPaths,
-      isConfigured: true
+      isConfigured: true,
     };
   }
 
   // 2. Parent directory match in projects.json
   for (const [configuredPath, slug] of Object.entries(projectsMap)) {
     const relative = path.relative(configuredPath, primaryPath);
-    if (!relative.startsWith('..') && !path.isAbsolute(relative)) {
+    if (!relative.startsWith("..") && !path.isAbsolute(relative)) {
       return {
         slug,
         name: slug,
         primaryPath,
         allPaths,
-        isConfigured: true
+        isConfigured: true,
       };
     }
   }
 
   // 3. Fallback to folder name
-  const folderName = path.basename(primaryPath) || projectIdFallback || 'unknown-project';
-  const cleanSlug = slugify(folderName) || 'unknown-project';
+  const folderName =
+    path.basename(primaryPath) || projectIdFallback || "unknown-project";
+  const cleanSlug = slugify(folderName) || "unknown-project";
 
   return {
     slug: cleanSlug,
     name: folderName,
     primaryPath,
     allPaths,
-    isConfigured: false
+    isConfigured: false,
   };
 }
 
@@ -204,12 +221,18 @@ export function resolveProject(workspaceUrisInput, options = {}) {
  * @returns {Array<object>}
  */
 export function getProjectsList(db, projectsJson = null, options = {}) {
-  const resolvedPaths = options.rootDir ? getAntigravityPaths(options.rootDir) : PATHS;
+  const resolvedPaths = options.rootDir
+    ? getAntigravityPaths(options.rootDir)
+    : PATHS;
   const json = projectsJson || loadProjectsJson(resolvedPaths.projectsJson);
-  const rows = db.prepare(`
+  const rows = db
+    .prepare(
+      `
     SELECT conversation_id, parent_conversation_id, workspace_uris, project_id, nesting_depth, last_modified_time
     FROM conversation_summaries
-  `).all();
+  `,
+    )
+    .all();
 
   // Step 1: index root workspaces to resolve subagent worktree paths to main project
   const rootWorkspaces = new Map();
@@ -224,7 +247,10 @@ export function getProjectsList(db, projectsJson = null, options = {}) {
   const projectMap = new Map();
   for (const r of rows) {
     let ws = resolveWorkspacePath(r.workspace_uris);
-    if ((!ws || ws.includes('/worktrees/') || ws.includes('/brain/')) && r.parent_conversation_id) {
+    if (
+      (!ws || ws.includes("/worktrees/") || ws.includes("/brain/")) &&
+      r.parent_conversation_id
+    ) {
       const parentWs = rootWorkspaces.get(r.parent_conversation_id);
       if (parentWs) ws = parentWs;
     }
@@ -238,7 +264,7 @@ export function getProjectsList(db, projectsJson = null, options = {}) {
         root_count: 0,
         subagent_count: 0,
         workspace_path: ws || null,
-        last_activity: r.last_modified_time
+        last_activity: r.last_modified_time,
       });
     }
 
@@ -252,7 +278,9 @@ export function getProjectsList(db, projectsJson = null, options = {}) {
     }
   }
 
-  return Array.from(projectMap.values()).sort((a, b) => b.conversation_count - a.conversation_count);
+  return Array.from(projectMap.values()).sort(
+    (a, b) => b.conversation_count - a.conversation_count,
+  );
 }
 
 /**
@@ -265,6 +293,6 @@ export function listConfiguredProjects(filePath = PATHS.projectsJson) {
   return Object.entries(map).map(([projPath, slug]) => ({
     path: projPath,
     slug,
-    name: slug
+    name: slug,
   }));
 }

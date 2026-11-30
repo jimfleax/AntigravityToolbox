@@ -1,5 +1,5 @@
-import { Card, CardContent, CardHeader } from '../ui/card.jsx';
-import { Skeleton } from '../ui/skeleton.jsx';
+import { Card, CardContent, CardHeader } from "../ui/card.jsx";
+import { Skeleton } from "../ui/skeleton.jsx";
 
 /**
  * Exact-layout skeleton for StorageBreakdownTab (storage tab).
@@ -7,7 +7,11 @@ import { Skeleton } from '../ui/skeleton.jsx';
  */
 export function StorageBreakdownSkeleton() {
   return (
-    <div className="space-y-6" role="status" aria-label="Loading storage breakdown">
+    <div
+      className="space-y-6"
+      role="status"
+      aria-label="Loading storage breakdown"
+    >
       {/* Top Quick Storage Reclamation Toolbar */}
       <Card accent="green" className="shadow-xs">
         <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -53,7 +57,10 @@ export function StorageBreakdownSkeleton() {
         </Card>
 
         {/* Right Column: Category Inspector + Top 5 Largest Items */}
-        <Card accent="purple" className="lg:col-span-7 shadow-xs overflow-hidden">
+        <Card
+          accent="purple"
+          className="lg:col-span-7 shadow-xs overflow-hidden"
+        >
           <CardHeader className="pb-3 border-b border-accent-purple-border/60">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -84,7 +91,10 @@ export function StorageBreakdownSkeleton() {
               <Skeleton className="h-3 w-28" />
               <div className="divide-y divide-border-subtle/50 rounded-lg border border-border-subtle/60">
                 {Array.from({ length: 5 }).map((_, idx) => (
-                  <div key={idx} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between gap-3 px-3 py-2.5"
+                  >
                     <div className="space-y-1.5 min-w-0 flex-1">
                       <Skeleton className="h-3.5 w-40" />
                       <Skeleton className="h-2.5 w-60 max-w-full" />
@@ -107,7 +117,11 @@ export function StorageBreakdownSkeleton() {
  */
 export function StorageMaintenanceSkeleton() {
   return (
-    <div className="space-y-6" role="status" aria-label="Loading database and system diagnostics">
+    <div
+      className="space-y-6"
+      role="status"
+      aria-label="Loading database and system diagnostics"
+    >
       {/* Card 1: SQLite Database Engine */}
       <Card accent="blue" className="shadow-xs overflow-hidden">
         <CardHeader className="pb-3 border-b border-accent-blue-border/60">
@@ -154,7 +168,10 @@ export function StorageMaintenanceSkeleton() {
         </CardHeader>
         <CardContent className="p-5 divide-y divide-border-subtle/50">
           {Array.from({ length: 5 }).map((_, idx) => (
-            <div key={idx} className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3">
+            <div
+              key={idx}
+              className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+            >
               <div className="space-y-1.5 min-w-0 flex-1">
                 <Skeleton className="h-3.5 w-32" />
                 <Skeleton className="h-3 w-64 max-w-full" />
@@ -181,7 +198,10 @@ export function StorageMaintenanceSkeleton() {
         </CardHeader>
         <CardContent className="p-5 divide-y divide-border-subtle/50">
           {Array.from({ length: 4 }).map((_, idx) => (
-            <div key={idx} className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-3">
+            <div
+              key={idx}
+              className="py-3.5 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+            >
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 <Skeleton className="h-7 w-7 rounded-lg shrink-0" />
                 <div className="space-y-1.5 flex-1">
@@ -203,7 +223,11 @@ export function StorageMaintenanceSkeleton() {
  */
 export function CloudAuthSettingsSkeleton() {
   return (
-    <div className="space-y-4" role="status" aria-label="Loading cloud and auth settings">
+    <div
+      className="space-y-4"
+      role="status"
+      aria-label="Loading cloud and auth settings"
+    >
       <Card accent="blue" className="shadow-xs">
         <CardHeader className="pb-3 border-b border-accent-blue-border/55 mb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

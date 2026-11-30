@@ -1,6 +1,6 @@
-import * as React from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import * as React from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   Bot,
   Wrench,
@@ -9,22 +9,38 @@ import {
   User,
   Clock,
   CheckCircle2,
-  AlertCircle
-} from 'lucide-react';
-import { formatDate } from '../../lib/formatters.js';
-import { CallChip } from './CallChip.jsx';
-import { ThoughtLine } from './ThoughtLine.jsx';
-import { MarkdownCodeBlock } from '../ui/ModernCodeBlock.jsx';
-import { cn } from '../../lib/utils.js';
+  AlertCircle,
+} from "lucide-react";
+import { formatDate } from "../../lib/formatters.js";
+import { CallChip } from "./CallChip.jsx";
+import { ThoughtLine } from "./ThoughtLine.jsx";
+import { MarkdownCodeBlock } from "../ui/ModernCodeBlock.jsx";
+import { cn } from "../../lib/utils.js";
 
 const STATIC_MARKDOWN_COMPONENTS = {
   pre: ({ children }) => <>{children}</>,
-  p: ({ children }) => <p className="mb-2 leading-relaxed text-text-main">{children}</p>,
-  h1: ({ children }) => <h1 className="text-lg font-bold text-text-main mt-4 mb-2">{children}</h1>,
-  h2: ({ children }) => <h2 className="text-base font-bold text-text-main mt-3 mb-1.5">{children}</h2>,
-  h3: ({ children }) => <h3 className="text-sm font-semibold text-text-main mt-2 mb-1">{children}</h3>,
-  ul: ({ children }) => <ul className="list-disc pl-5 my-2 space-y-1">{children}</ul>,
-  ol: ({ children }) => <ol className="list-decimal pl-5 my-2 space-y-1">{children}</ol>,
+  p: ({ children }) => (
+    <p className="mb-2 leading-relaxed text-text-main">{children}</p>
+  ),
+  h1: ({ children }) => (
+    <h1 className="text-lg font-bold text-text-main mt-4 mb-2">{children}</h1>
+  ),
+  h2: ({ children }) => (
+    <h2 className="text-base font-bold text-text-main mt-3 mb-1.5">
+      {children}
+    </h2>
+  ),
+  h3: ({ children }) => (
+    <h3 className="text-sm font-semibold text-text-main mt-2 mb-1">
+      {children}
+    </h3>
+  ),
+  ul: ({ children }) => (
+    <ul className="list-disc pl-5 my-2 space-y-1">{children}</ul>
+  ),
+  ol: ({ children }) => (
+    <ol className="list-decimal pl-5 my-2 space-y-1">{children}</ol>
+  ),
   blockquote: ({ children }) => (
     <blockquote className="border-l-4 border-accent-blue pl-3 italic text-text-muted my-2">
       {children}
@@ -46,7 +62,7 @@ const STATIC_MARKDOWN_COMPONENTS = {
     <td className="px-3 py-2 border-b border-border-subtle text-text-main">
       {children}
     </td>
-  )
+  ),
 };
 
 /**
@@ -62,7 +78,7 @@ export const ExchangeCard = React.memo(function ExchangeCard({
   defaultToolExpanded = false,
   onToggleExpand,
   CodeBlock,
-  className
+  className,
 }) {
   if (!exchange) return null;
 
@@ -75,7 +91,7 @@ export const ExchangeCard = React.memo(function ExchangeCard({
     status,
     activity = {},
     assistantResponse,
-    metrics = {}
+    metrics = {},
   } = exchange;
 
   const promptText = userPrompt || rawUserPrompt;
@@ -84,25 +100,25 @@ export const ExchangeCard = React.memo(function ExchangeCard({
   const totalActions = activity.totalActions || 0;
   const thinkingList = activity.thinking || [];
   const toolCalls = activity.toolCalls || [];
-  const thinkingText = thinkingList.join('\n\n').trim();
+  const thinkingText = thinkingList.join("\n\n").trim();
   const hasThinking = Boolean(thinkingText);
   const stepCount = metrics.step_count || 1;
-  const isFailed = status === 'FAILED' || status === 'ERROR';
+  const isFailed = status === "FAILED" || status === "ERROR";
 
   const markdownComponents = React.useMemo(
     () => ({
       ...STATIC_MARKDOWN_COMPONENTS,
-      code: CodeBlock || MarkdownCodeBlock
+      code: CodeBlock || MarkdownCodeBlock,
     }),
-    [CodeBlock]
+    [CodeBlock],
   );
 
   return (
     <div
       id={id || `exchange-${exchange_index}`}
       className={cn(
-        'rounded-xl border border-accent-blue-border/85 bg-card shadow-[0_3px_14px_-5px_rgba(66,133,244,0.14)] overflow-hidden transition-all scroll-mt-6',
-        className
+        "rounded-xl border border-accent-blue-border/85 bg-card shadow-[0_3px_14px_-5px_rgba(66,133,244,0.14)] overflow-hidden transition-all scroll-mt-6",
+        className,
       )}
     >
       {/* Exchange Header Bar */}
@@ -133,11 +149,11 @@ export const ExchangeCard = React.memo(function ExchangeCard({
         <div className="flex items-center gap-3 font-mono text-[11px] text-text-muted font-medium">
           {totalActions > 0 && (
             <span className="text-accent-blue font-semibold">
-              {totalActions} {totalActions === 1 ? 'action' : 'actions'}
+              {totalActions} {totalActions === 1 ? "action" : "actions"}
             </span>
           )}
           <span className="text-text-muted">
-            {stepCount} {stepCount === 1 ? 'turn' : 'turns'}
+            {stepCount} {stepCount === 1 ? "turn" : "turns"}
           </span>
         </div>
       </div>
@@ -178,13 +194,17 @@ export const ExchangeCard = React.memo(function ExchangeCard({
               <div className="flex items-center gap-2">
                 <Bot className="h-4 w-4 text-accent-purple shrink-0" />
                 <span className="font-semibold text-text-main">
-                  Agent Activity ({totalActions} {totalActions === 1 ? 'action' : 'actions'}
-                  {thinkingList.length > 0 ? `, ${thinkingList.length} ${thinkingList.length === 1 ? 'thought' : 'thoughts'}` : ''})
+                  Agent Activity ({totalActions}{" "}
+                  {totalActions === 1 ? "action" : "actions"}
+                  {thinkingList.length > 0
+                    ? `, ${thinkingList.length} ${thinkingList.length === 1 ? "thought" : "thoughts"}`
+                    : ""}
+                  )
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5 text-accent-purple text-[11px] font-semibold">
-                <span>{isExpanded ? 'Hide Activity' : 'Show Activity'}</span>
+                <span>{isExpanded ? "Hide Activity" : "Show Activity"}</span>
                 {isExpanded ? (
                   <ChevronUp className="h-3.5 w-3.5" />
                 ) : (

@@ -1,4 +1,4 @@
-import { apiClient } from './client.js';
+import { apiClient } from "./client.js";
 
 /**
  * Launch conversation resume command in terminal or default app.
@@ -6,9 +6,9 @@ import { apiClient } from './client.js';
  * @returns {Promise<{ success: boolean, conversation_id: string, command: string }>}
  */
 export async function launchConversation(id) {
-  if (!id) throw new Error('Conversation ID is required');
+  if (!id) throw new Error("Conversation ID is required");
   return apiClient(`/api/conversations/${encodeURIComponent(id)}/launch`, {
-    method: 'POST'
+    method: "POST",
   });
 }
 
@@ -19,10 +19,10 @@ export async function launchConversation(id) {
  * @returns {Promise<{ success: boolean, conversation_id: string }>}
  */
 export async function deleteConversation(id, force = false) {
-  if (!id) throw new Error('Conversation ID is required');
+  if (!id) throw new Error("Conversation ID is required");
   return apiClient(`/api/conversations/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-    params: { force }
+    method: "DELETE",
+    params: { force },
   });
 }
 
@@ -32,8 +32,8 @@ export async function deleteConversation(id, force = false) {
  * @param {'markdown' | 'json'} [format='markdown']
  * @returns {string}
  */
-export function getExportUrl(id, format = 'markdown') {
-  if (!id) return '';
+export function getExportUrl(id, format = "markdown") {
+  if (!id) return "";
   return `/api/conversations/${encodeURIComponent(id)}/export?format=${encodeURIComponent(format)}&download=true`;
 }
 
@@ -43,9 +43,9 @@ export function getExportUrl(id, format = 'markdown') {
  * @param {'markdown' | 'json'} [format='markdown']
  * @returns {Promise<any>}
  */
-export async function exportConversationData(id, format = 'markdown') {
-  if (!id) throw new Error('Conversation ID is required');
+export async function exportConversationData(id, format = "markdown") {
+  if (!id) throw new Error("Conversation ID is required");
   return apiClient(`/api/conversations/${encodeURIComponent(id)}/export`, {
-    params: { format }
+    params: { format },
   });
 }

@@ -1,18 +1,20 @@
-import * as React from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useInfiniteQuery, keepPreviousData } from '@tanstack/react-query';
+import * as React from "react";
+import { useNavigate } from "react-router-dom";
+import { useInfiniteQuery, keepPreviousData } from "@tanstack/react-query";
+import { Dialog, DialogContent, DialogTitle } from "../ui/dialog.jsx";
+import { Skeleton } from "../ui/skeleton.jsx";
 import {
-  Dialog,
-  DialogContent,
-  DialogTitle
-} from '../ui/dialog.jsx';
-import { Skeleton } from '../ui/skeleton.jsx';
-import { Search, Loader2, MessageSquare, FolderGit2, GitBranch } from 'lucide-react';
-import { searchConversations } from '../../api/search.js';
-import { formatRelativeTime } from '../../lib/formatters.js';
-import { cn } from '../../lib/utils.js';
-import { useSettings } from '../../hooks/useSettings.js';
-import { InfiniteScrollSentinel } from '../common/InfiniteScrollSentinel.jsx';
+  Search,
+  Loader2,
+  MessageSquare,
+  FolderGit2,
+  GitBranch,
+} from "lucide-react";
+import { searchConversations } from "../../api/search.js";
+import { formatRelativeTime } from "../../lib/formatters.js";
+import { cn } from "../../lib/utils.js";
+import { useSettings } from "../../hooks/useSettings.js";
+import { InfiniteScrollSentinel } from "../common/InfiniteScrollSentinel.jsx";
 
 const SEARCH_PAGE_SIZE = 15;
 
@@ -20,28 +22,32 @@ const SEARCH_PAGE_SIZE = 15;
  * Escapes arbitrary HTML content to prevent XSS, preserving only <mark> and </mark> tags from SQLite FTS5.
  */
 function sanitizeFtsSnippet(rawSnippet) {
-  if (!rawSnippet || typeof rawSnippet !== 'string') return '';
+  if (!rawSnippet || typeof rawSnippet !== "string") return "";
   const parts = rawSnippet.split(/(<\/?mark>)/gi);
   return parts
     .map((part) => {
-      if (part.toLowerCase() === '<mark>' || part.toLowerCase() === '</mark>') {
+      if (part.toLowerCase() === "<mark>" || part.toLowerCase() === "</mark>") {
         return part.toLowerCase();
       }
       return part
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     })
-    .join('');
+    .join("");
 }
 
 const SearchHitRow = React.memo(function SearchHitRow({ hit, onSelect }) {
-  const safeSnippetHtml = React.useMemo(() => sanitizeFtsSnippet(hit.snippet), [hit.snippet]);
+  const safeSnippetHtml = React.useMemo(
+    () => sanitizeFtsSnippet(hit.snippet),
+    [hit.snippet],
+  );
   const timeText = React.useMemo(
-    () => (hit.last_modified_time ? formatRelativeTime(hit.last_modified_time) : ''),
-    [hit.last_modified_time]
+    () =>
+      hit.last_modified_time ? formatRelativeTime(hit.last_modified_time) : "",
+    [hit.last_modified_time],
   );
 
   return (
@@ -53,7 +59,9 @@ const SearchHitRow = React.memo(function SearchHitRow({ hit, onSelect }) {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-semibold text-text-main group-hover:text-accent-blue transition-colors truncate">
           <MessageSquare className="h-3.5 w-3.5 text-accent-blue shrink-0" />
-          <span className="truncate">{hit.title || 'Untitled Conversation'}</span>
+          <span className="truncate">
+            {hit.title || "Untitled Conversation"}
+          </span>
         </div>
 
         <span className="text-[10px] font-mono text-text-muted shrink-0 font-medium">
@@ -77,7 +85,7 @@ const SearchHitRow = React.memo(function SearchHitRow({ hit, onSelect }) {
       <div className="flex items-center gap-2 text-[10px] text-text-muted font-medium flex-wrap">
         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-accent-blue-surface text-accent-blue border border-accent-blue-border font-semibold">
           <FolderGit2 className="h-3 w-3 shrink-0" />
-          <span>{hit.project_name || 'Global'}</span>
+          <span>{hit.project_name || "Global"}</span>
         </span>
         {(hit.parent_id || hit.nesting_depth > 0) && (
           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-accent-purple-surface text-accent-purple border border-accent-purple-border font-semibold">
@@ -86,7 +94,9 @@ const SearchHitRow = React.memo(function SearchHitRow({ hit, onSelect }) {
           </span>
         )}
         <span>•</span>
-        <span className="font-mono">ID: {hit.conversation_id.slice(0, 8)}...</span>
+        <span className="font-mono">
+          ID: {hit.conversation_id.slice(0, 8)}...
+        </span>
         {hit.source && (
           <>
             <span>•</span>
@@ -99,24 +109,25 @@ const SearchHitRow = React.memo(function SearchHitRow({ hit, onSelect }) {
 });
 
 const NESTING_OPTIONS = [
-  { id: 'root', label: 'Root Sessions' },
-  { id: 'all', label: 'All' },
-  { id: 'subagents', label: 'Subagents', icon: GitBranch }
+  { id: "root", label: "Root Sessions" },
+  { id: "all", label: "All" },
+  { id: "subagents", label: "Subagents", icon: GitBranch },
 ];
 
 export function SearchModal({ isOpen, onClose }) {
   const { settings } = useSettings();
-  const defaultNesting = settings?.hideSubagentsByDefault === false ? 'all' : 'root';
-  const [query, setQuery] = React.useState('');
-  const [debouncedQuery, setDebouncedQuery] = React.useState('');
+  const defaultNesting =
+    settings?.hideSubagentsByDefault === false ? "all" : "root";
+  const [query, setQuery] = React.useState("");
+  const [debouncedQuery, setDebouncedQuery] = React.useState("");
   const [nesting, setNesting] = React.useState(defaultNesting);
   const scrollContainerRef = React.useRef(null);
   const navigate = useNavigate();
 
   React.useEffect(() => {
     if (!isOpen) {
-      setQuery('');
-      setDebouncedQuery('');
+      setQuery("");
+      setDebouncedQuery("");
       setNesting(defaultNesting);
     }
   }, [isOpen, defaultNesting]);
@@ -124,7 +135,7 @@ export function SearchModal({ isOpen, onClose }) {
   React.useEffect(() => {
     const trimmed = query.trim();
     if (!trimmed) {
-      setDebouncedQuery('');
+      setDebouncedQuery("");
       return undefined;
     }
     const handler = setTimeout(() => {
@@ -139,30 +150,31 @@ export function SearchModal({ isOpen, onClose }) {
     isFetching,
     hasNextPage,
     isFetchingNextPage,
-    fetchNextPage
+    fetchNextPage,
   } = useInfiniteQuery({
-    queryKey: ['globalSearch', debouncedQuery, nesting],
+    queryKey: ["globalSearch", debouncedQuery, nesting],
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) =>
       searchConversations(
         debouncedQuery,
         { page: pageParam, pageSize: SEARCH_PAGE_SIZE, nesting },
-        { signal }
+        { signal },
       ),
     getNextPageParam: (lastPage) => {
       const pag = lastPage?.pagination;
       if (!pag) return undefined;
       if (pag.hasMore) return (pag.page || 1) + 1;
-      if (pag.page && pag.totalPages && pag.page < pag.totalPages) return pag.page + 1;
+      if (pag.page && pag.totalPages && pag.page < pag.totalPages)
+        return pag.page + 1;
       return undefined;
     },
     enabled: Boolean(isOpen && debouncedQuery),
-    placeholderData: keepPreviousData
+    placeholderData: keepPreviousData,
   });
 
   const results = React.useMemo(
     () => (data?.pages || []).flatMap((p) => p.data || []),
-    [data]
+    [data],
   );
   const totalCount = data?.pages?.[0]?.pagination?.total ?? results.length;
 
@@ -171,7 +183,7 @@ export function SearchModal({ isOpen, onClose }) {
       onClose();
       navigate(`/conversations/${convId}`);
     },
-    [onClose, navigate]
+    [onClose, navigate],
   );
 
   const hasTypedQuery = Boolean(query.trim());
@@ -191,7 +203,9 @@ export function SearchModal({ isOpen, onClose }) {
             className="flex-1 bg-transparent text-sm text-text-main placeholder:text-text-muted focus:outline-none"
             autoFocus
           />
-          {showSpinner && <Loader2 className="h-4 w-4 animate-spin text-accent-blue shrink-0" />}
+          {showSpinner && (
+            <Loader2 className="h-4 w-4 animate-spin text-accent-blue shrink-0" />
+          )}
           <kbd className="hidden sm:inline-flex h-5 items-center gap-1 rounded border border-accent-blue-border bg-white px-1.5 font-mono text-[10px] font-medium text-accent-blue shadow-xs">
             ESC
           </kbd>
@@ -200,7 +214,9 @@ export function SearchModal({ isOpen, onClose }) {
         {/* Filter Controls Bar */}
         <div className="flex items-center justify-between px-4 py-2 bg-accent-blue-surface/25 border-b border-accent-blue-border/60 text-xs">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] text-accent-blue font-semibold">Type:</span>
+            <span className="text-[11px] text-accent-blue font-semibold">
+              Type:
+            </span>
             <div className="inline-flex p-0.5 rounded-lg bg-accent-blue-surface/60 border border-accent-blue-border/80">
               {NESTING_OPTIONS.map((item) => {
                 const isActive = nesting === item.id;
@@ -211,14 +227,19 @@ export function SearchModal({ isOpen, onClose }) {
                     type="button"
                     onClick={() => setNesting(item.id)}
                     className={cn(
-                      'px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1',
+                      "px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1",
                       isActive
-                        ? 'bg-accent-blue text-white shadow-xs font-semibold'
-                        : 'text-accent-blue/80 hover:text-accent-blue hover:bg-white/75'
+                        ? "bg-accent-blue text-white shadow-xs font-semibold"
+                        : "text-accent-blue/80 hover:text-accent-blue hover:bg-white/75",
                     )}
                   >
                     {IconComp && (
-                      <IconComp className={cn('h-3 w-3', isActive ? 'text-white' : 'text-accent-purple')} />
+                      <IconComp
+                        className={cn(
+                          "h-3 w-3",
+                          isActive ? "text-white" : "text-accent-purple",
+                        )}
+                      />
                     )}
                     <span>{item.label}</span>
                   </button>
@@ -228,19 +249,28 @@ export function SearchModal({ isOpen, onClose }) {
           </div>
           {results.length > 0 && (
             <span className="text-[11px] text-accent-blue font-mono font-medium">
-              {results.length} of {totalCount} {totalCount === 1 ? 'match' : 'matches'}
+              {results.length} of {totalCount}{" "}
+              {totalCount === 1 ? "match" : "matches"}
             </span>
           )}
         </div>
 
         {/* Results Stream with Infinite Scroll */}
-        <div ref={scrollContainerRef} className="max-h-[60vh] overflow-y-auto divide-y divide-border-subtle p-1">
+        <div
+          ref={scrollContainerRef}
+          className="max-h-[60vh] overflow-y-auto divide-y divide-border-subtle p-1"
+        >
           {!hasTypedQuery ? (
             <div className="p-8 text-center text-xs text-text-muted font-medium">
-              Type keywords or phrases to search indexed conversations across all workspaces.
+              Type keywords or phrases to search indexed conversations across
+              all workspaces.
             </div>
           ) : (isLoading && results.length === 0) || !debouncedQuery ? (
-            <div className="divide-y divide-border-subtle/60" role="status" aria-label="Searching conversations">
+            <div
+              className="divide-y divide-border-subtle/60"
+              role="status"
+              aria-label="Searching conversations"
+            >
               {[1, 2, 3, 4].map((i) => (
                 <div key={i} className="p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -259,7 +289,11 @@ export function SearchModal({ isOpen, onClose }) {
           ) : (
             <>
               {results.map((hit) => (
-                <SearchHitRow key={hit.conversation_id} hit={hit} onSelect={handleSelect} />
+                <SearchHitRow
+                  key={hit.conversation_id}
+                  hit={hit}
+                  onSelect={handleSelect}
+                />
               ))}
               <InfiniteScrollSentinel
                 hasNextPage={hasNextPage}

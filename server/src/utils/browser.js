@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn } from "node:child_process";
 
 /**
  * Attempts to launch default system browser to the target URL.
@@ -11,22 +11,22 @@ export async function openBrowser(url) {
   let command;
   let args;
 
-  if (platform === 'darwin') {
-    command = 'open';
+  if (platform === "darwin") {
+    command = "open";
     args = [url];
-  } else if (platform === 'win32') {
-    command = 'cmd.exe';
-    args = ['/c', 'start', '""', url];
+  } else if (platform === "win32") {
+    command = "cmd.exe";
+    args = ["/c", "start", '""', url];
   } else {
     // Linux, BSD, etc.
-    command = 'xdg-open';
+    command = "xdg-open";
     args = [url];
   }
 
   return new Promise((resolve) => {
     try {
-      const child = spawn(command, args, { stdio: 'ignore', detached: true });
-      child.on('error', () => {
+      const child = spawn(command, args, { stdio: "ignore", detached: true });
+      child.on("error", () => {
         console.log(`Could not open browser automatically. Access at: ${url}`);
         resolve(false);
       });

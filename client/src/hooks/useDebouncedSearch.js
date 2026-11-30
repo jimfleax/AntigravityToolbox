@@ -1,4 +1,4 @@
-import * as React from 'react';
+import * as React from "react";
 
 /**
  * Custom hook for debounced search inputs with safe dependency management.
@@ -9,7 +9,7 @@ import * as React from 'react';
  * @param {Function} onCommit - Callback fired with trimmed debounced query
  * @returns {[string, Function]} [searchValue, setSearchValue]
  */
-export function useDebouncedSearch(initialValue = '', delay = 300, onCommit) {
+export function useDebouncedSearch(initialValue = "", delay = 300, onCommit) {
   const [value, setValue] = React.useState(initialValue);
   const onCommitRef = React.useRef(onCommit);
 

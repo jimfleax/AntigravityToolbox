@@ -1,37 +1,49 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const BUILTIN_OAUTH_PATH = path.resolve(__dirname, '../../config/builtinOAuth.generated.json');
+const BUILTIN_OAUTH_PATH = path.resolve(
+  __dirname,
+  "../../config/builtinOAuth.generated.json",
+);
 
 export class OAuthExchangeError extends Error {
-  constructor(message = 'Failed to exchange authorization code with Google', details = {}) {
+  constructor(
+    message = "Failed to exchange authorization code with Google",
+    details = {},
+  ) {
     super(message);
-    this.name = 'OAuthExchangeError';
-    this.code = 'OAUTH_EXCHANGE_ERROR';
+    this.name = "OAuthExchangeError";
+    this.code = "OAUTH_EXCHANGE_ERROR";
     this.status = 502;
     this.details = details;
   }
 }
 
 export class OAuthProfileError extends Error {
-  constructor(message = 'Failed to fetch user profile from Google', details = {}) {
+  constructor(
+    message = "Failed to fetch user profile from Google",
+    details = {},
+  ) {
     super(message);
-    this.name = 'OAuthProfileError';
-    this.code = 'OAUTH_PROFILE_ERROR';
+    this.name = "OAuthProfileError";
+    this.code = "OAUTH_PROFILE_ERROR";
     this.status = 502;
     this.details = details;
   }
 }
 
 export class TokenRevokedError extends Error {
-  constructor(message = 'OAuth token has been revoked or expired', details = {}) {
+  constructor(
+    message = "OAuth token has been revoked or expired",
+    details = {},
+  ) {
     super(message);
-    this.name = 'TokenRevokedError';
-    this.code = 'TOKEN_REVOKED';
+    this.name = "TokenRevokedError";
+    this.code = "TOKEN_REVOKED";
     this.status = 401;
     this.ownerId = details.ownerId ?? null;
     this.cause = details.cause;
@@ -40,19 +52,23 @@ export class TokenRevokedError extends Error {
 }
 
 export class SessionError extends Error {
-  constructor(message = 'Session error', code = 'UNAUTHENTICATED', status = 401) {
+  constructor(
+    message = "Session error",
+    code = "UNAUTHENTICATED",
+    status = 401,
+  ) {
     super(message);
-    this.name = 'SessionError';
+    this.name = "SessionError";
     this.code = code;
     this.status = status;
   }
 }
 
 export class OAuthNotConfiguredError extends Error {
-  constructor(message = 'Google OAuth credentials are not configured') {
+  constructor(message = "Google OAuth credentials are not configured") {
     super(message);
-    this.name = 'OAuthNotConfiguredError';
-    this.code = 'OAUTH_NOT_CONFIGURED';
+    this.name = "OAuthNotConfiguredError";
+    this.code = "OAUTH_NOT_CONFIGURED";
     this.status = 503;
   }
 }
@@ -64,27 +80,36 @@ export class OAuthNotConfiguredError extends Error {
  * @returns {string}
  */
 export function redactSecrets(input, extraSecrets = []) {
-  let text = input instanceof Error ? (input.message || String(input)) : String(input ?? '');
+  let text =
+    input instanceof Error
+      ? input.message || String(input)
+      : String(input ?? "");
 
   for (const secret of extraSecrets) {
-    if (typeof secret === 'string' && secret.length >= 4) {
-      text = text.split(secret).join('[REDACTED]');
+    if (typeof secret === "string" && secret.length >= 4) {
+      text = text.split(secret).join("[REDACTED]");
     }
   }
 
   return text
-    .replace(/Bearer\s+[A-Za-z0-9._+/~=-]+/gi, 'Bearer [REDACTED]')
-    .replace(/(client_secret|refresh_token|access_token|id_token|code_verifier|txSecret|tx_secret)=([^\s&]+)/gi, '$1=[REDACTED]')
-    .replace(/("(?:client_secret|refresh_token|access_token|id_token|code_verifier|txSecret|password|secret)"\s*:\s*)"[^"]*"/gi, '$1"[REDACTED]"');
+    .replace(/Bearer\s+[A-Za-z0-9._+/~=-]+/gi, "Bearer [REDACTED]")
+    .replace(
+      /(client_secret|refresh_token|access_token|id_token|code_verifier|txSecret|tx_secret)=([^\s&]+)/gi,
+      "$1=[REDACTED]",
+    )
+    .replace(
+      /("(?:client_secret|refresh_token|access_token|id_token|code_verifier|txSecret|password|secret)"\s*:\s*)"[^"]*"/gi,
+      '$1"[REDACTED]"',
+    );
 }
 
 export function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 let cachedBrandIconDataUri;
@@ -94,13 +119,13 @@ function getBrandIconDataUri() {
     return cachedBrandIconDataUri;
   }
   const candidates = [
-    path.resolve(__dirname, '../../../../client/dist/icon-192x192.png'),
-    path.resolve(__dirname, '../../../../client/public/icon-192x192.png')
+    path.resolve(__dirname, "../../../../client/dist/icon-192x192.png"),
+    path.resolve(__dirname, "../../../../client/public/icon-192x192.png"),
   ];
   for (const candidate of candidates) {
     try {
       if (fs.existsSync(candidate)) {
-        const b64 = fs.readFileSync(candidate).toString('base64');
+        const b64 = fs.readFileSync(candidate).toString("base64");
         cachedBrandIconDataUri = `data:image/png;base64,${b64}`;
         return cachedBrandIconDataUri;
       }
@@ -113,7 +138,7 @@ function getBrandIconDataUri() {
 }
 
 function getFlowIconSvg(flow) {
-  if (flow === 'drive') {
+  if (flow === "drive") {
     return `<svg width="16" height="16" viewBox="0 0 87.3 78" aria-hidden="true">
       <path d="M6.6 66.85l3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3L27.5 53H0c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
       <path d="M43.65 25L29.9 1.2C28.55 2 27.4 3.1 26.6 4.5L1.2 48.5A9.06 9.06 0 0 0 0 53h27.5z" fill="#00ac47"/>
@@ -146,7 +171,7 @@ function getStatusIconSvg(success) {
 }
 
 function getInitials(name, email) {
-  const source = String(name || email || 'U').trim();
+  const source = String(name || email || "U").trim();
   const parts = source.split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
     return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
@@ -156,16 +181,18 @@ function getInitials(name, email) {
 
 export function renderElectronOAuthHtml({
   success,
-  flow = 'signin',
+  flow = "signin",
   title,
   heading,
   detail,
   user = null,
   errorCode = null,
-  badgeText = null
+  badgeText = null,
 }) {
   const iconDataUri = getBrandIconDataUri();
-  const faviconTag = iconDataUri ? `<link rel="icon" type="image/png" href="${iconDataUri}" />` : '';
+  const faviconTag = iconDataUri
+    ? `<link rel="icon" type="image/png" href="${iconDataUri}" />`
+    : "";
   const brandLogo = iconDataUri
     ? `<img src="${iconDataUri}" alt="Antigravity Toolbox" class="brand-logo" />`
     : `<div class="brand-logo-fallback" aria-hidden="true">
@@ -175,31 +202,39 @@ export function renderElectronOAuthHtml({
       </div>`;
 
   const resolvedBadgeText =
-    badgeText || (success ? (flow === 'drive' ? 'Drive Connected' : 'Sign-in Complete') : 'Action Required');
-  const flowLabel = flow === 'drive' ? 'Google Drive Integration' : 'Google Account Sign-In';
+    badgeText ||
+    (success
+      ? flow === "drive"
+        ? "Drive Connected"
+        : "Sign-in Complete"
+      : "Action Required");
+  const flowLabel =
+    flow === "drive" ? "Google Drive Integration" : "Google Account Sign-In";
   const flowIcon = getFlowIconSvg(flow);
   const statusIcon = getStatusIconSvg(success);
 
-  const displayName = user?.name || user?.email || '';
-  const displayEmail = user?.email || '';
-  const initials = displayName ? escapeHtml(getInitials(user?.name, user?.email)) : '';
+  const displayName = user?.name || user?.email || "";
+  const displayEmail = user?.email || "";
+  const initials = displayName
+    ? escapeHtml(getInitials(user?.name, user?.email))
+    : "";
   const scopeNote =
-    flow === 'drive'
-      ? 'App-folder backup &amp; restore access granted'
-      : 'Google account authenticated';
+    flow === "drive"
+      ? "App-folder backup &amp; restore access granted"
+      : "Google account authenticated";
 
   const accountCardHtml =
     success && (displayName || displayEmail)
       ? `<div class="account-chip">
           <div class="avatar" aria-hidden="true">${initials}</div>
           <div class="account-meta">
-            ${displayName ? `<div class="account-name">${escapeHtml(displayName)}</div>` : ''}
-            ${displayEmail && displayEmail !== displayName ? `<div class="account-email">${escapeHtml(displayEmail)}</div>` : ''}
+            ${displayName ? `<div class="account-name">${escapeHtml(displayName)}</div>` : ""}
+            ${displayEmail && displayEmail !== displayName ? `<div class="account-email">${escapeHtml(displayEmail)}</div>` : ""}
             <div class="account-scope">${scopeNote}</div>
           </div>
           <div class="flow-badge" title="${escapeHtml(flowLabel)}">${flowIcon}</div>
         </div>`
-      : '';
+      : "";
 
   const errorBoxHtml = !success
     ? `${
@@ -208,12 +243,12 @@ export function renderElectronOAuthHtml({
               <span class="error-label">Error code</span>
               <code class="error-code">${escapeHtml(errorCode)}</code>
             </div>`
-          : ''
+          : ""
       }
       <div class="next-step-hint">
         Return to <strong>Antigravity Toolbox</strong> and try again. You can close this browser tab at any time.
       </div>`
-    : '';
+    : "";
 
   const bridgeBadgeIcon = success
     ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`
@@ -242,12 +277,12 @@ export function renderElectronOAuthHtml({
       --accent-blue: #1a73e8;
       --accent-blue-surface: #e8f0fe;
       --accent-blue-border: #d2e3fc;
-      --status-fg: ${success ? '#137333' : '#c5221f'};
-      --status-bg: ${success ? '#e6f4ea' : '#fce8e6'};
-      --status-border: ${success ? '#ceead6' : '#fad2cf'};
-      --status-dot: ${success ? '#34a853' : '#ea4335'};
-      --status-halo: ${success ? 'rgba(52, 168, 83, 0.18)' : 'rgba(234, 67, 53, 0.18)'};
-      --ambient-secondary: ${success ? 'rgba(52, 168, 83, 0.07)' : 'rgba(234, 67, 53, 0.07)'};
+      --status-fg: ${success ? "#137333" : "#c5221f"};
+      --status-bg: ${success ? "#e6f4ea" : "#fce8e6"};
+      --status-border: ${success ? "#ceead6" : "#fad2cf"};
+      --status-dot: ${success ? "#34a853" : "#ea4335"};
+      --status-halo: ${success ? "rgba(52, 168, 83, 0.18)" : "rgba(234, 67, 53, 0.18)"};
+      --ambient-secondary: ${success ? "rgba(52, 168, 83, 0.07)" : "rgba(234, 67, 53, 0.07)"};
     }
     @keyframes cardEnter {
       from {
@@ -571,7 +606,7 @@ export function renderElectronOAuthHtml({
         </div>
       </div>
 
-      <div class="status-pill" role="${success ? 'status' : 'alert'}">
+      <div class="status-pill" role="${success ? "status" : "alert"}">
         ${statusIcon}
         <span>${escapeHtml(resolvedBadgeText)}</span>
       </div>
@@ -593,16 +628,19 @@ export function renderElectronOAuthHtml({
 }
 
 export function generateOAuthState() {
-  return crypto.randomBytes(24).toString('base64url');
+  return crypto.randomBytes(24).toString("base64url");
 }
 
 export function generateTxSecret() {
-  return crypto.randomBytes(24).toString('base64url');
+  return crypto.randomBytes(24).toString("base64url");
 }
 
 export function generatePkcePair() {
-  const codeVerifier = crypto.randomBytes(32).toString('base64url');
-  const codeChallenge = crypto.createHash('sha256').update(codeVerifier).digest('base64url');
+  const codeVerifier = crypto.randomBytes(32).toString("base64url");
+  const codeChallenge = crypto
+    .createHash("sha256")
+    .update(codeVerifier)
+    .digest("base64url");
   return { codeVerifier, codeChallenge };
 }
 
@@ -620,46 +658,58 @@ export function resolveGoogleOAuthConfig({ env = process.env } = {}) {
     env.ANTIGRAVITY_GOOGLE_CLIENT_ID ||
     env.GOOGLE_CLIENT_ID ||
     env.AUTH_GOOGLE_ID ||
-    ''
+    ""
   ).trim();
   const envClientSecret = (
     env.ANTIGRAVITY_GOOGLE_CLIENT_SECRET ||
     env.GOOGLE_CLIENT_SECRET ||
     env.AUTH_GOOGLE_SECRET ||
-    ''
+    ""
   ).trim();
 
   if (envClientId) {
     return {
       configured: true,
-      credentialSource: 'env',
+      credentialSource: "env",
       clientId: envClientId,
-      clientSecret: envClientSecret || null
+      clientSecret: envClientSecret || null,
     };
   }
 
-  const builtinClientId = (env.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID || '').trim();
-  const builtinClientSecret = (env.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET || '').trim();
+  const builtinClientId = (
+    env.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID || ""
+  ).trim();
+  const builtinClientSecret = (
+    env.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET || ""
+  ).trim();
   if (builtinClientId) {
     return {
       configured: true,
-      credentialSource: 'builtin',
+      credentialSource: "builtin",
       clientId: builtinClientId,
-      clientSecret: builtinClientSecret || null
+      clientSecret: builtinClientSecret || null,
     };
   }
 
-  if (env.NODE_ENV !== 'test' && !env.VITEST && fs.existsSync(BUILTIN_OAUTH_PATH)) {
+  if (
+    env.NODE_ENV !== "test" &&
+    !env.VITEST &&
+    fs.existsSync(BUILTIN_OAUTH_PATH)
+  ) {
     try {
-      const parsed = JSON.parse(fs.readFileSync(BUILTIN_OAUTH_PATH, 'utf8'));
-      const fileClientId = typeof parsed?.clientId === 'string' ? parsed.clientId.trim() : '';
-      const fileClientSecret = typeof parsed?.clientSecret === 'string' ? parsed.clientSecret.trim() : '';
+      const parsed = JSON.parse(fs.readFileSync(BUILTIN_OAUTH_PATH, "utf8"));
+      const fileClientId =
+        typeof parsed?.clientId === "string" ? parsed.clientId.trim() : "";
+      const fileClientSecret =
+        typeof parsed?.clientSecret === "string"
+          ? parsed.clientSecret.trim()
+          : "";
       if (fileClientId) {
         return {
           configured: true,
-          credentialSource: 'builtin',
+          credentialSource: "builtin",
           clientId: fileClientId,
-          clientSecret: fileClientSecret || null
+          clientSecret: fileClientSecret || null,
         };
       }
     } catch {
@@ -669,21 +719,29 @@ export function resolveGoogleOAuthConfig({ env = process.env } = {}) {
 
   return {
     configured: false,
-    credentialSource: 'none',
+    credentialSource: "none",
     clientId: null,
-    clientSecret: null
+    clientSecret: null,
   };
 }
 
-export async function buildGoogleAuthClient({ clientId, clientSecret, redirectUri }) {
-  const { google } = await import('googleapis');
-  return new google.auth.OAuth2(clientId, clientSecret || undefined, redirectUri);
+export async function buildGoogleAuthClient({
+  clientId,
+  clientSecret,
+  redirectUri,
+}) {
+  const { google } = await import("googleapis");
+  return new google.auth.OAuth2(
+    clientId,
+    clientSecret || undefined,
+    redirectUri,
+  );
 }
 
-export const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+export const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
 export function hasDriveFileScope(scopeStr) {
-  if (typeof scopeStr !== 'string' || !scopeStr.trim()) {
+  if (typeof scopeStr !== "string" || !scopeStr.trim()) {
     return false;
   }
   return scopeStr.trim().split(/\s+/).includes(DRIVE_FILE_SCOPE);
@@ -694,67 +752,84 @@ export function buildGoogleAuthUrl({
   redirectUri,
   state,
   codeChallenge,
-  scopes = ['openid', 'email', 'profile'],
-  accessType = 'online',
-  prompt = 'select_account',
+  scopes = ["openid", "email", "profile"],
+  accessType = "online",
+  prompt = "select_account",
   includeGrantedScopes,
-  loginHint
+  loginHint,
 }) {
-  const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-  url.searchParams.set('client_id', clientId);
-  url.searchParams.set('redirect_uri', redirectUri);
-  url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', Array.isArray(scopes) ? scopes.join(' ') : String(scopes));
-  url.searchParams.set('access_type', accessType);
-  url.searchParams.set('state', state);
-  url.searchParams.set('prompt', prompt);
-  url.searchParams.set('code_challenge', codeChallenge);
-  url.searchParams.set('code_challenge_method', 'S256');
+  const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+  url.searchParams.set("client_id", clientId);
+  url.searchParams.set("redirect_uri", redirectUri);
+  url.searchParams.set("response_type", "code");
+  url.searchParams.set(
+    "scope",
+    Array.isArray(scopes) ? scopes.join(" ") : String(scopes),
+  );
+  url.searchParams.set("access_type", accessType);
+  url.searchParams.set("state", state);
+  url.searchParams.set("prompt", prompt);
+  url.searchParams.set("code_challenge", codeChallenge);
+  url.searchParams.set("code_challenge_method", "S256");
   if (includeGrantedScopes !== undefined) {
-    url.searchParams.set('include_granted_scopes', String(Boolean(includeGrantedScopes)));
+    url.searchParams.set(
+      "include_granted_scopes",
+      String(Boolean(includeGrantedScopes)),
+    );
   }
   if (loginHint) {
-    url.searchParams.set('login_hint', String(loginHint));
+    url.searchParams.set("login_hint", String(loginHint));
   }
   return url.toString();
 }
 
 export function createDefaultOAuthProvider(options = {}) {
   const {
-    tokenUrl = 'https://oauth2.googleapis.com/token',
-    userInfoUrl = 'https://www.googleapis.com/oauth2/v3/userinfo',
-    revokeUrl = 'https://oauth2.googleapis.com/revoke'
+    tokenUrl = "https://oauth2.googleapis.com/token",
+    userInfoUrl = "https://www.googleapis.com/oauth2/v3/userinfo",
+    revokeUrl = "https://oauth2.googleapis.com/revoke",
   } = options;
 
   return {
-    async exchangeCodeForTokens({ code, codeVerifier, clientId, clientSecret, redirectUri }) {
+    async exchangeCodeForTokens({
+      code,
+      codeVerifier,
+      clientId,
+      clientSecret,
+      redirectUri,
+    }) {
       const params = new URLSearchParams({
         code,
         client_id: clientId,
         redirect_uri: redirectUri,
-        grant_type: 'authorization_code',
-        code_verifier: codeVerifier
+        grant_type: "authorization_code",
+        code_verifier: codeVerifier,
       });
       if (clientSecret) {
-        params.set('client_secret', clientSecret);
+        params.set("client_secret", clientSecret);
       }
 
       let res;
       let body;
       try {
         res = await fetch(tokenUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: params.toString()
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: params.toString(),
         });
         body = await res.json();
       } catch (err) {
-        throw new OAuthExchangeError(redactSecrets(err, [clientSecret, codeVerifier]));
+        throw new OAuthExchangeError(
+          redactSecrets(err, [clientSecret, codeVerifier]),
+        );
       }
 
       if (!res.ok || body?.error) {
-        const msg = body?.error_description || body?.error || `HTTP ${res.status}`;
-        throw new OAuthExchangeError(redactSecrets(msg, [clientSecret, codeVerifier]));
+        const msg =
+          body?.error_description || body?.error || `HTTP ${res.status}`;
+        throw new OAuthExchangeError(
+          redactSecrets(msg, [clientSecret, codeVerifier]),
+        );
       }
 
       return body;
@@ -765,7 +840,7 @@ export function createDefaultOAuthProvider(options = {}) {
       let body;
       try {
         res = await fetch(userInfoUrl, {
-          headers: { Authorization: `Bearer ${accessToken}` }
+          headers: { Authorization: `Bearer ${accessToken}` },
         });
         body = await res.json();
       } catch (err) {
@@ -773,7 +848,9 @@ export function createDefaultOAuthProvider(options = {}) {
       }
 
       if (!res.ok || !body?.sub || !body?.email) {
-        throw new OAuthProfileError(`Failed to fetch userinfo (HTTP ${res.status})`);
+        throw new OAuthProfileError(
+          `Failed to fetch userinfo (HTTP ${res.status})`,
+        );
       }
 
       const sub = String(body.sub);
@@ -781,9 +858,9 @@ export function createDefaultOAuthProvider(options = {}) {
         sub,
         ownerId: `google_${sub}`,
         email: String(body.email),
-        name: typeof body.name === 'string' ? body.name : '',
-        picture: typeof body.picture === 'string' ? body.picture : '',
-        emailVerified: Boolean(body.email_verified)
+        name: typeof body.name === "string" ? body.name : "",
+        picture: typeof body.picture === "string" ? body.picture : "",
+        emailVerified: Boolean(body.email_verified),
       };
     },
 
@@ -793,17 +870,19 @@ export function createDefaultOAuthProvider(options = {}) {
       let res;
       try {
         res = await fetch(revokeUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-          body: params.toString()
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: params.toString(),
         });
       } catch (err) {
-        throw new Error(redactSecrets(err, [token, clientSecret]), { cause: err });
+        throw new Error(redactSecrets(err, [token, clientSecret]), {
+          cause: err,
+        });
       }
       if (!res.ok) {
         throw new Error(`Token revocation failed (HTTP ${res.status})`);
       }
       return { ok: true };
-    }
+    },
   };
 }

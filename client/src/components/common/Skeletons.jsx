@@ -1,6 +1,6 @@
-import { Card } from '../ui/card.jsx';
-import { Skeleton } from '../ui/skeleton.jsx';
-import { cn } from '../../lib/utils.js';
+import { Card } from "../ui/card.jsx";
+import { Skeleton } from "../ui/skeleton.jsx";
+import { cn } from "../../lib/utils.js";
 
 /**
  * Accurate responsive skeleton matching ConversationCard layout.
@@ -9,7 +9,7 @@ export function ConversationCardSkeleton({ className }) {
   return (
     <Card
       accent="none"
-      className={cn('p-5 border border-border-subtle bg-card', className)}
+      className={cn("p-5 border border-border-subtle bg-card", className)}
       aria-hidden="true"
     >
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -52,7 +52,11 @@ export function ConversationCardSkeleton({ className }) {
 
 export function ConversationListSkeleton({ count = 5, className }) {
   return (
-    <div className={cn('space-y-3', className)} role="status" aria-label="Loading conversations">
+    <div
+      className={cn("space-y-3", className)}
+      role="status"
+      aria-label="Loading conversations"
+    >
       {Array.from({ length: count }).map((_, i) => (
         <ConversationCardSkeleton key={i} />
       ))}
@@ -66,7 +70,10 @@ export function ConversationListSkeleton({ count = 5, className }) {
 export function ProjectCardSkeleton({ className }) {
   return (
     <Card
-      className={cn('p-4 sm:p-5 border border-border-subtle bg-card space-y-3', className)}
+      className={cn(
+        "p-4 sm:p-5 border border-border-subtle bg-card space-y-3",
+        className,
+      )}
       aria-hidden="true"
     >
       <div className="flex items-start justify-between gap-3">
@@ -91,7 +98,10 @@ export function ProjectCardSkeleton({ className }) {
 export function ProjectGridSkeleton({ count = 6, className }) {
   return (
     <div
-      className={cn('grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4.5', className)}
+      className={cn(
+        "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4.5",
+        className,
+      )}
       role="status"
       aria-label="Loading projects"
     >
@@ -108,7 +118,10 @@ export function ProjectGridSkeleton({ count = 6, className }) {
 export function EntityCardSkeleton({ className }) {
   return (
     <Card
-      className={cn('p-4 border border-border-subtle bg-card flex flex-col justify-between gap-3', className)}
+      className={cn(
+        "p-4 border border-border-subtle bg-card flex flex-col justify-between gap-3",
+        className,
+      )}
       aria-hidden="true"
     >
       <div className="space-y-2.5">
@@ -136,10 +149,17 @@ export function EntityCardSkeleton({ className }) {
   );
 }
 
-export function EntityGridSkeleton({ count = 8, className, label = 'Loading items' }) {
+export function EntityGridSkeleton({
+  count = 8,
+  className,
+  label = "Loading items",
+}) {
   return (
     <div
-      className={cn('grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4', className)}
+      className={cn(
+        "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4",
+        className,
+      )}
       role="status"
       aria-label={label}
     >
@@ -153,7 +173,10 @@ export function EntityGridSkeleton({ count = 8, className, label = 'Loading item
 /**
  * Accurate responsive split-view skeleton for ArtifactsPage and SkillsPage.
  */
-export function SplitReaderSkeleton({ listCount = 5, label = 'Loading split view' }) {
+export function SplitReaderSkeleton({
+  listCount = 5,
+  label = "Loading split view",
+}) {
   return (
     <div
       className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
@@ -291,9 +314,16 @@ export function TranscriptExchangesSkeleton({ count = 3 }) {
  */
 export function TableRowsSkeleton({ rows = 5, columns = 4, className }) {
   return (
-    <div className={cn('divide-y divide-border-subtle', className)} role="status" aria-label="Loading records">
+    <div
+      className={cn("divide-y divide-border-subtle", className)}
+      role="status"
+      aria-label="Loading records"
+    >
       {Array.from({ length: rows }).map((_, r) => (
-        <div key={r} className="grid grid-cols-1 md:grid-cols-12 items-center gap-3 px-4 py-3.5">
+        <div
+          key={r}
+          className="grid grid-cols-1 md:grid-cols-12 items-center gap-3 px-4 py-3.5"
+        >
           <div className="md:col-span-4 space-y-1.5">
             <Skeleton className="h-4 w-3/4 rounded" />
             <Skeleton className="h-3 w-1/2 rounded" />
@@ -303,7 +333,13 @@ export function TableRowsSkeleton({ rows = 5, columns = 4, className }) {
               <Skeleton className="h-5 w-20 rounded-full" />
             </div>
           )}
-          <div className={columns >= 4 ? 'md:col-span-3 space-y-1.5' : 'md:col-span-5 space-y-1.5'}>
+          <div
+            className={
+              columns >= 4
+                ? "md:col-span-3 space-y-1.5"
+                : "md:col-span-5 space-y-1.5"
+            }
+          >
             <Skeleton className="h-3.5 w-4/5 rounded" />
             <Skeleton className="h-3 w-1/3 rounded" />
           </div>

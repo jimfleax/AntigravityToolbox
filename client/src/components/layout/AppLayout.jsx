@@ -1,14 +1,16 @@
-import * as React from 'react';
-import { Outlet } from 'react-router-dom';
-import { Sidebar } from './Sidebar.jsx';
-import { TitleBar } from './TitleBar.jsx';
-import { ToastProvider } from '../ui/toast.jsx';
-import { PageSkeleton } from '../common/PageSkeleton.jsx';
-import { AsyncBoundary } from '../common/AsyncBoundary.jsx';
-import { ScrollTopFade, useScrollRefState } from '../common/ScrollTopFade.jsx';
+import * as React from "react";
+import { Outlet } from "react-router-dom";
+import { Sidebar } from "./Sidebar.jsx";
+import { TitleBar } from "./TitleBar.jsx";
+import { ToastProvider } from "../ui/toast.jsx";
+import { PageSkeleton } from "../common/PageSkeleton.jsx";
+import { AsyncBoundary } from "../common/AsyncBoundary.jsx";
+import { ScrollTopFade, useScrollRefState } from "../common/ScrollTopFade.jsx";
 
 const SearchModal = React.lazy(() =>
-  import('../modals/SearchModal.jsx').then((m) => ({ default: m.default ?? m.SearchModal }))
+  import("../modals/SearchModal.jsx").then((m) => ({
+    default: m.default ?? m.SearchModal,
+  })),
 );
 
 const MainScrollContext = React.createContext(null);
@@ -22,7 +24,7 @@ export function AppLayout() {
   const {
     ref: mainScrollRef,
     setRef: setMainScrollRef,
-    isScrolled: isMainScrolled
+    isScrolled: isMainScrolled,
   } = useScrollRefState(2);
   const handleOpenSearch = React.useCallback(() => setSearchOpen(true), []);
   const handleCloseSearch = React.useCallback(() => setSearchOpen(false), []);
@@ -30,14 +32,14 @@ export function AppLayout() {
   // Global Cmd+K / Ctrl+K listener
   React.useEffect(() => {
     const handleKeyDown = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
         setSearchOpen((prev) => !prev);
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   return (

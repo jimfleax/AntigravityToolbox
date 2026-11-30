@@ -1,71 +1,71 @@
-import * as React from 'react';
-import { Link } from 'react-router-dom';
-import { EntityCard } from '../ui/EntityCard.jsx';
-import { Badge } from '../ui/badge.jsx';
-import { Button } from '../ui/button.jsx';
-import { formatRelativeTime } from '../../lib/formatters.js';
-import { cn } from '../../lib/utils.js';
-import { MarkdownIcon } from '../ui/MarkdownIcon.jsx';
+import * as React from "react";
+import { Link } from "react-router-dom";
+import { EntityCard } from "../ui/EntityCard.jsx";
+import { Badge } from "../ui/badge.jsx";
+import { Button } from "../ui/button.jsx";
+import { formatRelativeTime } from "../../lib/formatters.js";
+import { cn } from "../../lib/utils.js";
+import { MarkdownIcon } from "../ui/MarkdownIcon.jsx";
 import {
   Code2,
   ClipboardList,
   Terminal,
   Image as ImageIcon,
   Copy,
-  CloudUpload
-} from 'lucide-react';
+  CloudUpload,
+} from "lucide-react";
 
 const CATEGORY_CONFIG = {
   plan: {
-    label: 'Plan',
-    accent: 'purple',
-    titleHover: 'group-hover:text-accent-purple',
-    footerBorder: 'border-t-accent-purple-border/55',
+    label: "Plan",
+    accent: "purple",
+    titleHover: "group-hover:text-accent-purple",
+    footerBorder: "border-t-accent-purple-border/55",
     icon: ClipboardList,
-    bg: 'bg-accent-purple-surface',
-    text: 'text-accent-purple',
-    border: 'border-accent-purple-border'
+    bg: "bg-accent-purple-surface",
+    text: "text-accent-purple",
+    border: "border-accent-purple-border",
   },
   code: {
-    label: 'Code',
-    accent: 'green',
-    titleHover: 'group-hover:text-presence-active',
-    footerBorder: 'border-t-presence-active-border/60',
+    label: "Code",
+    accent: "green",
+    titleHover: "group-hover:text-presence-active",
+    footerBorder: "border-t-presence-active-border/60",
     icon: Code2,
-    bg: 'bg-presence-active-surface',
-    text: 'text-presence-active',
-    border: 'border-presence-active-border'
+    bg: "bg-presence-active-surface",
+    text: "text-presence-active",
+    border: "border-presence-active-border",
   },
   image: {
-    label: 'Image',
-    accent: 'red',
-    titleHover: 'group-hover:text-presence-destructive',
-    footerBorder: 'border-t-presence-destructive-border/55',
+    label: "Image",
+    accent: "red",
+    titleHover: "group-hover:text-presence-destructive",
+    footerBorder: "border-t-presence-destructive-border/55",
     icon: ImageIcon,
-    bg: 'bg-presence-destructive-surface',
-    text: 'text-presence-destructive',
-    border: 'border-presence-destructive-border'
+    bg: "bg-presence-destructive-surface",
+    text: "text-presence-destructive",
+    border: "border-presence-destructive-border",
   },
   scratch: {
-    label: 'Scratch',
-    accent: 'amber',
-    titleHover: 'group-hover:text-presence-warning',
-    footerBorder: 'border-t-presence-warning-border/60',
+    label: "Scratch",
+    accent: "amber",
+    titleHover: "group-hover:text-presence-warning",
+    footerBorder: "border-t-presence-warning-border/60",
     icon: Terminal,
-    bg: 'bg-presence-warning-surface',
-    text: 'text-presence-warning',
-    border: 'border-presence-warning-border'
+    bg: "bg-presence-warning-surface",
+    text: "text-presence-warning",
+    border: "border-presence-warning-border",
   },
   document: {
-    label: 'MD',
-    accent: 'blue',
-    titleHover: 'group-hover:text-accent-blue',
-    footerBorder: 'border-t-accent-blue-border/55',
+    label: "MD",
+    accent: "blue",
+    titleHover: "group-hover:text-accent-blue",
+    footerBorder: "border-t-accent-blue-border/55",
     icon: MarkdownIcon,
-    bg: 'bg-accent-blue-surface',
-    text: 'text-accent-blue',
-    border: 'border-accent-blue-border'
-  }
+    bg: "bg-accent-blue-surface",
+    text: "text-accent-blue",
+    border: "border-accent-blue-border",
+  },
 };
 
 /**
@@ -78,17 +78,21 @@ export const ArtifactCard = React.memo(function ArtifactCard({
   onCopyPath,
   onBackup,
   onFilterProject,
-  _onFilterConversation
+  _onFilterConversation,
 }) {
   if (!artifact) return null;
 
-  const categoryConfig = CATEGORY_CONFIG[artifact.category] || CATEGORY_CONFIG.document;
-  const isMd = artifact.extension === 'md' || artifact.name?.endsWith('.md');
-  const CategoryIcon = isMd && artifact.category !== 'plan' ? MarkdownIcon : categoryConfig.icon;
+  const categoryConfig =
+    CATEGORY_CONFIG[artifact.category] || CATEGORY_CONFIG.document;
+  const isMd = artifact.extension === "md" || artifact.name?.endsWith(".md");
+  const CategoryIcon =
+    isMd && artifact.category !== "plan" ? MarkdownIcon : categoryConfig.icon;
   const metadata = artifact.metadata || {};
 
-  const hasValidProject = Boolean(artifact.project_name && artifact.project_name !== 'Unknown');
-  const projectLabel = artifact.project_name || 'Global';
+  const hasValidProject = Boolean(
+    artifact.project_name && artifact.project_name !== "Unknown",
+  );
+  const projectLabel = artifact.project_name || "Global";
 
   const metaItems = [
     hasValidProject && onFilterProject ? (
@@ -104,7 +108,10 @@ export const ArtifactCard = React.memo(function ArtifactCard({
         {projectLabel}
       </button>
     ) : (
-      <span className="truncate max-w-[100px] sm:max-w-[120px]" title={projectLabel}>
+      <span
+        className="truncate max-w-[100px] sm:max-w-[120px]"
+        title={projectLabel}
+      >
         {projectLabel}
       </span>
     ),
@@ -116,7 +123,9 @@ export const ArtifactCard = React.memo(function ArtifactCard({
     >
       {artifact.conversation_title || artifact.conversation_id?.slice(0, 8)}
     </Link>,
-    <span className="shrink-0">{formatRelativeTime(artifact.modified_at)}</span>
+    <span className="shrink-0">
+      {formatRelativeTime(artifact.modified_at)}
+    </span>,
   ];
 
   return (
@@ -128,7 +137,11 @@ export const ArtifactCard = React.memo(function ArtifactCard({
       <div className="space-y-1.5">
         <EntityCard.Header
           icon={CategoryIcon}
-          iconClassName={cn(categoryConfig.bg, categoryConfig.text, categoryConfig.border)}
+          iconClassName={cn(
+            categoryConfig.bg,
+            categoryConfig.text,
+            categoryConfig.border,
+          )}
           title={artifact.name}
           titleHoverClassName={categoryConfig.titleHover}
           badges={
@@ -143,10 +156,10 @@ export const ArtifactCard = React.memo(function ArtifactCard({
               )}
               <Badge
                 className={cn(
-                  'text-[10px] font-medium px-1.5 py-0 border',
+                  "text-[10px] font-medium px-1.5 py-0 border",
                   categoryConfig.bg,
                   categoryConfig.text,
-                  categoryConfig.border
+                  categoryConfig.border,
                 )}
               >
                 {categoryConfig.label}

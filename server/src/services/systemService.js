@@ -3,7 +3,10 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import crypto from "node:crypto";
 import { getAntigravityPaths, verifyPaths } from "../config/paths.js";
-import { validateTerminalCommand, validateCliResumeTemplate } from "../utils/commandSecurity.js";
+import {
+  validateTerminalCommand,
+  validateCliResumeTemplate,
+} from "../utils/commandSecurity.js";
 import { assertCanonicalContainment } from "../utils/pathSecurity.js";
 import { getWritableDb } from "../db/connection.js";
 
@@ -14,7 +17,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   terminal_emulator: "auto",
   custom_terminal_command: "",
   cli_resume_template: "agy --conversation {id}",
-  launch_cwd_mode: "workspace"
+  launch_cwd_mode: "workspace",
 });
 
 /**
@@ -27,7 +30,7 @@ export const LINUX_TERMINAL_CANDIDATES = [
   "konsole",
   "kitty",
   "alacritty",
-  "xterm"
+  "xterm",
 ];
 
 const VALID_LAUNCH_CWD_MODES = new Set(["workspace", "current", "hub"]);
@@ -60,7 +63,7 @@ export function getSystemConfig(rootDir) {
     }
     return {
       ...DEFAULT_CONFIG,
-      ...parsed
+      ...parsed,
     };
   } catch {
     return { ...DEFAULT_CONFIG };
@@ -75,32 +78,50 @@ export function getSystemConfig(rootDir) {
  */
 export function updateSystemConfig(updates, rootDir) {
   if (!updates || typeof updates !== "object" || Array.isArray(updates)) {
-    const error = new Error("Invalid updates: configuration updates must be a non-null object");
+    const error = new Error(
+      "Invalid updates: configuration updates must be a non-null object",
+    );
     error.status = 400;
     error.code = "INVALID_CONFIG_UPDATES";
     throw error;
   }
 
-  if (updates.launch_cwd_mode !== undefined && !VALID_LAUNCH_CWD_MODES.has(updates.launch_cwd_mode)) {
-    const error = new Error("Invalid launch_cwd_mode: \"" + updates.launch_cwd_mode + "\". Allowed: workspace, current, hub");
+  if (
+    updates.launch_cwd_mode !== undefined &&
+    !VALID_LAUNCH_CWD_MODES.has(updates.launch_cwd_mode)
+  ) {
+    const error = new Error(
+      'Invalid launch_cwd_mode: "' +
+        updates.launch_cwd_mode +
+        '". Allowed: workspace, current, hub',
+    );
     error.status = 400;
     error.code = "INVALID_LAUNCH_CWD_MODE";
     throw error;
   }
 
   const current = getSystemConfig(rootDir);
-  const allowedKeys = ["terminal_emulator", "custom_terminal_command", "cli_resume_template", "launch_cwd_mode"];
+  const allowedKeys = [
+    "terminal_emulator",
+    "custom_terminal_command",
+    "cli_resume_template",
+    "launch_cwd_mode",
+  ];
   const sanitizedUpdates = {};
   for (const key of allowedKeys) {
     if (updates[key] !== undefined) {
-      sanitizedUpdates[key] = typeof updates[key] === "string" ? updates[key].trim() : updates[key];
+      sanitizedUpdates[key] =
+        typeof updates[key] === "string" ? updates[key].trim() : updates[key];
     }
   }
 
   if (sanitizedUpdates.cli_resume_template !== undefined) {
     validateCliResumeTemplate(sanitizedUpdates.cli_resume_template);
   }
-  if (sanitizedUpdates.custom_terminal_command !== undefined && sanitizedUpdates.custom_terminal_command !== "") {
+  if (
+    sanitizedUpdates.custom_terminal_command !== undefined &&
+    sanitizedUpdates.custom_terminal_command !== ""
+  ) {
     validateTerminalCommand(sanitizedUpdates.custom_terminal_command);
   }
   if (
@@ -114,18 +135,23 @@ export function updateSystemConfig(updates, rootDir) {
 
   const merged = {
     ...current,
-    ...sanitizedUpdates
+    ...sanitizedUpdates,
   };
 
   const configPath = getHubConfigPath(rootDir);
   const configDir = path.dirname(configPath);
   fs.mkdirSync(configDir, { recursive: true });
-  const tmpPath = path.join(configDir, `hub-config.${process.pid}.${crypto.randomUUID()}.tmp`);
+  const tmpPath = path.join(
+    configDir,
+    `hub-config.${process.pid}.${crypto.randomUUID()}.tmp`,
+  );
   try {
     fs.writeFileSync(tmpPath, JSON.stringify(merged, null, 2), "utf8");
     fs.renameSync(tmpPath, configPath);
   } catch (err) {
-    try { fs.rmSync(tmpPath, { force: true }); } catch {}
+    try {
+      fs.rmSync(tmpPath, { force: true });
+    } catch {}
     throw err;
   }
 
@@ -168,13 +194,13 @@ export async function detectTerminals() {
   if (platform === "darwin") {
     return {
       detected: "Terminal",
-      available: ["Terminal"]
+      available: ["Terminal"],
     };
   }
   if (platform === "win32") {
     return {
       detected: "cmd.exe",
-      available: ["cmd.exe", "powershell.exe"]
+      available: ["cmd.exe", "powershell.exe"],
     };
   }
 
@@ -194,11 +220,12 @@ export async function detectTerminals() {
     }
   }
 
-  const detected = process.env.TERMINAL || (available.length > 0 ? available[0] : null);
+  const detected =
+    process.env.TERMINAL || (available.length > 0 ? available[0] : null);
 
   return {
     detected,
-    available
+    available,
   };
 }
 
@@ -232,7 +259,9 @@ export async function getSystemStatus(db, rootDir) {
 
   let totalConversations = 0;
   try {
-    const row = db.prepare("SELECT COUNT(*) as count FROM conversation_summaries;").get();
+    const row = db
+      .prepare("SELECT COUNT(*) as count FROM conversation_summaries;")
+      .get();
     totalConversations = row?.count ?? 0;
   } catch {}
 
@@ -245,24 +274,24 @@ export async function getSystemStatus(db, rootDir) {
       size_bytes: sizeBytes,
       size_formatted: formatBytes(sizeBytes),
       wal_mode: walMode,
-      total_conversations: totalConversations
+      total_conversations: totalConversations,
     },
     paths: {
       valid: pathCheck.valid,
       geminiRoot: paths.geminiRoot,
       projectsJsonExists: pathCheck.projectsJsonExists,
       summariesDbExists: pathCheck.summariesDbExists,
-      missing: pathCheck.missing
+      missing: pathCheck.missing,
     },
     terminal: {
       detected: termInfo.detected,
-      available: termInfo.available
+      available: termInfo.available,
     },
     system: {
       platform: process.platform,
       node_version: process.version,
-      uptime_seconds: Math.floor(process.uptime())
-    }
+      uptime_seconds: Math.floor(process.uptime()),
+    },
   };
 }
 
@@ -273,12 +302,14 @@ export async function getSystemStatus(db, rootDir) {
  */
 export function checkDatabaseIntegrity(db) {
   const rows = db.prepare("PRAGMA quick_check;").all();
-  const isOk = rows.length === 1 && (rows[0].quick_check === "ok" || Object.values(rows[0])[0] === "ok");
+  const isOk =
+    rows.length === 1 &&
+    (rows[0].quick_check === "ok" || Object.values(rows[0])[0] === "ok");
   return {
     success: true,
     integrity: isOk ? "ok" : "corrupted",
     raw: rows,
-    checked_at: new Date().toISOString()
+    checked_at: new Date().toISOString(),
   };
 }
 
@@ -323,7 +354,7 @@ async function scanDirRecursive(dirPath, itemsList, filterFn = null) {
   const fileStatPromises = [];
 
   for (const entry of entries) {
-    if (entry.name === '.git' || entry.isSymbolicLink()) continue;
+    if (entry.name === ".git" || entry.isSymbolicLink()) continue;
     const fullPath = path.join(dirPath, entry.name);
     if (entry.isDirectory()) {
       subdirs.push(fullPath);
@@ -335,11 +366,11 @@ async function scanDirRecursive(dirPath, itemsList, filterFn = null) {
             itemsList.push({
               name: entry.name,
               path: fullPath,
-              bytes: stat.size
+              bytes: stat.size,
             });
           },
-          () => {}
-        )
+          () => {},
+        ),
       );
     }
   }
@@ -365,7 +396,7 @@ async function addSingleFile(filePath, itemsList) {
       itemsList.push({
         name: path.basename(filePath),
         path: filePath,
-        bytes: stat.size
+        bytes: stat.size,
       });
     }
   } catch {}
@@ -374,7 +405,15 @@ async function addSingleFile(filePath, itemsList) {
 /**
  * Constructs a storage category descriptor with sorted top 5 items.
  */
-function createCategory(id, name, targetPath, items, description, appRoute, cleanable) {
+function createCategory(
+  id,
+  name,
+  targetPath,
+  items,
+  description,
+  appRoute,
+  cleanable,
+) {
   let bytes = 0;
   for (const item of items) {
     bytes += item.bytes;
@@ -382,11 +421,11 @@ function createCategory(id, name, targetPath, items, description, appRoute, clea
   const topItems = items
     .sort((a, b) => b.bytes - a.bytes)
     .slice(0, 5)
-    .map(it => ({
+    .map((it) => ({
       name: it.name,
       path: it.path,
       bytes: it.bytes,
-      formatted_size: formatBytes(it.bytes)
+      formatted_size: formatBytes(it.bytes),
     }));
 
   return {
@@ -400,7 +439,7 @@ function createCategory(id, name, targetPath, items, description, appRoute, clea
     description,
     app_route: appRoute,
     cleanable,
-    top_items: topItems
+    top_items: topItems,
   };
 }
 
@@ -417,7 +456,7 @@ export async function getStorageBreakdown(rootDir, options = {}) {
 
   if (!options.refresh) {
     const cached = storageCacheMap.get(cacheKey);
-    if (cached && (Date.now() - cached.timestamp < STORAGE_CACHE_TTL_MS)) {
+    if (cached && Date.now() - cached.timestamp < STORAGE_CACHE_TTL_MS) {
       return cached.data;
     }
     const inFlight = storageInFlightMap.get(cacheKey);
@@ -438,29 +477,40 @@ export async function getStorageBreakdown(rootDir, options = {}) {
 
     const scanConversations = async () => {
       try {
-        const entries = await fsp.readdir(paths.cli.conversationsDir, { withFileTypes: true });
+        const entries = await fsp.readdir(paths.cli.conversationsDir, {
+          withFileTypes: true,
+        });
         await Promise.all(
           entries
             .filter((entry) => entry.isFile())
-            .map((entry) => addSingleFile(path.join(paths.cli.conversationsDir, entry.name), convItems))
+            .map((entry) =>
+              addSingleFile(
+                path.join(paths.cli.conversationsDir, entry.name),
+                convItems,
+              ),
+            ),
         );
       } catch {}
     };
 
     const scanBrain = async () => {
       try {
-        const convEntries = await fsp.readdir(paths.cli.brainDir, { withFileTypes: true });
+        const convEntries = await fsp.readdir(paths.cli.brainDir, {
+          withFileTypes: true,
+        });
         for (const convEntry of convEntries) {
           if (!convEntry.isDirectory()) continue;
           const convDir = path.join(paths.cli.brainDir, convEntry.name);
           try {
-            const innerEntries = await fsp.readdir(convDir, { withFileTypes: true });
+            const innerEntries = await fsp.readdir(convDir, {
+              withFileTypes: true,
+            });
             for (const inner of innerEntries) {
               const innerPath = path.join(convDir, inner.name);
               if (inner.isDirectory()) {
-                if (inner.name === 'scratch') {
+                if (inner.name === "scratch") {
                   await scanDirRecursive(innerPath, scratchItems);
-                } else if (inner.name === '.system_generated') {
+                } else if (inner.name === ".system_generated") {
                   await scanDirRecursive(innerPath, transcriptItems);
                 } else {
                   await scanDirRecursive(innerPath, artifactItems);
@@ -476,60 +526,150 @@ export async function getStorageBreakdown(rootDir, options = {}) {
 
     const scanMetadata = async () => {
       try {
-        const cliEntries = await fsp.readdir(paths.cli.root, { withFileTypes: true });
+        const cliEntries = await fsp.readdir(paths.cli.root, {
+          withFileTypes: true,
+        });
         await Promise.all(
           cliEntries
-            .filter((entry) => entry.isFile() && entry.name.startsWith('conversation_summaries.db'))
-            .map((entry) => addSingleFile(path.join(paths.cli.root, entry.name), metadataItems))
+            .filter(
+              (entry) =>
+                entry.isFile() &&
+                entry.name.startsWith("conversation_summaries.db"),
+            )
+            .map((entry) =>
+              addSingleFile(
+                path.join(paths.cli.root, entry.name),
+                metadataItems,
+              ),
+            ),
         );
       } catch {}
       await Promise.all([
         addSingleFile(paths.projectsJson, metadataItems),
-        addSingleFile(path.join(paths.geminiRoot, 'settings.json'), metadataItems),
-        addSingleFile(path.join(paths.geminiRoot, 'state.json'), metadataItems),
-        addSingleFile(path.join(paths.cli.root, 'hub-config.json'), metadataItems)
+        addSingleFile(
+          path.join(paths.geminiRoot, "settings.json"),
+          metadataItems,
+        ),
+        addSingleFile(path.join(paths.geminiRoot, "state.json"), metadataItems),
+        addSingleFile(
+          path.join(paths.cli.root, "hub-config.json"),
+          metadataItems,
+        ),
       ]);
     };
 
     await Promise.all([
       scanConversations(),
       scanBrain(),
-      scanDirRecursive(path.join(paths.cli.root, 'log'), transcriptItems),
-      addSingleFile(path.join(paths.cli.root, 'cli.log'), transcriptItems),
-      scanDirRecursive(path.join(paths.geminiRoot, 'tmp'), tempItems),
-      scanDirRecursive(path.join(paths.cli.root, 'cache'), tempItems),
+      scanDirRecursive(path.join(paths.cli.root, "log"), transcriptItems),
+      addSingleFile(path.join(paths.cli.root, "cli.log"), transcriptItems),
+      scanDirRecursive(path.join(paths.geminiRoot, "tmp"), tempItems),
+      scanDirRecursive(path.join(paths.cli.root, "cache"), tempItems),
       scanDirRecursive(paths.ide.root, ideItems),
-      scanDirRecursive(path.join(paths.geminiRoot, 'skills'), skillsConfigItems),
-      scanDirRecursive(path.join(paths.geminiRoot, 'config'), skillsConfigItems),
-      scanMetadata()
+      scanDirRecursive(
+        path.join(paths.geminiRoot, "skills"),
+        skillsConfigItems,
+      ),
+      scanDirRecursive(
+        path.join(paths.geminiRoot, "config"),
+        skillsConfigItems,
+      ),
+      scanMetadata(),
     ]);
 
     const categories = [
-      createCategory('conversations', 'Conversation Databases', paths.cli.conversationsDir, convItems, 'Per-conversation SQLite databases storing step history, tool invocations, and workspace checkpoints.', '/conversations', false),
-      createCategory('transcripts_logs', 'Transcripts & Task Logs', path.join(paths.cli.root, 'log'), transcriptItems, 'JSONL transcripts, full session dumps, execution logs, and background task output logs.', '/transcript', true),
-      createCategory('temp_cache', 'Temporary Workspaces & Cache', path.join(paths.geminiRoot, 'tmp'), tempItems, 'Ephemeral temporary workspace clones, build artifacts, git checkouts, and package manager caches.', null, true),
-      createCategory('ide_storage', 'IDE Extension Storage', paths.ide.root, ideItems, 'VS Code / Cursor IDE companion extension storage, language server indexes, and IDE session states.', null, false),
-      createCategory('skills_config', 'Agent Skills & Config', path.join(paths.geminiRoot, 'skills'), skillsConfigItems, 'Custom agent skills, workflow definitions, system prompt templates, and hub configurations.', null, false),
-      createCategory('artifacts', 'Brain Artifacts & Plans', paths.cli.brainDir, artifactItems, 'User-facing markdown artifacts, architecture plans, implementation roadmaps, and synthesized reports.', '/artifacts', false),
-      createCategory('scratches', 'Scratch Scripts & Data', path.join(paths.cli.brainDir, '*', 'scratch'), scratchItems, 'Temporary scratchpad scripts, test payloads, intermediate analysis files, and transient test data.', null, true),
-      createCategory('metadata_dbs', 'Summary Index & Metadata', paths.cli.summariesDb, metadataItems, 'Global SQLite conversation index, full-text search virtual tables, and project registry metadata.', null, true)
+      createCategory(
+        "conversations",
+        "Conversation Databases",
+        paths.cli.conversationsDir,
+        convItems,
+        "Per-conversation SQLite databases storing step history, tool invocations, and workspace checkpoints.",
+        "/conversations",
+        false,
+      ),
+      createCategory(
+        "transcripts_logs",
+        "Transcripts & Task Logs",
+        path.join(paths.cli.root, "log"),
+        transcriptItems,
+        "JSONL transcripts, full session dumps, execution logs, and background task output logs.",
+        "/transcript",
+        true,
+      ),
+      createCategory(
+        "temp_cache",
+        "Temporary Workspaces & Cache",
+        path.join(paths.geminiRoot, "tmp"),
+        tempItems,
+        "Ephemeral temporary workspace clones, build artifacts, git checkouts, and package manager caches.",
+        null,
+        true,
+      ),
+      createCategory(
+        "ide_storage",
+        "IDE Extension Storage",
+        paths.ide.root,
+        ideItems,
+        "VS Code / Cursor IDE companion extension storage, language server indexes, and IDE session states.",
+        null,
+        false,
+      ),
+      createCategory(
+        "skills_config",
+        "Agent Skills & Config",
+        path.join(paths.geminiRoot, "skills"),
+        skillsConfigItems,
+        "Custom agent skills, workflow definitions, system prompt templates, and hub configurations.",
+        null,
+        false,
+      ),
+      createCategory(
+        "artifacts",
+        "Brain Artifacts & Plans",
+        paths.cli.brainDir,
+        artifactItems,
+        "User-facing markdown artifacts, architecture plans, implementation roadmaps, and synthesized reports.",
+        "/artifacts",
+        false,
+      ),
+      createCategory(
+        "scratches",
+        "Scratch Scripts & Data",
+        path.join(paths.cli.brainDir, "*", "scratch"),
+        scratchItems,
+        "Temporary scratchpad scripts, test payloads, intermediate analysis files, and transient test data.",
+        null,
+        true,
+      ),
+      createCategory(
+        "metadata_dbs",
+        "Summary Index & Metadata",
+        paths.cli.summariesDb,
+        metadataItems,
+        "Global SQLite conversation index, full-text search virtual tables, and project registry metadata.",
+        null,
+        true,
+      ),
     ];
 
     const totalBytes = categories.reduce((sum, c) => sum + c.bytes, 0);
     for (const cat of categories) {
-      cat.percentage = totalBytes > 0 ? parseFloat(((cat.bytes / totalBytes) * 100).toFixed(1)) : 0;
+      cat.percentage =
+        totalBytes > 0
+          ? parseFloat(((cat.bytes / totalBytes) * 100).toFixed(1))
+          : 0;
     }
 
     const breakdown = {
       total_bytes: totalBytes,
       total_formatted: formatBytes(totalBytes),
       categories,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     };
 
     storageCacheMap.set(cacheKey, {
       timestamp: Date.now(),
-      data: breakdown
+      data: breakdown,
     });
 
     return breakdown;
@@ -552,10 +692,10 @@ export async function getStorageBreakdown(rootDir, options = {}) {
 function resolveSafeCleanupTarget(targetPath, allowedRoots) {
   try {
     return assertCanonicalContainment(targetPath, allowedRoots, {
-      notFoundCode: 'CLEANUP_TARGET_NOT_FOUND'
+      notFoundCode: "CLEANUP_TARGET_NOT_FOUND",
     });
   } catch (err) {
-    if (err && err.code === 'CLEANUP_TARGET_NOT_FOUND') {
+    if (err && err.code === "CLEANUP_TARGET_NOT_FOUND") {
       return null;
     }
     throw err;
@@ -570,11 +710,13 @@ function resolveSafeCleanupTarget(targetPath, allowedRoots) {
  * @returns {object}
  */
 export async function executeStorageCleanup(target, options = {}) {
-  const validTargets = new Set(['tmp', 'scratches', 'logs', 'vacuum', 'all']);
+  const validTargets = new Set(["tmp", "scratches", "logs", "vacuum", "all"]);
   if (!validTargets.has(target)) {
-    const error = new Error(`Invalid cleanup target: "${target}". Allowed targets: tmp, scratches, logs, vacuum, all`);
+    const error = new Error(
+      `Invalid cleanup target: "${target}". Allowed targets: tmp, scratches, logs, vacuum, all`,
+    );
     error.status = 400;
-    error.code = 'INVALID_CLEANUP_TARGET';
+    error.code = "INVALID_CLEANUP_TARGET";
     throw error;
   }
 
@@ -584,13 +726,19 @@ export async function executeStorageCleanup(target, options = {}) {
   let reclaimedBytes = 0;
 
   // Clean TMP
-  if (target === 'tmp' || target === 'all') {
-    const safeTmpDir = resolveSafeCleanupTarget(path.join(paths.geminiRoot, 'tmp'), [paths.geminiRoot]);
+  if (target === "tmp" || target === "all") {
+    const safeTmpDir = resolveSafeCleanupTarget(
+      path.join(paths.geminiRoot, "tmp"),
+      [paths.geminiRoot],
+    );
     if (safeTmpDir) {
       const entries = await fsp.readdir(safeTmpDir, { withFileTypes: true });
       for (const entry of entries) {
-        if (entry.name === '.git') continue;
-        const safeFullPath = resolveSafeCleanupTarget(path.join(safeTmpDir, entry.name), [safeTmpDir]);
+        if (entry.name === ".git") continue;
+        const safeFullPath = resolveSafeCleanupTarget(
+          path.join(safeTmpDir, entry.name),
+          [safeTmpDir],
+        );
         if (!safeFullPath) continue;
 
         const items = [];
@@ -611,21 +759,36 @@ export async function executeStorageCleanup(target, options = {}) {
   }
 
   // Clean SCRATCHES
-  if (target === 'scratches' || target === 'all') {
-    const safeBrainDir = resolveSafeCleanupTarget(paths.cli.brainDir, [paths.geminiRoot]);
+  if (target === "scratches" || target === "all") {
+    const safeBrainDir = resolveSafeCleanupTarget(paths.cli.brainDir, [
+      paths.geminiRoot,
+    ]);
     if (safeBrainDir) {
-      const convEntries = await fsp.readdir(safeBrainDir, { withFileTypes: true });
+      const convEntries = await fsp.readdir(safeBrainDir, {
+        withFileTypes: true,
+      });
       for (const convEntry of convEntries) {
-        const safeConvDir = resolveSafeCleanupTarget(path.join(safeBrainDir, convEntry.name), [safeBrainDir]);
+        const safeConvDir = resolveSafeCleanupTarget(
+          path.join(safeBrainDir, convEntry.name),
+          [safeBrainDir],
+        );
         if (!safeConvDir) continue;
         const convStat = await fsp.stat(safeConvDir);
         if (!convStat.isDirectory()) continue;
 
-        const safeScratchDir = resolveSafeCleanupTarget(path.join(safeConvDir, 'scratch'), [safeConvDir]);
+        const safeScratchDir = resolveSafeCleanupTarget(
+          path.join(safeConvDir, "scratch"),
+          [safeConvDir],
+        );
         if (safeScratchDir && (await fsp.stat(safeScratchDir)).isDirectory()) {
-          const entries = await fsp.readdir(safeScratchDir, { withFileTypes: true });
+          const entries = await fsp.readdir(safeScratchDir, {
+            withFileTypes: true,
+          });
           for (const entry of entries) {
-            const safeFullPath = resolveSafeCleanupTarget(path.join(safeScratchDir, entry.name), [safeScratchDir]);
+            const safeFullPath = resolveSafeCleanupTarget(
+              path.join(safeScratchDir, entry.name),
+              [safeScratchDir],
+            );
             if (!safeFullPath) continue;
 
             const items = [];
@@ -648,12 +811,18 @@ export async function executeStorageCleanup(target, options = {}) {
   }
 
   // Clean LOGS
-  if (target === 'logs' || target === 'all') {
-    const safeLogDir = resolveSafeCleanupTarget(path.join(paths.cli.root, 'log'), [paths.geminiRoot]);
+  if (target === "logs" || target === "all") {
+    const safeLogDir = resolveSafeCleanupTarget(
+      path.join(paths.cli.root, "log"),
+      [paths.geminiRoot],
+    );
     if (safeLogDir && (await fsp.stat(safeLogDir)).isDirectory()) {
       const entries = await fsp.readdir(safeLogDir, { withFileTypes: true });
       for (const entry of entries) {
-        const safeFullPath = resolveSafeCleanupTarget(path.join(safeLogDir, entry.name), [safeLogDir]);
+        const safeFullPath = resolveSafeCleanupTarget(
+          path.join(safeLogDir, entry.name),
+          [safeLogDir],
+        );
         if (!safeFullPath) continue;
         const stat = await fsp.lstat(safeFullPath);
         if (stat.isFile()) {
@@ -666,27 +835,34 @@ export async function executeStorageCleanup(target, options = {}) {
       }
     }
 
-    const safeCliLog = resolveSafeCleanupTarget(path.join(paths.cli.root, 'cli.log'), [paths.geminiRoot]);
+    const safeCliLog = resolveSafeCleanupTarget(
+      path.join(paths.cli.root, "cli.log"),
+      [paths.geminiRoot],
+    );
     if (safeCliLog) {
       const stat = await fsp.lstat(safeCliLog);
       if (stat.isFile() && stat.size > 0) {
         filesAffected += 1;
         reclaimedBytes += stat.size;
         if (!dryRun) {
-          await fsp.writeFile(safeCliLog, '', 'utf8');
+          await fsp.writeFile(safeCliLog, "", "utf8");
         }
       }
     }
   }
 
   // Clean VACUUM
-  if (target === 'vacuum' || target === 'all') {
+  if (target === "vacuum" || target === "all") {
     const summariesPath = paths.cli.summariesDb;
-    const db = options.db || ((await pathExists(summariesPath)) ? getWritableDb({ rootDir: options.rootDir }) : null);
-    if (db && typeof db.prepare === 'function') {
+    const db =
+      options.db ||
+      ((await pathExists(summariesPath))
+        ? getWritableDb({ rootDir: options.rootDir })
+        : null);
+    if (db && typeof db.prepare === "function") {
       if (dryRun) {
-        const rowPages = db.prepare('PRAGMA freelist_count;').get();
-        const rowSize = db.prepare('PRAGMA page_size;').get();
+        const rowPages = db.prepare("PRAGMA freelist_count;").get();
+        const rowSize = db.prepare("PRAGMA page_size;").get();
         const freelistCount = rowPages ? Object.values(rowPages)[0] || 0 : 0;
         const pageSize = rowSize ? Object.values(rowSize)[0] || 4096 : 4096;
         const estFreelist = freelistCount * pageSize;
@@ -699,7 +875,7 @@ export async function executeStorageCleanup(target, options = {}) {
         if (await pathExists(summariesPath)) {
           sizeBefore = (await fsp.stat(summariesPath)).size;
         }
-        db.exec('VACUUM;');
+        db.exec("VACUUM;");
         let sizeAfter = 0;
         if (await pathExists(summariesPath)) {
           sizeAfter = (await fsp.stat(summariesPath)).size;
@@ -725,6 +901,6 @@ export async function executeStorageCleanup(target, options = {}) {
     files_affected: filesAffected,
     reclaimed_bytes: reclaimedBytes,
     formatted_reclaimed: formatBytes(reclaimedBytes),
-    message
+    message,
   };
 }

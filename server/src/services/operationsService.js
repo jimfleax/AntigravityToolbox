@@ -1,36 +1,44 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import os from 'node:os';
-import { spawn } from 'node:child_process';
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { spawn } from "node:child_process";
 import {
   PATHS,
   getAntigravityPaths,
   resolveConversationDbPath,
   resolveBrainDirPath,
   resolvePresenceLockPath,
-  resolveAnnotationsPath
-} from '../config/paths.js';
+  resolveAnnotationsPath,
+} from "../config/paths.js";
 import {
   resolveWorkspacePath,
   resolveProjectName,
   loadProjectsJson,
-  loadProjectsMap
-} from './projectService.js';
-import { getConversationTranscript } from './transcriptService.js';
-import { isLockFileHeld } from './presenceLockService.js';
-import { getSystemConfig } from './systemService.js';
-import { executeWriteTransaction } from '../db/connection.js';
-import { assertCanonicalContainment, assertValidConversationId } from '../utils/pathSecurity.js';
+  loadProjectsMap,
+} from "./projectService.js";
+import { getConversationTranscript } from "./transcriptService.js";
+import { isLockFileHeld } from "./presenceLockService.js";
+import { getSystemConfig } from "./systemService.js";
+import { executeWriteTransaction } from "../db/connection.js";
+import {
+  assertCanonicalContainment,
+  assertValidConversationId,
+} from "../utils/pathSecurity.js";
 import {
   ALLOWED_TERMINALS,
   ALLOWED_CLI_BINARIES,
   SHELL_METACHARS_REGEX,
   validateTerminalCommand,
   validateCliResumeTemplate,
-  spawnDetachedProcess
-} from '../utils/commandSecurity.js';
+  spawnDetachedProcess,
+} from "../utils/commandSecurity.js";
 
-export { ALLOWED_TERMINALS, ALLOWED_CLI_BINARIES, validateTerminalCommand, validateCliResumeTemplate };
+export {
+  ALLOWED_TERMINALS,
+  ALLOWED_CLI_BINARIES,
+  validateTerminalCommand,
+  validateCliResumeTemplate,
+};
 
 /**
  * Generates the CLI resume command for a conversation ID.
@@ -58,7 +66,10 @@ export function generateDeepLink(conversationId) {
  */
 export function isConversationLocked(conversationId, options = {}) {
   assertValidConversationId(conversationId);
-  if (options.presenceLocks && typeof options.presenceLocks.has === 'function') {
+  if (
+    options.presenceLocks &&
+    typeof options.presenceLocks.has === "function"
+  ) {
     return options.presenceLocks.has(conversationId);
   }
   const lockPath = resolvePresenceLockPath(conversationId, options.rootDir);
@@ -71,7 +82,7 @@ export function isConversationLocked(conversationId, options = {}) {
   }
   return isLockFileHeld(lockPath, {
     heldInodes: options.heldInodes,
-    procLocksPath: options.procLocksPath
+    procLocksPath: options.procLocksPath,
   });
 }
 
@@ -104,7 +115,9 @@ export function getConversationDetails(db, conversationId, options = {}) {
     return null;
   }
 
-  const projectsJsonPath = options.rootDir ? getAntigravityPaths(options.rootDir).projectsJson : PATHS.projectsJson;
+  const projectsJsonPath = options.rootDir
+    ? getAntigravityPaths(options.rootDir).projectsJson
+    : PATHS.projectsJson;
   const projectsJson = loadProjectsJson(projectsJsonPath);
   const wsPath = resolveWorkspacePath(row.workspace_uris);
   const projectName = resolveProjectName(wsPath, row.project_id, projectsJson);
@@ -112,15 +125,15 @@ export function getConversationDetails(db, conversationId, options = {}) {
 
   let parsedUris;
   try {
-    parsedUris = JSON.parse(row.workspace_uris || '[]');
+    parsedUris = JSON.parse(row.workspace_uris || "[]");
   } catch {
     parsedUris = [];
   }
 
   return {
     conversation_id: row.conversation_id,
-    title: row.title || row.preview || 'Untitled Conversation',
-    preview: row.preview || '',
+    title: row.title || row.preview || "Untitled Conversation",
+    preview: row.preview || "",
     step_count: row.step_count,
     last_modified_time: row.last_modified_time,
     last_user_input_time: row.last_user_input_time,
@@ -129,7 +142,7 @@ export function getConversationDetails(db, conversationId, options = {}) {
     project_name: projectName,
     project_id: row.project_id,
     app_data_dir: row.app_data_dir,
-    source: row.app_data_dir === 'antigravity-cli' ? 'cli' : 'ide',
+    source: row.app_data_dir === "antigravity-cli" ? "cli" : "ide",
     status: row.status,
     killed: Boolean(row.killed),
     not_fully_idle: Boolean(row.not_fully_idle),
@@ -142,9 +155,9 @@ export function getConversationDetails(db, conversationId, options = {}) {
       deep_link: generateDeepLink(row.conversation_id),
       export_urls: {
         markdown: `/api/conversations/${row.conversation_id}/export?format=markdown`,
-        json: `/api/conversations/${row.conversation_id}/export?format=json`
-      }
-    }
+        json: `/api/conversations/${row.conversation_id}/export?format=json`,
+      },
+    },
   };
 }
 
@@ -155,7 +168,10 @@ export function getConversationDetails(db, conversationId, options = {}) {
  * @returns {Promise<object>}
  */
 export async function parseTranscriptTurns(conversationId, options = {}) {
-  return getConversationTranscript(conversationId, { format: 'turns', ...options });
+  return getConversationTranscript(conversationId, {
+    format: "turns",
+    ...options,
+  });
 }
 
 /**
@@ -169,46 +185,48 @@ export function formatMarkdownExport(metadata, turns = [], options = {}) {
   const { includeThinking = true, includeToolCalls = true } = options;
 
   const header = [
-    `# ${metadata.title || 'Antigravity Conversation'}`,
-    '',
+    `# ${metadata.title || "Antigravity Conversation"}`,
+    "",
     `- **Conversation ID:** \`${metadata.conversation_id}\``,
-    `- **Project:** ${metadata.project_name || 'Unknown'}`,
-    `- **Workspace:** \`${metadata.workspace_path || 'Unknown'}\``,
-    `- **Last Modified:** ${metadata.last_modified_time || 'Unknown'}`,
+    `- **Project:** ${metadata.project_name || "Unknown"}`,
+    `- **Workspace:** \`${metadata.workspace_path || "Unknown"}\``,
+    `- **Last Modified:** ${metadata.last_modified_time || "Unknown"}`,
     `- **Turn Count:** ${metadata.step_count ?? turns.length}`,
     `- **Resume Command:** \`${metadata.operations?.resume_command || generateResumeCommand(metadata.conversation_id)}\``,
-    '',
-    '---',
-    ''
-  ].join('\n');
+    "",
+    "---",
+    "",
+  ].join("\n");
 
   const turnSections = turns.map((turn, idx) => {
     const turnNum = idx + 1;
-    const roleCapitalized = turn.role ? turn.role.charAt(0).toUpperCase() + turn.role.slice(1) : 'Turn';
+    const roleCapitalized = turn.role
+      ? turn.role.charAt(0).toUpperCase() + turn.role.slice(1)
+      : "Turn";
     const timestamp = turn.timestamp || turn.created_at;
     const title = timestamp
       ? `### Turn ${turnNum} • ${roleCapitalized} (${timestamp})`
       : `### Turn ${turnNum} • ${roleCapitalized}`;
 
-    const parts = [title, ''];
+    const parts = [title, ""];
 
-    if (turn.role === 'user') {
-      const prompt = (turn.clean_prompt || turn.content || '').trim();
+    if (turn.role === "user") {
+      const prompt = (turn.clean_prompt || turn.content || "").trim();
       parts.push(prompt);
-    } else if (turn.role === 'assistant') {
+    } else if (turn.role === "assistant") {
       if (includeThinking && turn.thinking) {
         const thinkingText = Array.isArray(turn.thinking)
-          ? turn.thinking.join('\n\n').trim()
+          ? turn.thinking.join("\n\n").trim()
           : String(turn.thinking).trim();
 
         if (thinkingText) {
-          parts.push('<details>');
-          parts.push('<summary>Thinking Process</summary>');
-          parts.push('');
+          parts.push("<details>");
+          parts.push("<summary>Thinking Process</summary>");
+          parts.push("");
           parts.push(thinkingText);
-          parts.push('');
-          parts.push('</details>');
-          parts.push('');
+          parts.push("");
+          parts.push("</details>");
+          parts.push("");
         }
       }
 
@@ -217,15 +235,18 @@ export function formatMarkdownExport(metadata, turns = [], options = {}) {
       }
 
       if (includeToolCalls && turn.tool_calls && turn.tool_calls.length > 0) {
-        parts.push('');
-        parts.push('#### Tool Calls:');
+        parts.push("");
+        parts.push("#### Tool Calls:");
         for (const tc of turn.tool_calls) {
           parts.push(`- **\`${tc.name}\`**`);
-          parts.push('  ```json');
+          parts.push("  ```json");
           const jsonStr = JSON.stringify(tc.args || {}, null, 2);
-          const indented = jsonStr.split('\n').map(l => `  ${l}`).join('\n');
+          const indented = jsonStr
+            .split("\n")
+            .map((l) => `  ${l}`)
+            .join("\n");
           parts.push(indented);
-          parts.push('  ```');
+          parts.push("  ```");
         }
       }
     } else {
@@ -234,10 +255,10 @@ export function formatMarkdownExport(metadata, turns = [], options = {}) {
       }
     }
 
-    return parts.join('\n');
+    return parts.join("\n");
   });
 
-  return `${header}${turnSections.join('\n\n---\n\n')}\n`;
+  return `${header}${turnSections.join("\n\n---\n\n")}\n`;
 }
 
 /**
@@ -248,57 +269,65 @@ export function formatMarkdownExport(metadata, turns = [], options = {}) {
  * @returns {object}
  */
 export function formatJsonExport(metadata, turns = [], options = {}) {
-  const { includeThinking = true, includeToolCalls = true, exportedAt } = options;
+  const {
+    includeThinking = true,
+    includeToolCalls = true,
+    exportedAt,
+  } = options;
 
   return {
-    version: '1.0',
+    version: "1.0",
     exported_at: exportedAt || new Date().toISOString(),
     metadata: {
       conversation_id: metadata.conversation_id,
-      title: metadata.title || '',
-      preview: metadata.preview || '',
+      title: metadata.title || "",
+      preview: metadata.preview || "",
       step_count: metadata.step_count ?? turns.length,
-      project_name: metadata.project_name || '',
-      project_id: metadata.project_id || '',
-      workspace_path: metadata.workspace_path || '',
-      last_modified_time: metadata.last_modified_time || '',
-      source: metadata.source || 'cli',
-      resume_command: metadata.operations?.resume_command || generateResumeCommand(metadata.conversation_id),
-      deep_link: metadata.operations?.deep_link || generateDeepLink(metadata.conversation_id)
+      project_name: metadata.project_name || "",
+      project_id: metadata.project_id || "",
+      workspace_path: metadata.workspace_path || "",
+      last_modified_time: metadata.last_modified_time || "",
+      source: metadata.source || "cli",
+      resume_command:
+        metadata.operations?.resume_command ||
+        generateResumeCommand(metadata.conversation_id),
+      deep_link:
+        metadata.operations?.deep_link ||
+        generateDeepLink(metadata.conversation_id),
     },
     turns: turns.map((t, idx) => {
-      if (t.role === 'user') {
+      if (t.role === "user") {
         return {
           step_index: t.step_index ?? idx,
-          role: 'user',
-          created_at: t.timestamp || t.created_at || '',
-          content: (t.clean_prompt || t.content || '').trim(),
-          raw_content: t.content || ''
+          role: "user",
+          created_at: t.timestamp || t.created_at || "",
+          content: (t.clean_prompt || t.content || "").trim(),
+          raw_content: t.content || "",
         };
       }
 
-      if (t.role === 'assistant') {
+      if (t.role === "assistant") {
         const turnObj = {
           step_index: t.step_index ?? idx,
-          role: 'assistant',
-          created_at: t.timestamp || t.created_at || ''
+          role: "assistant",
+          created_at: t.timestamp || t.created_at || "",
         };
 
         if (includeThinking && t.thinking) {
           const thinkingText = Array.isArray(t.thinking)
-            ? t.thinking.join('\n')
+            ? t.thinking.join("\n")
             : String(t.thinking);
           if (thinkingText) {
             turnObj.thinking = thinkingText;
           }
         }
 
-        turnObj.content = t.content || '';
+        turnObj.content = t.content || "";
 
         if (includeToolCalls && t.tool_calls && t.tool_calls.length > 0) {
-          turnObj.tool_calls = t.tool_calls.map(tc => ({
+          turnObj.tool_calls = t.tool_calls.map((tc) => ({
             name: tc.name,
-            args: tc.args
+            args: tc.args,
           }));
         }
 
@@ -307,11 +336,11 @@ export function formatJsonExport(metadata, turns = [], options = {}) {
 
       return {
         step_index: t.step_index ?? idx,
-        role: t.role || 'system',
-        created_at: t.timestamp || t.created_at || '',
-        content: t.content || ''
+        role: t.role || "system",
+        created_at: t.timestamp || t.created_at || "",
+        content: t.content || "",
       };
-    })
+    }),
   };
 }
 
@@ -323,11 +352,18 @@ export function formatJsonExport(metadata, turns = [], options = {}) {
  * @param {object} [options]
  * @returns {Promise<string|object>}
  */
-export async function exportConversation(db, conversationId, format = 'markdown', options = {}) {
-  const normFormat = (format || 'markdown').toLowerCase();
-  if (normFormat !== 'markdown' && normFormat !== 'json') {
-    const error = new Error(`Unsupported export format: "${format}". Allowed formats: markdown, json`);
-    error.code = 'INVALID_EXPORT_FORMAT';
+export async function exportConversation(
+  db,
+  conversationId,
+  format = "markdown",
+  options = {},
+) {
+  const normFormat = (format || "markdown").toLowerCase();
+  if (normFormat !== "markdown" && normFormat !== "json") {
+    const error = new Error(
+      `Unsupported export format: "${format}". Allowed formats: markdown, json`,
+    );
+    error.code = "INVALID_EXPORT_FORMAT";
     error.status = 400;
     throw error;
   }
@@ -335,7 +371,7 @@ export async function exportConversation(db, conversationId, format = 'markdown'
   const metadata = getConversationDetails(db, conversationId, options);
   if (!metadata) {
     const error = new Error(`Conversation ${conversationId} not found`);
-    error.code = 'CONVERSATION_NOT_FOUND';
+    error.code = "CONVERSATION_NOT_FOUND";
     error.status = 404;
     throw error;
   }
@@ -344,9 +380,11 @@ export async function exportConversation(db, conversationId, format = 'markdown'
   try {
     transcript = await getConversationTranscript(conversationId, options);
   } catch (err) {
-    if (err.code === 'TRANSCRIPT_NOT_FOUND' || err.status === 404) {
-      const error = new Error(`Transcript not found for conversation ${conversationId}`);
-      error.code = 'TRANSCRIPT_NOT_FOUND';
+    if (err.code === "TRANSCRIPT_NOT_FOUND" || err.status === 404) {
+      const error = new Error(
+        `Transcript not found for conversation ${conversationId}`,
+      );
+      error.code = "TRANSCRIPT_NOT_FOUND";
       error.status = 404;
       throw error;
     }
@@ -355,7 +393,7 @@ export async function exportConversation(db, conversationId, format = 'markdown'
 
   const turns = transcript?.turns || [];
 
-  if (normFormat === 'json') {
+  if (normFormat === "json") {
     return formatJsonExport(metadata, turns, options);
   }
 
@@ -367,7 +405,9 @@ export async function exportConversation(db, conversationId, format = 'markdown'
  */
 function tableExists(db, tableName) {
   try {
-    const row = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(tableName);
+    const row = db
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")
+      .get(tableName);
     return Boolean(row);
   } catch {
     return false;
@@ -384,10 +424,14 @@ function tableExists(db, tableName) {
 export function deleteConversation(db, conversationId, options = {}) {
   assertValidConversationId(conversationId);
   // 1. Verify conversation existence
-  const existing = db.prepare('SELECT conversation_id FROM conversation_summaries WHERE conversation_id = ?').get(conversationId);
+  const existing = db
+    .prepare(
+      "SELECT conversation_id FROM conversation_summaries WHERE conversation_id = ?",
+    )
+    .get(conversationId);
   if (!existing) {
     const error = new Error(`Conversation ${conversationId} not found`);
-    error.code = 'CONVERSATION_NOT_FOUND';
+    error.code = "CONVERSATION_NOT_FOUND";
     error.status = 404;
     throw error;
   }
@@ -395,8 +439,10 @@ export function deleteConversation(db, conversationId, options = {}) {
   // 2. Presence lock check
   const locked = isConversationLocked(conversationId, options);
   if (locked && options.force !== true) {
-    const error = new Error('Conversation is actively running with a presence lock. Pass force: true to delete.');
-    error.code = 'PRESENCE_LOCKED';
+    const error = new Error(
+      "Conversation is actively running with a presence lock. Pass force: true to delete.",
+    );
+    error.code = "PRESENCE_LOCKED";
     error.status = 409;
     throw error;
   }
@@ -407,21 +453,29 @@ export function deleteConversation(db, conversationId, options = {}) {
   let parentsDeleted = 0;
 
   const performDbDeletes = () => {
-    const summariesRes = db.prepare('DELETE FROM conversation_summaries WHERE conversation_id = ?').run(conversationId);
+    const summariesRes = db
+      .prepare("DELETE FROM conversation_summaries WHERE conversation_id = ?")
+      .run(conversationId);
     summariesDeleted = summariesRes?.changes ?? 1;
 
-    if (tableExists(db, 'conversations_fts')) {
-      const ftsRes = db.prepare('DELETE FROM conversations_fts WHERE conversation_id = ?').run(conversationId);
+    if (tableExists(db, "conversations_fts")) {
+      const ftsRes = db
+        .prepare("DELETE FROM conversations_fts WHERE conversation_id = ?")
+        .run(conversationId);
       ftsDeleted = ftsRes?.changes ?? 0;
     }
 
-    if (tableExists(db, 'conversation_parents')) {
-      const parentsRes = db.prepare('DELETE FROM conversation_parents WHERE conversation_id = ? OR parent_id = ?').run(conversationId, conversationId);
+    if (tableExists(db, "conversation_parents")) {
+      const parentsRes = db
+        .prepare(
+          "DELETE FROM conversation_parents WHERE conversation_id = ? OR parent_id = ?",
+        )
+        .run(conversationId, conversationId);
       parentsDeleted = parentsRes?.changes ?? 0;
     }
   };
 
-  if (typeof db.transaction === 'function') {
+  if (typeof db.transaction === "function") {
     executeWriteTransaction(performDbDeletes, { db });
   } else {
     performDbDeletes();
@@ -431,14 +485,16 @@ export function deleteConversation(db, conversationId, options = {}) {
   const deletedFiles = [];
   const deletedDirs = [];
 
-  const candidateDirs = ['antigravity-cli', 'antigravity'];
+  const candidateDirs = ["antigravity-cli", "antigravity"];
   const removeWithWarn = (targetPath, opts) => {
     try {
       fs.rmSync(targetPath, opts);
       return true;
     } catch (err) {
-      if (err && err.code !== 'ENOENT') {
-        console.warn(`[operationsService] Failed to delete "${targetPath}": ${err.message}`);
+      if (err && err.code !== "ENOENT") {
+        console.warn(
+          `[operationsService] Failed to delete "${targetPath}": ${err.message}`,
+        );
       }
       return false;
     }
@@ -446,28 +502,49 @@ export function deleteConversation(db, conversationId, options = {}) {
 
   for (const appDataDir of candidateDirs) {
     // 4.1 Conversation SQLite DB file + WAL/SHM sidecars + legacy .pb trajectory
-    const convDbPath = resolveConversationDbPath(conversationId, appDataDir, options.rootDir);
+    const convDbPath = resolveConversationDbPath(
+      conversationId,
+      appDataDir,
+      options.rootDir,
+    );
     const dbArtifacts = [
       convDbPath,
       `${convDbPath}-wal`,
       `${convDbPath}-shm`,
-      convDbPath.replace(/\.db$/, '.pb')
+      convDbPath.replace(/\.db$/, ".pb"),
     ];
     for (const fileCandidate of dbArtifacts) {
-      if (fs.existsSync(fileCandidate) && removeWithWarn(fileCandidate, { force: true })) {
+      if (
+        fs.existsSync(fileCandidate) &&
+        removeWithWarn(fileCandidate, { force: true })
+      ) {
         deletedFiles.push(fileCandidate);
       }
     }
 
     // 4.2 Annotations protobuf file
-    const annotPath = resolveAnnotationsPath(conversationId, appDataDir, options.rootDir);
-    if (fs.existsSync(annotPath) && removeWithWarn(annotPath, { force: true })) {
+    const annotPath = resolveAnnotationsPath(
+      conversationId,
+      appDataDir,
+      options.rootDir,
+    );
+    if (
+      fs.existsSync(annotPath) &&
+      removeWithWarn(annotPath, { force: true })
+    ) {
       deletedFiles.push(annotPath);
     }
 
     // 4.3 Brain workspace directory
-    const brainDir = resolveBrainDirPath(conversationId, appDataDir, options.rootDir);
-    if (fs.existsSync(brainDir) && removeWithWarn(brainDir, { recursive: true, force: true })) {
+    const brainDir = resolveBrainDirPath(
+      conversationId,
+      appDataDir,
+      options.rootDir,
+    );
+    if (
+      fs.existsSync(brainDir) &&
+      removeWithWarn(brainDir, { recursive: true, force: true })
+    ) {
       deletedDirs.push(brainDir);
     }
   }
@@ -482,7 +559,10 @@ export function deleteConversation(db, conversationId, options = {}) {
   }
 
   // If in-memory presenceLocks Set was provided, remove ID
-  if (options.presenceLocks && typeof options.presenceLocks.delete === 'function') {
+  if (
+    options.presenceLocks &&
+    typeof options.presenceLocks.delete === "function"
+  ) {
     options.presenceLocks.delete(conversationId);
   }
 
@@ -493,11 +573,11 @@ export function deleteConversation(db, conversationId, options = {}) {
       database: {
         conversation_summaries: summariesDeleted,
         conversations_fts: ftsDeleted,
-        conversation_parents: parentsDeleted
+        conversation_parents: parentsDeleted,
       },
       files: deletedFiles,
-      directories: deletedDirs
-    }
+      directories: deletedDirs,
+    },
   };
 }
 
@@ -505,8 +585,16 @@ export function deleteConversation(db, conversationId, options = {}) {
  * Finds available terminal emulator binary in PATH on Linux.
  */
 function findLinuxTerminal() {
-  const candidates = ['ptyxis', 'gnome-terminal', 'x-terminal-emulator', 'konsole', 'kitty', 'alacritty', 'xterm'];
-  const pathEnv = process.env.PATH || '';
+  const candidates = [
+    "ptyxis",
+    "gnome-terminal",
+    "x-terminal-emulator",
+    "konsole",
+    "kitty",
+    "alacritty",
+    "xterm",
+  ];
+  const pathEnv = process.env.PATH || "";
   const pathDirs = pathEnv.split(path.delimiter).filter(Boolean);
 
   for (const bin of candidates) {
@@ -525,55 +613,79 @@ function findLinuxTerminal() {
 /**
  * Resolves terminal executable + arguments from options, sysConfig, $TERMINAL, or OS defaults.
  */
-function resolveTerminalInvocation(options, sysConfig, {
-  command = '',
-  cliTokens = [],
-  directoryPath = '',
-  defaultLinuxFallback = null,
-  includeLaunchArgs = false
-} = {}) {
+function resolveTerminalInvocation(
+  options,
+  sysConfig,
+  {
+    command = "",
+    cliTokens = [],
+    directoryPath = "",
+    defaultLinuxFallback = null,
+    includeLaunchArgs = false,
+  } = {},
+) {
   const platform = options.platform || process.platform;
   let effectiveTerminalCommand = options.terminalCommand;
-  if (!effectiveTerminalCommand && sysConfig.terminal_emulator === 'custom' && sysConfig.custom_terminal_command) {
+  if (
+    !effectiveTerminalCommand &&
+    sysConfig.terminal_emulator === "custom" &&
+    sysConfig.custom_terminal_command
+  ) {
     effectiveTerminalCommand = sysConfig.custom_terminal_command;
   }
 
   if (effectiveTerminalCommand) {
     const validated = validateTerminalCommand(effectiveTerminalCommand);
     const args = [...validated.args];
-    if (includeLaunchArgs && (args.length === 0 || args[args.length - 1] === '--')) {
+    if (
+      includeLaunchArgs &&
+      (args.length === 0 || args[args.length - 1] === "--")
+    ) {
       args.push(...cliTokens);
     }
     return { bin: validated.bin, args };
   }
 
-  if (sysConfig.terminal_emulator && sysConfig.terminal_emulator !== 'auto' && sysConfig.terminal_emulator !== 'custom') {
+  if (
+    sysConfig.terminal_emulator &&
+    sysConfig.terminal_emulator !== "auto" &&
+    sysConfig.terminal_emulator !== "custom"
+  ) {
     const validated = validateTerminalCommand(sysConfig.terminal_emulator);
     const args = includeLaunchArgs
-      ? (validated.bin === 'ptyxis' ? ['--', ...cliTokens] : ['-e', command])
+      ? validated.bin === "ptyxis"
+        ? ["--", ...cliTokens]
+        : ["-e", command]
       : [];
     return { bin: validated.bin, args };
   }
 
   if (process.env.TERMINAL) {
-    const validated = validateTerminalCommand(process.env.TERMINAL, { allowPathBasename: true });
+    const validated = validateTerminalCommand(process.env.TERMINAL, {
+      allowPathBasename: true,
+    });
     return {
       bin: validated.bin,
-      args: includeLaunchArgs ? ['-e', command] : []
+      args: includeLaunchArgs ? ["-e", command] : [],
     };
   }
 
-  if (platform === 'darwin') {
+  if (platform === "darwin") {
     return {
-      bin: 'open',
-      args: directoryPath && !includeLaunchArgs ? ['-a', 'Terminal', directoryPath] : ['-a', 'Terminal']
+      bin: "open",
+      args:
+        directoryPath && !includeLaunchArgs
+          ? ["-a", "Terminal", directoryPath]
+          : ["-a", "Terminal"],
     };
   }
 
-  if (platform === 'win32') {
+  if (platform === "win32") {
     return {
-      bin: 'cmd.exe',
-      args: includeLaunchArgs ? ['/c', 'start', 'cmd.exe', '/k', command] : ['/c', 'start', 'cmd.exe']
+      bin: "cmd.exe",
+      args: includeLaunchArgs
+        ? ["/c", "start", "cmd.exe", "/k", command]
+        : ["/c", "start", "cmd.exe"],
     };
   }
 
@@ -582,7 +694,9 @@ function resolveTerminalInvocation(options, sysConfig, {
     return { bin: null, args: [] };
   }
   const args = includeLaunchArgs
-    ? (detected === 'ptyxis' ? ['--', ...cliTokens] : ['-e', command])
+    ? detected === "ptyxis"
+      ? ["--", ...cliTokens]
+      : ["-e", command]
     : [];
   return { bin: detected, args };
 }
@@ -597,31 +711,36 @@ export function launchTerminalSession(conversationId, options = {}) {
   assertValidConversationId(conversationId);
 
   const sysConfig = getSystemConfig(options.rootDir);
-  const template = options.template || sysConfig.cli_resume_template || 'agy --conversation {id}';
+  const template =
+    options.template ||
+    sysConfig.cli_resume_template ||
+    "agy --conversation {id}";
   const validatedTemplate = validateCliResumeTemplate(template);
 
-  const workspacePath = options.workspacePath || '';
-  if (template.includes('{workspace}') && workspacePath && SHELL_METACHARS_REGEX.test(workspacePath)) {
-    const error = new Error('Workspace path contains unsafe shell characters');
+  const workspacePath = options.workspacePath || "";
+  if (
+    template.includes("{workspace}") &&
+    workspacePath &&
+    SHELL_METACHARS_REGEX.test(workspacePath)
+  ) {
+    const error = new Error("Workspace path contains unsafe shell characters");
     error.status = 400;
-    error.code = 'INVALID_PATH';
+    error.code = "INVALID_PATH";
     throw error;
   }
 
   const cliArgs = validatedTemplate.args.map((arg) =>
-    arg.replaceAll('{id}', conversationId).replaceAll('{workspace}', workspacePath)
+    arg
+      .replaceAll("{id}", conversationId)
+      .replaceAll("{workspace}", workspacePath),
   );
   const cliTokens = [validatedTemplate.bin, ...cliArgs];
-  const command = cliTokens.join(' ');
+  const command = cliTokens.join(" ");
   const uri = generateDeepLink(conversationId);
 
-  const {
-    terminalCommand,
-    spawnFn = spawn,
-    detectTerminal = true
-  } = options;
+  const { terminalCommand, spawnFn = spawn, detectTerminal = true } = options;
 
-  if (terminalCommand !== undefined && terminalCommand !== '') {
+  if (terminalCommand !== undefined && terminalCommand !== "") {
     validateTerminalCommand(terminalCommand);
   }
 
@@ -632,15 +751,19 @@ export function launchTerminalSession(conversationId, options = {}) {
       command,
       uri,
       spawned: false,
-      message: 'Terminal emulator not detected'
+      message: "Terminal emulator not detected",
     };
   }
 
-  const { bin: termBin, args: termArgs } = resolveTerminalInvocation(options, sysConfig, {
-    command,
-    cliTokens,
-    includeLaunchArgs: true
-  });
+  const { bin: termBin, args: termArgs } = resolveTerminalInvocation(
+    options,
+    sysConfig,
+    {
+      command,
+      cliTokens,
+      includeLaunchArgs: true,
+    },
+  );
 
   if (!termBin) {
     return {
@@ -649,17 +772,20 @@ export function launchTerminalSession(conversationId, options = {}) {
       command,
       uri,
       spawned: false,
-      message: 'Terminal emulator not detected'
+      message: "Terminal emulator not detected",
     };
   }
 
-  const cwdMode = sysConfig.launch_cwd_mode || 'workspace';
-  const launchCwd = (cwdMode === 'current' || cwdMode === 'hub')
-    ? process.cwd()
-    : (workspacePath || process.cwd());
+  const cwdMode = sysConfig.launch_cwd_mode || "workspace";
+  const launchCwd =
+    cwdMode === "current" || cwdMode === "hub"
+      ? process.cwd()
+      : workspacePath || process.cwd();
 
   try {
-    const child = spawnDetachedProcess(spawnFn, termBin, termArgs, { cwd: launchCwd });
+    const child = spawnDetachedProcess(spawnFn, termBin, termArgs, {
+      cwd: launchCwd,
+    });
     return {
       success: true,
       conversation_id: conversationId,
@@ -667,7 +793,7 @@ export function launchTerminalSession(conversationId, options = {}) {
       uri,
       spawned: true,
       pid: child?.pid || null,
-      terminal: termBin
+      terminal: termBin,
     };
   } catch (err) {
     return {
@@ -676,7 +802,7 @@ export function launchTerminalSession(conversationId, options = {}) {
       command,
       uri,
       spawned: false,
-      message: err.message
+      message: err.message,
     };
   }
 }
@@ -688,28 +814,30 @@ export function launchTerminalSession(conversationId, options = {}) {
  * @returns {string} normalized absolute path
  */
 function validateDirectoryAccess(dirPath, options = {}) {
-  if (!dirPath || typeof dirPath !== 'string') {
-    const error = new Error('Path is required and must be a string');
+  if (!dirPath || typeof dirPath !== "string") {
+    const error = new Error("Path is required and must be a string");
     error.status = 400;
-    error.code = 'INVALID_PATH';
+    error.code = "INVALID_PATH";
     throw error;
   }
 
-  const projectsJsonPath = options.rootDir ? getAntigravityPaths(options.rootDir).projectsJson : PATHS.projectsJson;
+  const projectsJsonPath = options.rootDir
+    ? getAntigravityPaths(options.rootDir).projectsJson
+    : PATHS.projectsJson;
   const projectRoots = Object.keys(loadProjectsMap(projectsJsonPath));
 
   const allowedRoots = [
     os.homedir(),
     os.tmpdir(),
     options.rootDir ? path.resolve(options.rootDir) : PATHS.geminiRoot,
-    ...projectRoots
+    ...projectRoots,
   ].map((p) => path.resolve(p));
 
   const canonical = assertCanonicalContainment(dirPath, allowedRoots, {
-    lexicalErrorCode: 'FORBIDDEN_PATH',
+    lexicalErrorCode: "FORBIDDEN_PATH",
     lexicalErrorMessage: `Access denied: path "${dirPath}" is outside allowed boundaries`,
-    notFoundCode: 'DIRECTORY_NOT_FOUND',
-    notFoundMessage: `Directory not found: "${dirPath}"`
+    notFoundCode: "DIRECTORY_NOT_FOUND",
+    notFoundMessage: `Directory not found: "${dirPath}"`,
   });
 
   let stat;
@@ -718,14 +846,14 @@ function validateDirectoryAccess(dirPath, options = {}) {
   } catch {
     const error = new Error(`Unable to access path: "${dirPath}"`);
     error.status = 400;
-    error.code = 'PATH_ACCESS_ERROR';
+    error.code = "PATH_ACCESS_ERROR";
     throw error;
   }
 
   if (!stat.isDirectory()) {
     const error = new Error(`Path is not a directory: "${dirPath}"`);
     error.status = 400;
-    error.code = 'NOT_A_DIRECTORY';
+    error.code = "NOT_A_DIRECTORY";
     throw error;
   }
 
@@ -746,15 +874,15 @@ export function openSystemDirectory(dirPath, options = {}) {
   let cmd;
   let args;
 
-  if (platform === 'darwin') {
-    cmd = 'open';
+  if (platform === "darwin") {
+    cmd = "open";
     args = [normalized];
-  } else if (platform === 'win32') {
-    cmd = 'explorer';
+  } else if (platform === "win32") {
+    cmd = "explorer";
     args = [normalized];
   } else {
     // Linux and default
-    cmd = 'xdg-open';
+    cmd = "xdg-open";
     args = [normalized];
   }
 
@@ -764,14 +892,14 @@ export function openSystemDirectory(dirPath, options = {}) {
       success: true,
       path: normalized,
       platform,
-      command: `${cmd} ${args.join(' ')}`
+      command: `${cmd} ${args.join(" ")}`,
     };
   } catch (err) {
     return {
       success: false,
       path: normalized,
       platform,
-      message: err.message
+      message: err.message,
     };
   }
 }
@@ -787,34 +915,40 @@ export function openDirectoryInTerminal(dirPath, options = {}) {
   const sysConfig = getSystemConfig(options.rootDir);
   const spawnFn = options.spawnFn || spawn;
 
-  const { bin: termBin, args: termArgs } = resolveTerminalInvocation(options, sysConfig, {
-    directoryPath: normalized,
-    defaultLinuxFallback: 'x-terminal-emulator',
-    includeLaunchArgs: false
-  });
+  const { bin: termBin, args: termArgs } = resolveTerminalInvocation(
+    options,
+    sysConfig,
+    {
+      directoryPath: normalized,
+      defaultLinuxFallback: "x-terminal-emulator",
+      includeLaunchArgs: false,
+    },
+  );
 
   if (!termBin) {
     return {
       success: false,
       path: normalized,
-      message: 'Terminal emulator not detected'
+      message: "Terminal emulator not detected",
     };
   }
 
   try {
-    const child = spawnDetachedProcess(spawnFn, termBin, termArgs, { cwd: normalized });
+    const child = spawnDetachedProcess(spawnFn, termBin, termArgs, {
+      cwd: normalized,
+    });
     return {
       success: true,
       path: normalized,
       terminal: termBin,
-      pid: child?.pid || null
+      pid: child?.pid || null,
     };
   } catch (err) {
     return {
       success: false,
       path: normalized,
       terminal: termBin,
-      message: err.message
+      message: err.message,
     };
   }
 }

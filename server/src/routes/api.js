@@ -3,20 +3,23 @@ import {
   listConversations,
   getConversationStats,
   getProjects,
-  getConversationTree
+  getConversationTree,
 } from "../controllers/conversationController.js";
 import { searchConversations } from "../controllers/searchController.js";
-import { getTranscript, getArtifacts } from "../controllers/transcriptController.js";
+import {
+  getTranscript,
+  getArtifacts,
+} from "../controllers/transcriptController.js";
 import {
   listArtifacts,
   getArtifactContent,
-  getArtifactRaw
+  getArtifactRaw,
 } from "../controllers/artifactController.js";
 import {
   listSkills,
   getSkillContent,
   openSkillInEditor,
-  revealSkillInFolder
+  revealSkillInFolder,
 } from "../controllers/skillController.js";
 import {
   getConversation,
@@ -25,7 +28,7 @@ import {
   deleteConversation,
   prunePresenceLocks,
   openDirectoryHandler,
-  openTerminalDirectoryHandler
+  openTerminalDirectoryHandler,
 } from "../controllers/operationsController.js";
 import {
   getSystemStatusHandler,
@@ -34,7 +37,7 @@ import {
   checkDatabaseHandler,
   refreshDatabaseHandler,
   getStorageBreakdownHandler,
-  storageCleanHandler
+  storageCleanHandler,
 } from "../controllers/systemController.js";
 
 const router = Router();
@@ -53,7 +56,10 @@ router.post("/system/storage/clean", storageCleanHandler);
 
 // Directory operations
 router.post("/operations/open-directory", openDirectoryHandler);
-router.post("/operations/open-terminal-directory", openTerminalDirectoryHandler);
+router.post(
+  "/operations/open-terminal-directory",
+  openTerminalDirectoryHandler,
+);
 
 // Presence lock pruning maintenance
 router.post("/presence/prune", prunePresenceLocks);

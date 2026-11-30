@@ -1,13 +1,13 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import fs from "node:fs";
+import path from "node:path";
 import {
   getBackupSkillRoots,
   resolveAnnotationsPath,
   resolveBrainDirPath,
   resolveConversationDbPath,
   resolveImplicitPath,
-  resolvePresenceLockPath
-} from '../../config/paths.js';
+  resolvePresenceLockPath,
+} from "../../config/paths.js";
 import {
   closeSummariesConnections,
   createConnection,
@@ -15,20 +15,23 @@ import {
   getSummariesDb,
   getWritableDb,
   onlineBackupSqlite,
-  removeWalSidecars
-} from '../../db/connection.js';
-import { sha256Hex } from '../../utils/crypto.js';
-import { createHttpError } from '../../utils/httpError.js';
-import { assertCanonicalContainment, assertValidConversationId } from '../../utils/pathSecurity.js';
-import { clearArtifactCache } from '../artifactService.js';
-import { isLockFileHeld } from '../presenceLockService.js';
-import { clearStorageCache } from '../systemService.js';
+  removeWalSidecars,
+} from "../../db/connection.js";
+import { sha256Hex } from "../../utils/crypto.js";
+import { createHttpError } from "../../utils/httpError.js";
+import {
+  assertCanonicalContainment,
+  assertValidConversationId,
+} from "../../utils/pathSecurity.js";
+import { clearArtifactCache } from "../artifactService.js";
+import { isLockFileHeld } from "../presenceLockService.js";
+import { clearStorageCache } from "../systemService.js";
 import {
   copyDirWithoutSymlinks,
   resolveSafeArtifactTarget,
-  resolveSafeSkillDir
-} from './restoreFsUtils.js';
-import { INSERT_FTS_SQL, UPSERT_SUMMARY_SQL } from './restoreSqlite.js';
+  resolveSafeSkillDir,
+} from "./restoreFsUtils.js";
+import { INSERT_FTS_SQL, UPSERT_SUMMARY_SQL } from "./restoreSqlite.js";
 
 function sha256File(filePath) {
   return sha256Hex(fs.readFileSync(filePath));
@@ -36,12 +39,16 @@ function sha256File(filePath) {
 
 function serializeFtsRows(rows) {
   return rows.map((row) => {
-    const userBuf = row.user_step_byte_offsets ? Buffer.from(row.user_step_byte_offsets) : null;
-    const agentBuf = row.agent_step_byte_offsets ? Buffer.from(row.agent_step_byte_offsets) : null;
+    const userBuf = row.user_step_byte_offsets
+      ? Buffer.from(row.user_step_byte_offsets)
+      : null;
+    const agentBuf = row.agent_step_byte_offsets
+      ? Buffer.from(row.agent_step_byte_offsets)
+      : null;
     return {
       ...row,
-      user_step_byte_offsets: userBuf ? userBuf.toString('base64') : null,
-      agent_step_byte_offsets: agentBuf ? agentBuf.toString('base64') : null
+      user_step_byte_offsets: userBuf ? userBuf.toString("base64") : null,
+      agent_step_byte_offsets: agentBuf ? agentBuf.toString("base64") : null,
     };
   });
 }
@@ -55,22 +62,22 @@ export async function captureRollbackSnapshot({
   snapshotId,
   toApply = [],
   paths,
-  rootDir
+  rootDir,
 }) {
   const rollbackDir = path.join(paths.hub.rollbackDir, restoreId);
   fs.mkdirSync(rollbackDir, { recursive: true, mode: 0o700 });
-  const filesRoot = path.join(rollbackDir, 'files');
-  const dbRowsDir = path.join(rollbackDir, 'db_rows');
+  const filesRoot = path.join(rollbackDir, "files");
+  const dbRowsDir = path.join(rollbackDir, "db_rows");
   fs.mkdirSync(filesRoot, { recursive: true });
   fs.mkdirSync(dbRowsDir, { recursive: true });
 
   const summariesDbExisted = fs.existsSync(paths.cli.summariesDb);
   const projectsJsonInfo = { existed: false, backupFile: null, sha256: null };
   if (fs.existsSync(paths.projectsJson)) {
-    const destProj = path.join(rollbackDir, 'projects.json');
+    const destProj = path.join(rollbackDir, "projects.json");
     fs.copyFileSync(paths.projectsJson, destProj);
     projectsJsonInfo.existed = true;
-    projectsJsonInfo.backupFile = 'projects.json';
+    projectsJsonInfo.backupFile = "projects.json";
     projectsJsonInfo.sha256 = sha256File(destProj);
   }
 
@@ -83,20 +90,29 @@ export async function captureRollbackSnapshot({
     let sha256 = null;
     if (existedBefore) {
       fileSeq += 1;
-      backupRelPath = path.posix.join('files', `item_${fileSeq}_${path.basename(targetPath)}`);
+      backupRelPath = path.posix.join(
+        "files",
+        `item_${fileSeq}_${path.basename(targetPath)}`,
+      );
       const destPath = path.join(rollbackDir, backupRelPath);
       fs.mkdirSync(path.dirname(destPath), { recursive: true });
-      if (kind === 'sqlite') {
+      if (kind === "sqlite") {
         await onlineBackupSqlite({ srcPath: targetPath, destPath });
         sha256 = sha256File(destPath);
-      } else if (kind === 'dir') {
+      } else if (kind === "dir") {
         copyDirWithoutSymlinks(targetPath, destPath);
       } else {
         fs.copyFileSync(targetPath, destPath);
         sha256 = sha256File(destPath);
       }
     }
-    fileEntries.push({ kind, targetPath, existedBefore, backupRelPath, sha256 });
+    fileEntries.push({
+      kind,
+      targetPath,
+      existedBefore,
+      backupRelPath,
+      sha256,
+    });
   };
 
   const conversations = [];
@@ -107,48 +123,71 @@ export async function captureRollbackSnapshot({
   }
 
   try {
-    const hasTable = (name) => Boolean(sdb && sdb.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", name));
-    const hasSummaries = hasTable('conversation_summaries');
-    const hasFts = hasTable('conversations_fts');
-    const hasParents = hasTable('conversation_parents');
+    const hasTable = (name) =>
+      Boolean(
+        sdb &&
+        sdb.get(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+          name,
+        ),
+      );
+    const hasSummaries = hasTable("conversation_summaries");
+    const hasFts = hasTable("conversations_fts");
+    const hasParents = hasTable("conversation_parents");
 
     for (const entry of toApply) {
       const { item } = entry;
-      if (item.entityType === 'chat') {
+      if (item.entityType === "chat") {
         const cid = assertValidConversationId(item.conversationId);
-        const appDataDir = item.appDataDir || 'antigravity-cli';
-        const convDir = appDataDir === 'antigravity' ? paths.ide.conversationsDir : paths.cli.conversationsDir;
+        const appDataDir = item.appDataDir || "antigravity-cli";
+        const convDir =
+          appDataDir === "antigravity"
+            ? paths.ide.conversationsDir
+            : paths.cli.conversationsDir;
         const chatDbPath = resolveConversationDbPath(cid, appDataDir, rootDir);
         const chatPbPath = path.join(convDir, `${cid}.pb`);
         const annPath = resolveAnnotationsPath(cid, appDataDir, rootDir);
         const impPath = resolveImplicitPath(cid, appDataDir, rootDir);
         const brainDir = resolveBrainDirPath(cid, appDataDir, rootDir);
 
-        await snapshotTarget('sqlite', chatDbPath);
-        await snapshotTarget('file', chatPbPath);
-        await snapshotTarget('file', annPath);
-        await snapshotTarget('file', impPath);
-        await snapshotTarget('dir', brainDir);
+        await snapshotTarget("sqlite", chatDbPath);
+        await snapshotTarget("file", chatPbPath);
+        await snapshotTarget("file", annPath);
+        await snapshotTarget("file", impPath);
+        await snapshotTarget("dir", brainDir);
 
         let summaryRow = null;
         let ftsRows = [];
         let parentRow = null;
         if (hasSummaries) {
-          summaryRow = sdb.get('SELECT * FROM conversation_summaries WHERE conversation_id = ?', cid) || null;
+          summaryRow =
+            sdb.get(
+              "SELECT * FROM conversation_summaries WHERE conversation_id = ?",
+              cid,
+            ) || null;
         }
         if (hasFts) {
           ftsRows = serializeFtsRows(
-            sdb.all('SELECT * FROM conversations_fts WHERE conversation_id = ? ORDER BY chunk_index ASC', cid)
+            sdb.all(
+              "SELECT * FROM conversations_fts WHERE conversation_id = ? ORDER BY chunk_index ASC",
+              cid,
+            ),
           );
         }
         if (hasParents) {
-          parentRow = sdb.get('SELECT * FROM conversation_parents WHERE conversation_id = ?', cid) || null;
+          parentRow =
+            sdb.get(
+              "SELECT * FROM conversation_parents WHERE conversation_id = ?",
+              cid,
+            ) || null;
         }
 
         let rawSummaryFile = null;
         if (summaryRow?.raw_summary) {
-          const buf = Buffer.isBuffer(summaryRow.raw_summary) ? summaryRow.raw_summary : Buffer.from(summaryRow.raw_summary);
-          rawSummaryFile = path.posix.join('db_rows', `${cid}_raw_summary.bin`);
+          const buf = Buffer.isBuffer(summaryRow.raw_summary)
+            ? summaryRow.raw_summary
+            : Buffer.from(summaryRow.raw_summary);
+          rawSummaryFile = path.posix.join("db_rows", `${cid}_raw_summary.bin`);
           fs.writeFileSync(path.join(rollbackDir, rawSummaryFile), buf);
         }
 
@@ -161,32 +200,32 @@ export async function captureRollbackSnapshot({
           conversationId: cid,
           appDataDir,
           existedInSummariesDb: Boolean(summaryRow),
-          existedInParents: Boolean(parentRow)
+          existedInParents: Boolean(parentRow),
         });
 
         dbRowsData[cid] = {
           summary: scalarSummary,
           rawSummaryFile,
           ftsRows,
-          parentRow
+          parentRow,
         };
-      } else if (item.entityType === 'artifact') {
+      } else if (item.entityType === "artifact") {
         const { safeTargetFile } = resolveSafeArtifactTarget({
           conversationId: item.conversationId,
           appDataDir: item.appDataDir,
           relativePath: item.relativePath,
           paths,
           resolveBrainDirPathFn: resolveBrainDirPath,
-          rootDir
+          rootDir,
         });
-        await snapshotTarget('file', safeTargetFile);
-        await snapshotTarget('file', `${safeTargetFile}.metadata.json`);
-      } else if (item.entityType === 'skill') {
+        await snapshotTarget("file", safeTargetFile);
+        await snapshotTarget("file", `${safeTargetFile}.metadata.json`);
+      } else if (item.entityType === "skill") {
         const roots = getBackupSkillRoots({ rootDir });
         const rootEntry = roots.find((r) => r.sourceRoot === item.sourceRoot);
         if (rootEntry) {
           const safeSkillDir = resolveSafeSkillDir(item.slug, rootEntry);
-          await snapshotTarget('dir', safeSkillDir);
+          await snapshotTarget("dir", safeSkillDir);
         }
       }
     }
@@ -198,7 +237,10 @@ export async function captureRollbackSnapshot({
     }
   }
 
-  fs.writeFileSync(path.join(rollbackDir, 'rollback_db_rows.json'), JSON.stringify(dbRowsData, null, 2));
+  fs.writeFileSync(
+    path.join(rollbackDir, "rollback_db_rows.json"),
+    JSON.stringify(dbRowsData, null, 2),
+  );
   const manifest = {
     version: 1,
     restoreId,
@@ -208,9 +250,12 @@ export async function captureRollbackSnapshot({
     summariesDbExisted,
     projectsJson: projectsJsonInfo,
     conversations,
-    files: fileEntries
+    files: fileEntries,
   };
-  fs.writeFileSync(path.join(rollbackDir, 'rollback-manifest.json'), JSON.stringify(manifest, null, 2));
+  fs.writeFileSync(
+    path.join(rollbackDir, "rollback-manifest.json"),
+    JSON.stringify(manifest, null, 2),
+  );
 
   return { rollbackDir, manifest };
 }
@@ -225,15 +270,31 @@ export async function replayRollbackSnapshot({
   rootDir,
   heldInodes,
   procLocksPath,
-  forceBypassLocks = false
+  forceBypassLocks = false,
 }) {
-  if (!rollbackDir || !fs.existsSync(path.join(rollbackDir, 'rollback-manifest.json'))) {
-    throw createHttpError(410, 'ROLLBACK_UNAVAILABLE', 'Rollback snapshot is missing or unavailable');
+  if (
+    !rollbackDir ||
+    !fs.existsSync(path.join(rollbackDir, "rollback-manifest.json"))
+  ) {
+    throw createHttpError(
+      410,
+      "ROLLBACK_UNAVAILABLE",
+      "Rollback snapshot is missing or unavailable",
+    );
   }
 
-  const manifest = JSON.parse(fs.readFileSync(path.join(rollbackDir, 'rollback-manifest.json'), 'utf8'));
-  const dbRowsData = fs.existsSync(path.join(rollbackDir, 'rollback_db_rows.json'))
-    ? JSON.parse(fs.readFileSync(path.join(rollbackDir, 'rollback_db_rows.json'), 'utf8'))
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(rollbackDir, "rollback-manifest.json"), "utf8"),
+  );
+  const dbRowsData = fs.existsSync(
+    path.join(rollbackDir, "rollback_db_rows.json"),
+  )
+    ? JSON.parse(
+        fs.readFileSync(
+          path.join(rollbackDir, "rollback_db_rows.json"),
+          "utf8",
+        ),
+      )
     : {};
 
   // Check active /proc/locks before manual rollback
@@ -243,9 +304,9 @@ export async function replayRollbackSnapshot({
       if (isLockFileHeld(lockPath, { heldInodes, procLocksPath })) {
         throw createHttpError(
           409,
-          'BLOCKED_ACTIVE_LOCK',
+          "BLOCKED_ACTIVE_LOCK",
           `Cannot rollback while conversation "${conv.conversationId}" is locked by an active process`,
-          { details: { conversationId: conv.conversationId } }
+          { details: { conversationId: conv.conversationId } },
         );
       }
     }
@@ -253,16 +314,30 @@ export async function replayRollbackSnapshot({
 
   // Verify SHA-256 of backed-up files & projects.json before mutating anything
   if (manifest.projectsJson?.existed && manifest.projectsJson.backupFile) {
-    const projBackup = assertCanonicalContainment(path.join(rollbackDir, manifest.projectsJson.backupFile), [rollbackDir]);
+    const projBackup = assertCanonicalContainment(
+      path.join(rollbackDir, manifest.projectsJson.backupFile),
+      [rollbackDir],
+    );
     if (sha256File(projBackup) !== manifest.projectsJson.sha256) {
-      throw createHttpError(400, 'CHECKSUM_MISMATCH', 'Rollback projects.json checksum verification failed');
+      throw createHttpError(
+        400,
+        "CHECKSUM_MISMATCH",
+        "Rollback projects.json checksum verification failed",
+      );
     }
   }
   for (const f of manifest.files || []) {
     if (f.existedBefore && f.backupRelPath && f.sha256) {
-      const backupFile = assertCanonicalContainment(path.join(rollbackDir, f.backupRelPath), [rollbackDir]);
+      const backupFile = assertCanonicalContainment(
+        path.join(rollbackDir, f.backupRelPath),
+        [rollbackDir],
+      );
       if (sha256File(backupFile) !== f.sha256) {
-        throw createHttpError(400, 'CHECKSUM_MISMATCH', `Rollback file checksum mismatch for ${f.targetPath}`);
+        throw createHttpError(
+          400,
+          "CHECKSUM_MISMATCH",
+          `Rollback file checksum mismatch for ${f.targetPath}`,
+        );
       }
     }
   }
@@ -272,7 +347,7 @@ export async function replayRollbackSnapshot({
 
   let restoredFiles = 0;
   for (const f of manifest.files || []) {
-    if (f.kind === 'sqlite') {
+    if (f.kind === "sqlite") {
       removeWalSidecars(f.targetPath);
     }
     if (!f.existedBefore) {
@@ -281,8 +356,11 @@ export async function replayRollbackSnapshot({
         restoredFiles += 1;
       }
     } else if (f.backupRelPath) {
-      const backupFile = assertCanonicalContainment(path.join(rollbackDir, f.backupRelPath), [rollbackDir]);
-      if (f.kind === 'dir') {
+      const backupFile = assertCanonicalContainment(
+        path.join(rollbackDir, f.backupRelPath),
+        [rollbackDir],
+      );
+      if (f.kind === "dir") {
         fs.rmSync(f.targetPath, { recursive: true, force: true });
         copyDirWithoutSymlinks(backupFile, f.targetPath);
       } else {
@@ -300,7 +378,11 @@ export async function replayRollbackSnapshot({
     fs.mkdirSync(path.dirname(paths.projectsJson), { recursive: true });
     fs.copyFileSync(projBackup, tmpProj);
     fs.renameSync(tmpProj, paths.projectsJson);
-  } else if (manifest.projectsJson && !manifest.projectsJson.existed && fs.existsSync(paths.projectsJson)) {
+  } else if (
+    manifest.projectsJson &&
+    !manifest.projectsJson.existed &&
+    fs.existsSync(paths.projectsJson)
+  ) {
     fs.rmSync(paths.projectsJson, { force: true });
   }
 
@@ -312,69 +394,128 @@ export async function replayRollbackSnapshot({
       fs.rmSync(paths.cli.summariesDb, { force: true });
     }
   } else if (fs.existsSync(paths.cli.summariesDb)) {
-    const db = getWritableDb({ refresh: true, rootDir, path: paths.cli.summariesDb });
+    const db = getWritableDb({
+      refresh: true,
+      rootDir,
+      path: paths.cli.summariesDb,
+    });
     try {
-      executeWriteTransaction(() => {
-        const hasFts = Boolean(db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversations_fts'"));
-        const hasParents = Boolean(db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_parents'"));
-
-        const upsertStmt = db.prepare(UPSERT_SUMMARY_SQL);
-        const delSumStmt = db.prepare('DELETE FROM conversation_summaries WHERE conversation_id = ?');
-        const delFtsStmt = hasFts ? db.prepare('DELETE FROM conversations_fts WHERE conversation_id = ?') : null;
-        const insFtsStmt = hasFts ? db.prepare(INSERT_FTS_SQL) : null;
-        const delParStmt = hasParents ? db.prepare('DELETE FROM conversation_parents WHERE conversation_id = ?') : null;
-        const insParStmt = hasParents
-          ? db.prepare('INSERT INTO conversation_parents (conversation_id, parent_id) VALUES (?, ?)')
-          : null;
-
-        for (const conv of manifest.conversations || []) {
-          const cid = conv.conversationId;
-          const rowBundle = dbRowsData[cid];
-          if (!conv.existedInSummariesDb || !rowBundle?.summary) {
-            delSumStmt.run(cid);
-            if (hasFts) delFtsStmt.run(cid);
-            if (hasParents) delParStmt.run(cid);
-            restoredDbRows += 1;
-            continue;
-          }
-
-          const s = rowBundle.summary;
-          const rawBuf = rowBundle.rawSummaryFile
-            ? fs.readFileSync(assertCanonicalContainment(path.join(rollbackDir, rowBundle.rawSummaryFile), [rollbackDir]))
-            : null;
-          upsertStmt.run(
-            s.conversation_id, s.title ?? '', s.preview ?? '', Number(s.step_count ?? 0),
-            s.last_modified_time ?? '', s.workspace_uris ?? '[]', s.status ?? '', s.source ?? '',
-            s.project_id ?? '', s.agent_name ?? '', s.parent_conversation_id ?? '',
-            Number(s.nesting_depth ?? 0), s.battle_id ?? '', s.winning_conversation_id ?? '',
-            s.not_fully_idle ? 1 : 0, s.killed ? 1 : 0,
-            s.last_user_input_time ?? '', Number(s.last_user_input_step_index ?? -1),
-            s.app_data_dir ?? 'antigravity-cli', rawBuf, s.group_id ?? ''
+      executeWriteTransaction(
+        () => {
+          const hasFts = Boolean(
+            db.get(
+              "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversations_fts'",
+            ),
+          );
+          const hasParents = Boolean(
+            db.get(
+              "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_parents'",
+            ),
           );
 
-          if (hasFts) {
-            delFtsStmt.run(cid);
-            for (const r of rowBundle.ftsRows || []) {
-              insFtsStmt.run(
-                cid, Number(r.chunk_index ?? 0), Number(r.chunk_first_step ?? 0), Number(r.chunk_last_step ?? 0),
-                r.last_modified_time ?? 0, Number(r.step_count ?? 0), r.last_step_created_at ?? 0,
-                Number(r.archived ?? 0),
-                r.user_step_byte_offsets ? Buffer.from(r.user_step_byte_offsets, 'base64') : null,
-                r.agent_step_byte_offsets ? Buffer.from(r.agent_step_byte_offsets, 'base64') : null,
-                r.title ?? '', r.workspace ?? '', r.project ?? '', r.user_body ?? '', r.agent_body ?? ''
-              );
-            }
-          }
+          const upsertStmt = db.prepare(UPSERT_SUMMARY_SQL);
+          const delSumStmt = db.prepare(
+            "DELETE FROM conversation_summaries WHERE conversation_id = ?",
+          );
+          const delFtsStmt = hasFts
+            ? db.prepare(
+                "DELETE FROM conversations_fts WHERE conversation_id = ?",
+              )
+            : null;
+          const insFtsStmt = hasFts ? db.prepare(INSERT_FTS_SQL) : null;
+          const delParStmt = hasParents
+            ? db.prepare(
+                "DELETE FROM conversation_parents WHERE conversation_id = ?",
+              )
+            : null;
+          const insParStmt = hasParents
+            ? db.prepare(
+                "INSERT INTO conversation_parents (conversation_id, parent_id) VALUES (?, ?)",
+              )
+            : null;
 
-          if (hasParents) {
-            delParStmt.run(cid);
-            if (rowBundle.parentRow?.parent_id) {
-              insParStmt.run(cid, rowBundle.parentRow.parent_id);
+          for (const conv of manifest.conversations || []) {
+            const cid = conv.conversationId;
+            const rowBundle = dbRowsData[cid];
+            if (!conv.existedInSummariesDb || !rowBundle?.summary) {
+              delSumStmt.run(cid);
+              if (hasFts) delFtsStmt.run(cid);
+              if (hasParents) delParStmt.run(cid);
+              restoredDbRows += 1;
+              continue;
             }
+
+            const s = rowBundle.summary;
+            const rawBuf = rowBundle.rawSummaryFile
+              ? fs.readFileSync(
+                  assertCanonicalContainment(
+                    path.join(rollbackDir, rowBundle.rawSummaryFile),
+                    [rollbackDir],
+                  ),
+                )
+              : null;
+            upsertStmt.run(
+              s.conversation_id,
+              s.title ?? "",
+              s.preview ?? "",
+              Number(s.step_count ?? 0),
+              s.last_modified_time ?? "",
+              s.workspace_uris ?? "[]",
+              s.status ?? "",
+              s.source ?? "",
+              s.project_id ?? "",
+              s.agent_name ?? "",
+              s.parent_conversation_id ?? "",
+              Number(s.nesting_depth ?? 0),
+              s.battle_id ?? "",
+              s.winning_conversation_id ?? "",
+              s.not_fully_idle ? 1 : 0,
+              s.killed ? 1 : 0,
+              s.last_user_input_time ?? "",
+              Number(s.last_user_input_step_index ?? -1),
+              s.app_data_dir ?? "antigravity-cli",
+              rawBuf,
+              s.group_id ?? "",
+            );
+
+            if (hasFts) {
+              delFtsStmt.run(cid);
+              for (const r of rowBundle.ftsRows || []) {
+                insFtsStmt.run(
+                  cid,
+                  Number(r.chunk_index ?? 0),
+                  Number(r.chunk_first_step ?? 0),
+                  Number(r.chunk_last_step ?? 0),
+                  r.last_modified_time ?? 0,
+                  Number(r.step_count ?? 0),
+                  r.last_step_created_at ?? 0,
+                  Number(r.archived ?? 0),
+                  r.user_step_byte_offsets
+                    ? Buffer.from(r.user_step_byte_offsets, "base64")
+                    : null,
+                  r.agent_step_byte_offsets
+                    ? Buffer.from(r.agent_step_byte_offsets, "base64")
+                    : null,
+                  r.title ?? "",
+                  r.workspace ?? "",
+                  r.project ?? "",
+                  r.user_body ?? "",
+                  r.agent_body ?? "",
+                );
+              }
+            }
+
+            if (hasParents) {
+              delParStmt.run(cid);
+              if (rowBundle.parentRow?.parent_id) {
+                insParStmt.run(cid, rowBundle.parentRow.parent_id);
+              }
+            }
+            restoredDbRows += 1;
           }
-          restoredDbRows += 1;
-        }
-      }, { db });
+        },
+        { db },
+      );
     } finally {
       closeSummariesConnections({ rootDir, path: paths.cli.summariesDb });
     }

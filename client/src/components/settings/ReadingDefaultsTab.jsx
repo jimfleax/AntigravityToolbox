@@ -1,13 +1,13 @@
-import { useSettings } from '../../hooks/useSettings.js';
-import { SettingsSection, SettingsRow } from './SettingsPrimitives.jsx';
-import { Switch } from '../ui/switch.jsx';
+import { useSettings } from "../../hooks/useSettings.js";
+import { SettingsSection, SettingsRow } from "./SettingsPrimitives.jsx";
+import { Switch } from "../ui/switch.jsx";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
-  SelectItem
-} from '../ui/select.jsx';
+  SelectItem,
+} from "../ui/select.jsx";
 import {
   BookOpen,
   LayoutGrid,
@@ -16,8 +16,8 @@ import {
   Brain,
   Wrench,
   Compass,
-  GitBranch
-} from 'lucide-react';
+  GitBranch,
+} from "lucide-react";
 
 export function ReadingDefaultsTab() {
   const { settings, updateSetting } = useSettings();
@@ -37,16 +37,20 @@ export function ReadingDefaultsTab() {
           description="Page opened by default when visiting the root Hub URL."
         >
           <Select
-            value={settings.defaultLandingPage || '/'}
-            onValueChange={(val) => updateSetting('defaultLandingPage', val)}
+            value={settings.defaultLandingPage || "/"}
+            onValueChange={(val) => updateSetting("defaultLandingPage", val)}
           >
             <SelectTrigger className="w-56 bg-card border-border-subtle text-xs">
               <SelectValue placeholder="Select landing route" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="/">Dashboard Overview (/)</SelectItem>
-              <SelectItem value="/conversations">Conversations Feed (/conversations)</SelectItem>
-              <SelectItem value="/artifacts">Artifacts Catalog (/artifacts)</SelectItem>
+              <SelectItem value="/conversations">
+                Conversations Feed (/conversations)
+              </SelectItem>
+              <SelectItem value="/artifacts">
+                Artifacts Catalog (/artifacts)
+              </SelectItem>
             </SelectContent>
           </Select>
         </SettingsRow>
@@ -58,15 +62,21 @@ export function ReadingDefaultsTab() {
           description="Preferred layout when browsing conversation archives."
         >
           <Select
-            value={settings.conversationsDefaultView || 'conversations'}
-            onValueChange={(val) => updateSetting('conversationsDefaultView', val)}
+            value={settings.conversationsDefaultView || "conversations"}
+            onValueChange={(val) =>
+              updateSetting("conversationsDefaultView", val)
+            }
           >
             <SelectTrigger className="w-56 bg-card border-border-subtle text-xs">
               <SelectValue placeholder="Select view mode" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="conversations">Conversations (Feed List)</SelectItem>
-              <SelectItem value="projects">Projects (Repository Cards)</SelectItem>
+              <SelectItem value="conversations">
+                Conversations (Feed List)
+              </SelectItem>
+              <SelectItem value="projects">
+                Projects (Repository Cards)
+              </SelectItem>
             </SelectContent>
           </Select>
         </SettingsRow>
@@ -79,7 +89,9 @@ export function ReadingDefaultsTab() {
         >
           <Switch
             checked={settings.hideSubagentsByDefault ?? true}
-            onCheckedChange={(checked) => updateSetting('hideSubagentsByDefault', checked)}
+            onCheckedChange={(checked) =>
+              updateSetting("hideSubagentsByDefault", checked)
+            }
           />
         </SettingsRow>
 
@@ -90,14 +102,16 @@ export function ReadingDefaultsTab() {
           description="Display mode for generated markdown artifacts and documents."
         >
           <Select
-            value={settings.artifactsDefaultView || 'split'}
-            onValueChange={(val) => updateSetting('artifactsDefaultView', val)}
+            value={settings.artifactsDefaultView || "split"}
+            onValueChange={(val) => updateSetting("artifactsDefaultView", val)}
           >
             <SelectTrigger className="w-56 bg-card border-border-subtle text-xs">
               <SelectValue placeholder="Select view mode" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="split">Split View (Master-Detail Reader)</SelectItem>
+              <SelectItem value="split">
+                Split View (Master-Detail Reader)
+              </SelectItem>
               <SelectItem value="grid">Grid View (Artifact Cards)</SelectItem>
             </SelectContent>
           </Select>
@@ -111,14 +125,18 @@ export function ReadingDefaultsTab() {
         >
           <Select
             value={String(settings.pageSize || 15)}
-            onValueChange={(val) => updateSetting('pageSize', parseInt(val, 10))}
+            onValueChange={(val) =>
+              updateSetting("pageSize", parseInt(val, 10))
+            }
           >
             <SelectTrigger className="w-56 bg-card border-border-subtle text-xs">
               <SelectValue placeholder="Select page size" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="10">10 items per page</SelectItem>
-              <SelectItem value="15">15 items per page (Recommended)</SelectItem>
+              <SelectItem value="15">
+                15 items per page (Recommended)
+              </SelectItem>
               <SelectItem value="25">25 items per page</SelectItem>
               <SelectItem value="50">50 items per page</SelectItem>
             </SelectContent>
@@ -141,7 +159,9 @@ export function ReadingDefaultsTab() {
         >
           <Switch
             checked={settings.thoughtLinesAutoExpand ?? false}
-            onCheckedChange={(checked) => updateSetting('thoughtLinesAutoExpand', checked)}
+            onCheckedChange={(checked) =>
+              updateSetting("thoughtLinesAutoExpand", checked)
+            }
           />
         </SettingsRow>
 
@@ -153,7 +173,9 @@ export function ReadingDefaultsTab() {
         >
           <Switch
             checked={settings.toolCallsAutoExpand ?? false}
-            onCheckedChange={(checked) => updateSetting('toolCallsAutoExpand', checked)}
+            onCheckedChange={(checked) =>
+              updateSetting("toolCallsAutoExpand", checked)
+            }
           />
         </SettingsRow>
       </SettingsSection>

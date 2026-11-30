@@ -1,18 +1,24 @@
-import * as React from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Cloud, KeyRound, Trash2, AlertCircle, RefreshCw } from 'lucide-react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card.jsx';
-import { Button } from '../ui/button.jsx';
-import { Badge } from '../ui/badge.jsx';
-import { Input } from '../ui/input.jsx';
-import { useToast } from '../ui/toast.jsx';
-import { useAuth } from '../../hooks/useAuth.jsx';
-import { CloudAuthSettingsSkeleton } from './SettingsSkeletons.jsx';
+import * as React from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Cloud, KeyRound, Trash2, AlertCircle, RefreshCw } from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../ui/card.jsx";
+import { Button } from "../ui/button.jsx";
+import { Badge } from "../ui/badge.jsx";
+import { Input } from "../ui/input.jsx";
+import { useToast } from "../ui/toast.jsx";
+import { useAuth } from "../../hooks/useAuth.jsx";
+import { CloudAuthSettingsSkeleton } from "./SettingsSkeletons.jsx";
 import {
   fetchSyncConfig,
   pruneRollbackSnapshots,
-  updateSyncConfig
-} from '../../api/sync.js';
+  updateSyncConfig,
+} from "../../api/sync.js";
 
 export function CloudAuthSettingsTab() {
   const { authConfig, isConfigLoading } = useAuth();
@@ -20,13 +26,13 @@ export function CloudAuthSettingsTab() {
   const queryClient = useQueryClient();
 
   const syncConfigQuery = useQuery({
-    queryKey: ['sync', 'config'],
+    queryKey: ["sync", "config"],
     queryFn: fetchSyncConfig,
-    retry: false
+    retry: false,
   });
 
-  const [maxAgeDays, setMaxAgeDays] = React.useState('7');
-  const [keepLastN, setKeepLastN] = React.useState('5');
+  const [maxAgeDays, setMaxAgeDays] = React.useState("7");
+  const [keepLastN, setKeepLastN] = React.useState("5");
   const [savingRetention, setSavingRetention] = React.useState(false);
   const [pruning, setPruning] = React.useState(false);
   const [pruneSummary, setPruneSummary] = React.useState(null);
@@ -47,11 +53,17 @@ export function CloudAuthSettingsTab() {
     const parsedAge = Number.parseInt(maxAgeDays, 10);
     const parsedKeep = Number.parseInt(keepLastN, 10);
     if (!Number.isInteger(parsedAge) || parsedAge < 1 || parsedAge > 365) {
-      showError('Validation Error', 'Max Rollback Age must be between 1 and 365 days.');
+      showError(
+        "Validation Error",
+        "Max Rollback Age must be between 1 and 365 days.",
+      );
       return;
     }
     if (!Number.isInteger(parsedKeep) || parsedKeep < 1 || parsedKeep > 100) {
-      showError('Validation Error', 'Keep Latest Rollbacks must be between 1 and 100.');
+      showError(
+        "Validation Error",
+        "Keep Latest Rollbacks must be between 1 and 100.",
+      );
       return;
     }
 
@@ -59,12 +71,15 @@ export function CloudAuthSettingsTab() {
     try {
       const updated = await updateSyncConfig({
         rollbackMaxAgeDays: parsedAge,
-        rollbackKeepLastN: parsedKeep
+        rollbackKeepLastN: parsedKeep,
       });
-      queryClient.setQueryData(['sync', 'config'], updated);
-      showSuccess('Retention Updated', 'Rollback retention policy saved.');
+      queryClient.setQueryData(["sync", "config"], updated);
+      showSuccess("Retention Updated", "Rollback retention policy saved.");
     } catch (err) {
-      showError('Save Failed', err?.message || 'Could not update retention policy.');
+      showError(
+        "Save Failed",
+        err?.message || "Could not update retention policy.",
+      );
     } finally {
       setSavingRetention(false);
     }
@@ -76,10 +91,18 @@ export function CloudAuthSettingsTab() {
     try {
       const res = await pruneRollbackSnapshots();
       const count = res?.pruned?.length || 0;
-      setPruneSummary(`Pruned ${count} stale rollback${count === 1 ? '' : 's'} (${res?.remainingCount ?? 0} kept).`);
-      showSuccess('Rollback Cleanup Complete', `Removed ${count} stale rollback directories.`);
+      setPruneSummary(
+        `Pruned ${count} stale rollback${count === 1 ? "" : "s"} (${res?.remainingCount ?? 0} kept).`,
+      );
+      showSuccess(
+        "Rollback Cleanup Complete",
+        `Removed ${count} stale rollback directories.`,
+      );
     } catch (err) {
-      showError('Prune Failed', err?.message || 'Could not prune rollback directories.');
+      showError(
+        "Prune Failed",
+        err?.message || "Could not prune rollback directories.",
+      );
     } finally {
       setPruning(false);
     }
@@ -95,9 +118,12 @@ export function CloudAuthSettingsTab() {
         <CardContent className="p-8 text-center space-y-3">
           <AlertCircle className="h-7 w-7 text-presence-destructive mx-auto" />
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-text-main">Failed to load cloud sync settings</p>
+            <p className="text-sm font-semibold text-text-main">
+              Failed to load cloud sync settings
+            </p>
             <p className="text-xs text-text-muted max-w-md mx-auto">
-              {syncConfigQuery.error?.message || 'Unable to fetch sync configuration from the server.'}
+              {syncConfigQuery.error?.message ||
+                "Unable to fetch sync configuration from the server."}
             </p>
           </div>
           <Button
@@ -124,14 +150,18 @@ export function CloudAuthSettingsTab() {
             Rollback Snapshot Retention
           </CardTitle>
           <CardDescription className="text-xs mt-0.5">
-            Control how long Stage 3 pre-restore rollback snapshots are retained on disk.
+            Control how long Stage 3 pre-restore rollback snapshots are retained
+            on disk.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <form onSubmit={handleSaveRetention} className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <label htmlFor="rollback-max-age-days" className="text-xs font-medium text-text-main">
+                <label
+                  htmlFor="rollback-max-age-days"
+                  className="text-xs font-medium text-text-main"
+                >
                   Max Rollback Age (Days, 1–365)
                 </label>
                 <Input
@@ -146,7 +176,10 @@ export function CloudAuthSettingsTab() {
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="rollback-keep-last-n" className="text-xs font-medium text-text-main">
+                <label
+                  htmlFor="rollback-keep-last-n"
+                  className="text-xs font-medium text-text-main"
+                >
                   Keep Latest Rollbacks (1–100)
                 </label>
                 <Input
@@ -163,11 +196,17 @@ export function CloudAuthSettingsTab() {
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <Button type="submit" size="sm" disabled={savingRetention}>
-                {savingRetention ? 'Saving...' : 'Save Retention Policy'}
+                {savingRetention ? "Saving..." : "Save Retention Policy"}
               </Button>
-              <Button type="button" size="sm" variant="outline" onClick={handlePruneNow} disabled={pruning}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handlePruneNow}
+                disabled={pruning}
+              >
                 <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                {pruning ? 'Pruning...' : 'Prune Stale Rollbacks Now'}
+                {pruning ? "Pruning..." : "Prune Stale Rollbacks Now"}
               </Button>
             </div>
           </form>

@@ -1,25 +1,30 @@
-import * as React from 'react';
+import * as React from "react";
 
-export const SETTINGS_STORAGE_KEY = 'agy_settings';
-const SETTINGS_CHANGE_EVENT = 'agy:settings-changed';
+export const SETTINGS_STORAGE_KEY = "agy_settings";
+const SETTINGS_CHANGE_EVENT = "agy:settings-changed";
 
 function emitSettingsChange(nextSettings) {
-  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-    window.dispatchEvent(new CustomEvent(SETTINGS_CHANGE_EVENT, { detail: nextSettings }));
+  if (
+    typeof window !== "undefined" &&
+    typeof window.dispatchEvent === "function"
+  ) {
+    window.dispatchEvent(
+      new CustomEvent(SETTINGS_CHANGE_EVENT, { detail: nextSettings }),
+    );
   }
 }
 
 export const DEFAULT_CLIENT_SETTINGS = Object.freeze({
-  defaultLandingPage: '/', // '/' | '/conversations'
-  conversationsDefaultView: 'conversations', // 'conversations' | 'projects'
-  artifactsDefaultView: 'split', // 'split' | 'grid'
+  defaultLandingPage: "/", // '/' | '/conversations'
+  conversationsDefaultView: "conversations", // 'conversations' | 'projects'
+  artifactsDefaultView: "split", // 'split' | 'grid'
   pageSize: 15, // 10 | 15 | 25 | 50
   thoughtLinesAutoExpand: false,
   toolCallsAutoExpand: false,
   pollingIntervalMs: 5000, // 3000 | 5000 | 15000 | 0
   refetchOnWindowFocus: false,
   animationsEnabled: true,
-  hideSubagentsByDefault: true
+  hideSubagentsByDefault: true,
 });
 
 /**
@@ -27,12 +32,12 @@ export const DEFAULT_CLIENT_SETTINGS = Object.freeze({
  * @returns {typeof DEFAULT_CLIENT_SETTINGS}
  */
 export function getStoredSettings() {
-  if (typeof window === 'undefined') return { ...DEFAULT_CLIENT_SETTINGS };
+  if (typeof window === "undefined") return { ...DEFAULT_CLIENT_SETTINGS };
   try {
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_CLIENT_SETTINGS };
     const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return { ...DEFAULT_CLIENT_SETTINGS };
     }
     return { ...DEFAULT_CLIENT_SETTINGS, ...parsed };
@@ -48,10 +53,10 @@ export function getStoredSettings() {
  */
 export function exportSettingsJson(settings) {
   const jsonStr = JSON.stringify(settings, null, 2);
-  if (typeof document !== 'undefined') {
-    const blob = new Blob([jsonStr], { type: 'application/json' });
+  if (typeof document !== "undefined") {
+    const blob = new Blob([jsonStr], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
+    const link = document.createElement("a");
     link.href = url;
     link.download = `agy-settings-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(link);
@@ -69,20 +74,23 @@ export function exportSettingsJson(settings) {
  */
 export function importSettingsJson(jsonStr) {
   try {
-    if (!jsonStr || typeof jsonStr !== 'string') {
-      throw new Error('Input must be a valid JSON string');
+    if (!jsonStr || typeof jsonStr !== "string") {
+      throw new Error("Input must be a valid JSON string");
     }
     const parsed = JSON.parse(jsonStr);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new Error('Settings file must contain a JSON object');
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Settings file must contain a JSON object");
     }
     const merged = { ...DEFAULT_CLIENT_SETTINGS, ...parsed };
-    if (typeof window !== 'undefined') {
+    if (typeof window !== "undefined") {
       window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(merged));
     }
     return { success: true, settings: merged };
   } catch (err) {
-    return { success: false, error: err.message || 'Failed to parse JSON settings' };
+    return {
+      success: false,
+      error: err.message || "Failed to parse JSON settings",
+    };
   }
 }
 
@@ -94,7 +102,7 @@ export function useSettings() {
 
   // Sync across tabs via 'storage' and across mounted hooks in the same tab via custom event
   React.useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === "undefined") return;
 
     const handleStorage = (event) => {
       if (event.key === SETTINGS_STORAGE_KEY && event.newValue) {
@@ -108,15 +116,15 @@ export function useSettings() {
     };
 
     const handleLocalSync = (event) => {
-      if (event?.detail && typeof event.detail === 'object') {
+      if (event?.detail && typeof event.detail === "object") {
         setSettings(event.detail);
       }
     };
 
-    window.addEventListener('storage', handleStorage);
+    window.addEventListener("storage", handleStorage);
     window.addEventListener(SETTINGS_CHANGE_EVENT, handleLocalSync);
     return () => {
-      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener("storage", handleStorage);
       window.removeEventListener(SETTINGS_CHANGE_EVENT, handleLocalSync);
     };
   }, []);
@@ -136,12 +144,15 @@ export function useSettings() {
     (key, val) => {
       updateSettings({ [key]: val });
     },
-    [updateSettings]
+    [updateSettings],
   );
 
   const resetDefaults = React.useCallback(() => {
     try {
-      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(DEFAULT_CLIENT_SETTINGS));
+      window.localStorage.setItem(
+        SETTINGS_STORAGE_KEY,
+        JSON.stringify(DEFAULT_CLIENT_SETTINGS),
+      );
     } catch {
       // ignore
     }
@@ -168,6 +179,6 @@ export function useSettings() {
     updateSettings,
     resetDefaults,
     exportSettingsJson: handleExport,
-    importSettingsJson: handleImport
+    importSettingsJson: handleImport,
   };
 }

@@ -1,17 +1,17 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import path from 'node:path';
-import os from 'node:os';
-import fs from 'node:fs';
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import path from "node:path";
+import os from "node:os";
+import fs from "node:fs";
 import {
   scanDiskConversations,
   auditConversations,
   getActiveLocks,
-  getOrphanedConversations
-} from '../src/services/discoveryService.js';
-import { createConnection } from '../src/db/connection.js';
-import { getAntigravityPaths } from '../src/config/paths.js';
+  getOrphanedConversations,
+} from "../src/services/discoveryService.js";
+import { createConnection } from "../src/db/connection.js";
+import { getAntigravityPaths } from "../src/config/paths.js";
 
-describe('Discovery & Storage Reconciliation Service (server/src/services/discoveryService.js)', () => {
+describe("Discovery & Storage Reconciliation Service (server/src/services/discoveryService.js)", () => {
   const tempRoot = path.join(os.tmpdir(), `agy-discovery-test-${Date.now()}`);
   const paths = getAntigravityPaths(tempRoot);
   let testDb;
@@ -25,7 +25,11 @@ describe('Discovery & Storage Reconciliation Service (server/src/services/discov
     fs.mkdirSync(paths.ide.brainDir, { recursive: true });
 
     // Seed test SQLite database
-    testDb = createConnection({ path: paths.cli.summariesDb, readonly: false, driver: 'node:sqlite' });
+    testDb = createConnection({
+      path: paths.cli.summariesDb,
+      readonly: false,
+      driver: "node:sqlite",
+    });
     testDb.exec(`
       CREATE TABLE conversation_summaries (
         conversation_id TEXT PRIMARY KEY,
@@ -42,15 +46,28 @@ describe('Discovery & Storage Reconciliation Service (server/src/services/discov
 
     // Scaffold physical files on disk
     // 1. Synced session
-    fs.writeFileSync(path.join(paths.cli.conversationsDir, 'conv-synced-1.db'), '');
-    fs.mkdirSync(path.join(paths.cli.brainDir, 'conv-synced-1'), { recursive: true });
+    fs.writeFileSync(
+      path.join(paths.cli.conversationsDir, "conv-synced-1.db"),
+      "",
+    );
+    fs.mkdirSync(path.join(paths.cli.brainDir, "conv-synced-1"), {
+      recursive: true,
+    });
 
     // 2. Orphaned session on disk (NOT in SQLite)
-    fs.writeFileSync(path.join(paths.cli.conversationsDir, 'conv-orphan-cli.db'), '');
-    fs.mkdirSync(path.join(paths.ide.brainDir, 'conv-orphan-ide'), { recursive: true });
+    fs.writeFileSync(
+      path.join(paths.cli.conversationsDir, "conv-orphan-cli.db"),
+      "",
+    );
+    fs.mkdirSync(path.join(paths.ide.brainDir, "conv-orphan-ide"), {
+      recursive: true,
+    });
 
     // 3. Active presence lock
-    fs.writeFileSync(path.join(paths.cli.presenceDir, 'conv-synced-1.lock'), '');
+    fs.writeFileSync(
+      path.join(paths.cli.presenceDir, "conv-synced-1.lock"),
+      "",
+    );
   });
 
   afterEach(() => {
@@ -60,26 +77,36 @@ describe('Discovery & Storage Reconciliation Service (server/src/services/discov
     }
   });
 
-  it('should scan physical disk directories and catalog all sessions', async () => {
-    const diskMap = await scanDiskConversations({ rootDir: tempRoot, verifyLive: false });
+  it("should scan physical disk directories and catalog all sessions", async () => {
+    const diskMap = await scanDiskConversations({
+      rootDir: tempRoot,
+      verifyLive: false,
+    });
 
-    expect(diskMap.has('conv-synced-1')).toBe(true);
-    expect(diskMap.get('conv-synced-1').hasDbFile).toBe(true);
-    expect(diskMap.get('conv-synced-1').hasBrainDir).toBe(true);
-    expect(diskMap.get('conv-synced-1').hasPresenceLock).toBe(true);
+    expect(diskMap.has("conv-synced-1")).toBe(true);
+    expect(diskMap.get("conv-synced-1").hasDbFile).toBe(true);
+    expect(diskMap.get("conv-synced-1").hasBrainDir).toBe(true);
+    expect(diskMap.get("conv-synced-1").hasPresenceLock).toBe(true);
 
-    expect(diskMap.has('conv-orphan-cli')).toBe(true);
-    expect(diskMap.has('conv-orphan-ide')).toBe(true);
-    expect(diskMap.get('conv-orphan-ide').source).toBe('antigravity');
+    expect(diskMap.has("conv-orphan-cli")).toBe(true);
+    expect(diskMap.has("conv-orphan-ide")).toBe(true);
+    expect(diskMap.get("conv-orphan-ide").source).toBe("antigravity");
   });
 
-  it('should list active presence locks correctly', async () => {
-    const locks = await getActiveLocks({ rootDir: tempRoot, verifyLive: false });
-    expect(locks).toEqual(['conv-synced-1']);
+  it("should list active presence locks correctly", async () => {
+    const locks = await getActiveLocks({
+      rootDir: tempRoot,
+      verifyLive: false,
+    });
+    expect(locks).toEqual(["conv-synced-1"]);
   });
 
-  it('should perform complete audit reconciling SQLite against disk', async () => {
-    const audit = await auditConversations({ rootDir: tempRoot, dbInstance: testDb, verifyLive: false });
+  it("should perform complete audit reconciling SQLite against disk", async () => {
+    const audit = await auditConversations({
+      rootDir: tempRoot,
+      dbInstance: testDb,
+      verifyLive: false,
+    });
 
     expect(audit.summary.totalIndexedInDb).toBe(2);
     expect(audit.summary.totalUniqueOnDisk).toBe(3);
@@ -89,36 +116,41 @@ describe('Discovery & Storage Reconciliation Service (server/src/services/discov
     expect(audit.summary.activeLocksCount).toBe(1);
 
     // Verify orphaned detection
-    const orphanIds = audit.orphanedOnDisk.map(o => o.conversationId);
-    expect(orphanIds).toContain('conv-orphan-cli');
-    expect(orphanIds).toContain('conv-orphan-ide');
+    const orphanIds = audit.orphanedOnDisk.map((o) => o.conversationId);
+    expect(orphanIds).toContain("conv-orphan-cli");
+    expect(orphanIds).toContain("conv-orphan-ide");
 
     // Verify missing on disk detection
-    expect(audit.missingOnDisk[0].conversationId).toBe('conv-missing-disk');
+    expect(audit.missingOnDisk[0].conversationId).toBe("conv-missing-disk");
   });
 
-  it('should return orphaned conversations via helper', async () => {
-    const orphans = await getOrphanedConversations({ rootDir: tempRoot, dbInstance: testDb });
+  it("should return orphaned conversations via helper", async () => {
+    const orphans = await getOrphanedConversations({
+      rootDir: tempRoot,
+      dbInstance: testDb,
+    });
     expect(orphans).toHaveLength(2);
   });
 
-  it('should audit and distinguish active vs stale presence locks', async () => {
-    const staleLock = path.join(paths.cli.presenceDir, 'conv-stale-1.lock');
-    fs.writeFileSync(staleLock, '');
+  it("should audit and distinguish active vs stale presence locks", async () => {
+    const staleLock = path.join(paths.cli.presenceDir, "conv-stale-1.lock");
+    fs.writeFileSync(staleLock, "");
 
-    const syncedLockStat = fs.statSync(path.join(paths.cli.presenceDir, 'conv-synced-1.lock'));
+    const syncedLockStat = fs.statSync(
+      path.join(paths.cli.presenceDir, "conv-synced-1.lock"),
+    );
     const heldInodes = new Set([syncedLockStat.ino]);
 
     const audit = await auditConversations({
       rootDir: tempRoot,
       dbInstance: testDb,
       verifyLive: true,
-      heldInodes
+      heldInodes,
     });
 
     expect(audit.summary.activeLocksCount).toBe(1);
     expect(audit.summary.staleLocksCount).toBe(1);
-    expect(audit.activeLocks).toEqual(['conv-synced-1']);
-    expect(audit.staleLocks).toEqual(['conv-stale-1']);
+    expect(audit.activeLocks).toEqual(["conv-synced-1"]);
+    expect(audit.staleLocks).toEqual(["conv-stale-1"]);
   });
 });

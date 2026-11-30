@@ -1,19 +1,34 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { resolveBrainDirPath, getAntigravityPaths } from '../config/paths.js';
-import { resolveWorkspacePath, resolveProjectName, loadProjectsJson } from './projectService.js';
-import { getDb, getSummariesDb } from '../db/connection.js';
-import { assertCanonicalContainment, assertValidConversationId } from '../utils/pathSecurity.js';
+import fs from "node:fs";
+import path from "node:path";
+import { resolveBrainDirPath, getAntigravityPaths } from "../config/paths.js";
+import {
+  resolveWorkspacePath,
+  resolveProjectName,
+  loadProjectsJson,
+} from "./projectService.js";
+import { getDb, getSummariesDb } from "../db/connection.js";
+import {
+  assertCanonicalContainment,
+  assertValidConversationId,
+} from "../utils/pathSecurity.js";
 
-function readSafeCompanionMetadata(metaPath, allowedRoots, { throwOnEscape = false } = {}) {
+function readSafeCompanionMetadata(
+  metaPath,
+  allowedRoots,
+  { throwOnEscape = false } = {},
+) {
   try {
     const safeMetaPath = assertCanonicalContainment(metaPath, allowedRoots, {
-      lexicalErrorCode: 'FORBIDDEN_PATH',
-      notFoundCode: 'METADATA_NOT_FOUND'
+      lexicalErrorCode: "FORBIDDEN_PATH",
+      notFoundCode: "METADATA_NOT_FOUND",
     });
-    return JSON.parse(fs.readFileSync(safeMetaPath, 'utf8'));
+    return JSON.parse(fs.readFileSync(safeMetaPath, "utf8"));
   } catch (err) {
-    if (throwOnEscape && err && (err.code === 'PATH_TRAVERSAL' || err.code === 'FORBIDDEN_PATH')) {
+    if (
+      throwOnEscape &&
+      err &&
+      (err.code === "PATH_TRAVERSAL" || err.code === "FORBIDDEN_PATH")
+    ) {
       throw err;
     }
     return null;
@@ -21,23 +36,23 @@ function readSafeCompanionMetadata(metaPath, allowedRoots, { throwOnEscape = fal
 }
 
 const MIME_TYPES = {
-  md: 'text/markdown; charset=utf-8',
-  markdown: 'text/markdown; charset=utf-8',
-  txt: 'text/plain; charset=utf-8',
-  json: 'application/json; charset=utf-8',
-  js: 'text/javascript; charset=utf-8',
-  mjs: 'text/javascript; charset=utf-8',
-  ts: 'text/typescript; charset=utf-8',
-  html: 'text/html; charset=utf-8',
-  css: 'text/css; charset=utf-8',
-  py: 'text/x-python; charset=utf-8',
-  sh: 'text/x-shellscript; charset=utf-8',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  svg: 'image/svg+xml',
-  webp: 'image/webp'
+  md: "text/markdown; charset=utf-8",
+  markdown: "text/markdown; charset=utf-8",
+  txt: "text/plain; charset=utf-8",
+  json: "application/json; charset=utf-8",
+  js: "text/javascript; charset=utf-8",
+  mjs: "text/javascript; charset=utf-8",
+  ts: "text/typescript; charset=utf-8",
+  html: "text/html; charset=utf-8",
+  css: "text/css; charset=utf-8",
+  py: "text/x-python; charset=utf-8",
+  sh: "text/x-shellscript; charset=utf-8",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  svg: "image/svg+xml",
+  webp: "image/webp",
 };
 
 let scanCache = null;
@@ -81,7 +96,7 @@ export function findBrainDir(conversationId, rootDir) {
   const paths = getAntigravityPaths(rootDir);
   const allowedBrainRoots = [paths.cli.brainDir, paths.ide.brainDir];
 
-  for (const appDataDir of ['antigravity-cli', 'antigravity']) {
+  for (const appDataDir of ["antigravity-cli", "antigravity"]) {
     const candidate = resolveBrainDirPath(conversationId, appDataDir, rootDir);
     try {
       fs.lstatSync(candidate);
@@ -89,8 +104,8 @@ export function findBrainDir(conversationId, rootDir) {
       continue;
     }
     return assertCanonicalContainment(candidate, allowedBrainRoots, {
-      lexicalErrorCode: 'FORBIDDEN_PATH',
-      notFoundCode: 'CONVERSATION_NOT_FOUND'
+      lexicalErrorCode: "FORBIDDEN_PATH",
+      notFoundCode: "CONVERSATION_NOT_FOUND",
     });
   }
 
@@ -102,21 +117,36 @@ export function findBrainDir(conversationId, rootDir) {
  */
 export function categorizeFile(fileName, isScratch = false) {
   if (isScratch) {
-    return 'scratch';
+    return "scratch";
   }
   const lower = fileName.toLowerCase();
-  const ext = path.extname(lower).replace('.', '');
+  const ext = path.extname(lower).replace(".", "");
 
-  if (['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp'].includes(ext)) {
-    return 'image';
+  if (["png", "jpg", "jpeg", "gif", "svg", "webp"].includes(ext)) {
+    return "image";
   }
-  if (lower.includes('plan') || lower.includes('walkthrough')) {
-    return 'plan';
+  if (lower.includes("plan") || lower.includes("walkthrough")) {
+    return "plan";
   }
-  if (['js', 'ts', 'jsx', 'tsx', 'py', 'sh', 'json', 'css', 'html', 'sql', 'yaml', 'yml'].includes(ext)) {
-    return 'code';
+  if (
+    [
+      "js",
+      "ts",
+      "jsx",
+      "tsx",
+      "py",
+      "sh",
+      "json",
+      "css",
+      "html",
+      "sql",
+      "yaml",
+      "yml",
+    ].includes(ext)
+  ) {
+    return "code";
   }
-  return 'document';
+  return "document";
 }
 
 /**
@@ -126,26 +156,28 @@ export function categorizeFile(fileName, isScratch = false) {
 export function resolveSafeArtifactPath(conversationId, relativePath, rootDir) {
   const brainDir = findBrainDir(conversationId, rootDir);
   if (!brainDir) {
-    const error = new Error(`Brain directory not found for conversation ${conversationId}`);
-    error.code = 'CONVERSATION_NOT_FOUND';
+    const error = new Error(
+      `Brain directory not found for conversation ${conversationId}`,
+    );
+    error.code = "CONVERSATION_NOT_FOUND";
     error.status = 404;
     throw error;
   }
 
   const normalizedBrain = path.resolve(brainDir);
   const canonicalBrain = fs.realpathSync(normalizedBrain);
-  const targetPath = path.resolve(normalizedBrain, relativePath || '');
+  const targetPath = path.resolve(normalizedBrain, relativePath || "");
 
   const realTarget = assertCanonicalContainment(targetPath, [normalizedBrain], {
-    lexicalErrorCode: 'FORBIDDEN_PATH',
-    lexicalErrorMessage: 'Access denied: target path escapes brain directory',
-    notFoundCode: 'ARTIFACT_NOT_FOUND',
-    notFoundMessage: `Artifact file not found: ${relativePath}`
+    lexicalErrorCode: "FORBIDDEN_PATH",
+    lexicalErrorMessage: "Access denied: target path escapes brain directory",
+    notFoundCode: "ARTIFACT_NOT_FOUND",
+    notFoundMessage: `Artifact file not found: ${relativePath}`,
   });
 
   if (!fs.statSync(realTarget).isFile()) {
     const error = new Error(`Artifact file not found: ${relativePath}`);
-    error.code = 'ARTIFACT_NOT_FOUND';
+    error.code = "ARTIFACT_NOT_FOUND";
     error.status = 404;
     throw error;
   }
@@ -153,7 +185,7 @@ export function resolveSafeArtifactPath(conversationId, relativePath, rootDir) {
   return {
     brainDir: canonicalBrain,
     targetPath: realTarget,
-    relativePath: path.relative(canonicalBrain, realTarget)
+    relativePath: path.relative(canonicalBrain, realTarget),
   };
 }
 
@@ -165,44 +197,67 @@ export function getConversationMeta(db, conversationId, paths) {
 
   if (db) {
     try {
-      const row = db.prepare(`
+      const row = db
+        .prepare(
+          `
         SELECT conversation_id, title, preview, workspace_uris, project_id, app_data_dir, nesting_depth, parent_conversation_id, agent_name
         FROM conversation_summaries
         WHERE conversation_id = ?
-      `).get(conversationId);
+      `,
+        )
+        .get(conversationId);
 
       if (row) {
         const projectsJson = loadProjectsJson(paths?.projectsJson);
         let wsPath = resolveWorkspacePath(row.workspace_uris);
 
-        if ((!wsPath || wsPath.includes('/worktrees/') || wsPath.includes('/brain/')) && row.parent_conversation_id) {
-          const parentRow = db.prepare(`
+        if (
+          (!wsPath ||
+            wsPath.includes("/worktrees/") ||
+            wsPath.includes("/brain/")) &&
+          row.parent_conversation_id
+        ) {
+          const parentRow = db
+            .prepare(
+              `
             SELECT workspace_uris, title FROM conversation_summaries WHERE conversation_id = ?
-          `).get(row.parent_conversation_id);
+          `,
+            )
+            .get(row.parent_conversation_id);
           if (parentRow) {
             const parentWs = resolveWorkspacePath(parentRow.workspace_uris);
             if (parentWs) wsPath = parentWs;
           }
         }
 
-        const projName = resolveProjectName(wsPath, row.project_id, projectsJson);
+        const projName = resolveProjectName(
+          wsPath,
+          row.project_id,
+          projectsJson,
+        );
         let title = row.title || row.preview;
         if (!title && row.parent_conversation_id) {
-          const parentRow = db.prepare(`
+          const parentRow = db
+            .prepare(
+              `
             SELECT title FROM conversation_summaries WHERE conversation_id = ?
-          `).get(row.parent_conversation_id);
+          `,
+            )
+            .get(row.parent_conversation_id);
           if (parentRow && parentRow.title) {
-            title = row.agent_name ? `${parentRow.title} (${row.agent_name})` : parentRow.title;
+            title = row.agent_name
+              ? `${parentRow.title} (${row.agent_name})`
+              : parentRow.title;
           }
         }
 
         return {
           conversation_id: row.conversation_id,
-          conversation_title: title || 'Untitled Conversation',
+          conversation_title: title || "Untitled Conversation",
           project_name: projName,
           project_id: row.project_id,
-          workspace_path: wsPath || '',
-          app_data_dir: row.app_data_dir || 'antigravity-cli'
+          workspace_path: wsPath || "",
+          app_data_dir: row.app_data_dir || "antigravity-cli",
         };
       }
     } catch {
@@ -214,52 +269,74 @@ export function getConversationMeta(db, conversationId, paths) {
   try {
     const brainDir = findBrainDir(conversationId, paths?.geminiRoot);
     if (brainDir) {
-      const rawTranscriptFile = path.join(brainDir, '.system_generated', 'logs', 'transcript.jsonl');
+      const rawTranscriptFile = path.join(
+        brainDir,
+        ".system_generated",
+        "logs",
+        "transcript.jsonl",
+      );
       let transcriptFile = null;
       try {
-        transcriptFile = assertCanonicalContainment(rawTranscriptFile, [brainDir], {
-          notFoundCode: 'TRANSCRIPT_NOT_FOUND'
-        });
+        transcriptFile = assertCanonicalContainment(
+          rawTranscriptFile,
+          [brainDir],
+          {
+            notFoundCode: "TRANSCRIPT_NOT_FOUND",
+          },
+        );
       } catch (err) {
-        if (err && (err.code === 'PATH_TRAVERSAL' || err.code === 'FORBIDDEN_PATH')) {
+        if (
+          err &&
+          (err.code === "PATH_TRAVERSAL" || err.code === "FORBIDDEN_PATH")
+        ) {
           throw err;
         }
       }
       if (transcriptFile) {
-        const content = fs.readFileSync(transcriptFile, 'utf8');
-        let title = '';
-        const lines = content.split('\n');
+        const content = fs.readFileSync(transcriptFile, "utf8");
+        let title = "";
+        const lines = content.split("\n");
         for (const line of lines.slice(0, 15)) {
           if (!line.trim()) continue;
           try {
             const parsed = JSON.parse(line);
-            if (parsed.type === 'USER_INPUT' && parsed.content) {
-              const match = parsed.content.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/);
+            if (parsed.type === "USER_INPUT" && parsed.content) {
+              const match = parsed.content.match(
+                /<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/,
+              );
               const raw = match ? match[1].trim() : parsed.content.trim();
-              title = raw.split('\n')[0].slice(0, 80);
+              title = raw.split("\n")[0].slice(0, 80);
               break;
             }
           } catch {}
         }
 
-        const wsMatch = content.match(/Active Workspaces:[\s\S]*?- ([^\n\r]+)/) ||
-                        content.match(/Command Working Directory:\s*([^\n\r]+)/);
-        const wsPath = wsMatch ? wsMatch[1].trim() : '';
+        const wsMatch =
+          content.match(/Active Workspaces:[\s\S]*?- ([^\n\r]+)/) ||
+          content.match(/Command Working Directory:\s*([^\n\r]+)/);
+        const wsPath = wsMatch ? wsMatch[1].trim() : "";
         const projectsJson = loadProjectsJson(paths?.projectsJson);
-        const projName = wsPath ? resolveProjectName(wsPath, '', projectsJson) : 'Unknown';
+        const projName = wsPath
+          ? resolveProjectName(wsPath, "", projectsJson)
+          : "Unknown";
 
         return {
           conversation_id: conversationId,
-          conversation_title: title || 'Untitled Conversation',
+          conversation_title: title || "Untitled Conversation",
           project_name: projName,
-          project_id: '',
+          project_id: "",
           workspace_path: wsPath,
-          app_data_dir: brainDir.includes('antigravity-cli') ? 'antigravity-cli' : 'antigravity'
+          app_data_dir: brainDir.includes("antigravity-cli")
+            ? "antigravity-cli"
+            : "antigravity",
         };
       }
     }
   } catch (err) {
-    if (err && (err.code === 'PATH_TRAVERSAL' || err.code === 'FORBIDDEN_PATH')) {
+    if (
+      err &&
+      (err.code === "PATH_TRAVERSAL" || err.code === "FORBIDDEN_PATH")
+    ) {
       throw err;
     }
   }
@@ -274,12 +351,14 @@ export function getConversationMeta(db, conversationId, paths) {
  * @returns {object}
  */
 export function getConversationArtifacts(conversationId, options = {}) {
-  const { category = 'all', rootDir, db } = options;
+  const { category = "all", rootDir, db } = options;
   const brainDir = findBrainDir(conversationId, rootDir);
 
   if (!brainDir) {
-    const error = new Error(`Brain directory not found for conversation ${conversationId}`);
-    error.code = 'CONVERSATION_NOT_FOUND';
+    const error = new Error(
+      `Brain directory not found for conversation ${conversationId}`,
+    );
+    error.code = "CONVERSATION_NOT_FOUND";
     error.status = 404;
     throw error;
   }
@@ -288,27 +367,31 @@ export function getConversationArtifacts(conversationId, options = {}) {
   const activeDb = getSafeDb(db, rootDir);
   const convMeta = getConversationMeta(activeDb, conversationId, paths) || {
     conversation_id: conversationId,
-    conversation_title: 'Untitled Conversation',
-    project_name: 'Unknown',
-    project_id: '',
-    workspace_path: '',
-    app_data_dir: brainDir.includes('antigravity-cli') ? 'antigravity-cli' : 'antigravity'
+    conversation_title: "Untitled Conversation",
+    project_name: "Unknown",
+    project_id: "",
+    workspace_path: "",
+    app_data_dir: brainDir.includes("antigravity-cli")
+      ? "antigravity-cli"
+      : "antigravity",
   };
 
   const entries = fs.readdirSync(brainDir, { withFileTypes: true });
   const artifacts = [];
 
   for (const ent of entries) {
-    if (ent.name.startsWith('.')) {
+    if (ent.name.startsWith(".")) {
       continue;
     }
 
-    if (ent.isDirectory() && ent.name === 'scratch') {
-      const scratchDir = path.join(brainDir, 'scratch');
+    if (ent.isDirectory() && ent.name === "scratch") {
+      const scratchDir = path.join(brainDir, "scratch");
       if (fs.existsSync(scratchDir)) {
-        const scratchFiles = fs.readdirSync(scratchDir, { withFileTypes: true });
+        const scratchFiles = fs.readdirSync(scratchDir, {
+          withFileTypes: true,
+        });
         for (const sf of scratchFiles) {
-          if (sf.isFile() && !sf.name.startsWith('.')) {
+          if (sf.isFile() && !sf.name.startsWith(".")) {
             const rawScratchPath = path.join(scratchDir, sf.name);
             let filePath;
             try {
@@ -320,13 +403,13 @@ export function getConversationArtifacts(conversationId, options = {}) {
             artifacts.push({
               name: sf.name,
               path: filePath,
-              relative_path: path.join('scratch', sf.name),
-              category: 'scratch',
+              relative_path: path.join("scratch", sf.name),
+              category: "scratch",
               size: stat.size,
               modified_at: stat.mtime.toISOString(),
-              extension: path.extname(sf.name).replace('.', '').toLowerCase(),
+              extension: path.extname(sf.name).replace(".", "").toLowerCase(),
               metadata: null,
-              ...convMeta
+              ...convMeta,
             });
           }
         }
@@ -335,7 +418,7 @@ export function getConversationArtifacts(conversationId, options = {}) {
     }
 
     if (ent.isFile()) {
-      if (ent.name.endsWith('.metadata.json')) {
+      if (ent.name.endsWith(".metadata.json")) {
         continue;
       }
 
@@ -348,9 +431,11 @@ export function getConversationArtifacts(conversationId, options = {}) {
       }
       const stat = fs.statSync(filePath);
       const metaPath = path.join(brainDir, `${ent.name}.metadata.json`);
-      const metadata = readSafeCompanionMetadata(metaPath, [brainDir], { throwOnEscape: false });
+      const metadata = readSafeCompanionMetadata(metaPath, [brainDir], {
+        throwOnEscape: false,
+      });
 
-      const ext = path.extname(ent.name).replace('.', '').toLowerCase();
+      const ext = path.extname(ent.name).replace(".", "").toLowerCase();
       const fileCategory = categorizeFile(ent.name, false);
 
       artifacts.push({
@@ -362,19 +447,20 @@ export function getConversationArtifacts(conversationId, options = {}) {
         modified_at: stat.mtime.toISOString(),
         extension: ext,
         metadata,
-        ...convMeta
+        ...convMeta,
       });
     }
   }
 
-  const filtered = category === 'all'
-    ? artifacts
-    : artifacts.filter(a => a.category === category);
+  const filtered =
+    category === "all"
+      ? artifacts
+      : artifacts.filter((a) => a.category === category);
 
   return {
     conversation_id: conversationId,
     total: filtered.length,
-    artifacts: filtered
+    artifacts: filtered,
   };
 }
 
@@ -383,22 +469,29 @@ export function getConversationArtifacts(conversationId, options = {}) {
  */
 export function getArtifactContent(conversationId, relativePath, options = {}) {
   const { rootDir, db } = options;
-  const { brainDir, targetPath, relativePath: safeRelPath } = resolveSafeArtifactPath(conversationId, relativePath, rootDir);
+  const {
+    brainDir,
+    targetPath,
+    relativePath: safeRelPath,
+  } = resolveSafeArtifactPath(conversationId, relativePath, rootDir);
 
   const stat = fs.statSync(targetPath);
-  const ext = path.extname(targetPath).replace('.', '').toLowerCase();
-  const isScratch = safeRelPath.startsWith('scratch') || safeRelPath.includes('/scratch/');
+  const ext = path.extname(targetPath).replace(".", "").toLowerCase();
+  const isScratch =
+    safeRelPath.startsWith("scratch") || safeRelPath.includes("/scratch/");
   const category = categorizeFile(path.basename(targetPath), isScratch);
 
   // Check companion metadata if present (enforce canonical containment before reading)
   const metaPath = path.join(brainDir, `${safeRelPath}.metadata.json`);
-  const metadata = readSafeCompanionMetadata(metaPath, [brainDir], { throwOnEscape: true });
+  const metadata = readSafeCompanionMetadata(metaPath, [brainDir], {
+    throwOnEscape: true,
+  });
 
   // Read content (if text/markdown)
-  const isImage = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp'].includes(ext);
-  let content = '';
+  const isImage = ["png", "jpg", "jpeg", "gif", "svg", "webp"].includes(ext);
+  let content = "";
   if (!isImage) {
-    content = fs.readFileSync(targetPath, 'utf8');
+    content = fs.readFileSync(targetPath, "utf8");
   }
 
   // Resolve conversation metadata for title, project name, etc.
@@ -406,11 +499,13 @@ export function getArtifactContent(conversationId, relativePath, options = {}) {
   const activeDb = getSafeDb(db, rootDir);
   const convMeta = getConversationMeta(activeDb, conversationId, paths) || {
     conversation_id: conversationId,
-    conversation_title: 'Untitled Conversation',
-    project_name: 'Unknown',
-    project_id: '',
-    workspace_path: '',
-    app_data_dir: brainDir.includes('antigravity-cli') ? 'antigravity-cli' : 'antigravity'
+    conversation_title: "Untitled Conversation",
+    project_name: "Unknown",
+    project_id: "",
+    workspace_path: "",
+    app_data_dir: brainDir.includes("antigravity-cli")
+      ? "antigravity-cli"
+      : "antigravity",
   };
 
   return {
@@ -428,7 +523,7 @@ export function getArtifactContent(conversationId, relativePath, options = {}) {
     project_name: convMeta.project_name,
     project_id: convMeta.project_id,
     workspace_path: convMeta.workspace_path,
-    app_data_dir: convMeta.app_data_dir
+    app_data_dir: convMeta.app_data_dir,
   };
 }
 
@@ -437,13 +532,17 @@ export function getArtifactContent(conversationId, relativePath, options = {}) {
  */
 export function getArtifactRawPath(conversationId, relativePath, options = {}) {
   const { rootDir } = options;
-  const { targetPath } = resolveSafeArtifactPath(conversationId, relativePath, rootDir);
-  const ext = path.extname(targetPath).replace('.', '').toLowerCase();
-  const mimeType = MIME_TYPES[ext] || 'application/octet-stream';
+  const { targetPath } = resolveSafeArtifactPath(
+    conversationId,
+    relativePath,
+    rootDir,
+  );
+  const ext = path.extname(targetPath).replace(".", "").toLowerCase();
+  const mimeType = MIME_TYPES[ext] || "application/octet-stream";
 
   return {
     targetPath,
-    mimeType
+    mimeType,
   };
 }
 
@@ -455,20 +554,20 @@ export function listAllArtifacts(db, options = {}) {
   const {
     project,
     conversationId,
-    category = 'all',
+    category = "all",
     search,
-    sort = 'modified_at',
-    order = 'desc',
+    sort = "modified_at",
+    order = "desc",
     page = 1,
     pageSize = 24,
-    rootDir
+    rootDir,
   } = options;
 
   const now = Date.now();
   let rawList;
 
   // Use cached scan if valid and not rootDir overridden for tests
-  if (!rootDir && scanCache && (now - lastScanTime < CACHE_TTL_MS)) {
+  if (!rootDir && scanCache && now - lastScanTime < CACHE_TTL_MS) {
     rawList = scanCache;
   } else {
     // 1. Build conversation lookup map from SQLite
@@ -479,10 +578,14 @@ export function listAllArtifacts(db, options = {}) {
 
     if (activeDb) {
       try {
-        const rows = activeDb.prepare(`
+        const rows = activeDb
+          .prepare(
+            `
           SELECT conversation_id, title, preview, workspace_uris, project_id, app_data_dir, nesting_depth, parent_conversation_id, agent_name
           FROM conversation_summaries
-        `).all();
+        `,
+          )
+          .all();
 
         const rootWorkspaces = new Map();
         const rootTitles = new Map();
@@ -497,38 +600,52 @@ export function listAllArtifacts(db, options = {}) {
 
         for (const r of rows) {
           let wsPath = resolveWorkspacePath(r.workspace_uris);
-          if ((!wsPath || wsPath.includes('/worktrees/') || wsPath.includes('/brain/')) && r.parent_conversation_id) {
+          if (
+            (!wsPath ||
+              wsPath.includes("/worktrees/") ||
+              wsPath.includes("/brain/")) &&
+            r.parent_conversation_id
+          ) {
             const parentWs = rootWorkspaces.get(r.parent_conversation_id);
             if (parentWs) wsPath = parentWs;
           }
-          const projName = resolveProjectName(wsPath, r.project_id, projectsJson);
+          const projName = resolveProjectName(
+            wsPath,
+            r.project_id,
+            projectsJson,
+          );
 
           let title = r.title || r.preview;
           if (!title && r.parent_conversation_id) {
             const parentTitle = rootTitles.get(r.parent_conversation_id);
             if (parentTitle) {
-              title = r.agent_name ? `${parentTitle} (${r.agent_name})` : parentTitle;
+              title = r.agent_name
+                ? `${parentTitle} (${r.agent_name})`
+                : parentTitle;
             }
           }
 
           convMap.set(r.conversation_id, {
             conversation_id: r.conversation_id,
-            conversation_title: title || 'Untitled Conversation',
+            conversation_title: title || "Untitled Conversation",
             project_name: projName,
             project_id: r.project_id,
-            workspace_path: wsPath || '',
-            app_data_dir: r.app_data_dir || 'antigravity-cli'
+            workspace_path: wsPath || "",
+            app_data_dir: r.app_data_dir || "antigravity-cli",
           });
         }
       } catch (err) {
-        console.warn('[artifactService] Failed to query conversation_summaries:', err.message);
+        console.warn(
+          "[artifactService] Failed to query conversation_summaries:",
+          err.message,
+        );
       }
     }
 
     // 2. Scan both CLI and IDE brain directories
     const brainRoots = [
-      { dir: paths.cli.brainDir, app_data_dir: 'antigravity-cli' },
-      { dir: paths.ide.brainDir, app_data_dir: 'antigravity' }
+      { dir: paths.cli.brainDir, app_data_dir: "antigravity-cli" },
+      { dir: paths.ide.brainDir, app_data_dir: "antigravity" },
     ];
 
     const collected = [];
@@ -546,7 +663,7 @@ export function listAllArtifacts(db, options = {}) {
       }
 
       for (const ent of convDirs) {
-        if (!ent.isDirectory() || ent.name.startsWith('.')) {
+        if (!ent.isDirectory() || ent.name.startsWith(".")) {
           continue;
         }
 
@@ -560,14 +677,15 @@ export function listAllArtifacts(db, options = {}) {
             // Skip unsafe or unreadable transcript fallback during catalog scan
           }
         }
-        const meta = convMap.get(cid) || fallbackMeta || {
-          conversation_id: cid,
-          conversation_title: 'Untitled Conversation',
-          project_name: 'Unknown',
-          project_id: '',
-          workspace_path: '',
-          app_data_dir
-        };
+        const meta = convMap.get(cid) ||
+          fallbackMeta || {
+            conversation_id: cid,
+            conversation_title: "Untitled Conversation",
+            project_name: "Unknown",
+            project_id: "",
+            workspace_path: "",
+            app_data_dir,
+          };
 
         let files;
         try {
@@ -577,19 +695,21 @@ export function listAllArtifacts(db, options = {}) {
         }
 
         for (const fileEnt of files) {
-          if (fileEnt.name.startsWith('.')) {
+          if (fileEnt.name.startsWith(".")) {
             continue;
           }
 
-          if (fileEnt.isDirectory() && fileEnt.name === 'scratch') {
-            const scratchDir = path.join(convDir, 'scratch');
+          if (fileEnt.isDirectory() && fileEnt.name === "scratch") {
+            const scratchDir = path.join(convDir, "scratch");
             let scratchFiles = [];
             try {
-              scratchFiles = fs.readdirSync(scratchDir, { withFileTypes: true });
+              scratchFiles = fs.readdirSync(scratchDir, {
+                withFileTypes: true,
+              });
             } catch {}
 
             for (const sf of scratchFiles) {
-              if (sf.isFile() && !sf.name.startsWith('.')) {
+              if (sf.isFile() && !sf.name.startsWith(".")) {
                 const rawFilePath = path.join(scratchDir, sf.name);
                 let filePath;
                 let stat;
@@ -603,13 +723,16 @@ export function listAllArtifacts(db, options = {}) {
                 collected.push({
                   name: sf.name,
                   path: filePath,
-                  relative_path: path.join('scratch', sf.name),
-                  category: 'scratch',
+                  relative_path: path.join("scratch", sf.name),
+                  category: "scratch",
                   size: stat.size,
                   modified_at: stat.mtime.toISOString(),
-                  extension: path.extname(sf.name).replace('.', '').toLowerCase(),
+                  extension: path
+                    .extname(sf.name)
+                    .replace(".", "")
+                    .toLowerCase(),
                   metadata: null,
-                  ...meta
+                  ...meta,
                 });
               }
             }
@@ -617,7 +740,7 @@ export function listAllArtifacts(db, options = {}) {
           }
 
           if (fileEnt.isFile()) {
-            if (fileEnt.name.endsWith('.metadata.json')) {
+            if (fileEnt.name.endsWith(".metadata.json")) {
               continue;
             }
 
@@ -631,10 +754,18 @@ export function listAllArtifacts(db, options = {}) {
               continue;
             }
 
-            const metaPath = path.join(convDir, `${fileEnt.name}.metadata.json`);
-            const fileMeta = readSafeCompanionMetadata(metaPath, [convDir], { throwOnEscape: false });
+            const metaPath = path.join(
+              convDir,
+              `${fileEnt.name}.metadata.json`,
+            );
+            const fileMeta = readSafeCompanionMetadata(metaPath, [convDir], {
+              throwOnEscape: false,
+            });
 
-            const ext = path.extname(fileEnt.name).replace('.', '').toLowerCase();
+            const ext = path
+              .extname(fileEnt.name)
+              .replace(".", "")
+              .toLowerCase();
             const cat = categorizeFile(fileEnt.name, false);
 
             collected.push({
@@ -646,7 +777,7 @@ export function listAllArtifacts(db, options = {}) {
               modified_at: stat.mtime.toISOString(),
               extension: ext,
               metadata: fileMeta,
-              ...meta
+              ...meta,
             });
           }
         }
@@ -668,7 +799,7 @@ export function listAllArtifacts(db, options = {}) {
     sort,
     order,
     page,
-    pageSize
+    pageSize,
   });
 }
 
@@ -678,10 +809,14 @@ function buildConversationLookupMap(db, rootDir, paths, projectsJson) {
   if (!activeDb) return { convMap, activeDb: null };
 
   try {
-    const rows = activeDb.prepare(`
+    const rows = activeDb
+      .prepare(
+        `
       SELECT conversation_id, title, preview, workspace_uris, project_id, app_data_dir, nesting_depth, parent_conversation_id, agent_name
       FROM conversation_summaries
-    `).all();
+    `,
+      )
+      .all();
 
     const rootWorkspaces = new Map();
     const rootTitles = new Map();
@@ -696,7 +831,12 @@ function buildConversationLookupMap(db, rootDir, paths, projectsJson) {
 
     for (const r of rows) {
       let wsPath = resolveWorkspacePath(r.workspace_uris);
-      if ((!wsPath || wsPath.includes('/worktrees/') || wsPath.includes('/brain/')) && r.parent_conversation_id) {
+      if (
+        (!wsPath ||
+          wsPath.includes("/worktrees/") ||
+          wsPath.includes("/brain/")) &&
+        r.parent_conversation_id
+      ) {
         const parentWs = rootWorkspaces.get(r.parent_conversation_id);
         if (parentWs) wsPath = parentWs;
       }
@@ -706,21 +846,26 @@ function buildConversationLookupMap(db, rootDir, paths, projectsJson) {
       if (!title && r.parent_conversation_id) {
         const parentTitle = rootTitles.get(r.parent_conversation_id);
         if (parentTitle) {
-          title = r.agent_name ? `${parentTitle} (${r.agent_name})` : parentTitle;
+          title = r.agent_name
+            ? `${parentTitle} (${r.agent_name})`
+            : parentTitle;
         }
       }
 
       convMap.set(r.conversation_id, {
         conversation_id: r.conversation_id,
-        conversation_title: title || 'Untitled Conversation',
+        conversation_title: title || "Untitled Conversation",
         project_name: projName,
         project_id: r.project_id,
-        workspace_path: wsPath || '',
-        app_data_dir: r.app_data_dir || 'antigravity-cli'
+        workspace_path: wsPath || "",
+        app_data_dir: r.app_data_dir || "antigravity-cli",
       });
     }
   } catch (err) {
-    console.warn('[artifactService] Failed to query conversation_summaries:', err.message);
+    console.warn(
+      "[artifactService] Failed to query conversation_summaries:",
+      err.message,
+    );
   }
   return { convMap, activeDb };
 }
@@ -728,19 +873,26 @@ function buildConversationLookupMap(db, rootDir, paths, projectsJson) {
 async function readSafeCompanionMetadataAsync(metaPath, allowedRoots) {
   try {
     const safeMetaPath = assertCanonicalContainment(metaPath, allowedRoots, {
-      lexicalErrorCode: 'FORBIDDEN_PATH',
-      notFoundCode: 'METADATA_NOT_FOUND'
+      lexicalErrorCode: "FORBIDDEN_PATH",
+      notFoundCode: "METADATA_NOT_FOUND",
     });
-    const raw = await fs.promises.readFile(safeMetaPath, 'utf8');
+    const raw = await fs.promises.readFile(safeMetaPath, "utf8");
     return JSON.parse(raw);
   } catch {
     return null;
   }
 }
 
-async function scanSingleBrainDirAsync(brainRoot, appDataDir, ent, convMap, activeDb, paths) {
+async function scanSingleBrainDirAsync(
+  brainRoot,
+  appDataDir,
+  ent,
+  convMap,
+  activeDb,
+  paths,
+) {
   const items = [];
-  if (!ent.isDirectory() || ent.name.startsWith('.')) return items;
+  if (!ent.isDirectory() || ent.name.startsWith(".")) return items;
 
   const cid = ent.name;
   const convDir = path.join(brainRoot, cid);
@@ -752,14 +904,15 @@ async function scanSingleBrainDirAsync(brainRoot, appDataDir, ent, convMap, acti
       // Skip unsafe fallback
     }
   }
-  const meta = convMap.get(cid) || fallbackMeta || {
-    conversation_id: cid,
-    conversation_title: 'Untitled Conversation',
-    project_name: 'Unknown',
-    project_id: '',
-    workspace_path: '',
-    app_data_dir: appDataDir
-  };
+  const meta = convMap.get(cid) ||
+    fallbackMeta || {
+      conversation_id: cid,
+      conversation_title: "Untitled Conversation",
+      project_name: "Unknown",
+      project_id: "",
+      workspace_path: "",
+      app_data_dir: appDataDir,
+    };
 
   let files;
   try {
@@ -769,17 +922,19 @@ async function scanSingleBrainDirAsync(brainRoot, appDataDir, ent, convMap, acti
   }
 
   for (const fileEnt of files) {
-    if (fileEnt.name.startsWith('.')) continue;
+    if (fileEnt.name.startsWith(".")) continue;
 
-    if (fileEnt.isDirectory() && fileEnt.name === 'scratch') {
-      const scratchDir = path.join(convDir, 'scratch');
+    if (fileEnt.isDirectory() && fileEnt.name === "scratch") {
+      const scratchDir = path.join(convDir, "scratch");
       let scratchFiles = [];
       try {
-        scratchFiles = await fs.promises.readdir(scratchDir, { withFileTypes: true });
+        scratchFiles = await fs.promises.readdir(scratchDir, {
+          withFileTypes: true,
+        });
       } catch {}
 
       for (const sf of scratchFiles) {
-        if (sf.isFile() && !sf.name.startsWith('.')) {
+        if (sf.isFile() && !sf.name.startsWith(".")) {
           const rawFilePath = path.join(scratchDir, sf.name);
           try {
             const filePath = assertCanonicalContainment(rawFilePath, [convDir]);
@@ -787,13 +942,13 @@ async function scanSingleBrainDirAsync(brainRoot, appDataDir, ent, convMap, acti
             items.push({
               name: sf.name,
               path: filePath,
-              relative_path: path.join('scratch', sf.name),
-              category: 'scratch',
+              relative_path: path.join("scratch", sf.name),
+              category: "scratch",
               size: stat.size,
               modified_at: stat.mtime.toISOString(),
-              extension: path.extname(sf.name).replace('.', '').toLowerCase(),
+              extension: path.extname(sf.name).replace(".", "").toLowerCase(),
               metadata: null,
-              ...meta
+              ...meta,
             });
           } catch {}
         }
@@ -801,14 +956,16 @@ async function scanSingleBrainDirAsync(brainRoot, appDataDir, ent, convMap, acti
       continue;
     }
 
-    if (fileEnt.isFile() && !fileEnt.name.endsWith('.metadata.json')) {
+    if (fileEnt.isFile() && !fileEnt.name.endsWith(".metadata.json")) {
       const rawFilePath = path.join(convDir, fileEnt.name);
       try {
         const filePath = assertCanonicalContainment(rawFilePath, [convDir]);
         const stat = await fs.promises.stat(filePath);
         const metaPath = path.join(convDir, `${fileEnt.name}.metadata.json`);
-        const fileMeta = await readSafeCompanionMetadataAsync(metaPath, [convDir]);
-        const ext = path.extname(fileEnt.name).replace('.', '').toLowerCase();
+        const fileMeta = await readSafeCompanionMetadataAsync(metaPath, [
+          convDir,
+        ]);
+        const ext = path.extname(fileEnt.name).replace(".", "").toLowerCase();
         items.push({
           name: fileEnt.name,
           path: filePath,
@@ -818,7 +975,7 @@ async function scanSingleBrainDirAsync(brainRoot, appDataDir, ent, convMap, acti
           modified_at: stat.mtime.toISOString(),
           extension: ext,
           metadata: fileMeta,
-          ...meta
+          ...meta,
         });
       } catch {}
     }
@@ -834,13 +991,13 @@ export async function listAllArtifactsAsync(db, options = {}) {
   const {
     project,
     conversationId,
-    category = 'all',
+    category = "all",
     search,
-    sort = 'modified_at',
-    order = 'desc',
+    sort = "modified_at",
+    order = "desc",
     page = 1,
     pageSize = 24,
-    rootDir
+    rootDir,
   } = options;
 
   const now = Date.now();
@@ -854,11 +1011,16 @@ export async function listAllArtifactsAsync(db, options = {}) {
     const runScan = async () => {
       const paths = getAntigravityPaths(rootDir);
       const projectsJson = loadProjectsJson(paths.projectsJson);
-      const { convMap, activeDb } = buildConversationLookupMap(db, rootDir, paths, projectsJson);
+      const { convMap, activeDb } = buildConversationLookupMap(
+        db,
+        rootDir,
+        paths,
+        projectsJson,
+      );
 
       const brainRoots = [
-        { dir: paths.cli.brainDir, app_data_dir: 'antigravity-cli' },
-        { dir: paths.ide.brainDir, app_data_dir: 'antigravity' }
+        { dir: paths.cli.brainDir, app_data_dir: "antigravity-cli" },
+        { dir: paths.ide.brainDir, app_data_dir: "antigravity" },
       ];
 
       const collected = [];
@@ -867,7 +1029,9 @@ export async function listAllArtifactsAsync(db, options = {}) {
       for (const { dir: brainRoot, app_data_dir } of brainRoots) {
         let convDirs;
         try {
-          convDirs = await fs.promises.readdir(brainRoot, { withFileTypes: true });
+          convDirs = await fs.promises.readdir(brainRoot, {
+            withFileTypes: true,
+          });
         } catch {
           continue;
         }
@@ -875,7 +1039,16 @@ export async function listAllArtifactsAsync(db, options = {}) {
         for (let i = 0; i < convDirs.length; i += SCAN_CONCURRENCY) {
           const chunk = convDirs.slice(i, i + SCAN_CONCURRENCY);
           const chunkResults = await Promise.all(
-            chunk.map((ent) => scanSingleBrainDirAsync(brainRoot, app_data_dir, ent, convMap, activeDb, paths))
+            chunk.map((ent) =>
+              scanSingleBrainDirAsync(
+                brainRoot,
+                app_data_dir,
+                ent,
+                convMap,
+                activeDb,
+                paths,
+              ),
+            ),
           );
           for (const sub of chunkResults) {
             collected.push(...sub);
@@ -908,27 +1081,30 @@ export async function listAllArtifactsAsync(db, options = {}) {
     sort,
     order,
     page,
-    pageSize
+    pageSize,
   });
 }
 
-function filterAndPaginateArtifacts(rawList, {
-  project,
-  conversationId,
-  category = 'all',
-  search,
-  sort = 'modified_at',
-  order = 'desc',
-  page = 1,
-  pageSize = 24
-}) {
+function filterAndPaginateArtifacts(
+  rawList,
+  {
+    project,
+    conversationId,
+    category = "all",
+    search,
+    sort = "modified_at",
+    order = "desc",
+    page = 1,
+    pageSize = 24,
+  },
+) {
   // 3. Compute overall Category Stats breakdown
   const categoryStats = {
     plan: 0,
     document: 0,
     code: 0,
     scratch: 0,
-    image: 0
+    image: 0,
   };
 
   for (const item of rawList) {
@@ -941,39 +1117,47 @@ function filterAndPaginateArtifacts(rawList, {
   let filtered = rawList;
 
   if (conversationId) {
-    filtered = filtered.filter(item => item.conversation_id === conversationId);
-  }
-
-  if (typeof project === 'string' && project && project !== 'all') {
-    const pLower = project.toLowerCase();
-    filtered = filtered.filter(item =>
-      (item.project_name && item.project_name.toLowerCase() === pLower) ||
-      (item.project_id && item.project_id.toLowerCase() === pLower)
+    filtered = filtered.filter(
+      (item) => item.conversation_id === conversationId,
     );
   }
 
-  if (typeof category === 'string' && category && category !== 'all') {
-    filtered = filtered.filter(item => item.category === category);
+  if (typeof project === "string" && project && project !== "all") {
+    const pLower = project.toLowerCase();
+    filtered = filtered.filter(
+      (item) =>
+        (item.project_name && item.project_name.toLowerCase() === pLower) ||
+        (item.project_id && item.project_id.toLowerCase() === pLower),
+    );
   }
 
-  if (typeof search === 'string' && search.trim()) {
+  if (typeof category === "string" && category && category !== "all") {
+    filtered = filtered.filter((item) => item.category === category);
+  }
+
+  if (typeof search === "string" && search.trim()) {
     const q = search.trim().toLowerCase();
-    filtered = filtered.filter(item => {
+    filtered = filtered.filter((item) => {
       const nameMatch = item.name && item.name.toLowerCase().includes(q);
-      const titleMatch = item.conversation_title && item.conversation_title.toLowerCase().includes(q);
-      const projMatch = item.project_name && item.project_name.toLowerCase().includes(q);
-      const summaryMatch = item.metadata?.summary && item.metadata.summary.toLowerCase().includes(q);
+      const titleMatch =
+        item.conversation_title &&
+        item.conversation_title.toLowerCase().includes(q);
+      const projMatch =
+        item.project_name && item.project_name.toLowerCase().includes(q);
+      const summaryMatch =
+        item.metadata?.summary &&
+        item.metadata.summary.toLowerCase().includes(q);
       return Boolean(nameMatch || titleMatch || projMatch || summaryMatch);
     });
   }
 
   // 5. Apply Sorting
-  const isAsc = String(order).toLowerCase() === 'asc';
+  const isAsc = String(order).toLowerCase() === "asc";
   filtered = [...filtered].sort((a, b) => {
     let cmp;
-    if (sort === 'name') {
+    if (sort === "name") {
       cmp = a.name.localeCompare(b.name);
-    } else if (sort === 'size') {
+    } else if (sort === "size") {
       cmp = (a.size || 0) - (b.size || 0);
     } else {
       // default: modified_at
@@ -1001,11 +1185,11 @@ function filterAndPaginateArtifacts(rawList, {
       pageSize: pSize,
       totalPages,
       hasMore,
-      nextPage: hasMore ? p + 1 : null
+      nextPage: hasMore ? p + 1 : null,
     },
     stats: {
       total: rawList.length,
-      categories: categoryStats
-    }
+      categories: categoryStats,
+    },
   };
 }

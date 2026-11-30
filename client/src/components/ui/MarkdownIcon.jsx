@@ -1,4 +1,4 @@
-export function MarkdownIcon({ className = 'h-4 w-4', ...props }) {
+export function MarkdownIcon({ className = "h-4 w-4", ...props }) {
   return (
     <svg
       viewBox="0 0 16 16"

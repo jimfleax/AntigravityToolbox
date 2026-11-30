@@ -1,5 +1,9 @@
 import fs from "node:fs";
-import { getSummariesDb, getWritableDb, closeSummariesConnections } from "../db/connection.js";
+import {
+  getSummariesDb,
+  getWritableDb,
+  closeSummariesConnections,
+} from "../db/connection.js";
 import { getAntigravityPaths } from "../config/paths.js";
 import {
   getSystemStatus,
@@ -7,7 +11,7 @@ import {
   updateSystemConfig,
   checkDatabaseIntegrity,
   getStorageBreakdown,
-  executeStorageCleanup
+  executeStorageCleanup,
 } from "../services/systemService.js";
 import { sendApiError, resolveRequestDb } from "../utils/httpError.js";
 
@@ -26,7 +30,7 @@ export async function getSystemStatusHandler(req, res, next) {
       uptime: process.uptime(),
       timestamp: new Date().toISOString(),
       data: status,
-      ...status
+      ...status,
     });
   } catch (err) {
     next(err);
@@ -43,7 +47,7 @@ export function getSystemConfigHandler(req, res, next) {
     const config = getSystemConfig(rootDir);
     res.json({
       success: true,
-      config
+      config,
     });
   } catch (err) {
     next(err);
@@ -57,14 +61,19 @@ export function getSystemConfigHandler(req, res, next) {
 export function updateSystemConfigHandler(req, res, next) {
   try {
     if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
-      return sendApiError(res, 400, "INVALID_CONFIG_PAYLOAD", "Invalid request body: expected JSON object of config updates");
+      return sendApiError(
+        res,
+        400,
+        "INVALID_CONFIG_PAYLOAD",
+        "Invalid request body: expected JSON object of config updates",
+      );
     }
 
     const rootDir = req.app.locals.rootDir;
     const updated = updateSystemConfig(req.body, rootDir);
     res.json({
       success: true,
-      config: updated
+      config: updated,
     });
   } catch (err) {
     next(err);
@@ -101,7 +110,7 @@ export function refreshDatabaseHandler(req, res, next) {
     }
     res.json({
       success: true,
-      message: "Database connection cache refreshed"
+      message: "Database connection cache refreshed",
     });
   } catch (err) {
     next(err);
@@ -115,12 +124,12 @@ export function refreshDatabaseHandler(req, res, next) {
 export async function getStorageBreakdownHandler(req, res, next) {
   try {
     const rootDir = req.app.locals.rootDir;
-    const refresh = req.query.refresh === 'true' || req.query.refresh === true;
+    const refresh = req.query.refresh === "true" || req.query.refresh === true;
     const data = await getStorageBreakdown(rootDir, { refresh });
     res.json({
       success: true,
       storage: data,
-      ...data
+      ...data,
     });
   } catch (err) {
     next(err);
@@ -138,8 +147,8 @@ export async function storageCleanHandler(req, res, next) {
       return sendApiError(
         res,
         400,
-        'MISSING_CLEANUP_TARGET',
-        'Cleanup target is required. Allowed targets: tmp, scratches, logs, vacuum, all'
+        "MISSING_CLEANUP_TARGET",
+        "Cleanup target is required. Allowed targets: tmp, scratches, logs, vacuum, all",
       );
     }
 
@@ -148,7 +157,7 @@ export async function storageCleanHandler(req, res, next) {
     const result = await executeStorageCleanup(target, {
       dryRun: Boolean(dryRun),
       rootDir,
-      db
+      db,
     });
 
     res.json(result);

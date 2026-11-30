@@ -1,9 +1,9 @@
-import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import { getAntigravityPaths } from '../config/paths.js';
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { getAntigravityPaths } from "../config/paths.js";
 
-const AUTH_SECRET_CONTEXT = 'antigravity-hub:auth-secret:v1';
+const AUTH_SECRET_CONTEXT = "antigravity-hub:auth-secret:v1";
 
 function createSecretStoreError(code, message) {
   const err = new Error(`${code}: ${message}`);
@@ -12,18 +12,24 @@ function createSecretStoreError(code, message) {
 }
 
 function deriveAuthSecretFromMaster(masterKey) {
-  return crypto.createHmac('sha256', masterKey).update(AUTH_SECRET_CONTEXT).digest('hex');
+  return crypto
+    .createHmac("sha256", masterKey)
+    .update(AUTH_SECRET_CONTEXT)
+    .digest("hex");
 }
 
 function assertSafeKeyfile(filePath) {
   const stat = fs.lstatSync(filePath);
   if (stat.isSymbolicLink()) {
-    throw createSecretStoreError('SYMLINK_NOT_ALLOWED', `Keyfile must not be a symlink: ${filePath}`);
-  }
-  if (process.platform !== 'win32' && (stat.mode & 0o077) !== 0) {
     throw createSecretStoreError(
-      'INSECURE_KEYFILE_PERMISSIONS',
-      `Keyfile permissions must be 0600 (no group/other access): ${filePath}`
+      "SYMLINK_NOT_ALLOWED",
+      `Keyfile must not be a symlink: ${filePath}`,
+    );
+  }
+  if (process.platform !== "win32" && (stat.mode & 0o077) !== 0) {
+    throw createSecretStoreError(
+      "INSECURE_KEYFILE_PERMISSIONS",
+      `Keyfile permissions must be 0600 (no group/other access): ${filePath}`,
     );
   }
 }
@@ -32,18 +38,22 @@ function readOrCreateKeyfile(keyPath) {
   fs.mkdirSync(path.dirname(keyPath), { recursive: true, mode: 0o700 });
   if (fs.existsSync(keyPath)) {
     assertSafeKeyfile(keyPath);
-    const content = fs.readFileSync(keyPath, 'utf8').trim();
+    const content = fs.readFileSync(keyPath, "utf8").trim();
     if (!content) {
-      throw createSecretStoreError('SECRET_STORE_CORRUPT', `Keyfile is empty: ${keyPath}`);
+      throw createSecretStoreError(
+        "SECRET_STORE_CORRUPT",
+        `Keyfile is empty: ${keyPath}`,
+      );
     }
     return content;
   }
 
-  const generated = crypto.randomBytes(32).toString('hex');
-  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL;
+  const generated = crypto.randomBytes(32).toString("hex");
+  const flags =
+    fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL;
   const fd = fs.openSync(keyPath, flags, 0o600);
   try {
-    fs.writeFileSync(fd, `${generated}\n`, 'utf8');
+    fs.writeFileSync(fd, `${generated}\n`, "utf8");
   } finally {
     fs.closeSync(fd);
   }
@@ -56,30 +66,37 @@ function readOrCreateSafeStorageFile(safePath, secretProvider) {
   try {
     stat = fs.lstatSync(safePath);
   } catch (err) {
-    if (err.code !== 'ENOENT') {
+    if (err.code !== "ENOENT") {
       throw err;
     }
   }
 
   if (stat) {
     if (stat.isSymbolicLink()) {
-      throw createSecretStoreError('SYMLINK_NOT_ALLOWED', `Secret file must not be a symlink: ${safePath}`);
+      throw createSecretStoreError(
+        "SYMLINK_NOT_ALLOWED",
+        `Secret file must not be a symlink: ${safePath}`,
+      );
     }
     try {
       const encryptedBuf = fs.readFileSync(safePath);
       const decrypted = secretProvider.decryptString(encryptedBuf).trim();
       if (!decrypted) {
-        throw new Error('Empty decrypted secret');
+        throw new Error("Empty decrypted secret");
       }
       return decrypted;
     } catch {
-      throw createSecretStoreError('SECRET_STORE_CORRUPT', `Failed to decrypt Electron safeStorage file: ${safePath}`);
+      throw createSecretStoreError(
+        "SECRET_STORE_CORRUPT",
+        `Failed to decrypt Electron safeStorage file: ${safePath}`,
+      );
     }
   }
 
-  const generated = crypto.randomBytes(32).toString('hex');
+  const generated = crypto.randomBytes(32).toString("hex");
   const encryptedBuf = secretProvider.encryptString(generated);
-  const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL;
+  const flags =
+    fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL;
   const fd = fs.openSync(safePath, flags, 0o600);
   try {
     fs.writeFileSync(fd, encryptedBuf);
@@ -108,32 +125,39 @@ export function createSecretStore(options = {}) {
       return;
     }
 
-    const envMaster = typeof env.HUB_ENCRYPTION_KEY === 'string' ? env.HUB_ENCRYPTION_KEY.trim() : '';
-    const envAuth = typeof env.AUTH_SECRET === 'string' ? env.AUTH_SECRET.trim() : '';
+    const envMaster =
+      typeof env.HUB_ENCRYPTION_KEY === "string"
+        ? env.HUB_ENCRYPTION_KEY.trim()
+        : "";
+    const envAuth =
+      typeof env.AUTH_SECRET === "string" ? env.AUTH_SECRET.trim() : "";
 
     if (envMaster) {
       cachedMasterKey = envMaster;
       cachedAuthSecret = envAuth || deriveAuthSecretFromMaster(envMaster);
-      cachedSource = 'env';
+      cachedSource = "env";
       return;
     }
 
     const paths = getAntigravityPaths(rootDir);
     const canUseSafeStorage =
       secretProvider &&
-      typeof secretProvider.isEncryptionAvailable === 'function' &&
+      typeof secretProvider.isEncryptionAvailable === "function" &&
       secretProvider.isEncryptionAvailable();
 
     if (canUseSafeStorage) {
-      cachedMasterKey = readOrCreateSafeStorageFile(paths.hub.secretsSafe, secretProvider);
+      cachedMasterKey = readOrCreateSafeStorageFile(
+        paths.hub.secretsSafe,
+        secretProvider,
+      );
       cachedAuthSecret = envAuth || deriveAuthSecretFromMaster(cachedMasterKey);
-      cachedSource = 'safeStorage';
+      cachedSource = "safeStorage";
       return;
     }
 
     cachedMasterKey = readOrCreateKeyfile(paths.hub.masterKey);
     cachedAuthSecret = envAuth || deriveAuthSecretFromMaster(cachedMasterKey);
-    cachedSource = 'keyfile';
+    cachedSource = "keyfile";
   }
 
   return {
@@ -147,11 +171,11 @@ export function createSecretStore(options = {}) {
     },
     getAuthSecretBytes() {
       resolveKeys();
-      return Buffer.from(cachedAuthSecret, 'utf8');
+      return Buffer.from(cachedAuthSecret, "utf8");
     },
     getSource() {
       resolveKeys();
       return cachedSource;
-    }
+    },
   };
 }

@@ -1,21 +1,21 @@
-import * as React from 'react';
-import { RotateCcw, Search, X, AlertCircle, RefreshCw } from 'lucide-react';
-import { Card, CardContent } from '../ui/card.jsx';
-import { Button } from '../ui/button.jsx';
-import { Badge } from '../ui/badge.jsx';
-import { Input } from '../ui/input.jsx';
-import { TableRowsSkeleton } from '../common/Skeletons.jsx';
+import * as React from "react";
+import { RotateCcw, Search, X, AlertCircle, RefreshCw } from "lucide-react";
+import { Card, CardContent } from "../ui/card.jsx";
+import { Button } from "../ui/button.jsx";
+import { Badge } from "../ui/badge.jsx";
+import { Input } from "../ui/input.jsx";
+import { TableRowsSkeleton } from "../common/Skeletons.jsx";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogTitle
-} from '../ui/dialog.jsx';
-import { formatDate } from '../../lib/formatters.js';
-import { cn } from '../../lib/utils.js';
-import { rollbackRestoreJob } from '../../api/sync.js';
+  DialogTitle,
+} from "../ui/dialog.jsx";
+import { formatDate } from "../../lib/formatters.js";
+import { cn } from "../../lib/utils.js";
+import { rollbackRestoreJob } from "../../api/sync.js";
 
 export function RestoreHistoryTable({
   jobs = [],
@@ -23,15 +23,15 @@ export function RestoreHistoryTable({
   isError = false,
   error = null,
   onRetry = null,
-  onRolledBack
+  onRolledBack,
 }) {
   const [confirmTarget, setConfirmTarget] = React.useState(null);
   const [rollingBack, setRollingBack] = React.useState(false);
   const [rollbackError, setRollbackError] = React.useState(null);
 
-  const [searchQuery, setSearchQuery] = React.useState('');
-  const [policyFilter, setPolicyFilter] = React.useState('all');
-  const [statusFilter, setStatusFilter] = React.useState('all');
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [policyFilter, setPolicyFilter] = React.useState("all");
+  const [statusFilter, setStatusFilter] = React.useState("all");
   const [rollbackOnly, setRollbackOnly] = React.useState(false);
 
   const policyOptions = React.useMemo(() => {
@@ -53,18 +53,25 @@ export function RestoreHistoryTable({
   const filteredJobs = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return jobs.filter((job) => {
-      if (policyFilter !== 'all' && job.conflictPolicy !== policyFilter) return false;
-      if (statusFilter !== 'all' && job.status !== statusFilter) return false;
+      if (policyFilter !== "all" && job.conflictPolicy !== policyFilter)
+        return false;
+      if (statusFilter !== "all" && job.status !== statusFilter) return false;
       if (rollbackOnly && !job.canRollback) return false;
       if (q) {
-        const hay = `${job.snapshotId || ''} ${job.restoreId || ''} ${job.conflictPolicy || ''}`.toLowerCase();
+        const hay =
+          `${job.snapshotId || ""} ${job.restoreId || ""} ${job.conflictPolicy || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
   }, [jobs, searchQuery, policyFilter, statusFilter, rollbackOnly]);
 
-  const hasFilters = Boolean(searchQuery.trim() || policyFilter !== 'all' || statusFilter !== 'all' || rollbackOnly);
+  const hasFilters = Boolean(
+    searchQuery.trim() ||
+    policyFilter !== "all" ||
+    statusFilter !== "all" ||
+    rollbackOnly,
+  );
 
   async function handleConfirmRollback() {
     if (!confirmTarget) return;
@@ -75,7 +82,7 @@ export function RestoreHistoryTable({
       setConfirmTarget(null);
       onRolledBack?.();
     } catch (err) {
-      setRollbackError(err?.message || 'Rollback failed');
+      setRollbackError(err?.message || "Rollback failed");
     } finally {
       setRollingBack(false);
     }
@@ -87,7 +94,9 @@ export function RestoreHistoryTable({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-presence-active" />
-            <h3 className="text-sm font-semibold text-text-main">Restore History</h3>
+            <h3 className="text-sm font-semibold text-text-main">
+              Restore History
+            </h3>
             <span className="inline-flex items-center rounded-full border border-presence-active-border bg-presence-active-surface px-2 py-0.5 text-[11px] font-mono text-presence-active font-semibold">
               {filteredJobs.length} of {jobs.length}
             </span>
@@ -97,10 +106,10 @@ export function RestoreHistoryTable({
             type="button"
             onClick={() => setRollbackOnly((prev) => !prev)}
             className={cn(
-              'rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors',
+              "rounded-full border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors",
               rollbackOnly
-                ? 'border-accent-blue bg-accent-blue text-white shadow-2xs'
-                : 'border-accent-blue-border bg-accent-blue-surface/45 text-accent-blue hover:bg-accent-blue-surface'
+                ? "border-accent-blue bg-accent-blue text-white shadow-2xs"
+                : "border-accent-blue-border bg-accent-blue-surface/45 text-accent-blue hover:bg-accent-blue-surface",
             )}
           >
             Rollback Ready Only
@@ -120,7 +129,7 @@ export function RestoreHistoryTable({
               <button
                 type="button"
                 aria-label="Clear history search"
-                onClick={() => setSearchQuery('')}
+                onClick={() => setSearchQuery("")}
                 className="absolute right-2.5 top-2 text-text-muted hover:text-text-main cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
@@ -138,7 +147,9 @@ export function RestoreHistoryTable({
               >
                 <option value="all">All Policies</option>
                 {policyOptions.map((pol) => (
-                  <option key={pol} value={pol}>{pol}</option>
+                  <option key={pol} value={pol}>
+                    {pol}
+                  </option>
                 ))}
               </select>
             )}
@@ -152,7 +163,9 @@ export function RestoreHistoryTable({
               >
                 <option value="all">All Statuses</option>
                 {statusOptions.map((st) => (
-                  <option key={st} value={st}>{st}</option>
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
                 ))}
               </select>
             )}
@@ -164,9 +177,9 @@ export function RestoreHistoryTable({
                 variant="ghost"
                 className="h-8 px-2 text-xs text-text-muted"
                 onClick={() => {
-                  setSearchQuery('');
-                  setPolicyFilter('all');
-                  setStatusFilter('all');
+                  setSearchQuery("");
+                  setPolicyFilter("all");
+                  setStatusFilter("all");
                   setRollbackOnly(false);
                 }}
               >
@@ -180,7 +193,10 @@ export function RestoreHistoryTable({
 
       <CardContent className="p-0">
         {rollbackError && !confirmTarget && (
-          <div role="alert" className="m-3 rounded-md border border-presence-destructive-border bg-presence-destructive-surface px-3 py-2 text-xs text-presence-destructive">
+          <div
+            role="alert"
+            className="m-3 rounded-md border border-presence-destructive-border bg-presence-destructive-surface px-3 py-2 text-xs text-presence-destructive"
+          >
             {rollbackError}
           </div>
         )}
@@ -190,19 +206,29 @@ export function RestoreHistoryTable({
         ) : isError && jobs.length === 0 ? (
           <div className="p-6 text-center space-y-2.5" role="alert">
             <AlertCircle className="h-6 w-6 text-presence-destructive mx-auto" />
-            <p className="text-xs font-medium text-text-main">Failed to load restore history</p>
+            <p className="text-xs font-medium text-text-main">
+              Failed to load restore history
+            </p>
             <p className="text-[11px] text-text-muted">
-              {error?.message || 'Unable to fetch restore job history.'}
+              {error?.message || "Unable to fetch restore job history."}
             </p>
             {onRetry && (
-              <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={onRetry}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs gap-1.5"
+                onClick={onRetry}
+              >
                 <RefreshCw className="h-3 w-3" />
                 Retry
               </Button>
             )}
           </div>
         ) : jobs.length === 0 ? (
-          <p className="p-6 text-center text-xs text-text-muted">No restore operations recorded yet.</p>
+          <p className="p-6 text-center text-xs text-text-muted">
+            No restore operations recorded yet.
+          </p>
         ) : filteredJobs.length === 0 ? (
           <div className="p-6 text-center text-xs text-text-muted space-y-2">
             <p>No restore operations match your active filters.</p>
@@ -211,9 +237,9 @@ export function RestoreHistoryTable({
               size="sm"
               variant="outline"
               onClick={() => {
-                setSearchQuery('');
-                setPolicyFilter('all');
-                setStatusFilter('all');
+                setSearchQuery("");
+                setPolicyFilter("all");
+                setStatusFilter("all");
                 setRollbackOnly(false);
               }}
             >
@@ -236,7 +262,10 @@ export function RestoreHistoryTable({
               </thead>
               <tbody className="divide-y divide-border-subtle">
                 {filteredJobs.map((job) => (
-                  <tr key={job.restoreId} className="hover:bg-surface-hover/40 transition-colors">
+                  <tr
+                    key={job.restoreId}
+                    className="hover:bg-surface-hover/40 transition-colors"
+                  >
                     <td className="py-2.5 pl-4 pr-3 text-text-muted whitespace-nowrap">
                       {formatDate(job.createdAt) || job.createdAt}
                     </td>
@@ -247,23 +276,24 @@ export function RestoreHistoryTable({
                       {job.conflictPolicy}
                     </td>
                     <td className="py-2.5 pr-3 font-mono text-[11px] text-text-muted whitespace-nowrap">
-                      +{job.insertedCount ?? 0} / ~{job.updatedCount ?? 0} / -{job.skippedCount ?? 0}
+                      +{job.insertedCount ?? 0} / ~{job.updatedCount ?? 0} / -
+                      {job.skippedCount ?? 0}
                     </td>
                     <td className="py-2.5 pr-3">
                       <Badge variant="outline" className="text-[10px]">
-                        {job.integrityStatus || 'n/a'}
+                        {job.integrityStatus || "n/a"}
                       </Badge>
                     </td>
                     <td className="py-2.5 pr-3">
                       <Badge
                         variant="outline"
                         className={cn(
-                          'text-[10px] capitalize',
-                          job.status === 'completed'
-                            ? 'border-presence-active-border bg-presence-active-surface text-presence-active'
-                            : job.status === 'rolled_back'
-                              ? 'border-presence-warning-border bg-presence-warning-surface text-presence-warning'
-                              : 'border-border-subtle bg-surface-hover text-text-muted'
+                          "text-[10px] capitalize",
+                          job.status === "completed"
+                            ? "border-presence-active-border bg-presence-active-surface text-presence-active"
+                            : job.status === "rolled_back"
+                              ? "border-presence-warning-border bg-presence-warning-surface text-presence-warning"
+                              : "border-border-subtle bg-surface-hover text-text-muted",
                         )}
                       >
                         {job.status}
@@ -293,25 +323,41 @@ export function RestoreHistoryTable({
         )}
       </CardContent>
 
-      <Dialog open={Boolean(confirmTarget)} onOpenChange={(open) => !open && setConfirmTarget(null)}>
+      <Dialog
+        open={Boolean(confirmTarget)}
+        onOpenChange={(open) => !open && setConfirmTarget(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Rollback Restore?</DialogTitle>
             <DialogDescription>
-              This will restore your local conversations, artifacts, and skills to their exact pre-restore state from the Stage 3 rollback snapshot.
+              This will restore your local conversations, artifacts, and skills
+              to their exact pre-restore state from the Stage 3 rollback
+              snapshot.
             </DialogDescription>
           </DialogHeader>
           {rollbackError && (
-            <div role="alert" className="rounded-md border border-presence-destructive-border bg-presence-destructive-surface px-3 py-2 text-xs text-presence-destructive">
+            <div
+              role="alert"
+              className="rounded-md border border-presence-destructive-border bg-presence-destructive-surface px-3 py-2 text-xs text-presence-destructive"
+            >
               {rollbackError}
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmTarget(null)} disabled={rollingBack}>
+            <Button
+              variant="outline"
+              onClick={() => setConfirmTarget(null)}
+              disabled={rollingBack}
+            >
               Cancel
             </Button>
-            <Button variant="destructive" onClick={handleConfirmRollback} disabled={rollingBack}>
-              {rollingBack ? 'Rolling Back...' : 'Confirm Rollback'}
+            <Button
+              variant="destructive"
+              onClick={handleConfirmRollback}
+              disabled={rollingBack}
+            >
+              {rollingBack ? "Rolling Back..." : "Confirm Rollback"}
             </Button>
           </DialogFooter>
         </DialogContent>

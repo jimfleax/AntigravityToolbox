@@ -1,5 +1,5 @@
-import * as React from 'react';
-import { NavLink } from 'react-router-dom';
+import * as React from "react";
+import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
   MessageSquare,
@@ -9,87 +9,87 @@ import {
   Settings,
   Search,
   LogOut,
-  WifiOff
-} from 'lucide-react';
-import { cn } from '../../lib/utils.js';
-import { useAuth } from '../../hooks/useAuth.jsx';
-import { useSettings } from '../../hooks/useSettings.js';
-import { preloadRoute } from '../../lib/routePreload.js';
-import { Button } from '../ui/button.jsx';
+  WifiOff,
+} from "lucide-react";
+import { cn } from "../../lib/utils.js";
+import { useAuth } from "../../hooks/useAuth.jsx";
+import { useSettings } from "../../hooks/useSettings.js";
+import { preloadRoute } from "../../lib/routePreload.js";
+import { Button } from "../ui/button.jsx";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogTitle
-} from '../ui/dialog.jsx';
+  DialogTitle,
+} from "../ui/dialog.jsx";
 
 const NAV_ITEMS = [
   {
-    to: '/',
-    label: 'Home',
+    to: "/",
+    label: "Home",
     icon: LayoutDashboard,
     end: true,
-    activeText: 'text-accent-blue',
-    activePill: 'bg-accent-blue-surface border-accent-blue-border',
-    iconColor: 'text-accent-blue',
-    hoverBg: 'hover:bg-accent-blue-surface/45'
+    activeText: "text-accent-blue",
+    activePill: "bg-accent-blue-surface border-accent-blue-border",
+    iconColor: "text-accent-blue",
+    hoverBg: "hover:bg-accent-blue-surface/45",
   },
   {
-    to: '/conversations',
-    label: 'Conversations',
+    to: "/conversations",
+    label: "Conversations",
     icon: MessageSquare,
     badge: null,
-    activeText: 'text-accent-blue',
-    activePill: 'bg-accent-blue-surface border-accent-blue-border',
-    iconColor: 'text-google-blue',
-    hoverBg: 'hover:bg-accent-blue-surface/45'
+    activeText: "text-accent-blue",
+    activePill: "bg-accent-blue-surface border-accent-blue-border",
+    iconColor: "text-google-blue",
+    hoverBg: "hover:bg-accent-blue-surface/45",
   },
   {
-    to: '/artifacts',
-    label: 'Artifacts',
+    to: "/artifacts",
+    label: "Artifacts",
     icon: Layers,
     badge: null,
-    activeText: 'text-accent-purple',
-    activePill: 'bg-accent-purple-surface border-accent-purple-border',
-    iconColor: 'text-accent-purple',
-    hoverBg: 'hover:bg-accent-purple-surface/45'
+    activeText: "text-accent-purple",
+    activePill: "bg-accent-purple-surface border-accent-purple-border",
+    iconColor: "text-accent-purple",
+    hoverBg: "hover:bg-accent-purple-surface/45",
   },
   {
-    to: '/skills',
-    label: 'Skills',
+    to: "/skills",
+    label: "Skills",
     icon: Sparkles,
     badge: null,
-    activeText: 'text-presence-warning',
-    activePill: 'bg-presence-warning-surface border-presence-warning-border',
-    iconColor: 'text-presence-warning',
-    hoverBg: 'hover:bg-presence-warning-surface/50'
+    activeText: "text-presence-warning",
+    activePill: "bg-presence-warning-surface border-presence-warning-border",
+    iconColor: "text-presence-warning",
+    hoverBg: "hover:bg-presence-warning-surface/50",
   },
   {
-    to: '/sync',
-    label: 'Cloud Sync',
+    to: "/sync",
+    label: "Cloud Sync",
     icon: RefreshCw,
     badge: null,
-    activeText: 'text-presence-active',
-    activePill: 'bg-presence-active-surface border-presence-active-border',
-    iconColor: 'text-presence-active',
-    hoverBg: 'hover:bg-presence-active-surface/50'
+    activeText: "text-presence-active",
+    activePill: "bg-presence-active-surface border-presence-active-border",
+    iconColor: "text-presence-active",
+    hoverBg: "hover:bg-presence-active-surface/50",
   },
   {
-    to: '/settings',
-    label: 'Settings',
+    to: "/settings",
+    label: "Settings",
     icon: Settings,
     badge: null,
-    activeText: 'text-accent-blue',
-    activePill: 'bg-accent-blue-surface border-accent-blue-border',
-    iconColor: 'text-accent-blue',
-    hoverBg: 'hover:bg-accent-blue-surface/45'
-  }
+    activeText: "text-accent-blue",
+    activePill: "bg-accent-blue-surface border-accent-blue-border",
+    iconColor: "text-accent-blue",
+    hoverBg: "hover:bg-accent-blue-surface/45",
+  },
 ];
 
 function getInitials(name, email) {
-  const source = (name || email || 'U').trim();
+  const source = (name || email || "U").trim();
   const parts = source.split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
     return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
@@ -98,7 +98,8 @@ function getInitials(name, email) {
 }
 
 export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
-  const { user, driveConnected, offlineGrace, hasActiveSyncJob, signOut } = useAuth();
+  const { user, driveConnected, offlineGrace, hasActiveSyncJob, signOut } =
+    useAuth();
   const { settings } = useSettings();
   const animationsEnabled = settings?.animationsEnabled ?? true;
   const [avatarError, setAvatarError] = React.useState(false);
@@ -136,7 +137,7 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
     }
   }, [signOut]);
 
-  const displayName = user?.name || user?.email || 'Signed-in User';
+  const displayName = user?.name || user?.email || "Signed-in User";
 
   return (
     <aside className="w-64 border-r border-border-subtle bg-card flex flex-col shrink-0 h-full overflow-hidden select-none shadow-2xs [contain:layout_style_paint]">
@@ -154,7 +155,9 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
         </div>
         <div>
           <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-sm tracking-tight text-text-main">Antigravity Toolbox</span>
+            <span className="font-semibold text-sm tracking-tight text-text-main">
+              Antigravity Toolbox
+            </span>
           </div>
           <p className="text-[11px] text-accent-blue font-medium">v1</p>
         </div>
@@ -171,8 +174,9 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
             <div className="flex items-center gap-3">
               <Search
                 className={cn(
-                  'h-4 w-4 shrink-0 text-accent-blue',
-                  animationsEnabled && 'transition-transform group-hover:scale-105 motion-reduce:transition-none'
+                  "h-4 w-4 shrink-0 text-accent-blue",
+                  animationsEnabled &&
+                    "transition-transform group-hover:scale-105 motion-reduce:transition-none",
                 )}
               />
               <span>Search</span>
@@ -190,15 +194,15 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
               key={item.to}
               to={item.to}
               end={item.end}
-              state={item.to === '/' ? { explicitHome: true } : undefined}
+              state={item.to === "/" ? { explicitHome: true } : undefined}
               onMouseEnter={() => preloadRoute(item.to)}
               onFocus={() => preloadRoute(item.to)}
               className={({ isActive }) =>
                 cn(
-                  'relative flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors group',
+                  "relative flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors group",
                   isActive
                     ? item.activeText
-                    : cn('text-text-main hover:text-text-main', item.hoverBg)
+                    : cn("text-text-main hover:text-text-main", item.hoverBg),
                 )
               }
             >
@@ -207,18 +211,25 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
                   <span
                     aria-hidden="true"
                     className={cn(
-                      'pointer-events-none absolute inset-0 rounded-lg border shadow-2xs',
-                      animationsEnabled && 'transition-opacity duration-150 ease-out motion-reduce:transition-none',
+                      "pointer-events-none absolute inset-0 rounded-lg border shadow-2xs",
+                      animationsEnabled &&
+                        "transition-opacity duration-150 ease-out motion-reduce:transition-none",
                       item.activePill,
-                      isActive ? 'opacity-100' : 'opacity-0'
+                      isActive ? "opacity-100" : "opacity-0",
                     )}
                   />
                   <div className="relative z-10 flex items-center gap-3">
                     <Icon
                       className={cn(
-                        'h-4 w-4 shrink-0',
-                        animationsEnabled && 'transition-transform group-hover:scale-105 motion-reduce:transition-none',
-                        isActive ? item.iconColor : cn(item.iconColor, 'opacity-75 group-hover:opacity-100')
+                        "h-4 w-4 shrink-0",
+                        animationsEnabled &&
+                          "transition-transform group-hover:scale-105 motion-reduce:transition-none",
+                        isActive
+                          ? item.iconColor
+                          : cn(
+                              item.iconColor,
+                              "opacity-75 group-hover:opacity-100",
+                            ),
                       )}
                     />
                     <span>{item.label}</span>
@@ -227,9 +238,10 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
                   {item.badge && (
                     <span
                       className={cn(
-                        'relative z-10 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full border',
-                        item.activePill || 'bg-accent-blue-surface border-accent-blue-border',
-                        item.activeText || 'text-accent-blue'
+                        "relative z-10 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full border",
+                        item.activePill ||
+                          "bg-accent-blue-surface border-accent-blue-border",
+                        item.activeText || "text-accent-blue",
                       )}
                     >
                       {item.badge}
@@ -275,9 +287,13 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
               )}
 
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-text-main truncate">{displayName}</p>
+                <p className="text-xs font-semibold text-text-main truncate">
+                  {displayName}
+                </p>
                 {user.email && (
-                  <p className="text-[11px] text-text-muted truncate">{user.email}</p>
+                  <p className="text-[11px] text-text-muted truncate">
+                    {user.email}
+                  </p>
                 )}
               </div>
             </div>
@@ -290,11 +306,13 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'h-2 w-2 rounded-full shrink-0',
-                    driveConnected ? 'bg-presence-active' : 'bg-text-muted'
+                    "h-2 w-2 rounded-full shrink-0",
+                    driveConnected ? "bg-presence-active" : "bg-text-muted",
                   )}
                 />
-                <span>{driveConnected ? 'Drive connected' : 'Drive disconnected'}</span>
+                <span>
+                  {driveConnected ? "Drive connected" : "Drive disconnected"}
+                </span>
               </NavLink>
 
               <Button
@@ -324,7 +342,8 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
           <DialogHeader>
             <DialogTitle>Active sync job in progress</DialogTitle>
             <DialogDescription>
-              A Google Drive backup or restore job is currently running. Signing out now will interrupt the active sync job.
+              A Google Drive backup or restore job is currently running. Signing
+              out now will interrupt the active sync job.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

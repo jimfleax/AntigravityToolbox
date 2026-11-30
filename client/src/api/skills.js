@@ -1,4 +1,4 @@
-import { apiClient } from './client.js';
+import { apiClient } from "./client.js";
 
 /**
  * Fetch catalog of skills with optional source, search, sort, order, page, pageSize.
@@ -12,7 +12,7 @@ import { apiClient } from './client.js';
  * @returns {Promise<{ data: Array, pagination: Object, stats: Object }>}
  */
 export async function fetchSkills(params = {}) {
-  return apiClient('/api/skills', { params });
+  return apiClient("/api/skills", { params });
 }
 
 /**
@@ -22,10 +22,10 @@ export async function fetchSkills(params = {}) {
  */
 export async function fetchSkillContent(skillPath) {
   if (!skillPath) {
-    throw new Error('skillPath is required to fetch skill content');
+    throw new Error("skillPath is required to fetch skill content");
   }
-  return apiClient('/api/skills/content', {
-    params: { path: skillPath }
+  return apiClient("/api/skills/content", {
+    params: { path: skillPath },
   });
 }
 
@@ -35,13 +35,13 @@ export async function fetchSkillContent(skillPath) {
  * @param {string} [editor='code'] - Command / executable name for editor
  * @returns {Promise<{ success: boolean, message: string }>}
  */
-export async function openSkillInEditor(skillPath, editor = 'code') {
+export async function openSkillInEditor(skillPath, editor = "code") {
   if (!skillPath) {
-    throw new Error('skillPath is required to open in editor');
+    throw new Error("skillPath is required to open in editor");
   }
-  return apiClient('/api/skills/open-editor', {
-    method: 'POST',
-    body: { path: skillPath, editor }
+  return apiClient("/api/skills/open-editor", {
+    method: "POST",
+    body: { path: skillPath, editor },
   });
 }
 
@@ -52,10 +52,10 @@ export async function openSkillInEditor(skillPath, editor = 'code') {
  */
 export async function revealSkillInFolder(skillPath) {
   if (!skillPath) {
-    throw new Error('skillPath is required to reveal in folder');
+    throw new Error("skillPath is required to reveal in folder");
   }
-  return apiClient('/api/skills/reveal', {
-    method: 'POST',
-    body: { path: skillPath }
+  return apiClient("/api/skills/reveal", {
+    method: "POST",
+    body: { path: skillPath },
   });
 }

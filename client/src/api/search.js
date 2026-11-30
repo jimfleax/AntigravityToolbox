@@ -1,4 +1,4 @@
-import { apiClient } from './client.js';
+import { apiClient } from "./client.js";
 
 /**
  * Perform full-text search across conversations, summaries, and transcript turns.
@@ -7,11 +7,11 @@ import { apiClient } from './client.js';
  * @returns {Promise<{ data: Array, pagination: Object, query: string }>}
  */
 export async function searchConversations(query, params = {}, options = {}) {
-  return apiClient('/api/search', {
+  return apiClient("/api/search", {
     ...options,
     params: {
       q: query,
-      ...params
-    }
+      ...params,
+    },
   });
 }

@@ -1,10 +1,10 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { PATHS, getAntigravityPaths } from '../config/paths.js';
+import fs from "node:fs";
+import path from "node:path";
+import { PATHS, getAntigravityPaths } from "../config/paths.js";
 
 let BetterSqlite3 = null;
 try {
-  const mod = await import('better-sqlite3');
+  const mod = await import("better-sqlite3");
   BetterSqlite3 = mod.default || mod;
 } catch {
   // Better-sqlite3 native bindings not installed or failed to compile
@@ -12,7 +12,7 @@ try {
 
 let NodeSqlite = null;
 try {
-  const mod = await import('node:sqlite');
+  const mod = await import("node:sqlite");
   NodeSqlite = mod.DatabaseSync ? mod : null;
 } catch {
   // node:sqlite unavailable
@@ -28,7 +28,7 @@ const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
  * so `JSON.stringify` and JS callers never overflow or throw.
  */
 function normalizeSqliteValue(value) {
-  if (typeof value === 'bigint') {
+  if (typeof value === "bigint") {
     if (value >= MIN_SAFE_BIGINT && value <= MAX_SAFE_BIGINT) {
       return Number(value);
     }
@@ -38,7 +38,7 @@ function normalizeSqliteValue(value) {
 }
 
 function normalizeSqliteRow(row) {
-  if (!row || typeof row !== 'object') {
+  if (!row || typeof row !== "object") {
     return normalizeSqliteValue(row);
   }
   if (Array.isArray(row)) {
@@ -53,7 +53,7 @@ function normalizeSqliteRow(row) {
 
 function prepareNodeSqliteStmt(rawDb, sql) {
   const stmt = rawDb.prepare(sql);
-  if (typeof stmt.setReadBigInts === 'function') {
+  if (typeof stmt.setReadBigInts === "function") {
     stmt.setReadBigInts(true);
   }
   return stmt;
@@ -66,7 +66,11 @@ function normalizeParams(params) {
   if (params.length === 1 && Array.isArray(params[0])) {
     return params[0];
   }
-  if (params.length === 1 && typeof params[0] === 'object' && params[0] !== null) {
+  if (
+    params.length === 1 &&
+    typeof params[0] === "object" &&
+    params[0] !== null
+  ) {
     return params[0];
   }
   return params;
@@ -97,7 +101,7 @@ export class SqliteDatabaseWrapper {
   }
 
   prepare(sql) {
-    if (this._driver === 'better-sqlite3') {
+    if (this._driver === "better-sqlite3") {
       return this._db.prepare(sql);
     }
     const stmt = prepareNodeSqliteStmt(this._db, sql);
@@ -117,13 +121,13 @@ export class SqliteDatabaseWrapper {
         const norm = normalizeParams(args);
         const res = Array.isArray(norm) ? stmt.run(...norm) : stmt.run(norm);
         return res ? normalizeSqliteRow(res) : res;
-      }
+      },
     };
   }
 
   all(sql, ...params) {
     const norm = normalizeParams(params);
-    if (this._driver === 'better-sqlite3') {
+    if (this._driver === "better-sqlite3") {
       const stmt = this._db.prepare(sql);
       return Array.isArray(norm) ? stmt.all(...norm) : stmt.all(norm);
     }
@@ -134,7 +138,7 @@ export class SqliteDatabaseWrapper {
 
   get(sql, ...params) {
     const norm = normalizeParams(params);
-    if (this._driver === 'better-sqlite3') {
+    if (this._driver === "better-sqlite3") {
       const stmt = this._db.prepare(sql);
       return Array.isArray(norm) ? stmt.get(...norm) : stmt.get(norm);
     }
@@ -147,7 +151,9 @@ export class SqliteDatabaseWrapper {
     const norm = normalizeParams(params);
     const stmt = this._db.prepare(sql);
     const res = Array.isArray(norm) ? stmt.run(...norm) : stmt.run(norm);
-    return this._driver === 'node:sqlite' && res ? normalizeSqliteRow(res) : res;
+    return this._driver === "node:sqlite" && res
+      ? normalizeSqliteRow(res)
+      : res;
   }
 
   exec(sql) {
@@ -155,7 +161,7 @@ export class SqliteDatabaseWrapper {
   }
 
   pragma(pragmaStr) {
-    if (this._driver === 'better-sqlite3') {
+    if (this._driver === "better-sqlite3") {
       return this._db.pragma(pragmaStr);
     } else {
       return this._db.prepare(`PRAGMA ${pragmaStr}`).all();
@@ -163,15 +169,15 @@ export class SqliteDatabaseWrapper {
   }
 
   transaction(fn) {
-    if (typeof fn !== 'function') {
-      throw new TypeError('Transaction callback must be a function');
+    if (typeof fn !== "function") {
+      throw new TypeError("Transaction callback must be a function");
     }
 
-    if (this._driver === 'better-sqlite3') {
+    if (this._driver === "better-sqlite3") {
       const wrapped = () => {
         const result = fn();
-        if (result && typeof result.then === 'function') {
-          throw new Error('Transaction callback must be synchronous');
+        if (result && typeof result.then === "function") {
+          throw new Error("Transaction callback must be synchronous");
         }
         return result;
       };
@@ -183,18 +189,18 @@ export class SqliteDatabaseWrapper {
     const spName = `sp_hub_${depth}`;
 
     if (depth === 0) {
-      this._db.exec('BEGIN IMMEDIATE TRANSACTION;');
+      this._db.exec("BEGIN IMMEDIATE TRANSACTION;");
     } else {
       this._db.exec(`SAVEPOINT ${spName};`);
     }
 
     try {
       const result = fn();
-      if (result && typeof result.then === 'function') {
-        throw new Error('Transaction callback must be synchronous');
+      if (result && typeof result.then === "function") {
+        throw new Error("Transaction callback must be synchronous");
       }
       if (depth === 0) {
-        this._db.exec('COMMIT;');
+        this._db.exec("COMMIT;");
       } else {
         this._db.exec(`RELEASE SAVEPOINT ${spName};`);
       }
@@ -202,7 +208,7 @@ export class SqliteDatabaseWrapper {
     } catch (err) {
       try {
         if (depth === 0) {
-          this._db.exec('ROLLBACK;');
+          this._db.exec("ROLLBACK;");
         } else {
           this._db.exec(`ROLLBACK TO SAVEPOINT ${spName};`);
           this._db.exec(`RELEASE SAVEPOINT ${spName};`);
@@ -237,7 +243,7 @@ let injectedDbInstance = null;
  * @returns {() => void} unregister function
  */
 export function registerConnectionCloseHook(fn) {
-  if (typeof fn === 'function') {
+  if (typeof fn === "function") {
     closeHooks.add(fn);
   }
   return () => {
@@ -249,61 +255,69 @@ export function createConnection(options = {}) {
   const {
     path: dbPath = PATHS.cli.summariesDb,
     readonly = true,
-    driver = 'auto',
+    driver = "auto",
     busyTimeout = 5000,
-    walMode = true
+    walMode = true,
   } = options;
 
   if (readonly && !fs.existsSync(dbPath)) {
-    throw new Error(`Cannot open SQLite database: file does not exist at "${dbPath}"`);
+    throw new Error(
+      `Cannot open SQLite database: file does not exist at "${dbPath}"`,
+    );
   }
 
   let selectedDriver = driver;
-  if (selectedDriver === 'auto') {
-    selectedDriver = BetterSqlite3 ? 'better-sqlite3' : (NodeSqlite ? 'node:sqlite' : null);
+  if (selectedDriver === "auto") {
+    selectedDriver = BetterSqlite3
+      ? "better-sqlite3"
+      : NodeSqlite
+        ? "node:sqlite"
+        : null;
   }
 
   if (!selectedDriver) {
-    throw new Error('No SQLite driver available. Ensure better-sqlite3 or node:sqlite is accessible.');
+    throw new Error(
+      "No SQLite driver available. Ensure better-sqlite3 or node:sqlite is accessible.",
+    );
   }
 
   let rawDb;
   let actualDriver = selectedDriver;
 
-  if (selectedDriver === 'better-sqlite3') {
+  if (selectedDriver === "better-sqlite3") {
     try {
       rawDb = new BetterSqlite3(dbPath, {
         readonly,
-        fileMustExist: readonly
+        fileMustExist: readonly,
       });
       rawDb.pragma(`busy_timeout = ${busyTimeout}`);
       if (!readonly && walMode) {
-        rawDb.pragma('journal_mode = WAL');
+        rawDb.pragma("journal_mode = WAL");
       }
     } catch (err) {
-      if (driver === 'auto' && NodeSqlite) {
-        actualDriver = 'node:sqlite';
+      if (driver === "auto" && NodeSqlite) {
+        actualDriver = "node:sqlite";
         rawDb = new NodeSqlite.DatabaseSync(dbPath, {
-          readOnly: readonly
+          readOnly: readonly,
         });
         rawDb.exec(`PRAGMA busy_timeout = ${busyTimeout};`);
         if (!readonly && walMode) {
-          rawDb.exec('PRAGMA journal_mode = WAL;');
+          rawDb.exec("PRAGMA journal_mode = WAL;");
         }
       } else {
         throw err;
       }
     }
-  } else if (selectedDriver === 'node:sqlite') {
+  } else if (selectedDriver === "node:sqlite") {
     if (!NodeSqlite) {
-      throw new Error('node:sqlite driver requested but not available');
+      throw new Error("node:sqlite driver requested but not available");
     }
     rawDb = new NodeSqlite.DatabaseSync(dbPath, {
-      readOnly: readonly
+      readOnly: readonly,
     });
     rawDb.exec(`PRAGMA busy_timeout = ${busyTimeout};`);
     if (!readonly && walMode) {
-      rawDb.exec('PRAGMA journal_mode = WAL;');
+      rawDb.exec("PRAGMA journal_mode = WAL;");
     }
   } else {
     throw new Error(`Unsupported driver: ${selectedDriver}`);
@@ -320,7 +334,9 @@ export function getSummariesDb(options = {}) {
   }
 
   const { refresh = false, rootDir, ...connOptions } = options;
-  const targetPath = path.resolve(connOptions.path || getAntigravityPaths(rootDir).cli.summariesDb);
+  const targetPath = path.resolve(
+    connOptions.path || getAntigravityPaths(rootDir).cli.summariesDb,
+  );
   const existing = cachedSummariesDbs.get(targetPath);
 
   if (refresh && existing) {
@@ -334,7 +350,7 @@ export function getSummariesDb(options = {}) {
     conn = createConnection({
       ...connOptions,
       path: targetPath,
-      readonly: true
+      readonly: true,
     });
     cachedSummariesDbs.set(targetPath, conn);
   }
@@ -356,7 +372,9 @@ export function getWritableDb(options = {}) {
   }
 
   const { refresh = false, rootDir, ...connOptions } = options;
-  const targetPath = path.resolve(connOptions.path || getAntigravityPaths(rootDir).cli.summariesDb);
+  const targetPath = path.resolve(
+    connOptions.path || getAntigravityPaths(rootDir).cli.summariesDb,
+  );
   const existing = cachedWritableDbs.get(targetPath);
 
   if (refresh && existing) {
@@ -372,7 +390,7 @@ export function getWritableDb(options = {}) {
       busyTimeout: 5000,
       ...connOptions,
       path: targetPath,
-      readonly: false
+      readonly: false,
     });
     cachedWritableDbs.set(targetPath, conn);
   }
@@ -382,7 +400,9 @@ export function getWritableDb(options = {}) {
 
 export function closeSummariesConnections(options = {}) {
   const { rootDir, path: customPath } = options;
-  const targetPath = path.resolve(customPath || getAntigravityPaths(rootDir).cli.summariesDb);
+  const targetPath = path.resolve(
+    customPath || getAntigravityPaths(rootDir).cli.summariesDb,
+  );
   for (const cache of [cachedSummariesDbs, cachedWritableDbs]) {
     const conn = cache.get(targetPath);
     if (conn) {
@@ -402,14 +422,14 @@ export function executeWriteTransaction(callback, options = {}) {
   }
   const wrapped = () => {
     const result = callback();
-    if (result && typeof result.then === 'function') {
-      throw new Error('Transaction callback must be synchronous');
+    if (result && typeof result.then === "function") {
+      throw new Error("Transaction callback must be synchronous");
     }
     return result;
   };
   const tx = db.transaction(wrapped);
-  if (typeof tx === 'function') {
-    return typeof tx.immediate === 'function' ? tx.immediate() : tx();
+  if (typeof tx === "function") {
+    return typeof tx.immediate === "function" ? tx.immediate() : tx();
   }
   return tx;
 }
@@ -467,7 +487,7 @@ export function closeAllConnections() {
  */
 export function removeWalSidecars(dbPath) {
   if (!dbPath) return;
-  for (const suffix of ['-wal', '-shm']) {
+  for (const suffix of ["-wal", "-shm"]) {
     const sidecar = `${dbPath}${suffix}`;
     if (fs.existsSync(sidecar)) {
       fs.rmSync(sidecar, { force: true });
@@ -483,7 +503,7 @@ export function removeWalSidecars(dbPath) {
  */
 export async function onlineBackupSqlite({ dbWrapper, srcPath, destPath }) {
   if (!destPath) {
-    throw new Error('onlineBackupSqlite requires destPath');
+    throw new Error("onlineBackupSqlite requires destPath");
   }
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
   if (fs.existsSync(destPath)) {
@@ -495,14 +515,19 @@ export async function onlineBackupSqlite({ dbWrapper, srcPath, destPath }) {
   let wrapper = dbWrapper;
   if (!wrapper) {
     if (!srcPath) {
-      throw new Error('onlineBackupSqlite requires either dbWrapper or srcPath');
+      throw new Error(
+        "onlineBackupSqlite requires either dbWrapper or srcPath",
+      );
     }
     wrapper = createConnection({ path: srcPath, readonly: true });
     ownWrapper = true;
   }
 
   try {
-    if (wrapper.driver === 'better-sqlite3' && typeof wrapper.raw?.backup === 'function') {
+    if (
+      wrapper.driver === "better-sqlite3" &&
+      typeof wrapper.raw?.backup === "function"
+    ) {
       await wrapper.raw.backup(destPath);
     } else {
       const escapedDest = destPath.replace(/'/g, "''");
@@ -518,10 +543,15 @@ export async function onlineBackupSqlite({ dbWrapper, srcPath, destPath }) {
 
   const verifyConn = createConnection({ path: destPath, readonly: true });
   try {
-    const rows = verifyConn.pragma('quick_check');
-    const result = Array.isArray(rows) && rows.length === 1 && rows[0] ? Object.values(rows[0])[0] : null;
-    if (result !== 'ok') {
-      throw new Error(`SQLite quick_check failed for backup at "${destPath}": ${result}`);
+    const rows = verifyConn.pragma("quick_check");
+    const result =
+      Array.isArray(rows) && rows.length === 1 && rows[0]
+        ? Object.values(rows[0])[0]
+        : null;
+    if (result !== "ok") {
+      throw new Error(
+        `SQLite quick_check failed for backup at "${destPath}": ${result}`,
+      );
     }
     return { destPath, quickCheck: result };
   } finally {
@@ -541,18 +571,21 @@ export function verifySqliteIntegrity(dbPath, { full = true } = {}) {
   let conn = null;
   try {
     conn = createConnection({ path: dbPath, readonly: true });
-    const rows = conn.pragma(full ? 'integrity_check' : 'quick_check');
-    const result = Array.isArray(rows) && rows.length === 1 && rows[0] ? Object.values(rows[0])[0] : null;
+    const rows = conn.pragma(full ? "integrity_check" : "quick_check");
+    const result =
+      Array.isArray(rows) && rows.length === 1 && rows[0]
+        ? Object.values(rows[0])[0]
+        : null;
     return {
-      ok: result === 'ok',
+      ok: result === "ok",
       result,
-      rows: Array.isArray(rows) ? rows : []
+      rows: Array.isArray(rows) ? rows : [],
     };
   } catch (err) {
     return {
       ok: false,
-      result: err?.message || 'SQLite integrity check failed',
-      rows: []
+      result: err?.message || "SQLite integrity check failed",
+      rows: [],
     };
   } finally {
     if (conn) {

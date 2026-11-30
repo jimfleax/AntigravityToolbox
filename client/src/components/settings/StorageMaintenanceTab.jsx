@@ -1,23 +1,23 @@
-import * as React from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import * as React from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchSystemStatus,
   checkDatabaseIntegrity,
   refreshDatabaseConnection,
-  prunePresenceLocks
-} from '../../api/system.js';
+  prunePresenceLocks,
+} from "../../api/system.js";
 import {
   SettingsSection,
   SettingsPathRow,
   SettingsStatGroup,
   SettingsStat,
-  SettingsActionRow
-} from './SettingsPrimitives.jsx';
-import { Button } from '../ui/button.jsx';
-import { Card, CardContent } from '../ui/card.jsx';
-import { useToast } from '../ui/toast.jsx';
-import { Skeleton } from '../ui/skeleton.jsx';
-import { StorageMaintenanceSkeleton } from './SettingsSkeletons.jsx';
+  SettingsActionRow,
+} from "./SettingsPrimitives.jsx";
+import { Button } from "../ui/button.jsx";
+import { Card, CardContent } from "../ui/card.jsx";
+import { useToast } from "../ui/toast.jsx";
+import { Skeleton } from "../ui/skeleton.jsx";
+import { StorageMaintenanceSkeleton } from "./SettingsSkeletons.jsx";
 import {
   Database,
   HardDrive,
@@ -27,8 +27,8 @@ import {
   Trash2,
   CheckCircle2,
   FileText,
-  AlertCircle
-} from 'lucide-react';
+  AlertCircle,
+} from "lucide-react";
 
 export function StorageMaintenanceTab() {
   const queryClient = useQueryClient();
@@ -36,9 +36,15 @@ export function StorageMaintenanceTab() {
 
   const [integrityState, setIntegrityState] = React.useState(null);
 
-  const { data: statusData, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['systemStatus'],
-    queryFn: fetchSystemStatus
+  const {
+    data: statusData,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ["systemStatus"],
+    queryFn: fetchSystemStatus,
   });
 
   // Prune Presence Locks Mutation
@@ -47,13 +53,16 @@ export function StorageMaintenanceTab() {
     onSuccess: (data) => {
       refetch();
       showSuccess(
-        'Presence Locks Pruned',
-        `Cleaned ${data.prunedCount} orphaned lock file(s). Active locks remaining: ${data.activeCount}`
+        "Presence Locks Pruned",
+        `Cleaned ${data.prunedCount} orphaned lock file(s). Active locks remaining: ${data.activeCount}`,
       );
     },
     onError: (err) => {
-      showError('Prune Failed', err.message || 'Could not prune presence lock files');
-    }
+      showError(
+        "Prune Failed",
+        err.message || "Could not prune presence lock files",
+      );
+    },
   });
 
   // Integrity Check Mutation
@@ -61,27 +70,42 @@ export function StorageMaintenanceTab() {
     mutationFn: checkDatabaseIntegrity,
     onSuccess: (data) => {
       setIntegrityState(data);
-      if (data.integrity === 'ok') {
-        showSuccess('Integrity Check Passed', 'SQLite PRAGMA quick_check reported healthy database');
+      if (data.integrity === "ok") {
+        showSuccess(
+          "Integrity Check Passed",
+          "SQLite PRAGMA quick_check reported healthy database",
+        );
       } else {
-        showError('Integrity Issue Detected', `PRAGMA quick_check reported: ${data.integrity}`);
+        showError(
+          "Integrity Issue Detected",
+          `PRAGMA quick_check reported: ${data.integrity}`,
+        );
       }
     },
     onError: (err) => {
-      showError('Integrity Check Failed', err.message || 'Unable to execute quick_check');
-    }
+      showError(
+        "Integrity Check Failed",
+        err.message || "Unable to execute quick_check",
+      );
+    },
   });
 
   // Refresh DB Connection Cache Mutation
   const refreshDbMutation = useMutation({
     mutationFn: refreshDatabaseConnection,
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['systemStatus'] });
-      showSuccess('Database Cache Refreshed', data.message || 'Connection instances re-initialized');
+      queryClient.invalidateQueries({ queryKey: ["systemStatus"] });
+      showSuccess(
+        "Database Cache Refreshed",
+        data.message || "Connection instances re-initialized",
+      );
     },
     onError: (err) => {
-      showError('Cache Refresh Failed', err.message || 'Failed to re-initialize SQLite cache');
-    }
+      showError(
+        "Cache Refresh Failed",
+        err.message || "Failed to re-initialize SQLite cache",
+      );
+    },
   });
 
   // Copy Diagnostics Report to Clipboard
@@ -89,64 +113,69 @@ export function StorageMaintenanceTab() {
     if (!statusData) return;
 
     const report = [
-      '# Antigravity Toolbox — System Diagnostics Report',
+      "# Antigravity Toolbox — System Diagnostics Report",
       `- **Generated**: ${new Date().toISOString()}`,
-      `- **Platform**: ${statusData.system?.platform || 'linux'} (${statusData.system?.node_version || 'unknown'})`,
+      `- **Platform**: ${statusData.system?.platform || "linux"} (${statusData.system?.node_version || "unknown"})`,
       `- **Uptime**: ${Math.floor((statusData.system?.uptime_seconds || 0) / 60)} minutes`,
-      `- **SQLite Driver**: ${statusData.driver || 'better-sqlite3'}`,
-      `- **Database Size**: ${statusData.database?.size_formatted || '0 B'} (${statusData.database?.total_conversations || 0} indexed conversations)`,
-      `- **WAL Journal Mode**: ${statusData.database?.wal_mode ? 'Enabled' : 'Disabled'}`,
-      `- **Database Path**: ${statusData.database?.path || 'N/A'}`,
-      `- **Gemini Root**: ${statusData.paths?.geminiRoot || 'N/A'}`,
-      `- **Projects Registry Exists**: ${statusData.paths?.projectsJsonExists ? 'Yes' : 'No'}`,
-      `- **Summaries DB Exists**: ${statusData.paths?.summariesDbExists ? 'Yes' : 'No'}`,
-      `- **Detected Terminal**: ${statusData.terminal?.detected || 'None'}`,
-      `- **Available Terminals**: ${(statusData.terminal?.available || []).join(', ') || 'None'}`
-    ].join('\n');
+      `- **SQLite Driver**: ${statusData.driver || "better-sqlite3"}`,
+      `- **Database Size**: ${statusData.database?.size_formatted || "0 B"} (${statusData.database?.total_conversations || 0} indexed conversations)`,
+      `- **WAL Journal Mode**: ${statusData.database?.wal_mode ? "Enabled" : "Disabled"}`,
+      `- **Database Path**: ${statusData.database?.path || "N/A"}`,
+      `- **Gemini Root**: ${statusData.paths?.geminiRoot || "N/A"}`,
+      `- **Projects Registry Exists**: ${statusData.paths?.projectsJsonExists ? "Yes" : "No"}`,
+      `- **Summaries DB Exists**: ${statusData.paths?.summariesDbExists ? "Yes" : "No"}`,
+      `- **Detected Terminal**: ${statusData.terminal?.detected || "None"}`,
+      `- **Available Terminals**: ${(statusData.terminal?.available || []).join(", ") || "None"}`,
+    ].join("\n");
 
     try {
       await navigator.clipboard.writeText(report);
-      showSuccess('Diagnostics Copied', 'Markdown diagnostic summary copied to clipboard');
+      showSuccess(
+        "Diagnostics Copied",
+        "Markdown diagnostic summary copied to clipboard",
+      );
     } catch {
-      showError('Clipboard Error', 'Unable to write diagnostics to clipboard');
+      showError("Clipboard Error", "Unable to write diagnostics to clipboard");
     }
   };
 
   const paths = statusData?.paths || {};
   const database = statusData?.database || {};
-  const geminiRoot = paths.geminiRoot || '~/.gemini';
+  const geminiRoot = paths.geminiRoot || "~/.gemini";
 
   const systemPathItems = [
     {
-      label: 'Gemini Root Directory',
+      label: "Gemini Root Directory",
       path: geminiRoot,
-      status: paths.valid ? 'Verified' : 'Missing',
-      variant: paths.valid ? 'success' : 'destructive'
+      status: paths.valid ? "Verified" : "Missing",
+      variant: paths.valid ? "success" : "destructive",
     },
     {
-      label: 'Projects Registry',
+      label: "Projects Registry",
       path: `${geminiRoot}/projects.json`,
-      status: paths.projectsJsonExists ? 'Present' : 'Not Found',
-      variant: paths.projectsJsonExists ? 'success' : 'secondary'
+      status: paths.projectsJsonExists ? "Present" : "Not Found",
+      variant: paths.projectsJsonExists ? "success" : "secondary",
     },
     {
-      label: 'Conversation Summaries DB',
-      path: database.path || `${geminiRoot}/antigravity-cli/conversation_summaries.db`,
-      status: paths.summariesDbExists ? 'Connected' : 'Missing',
-      variant: paths.summariesDbExists ? 'success' : 'destructive'
+      label: "Conversation Summaries DB",
+      path:
+        database.path ||
+        `${geminiRoot}/antigravity-cli/conversation_summaries.db`,
+      status: paths.summariesDbExists ? "Connected" : "Missing",
+      variant: paths.summariesDbExists ? "success" : "destructive",
     },
     {
-      label: 'Brain Directory (Artifacts)',
+      label: "Brain Directory (Artifacts)",
       path: `${geminiRoot}/antigravity-cli/brain`,
-      status: 'Mounted',
-      variant: 'success'
+      status: "Mounted",
+      variant: "success",
     },
     {
-      label: 'Presence Directory (Locks)',
+      label: "Presence Directory (Locks)",
       path: `${geminiRoot}/antigravity-cli/presence`,
-      status: 'Active',
-      variant: 'success'
-    }
+      status: "Active",
+      variant: "success",
+    },
   ];
 
   if (isLoading) {
@@ -159,12 +188,21 @@ export function StorageMaintenanceTab() {
         <CardContent className="p-8 text-center space-y-3">
           <AlertCircle className="h-7 w-7 text-presence-destructive mx-auto" />
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-text-main">Failed to load system diagnostics</p>
+            <p className="text-sm font-semibold text-text-main">
+              Failed to load system diagnostics
+            </p>
             <p className="text-xs text-text-muted max-w-md mx-auto">
-              {error?.message || 'Unable to fetch database status and system paths.'}
+              {error?.message ||
+                "Unable to fetch database status and system paths."}
             </p>
           </div>
-          <Button type="button" size="sm" variant="outline" onClick={() => refetch()} className="gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => refetch()}
+            className="gap-1.5"
+          >
             <RefreshCw className="h-3.5 w-3.5" />
             Retry
           </Button>
@@ -181,31 +219,40 @@ export function StorageMaintenanceTab() {
         iconColor="accent-blue"
         title="SQLite Database Engine"
         description="Metadata catalog and full-text search index state."
-        badge={`Driver: ${statusData?.driver || 'better-sqlite3'}`}
+        badge={`Driver: ${statusData?.driver || "better-sqlite3"}`}
       >
         <SettingsStatGroup>
           <SettingsStat
             label="Total Conversations"
-            value={isLoading ? <Skeleton className="inline-block h-6 w-16 align-middle" /> : (database.total_conversations?.toLocaleString() ?? 0)}
+            value={
+              isLoading ? (
+                <Skeleton className="inline-block h-6 w-16 align-middle" />
+              ) : (
+                (database.total_conversations?.toLocaleString() ?? 0)
+              )
+            }
             subtext="Indexed metadata records"
           />
           <SettingsStat
             label="Database File Size"
-            value={isLoading ? <Skeleton className="inline-block h-6 w-20 align-middle" /> : (database.size_formatted || '0 B')}
+            value={
+              isLoading ? (
+                <Skeleton className="inline-block h-6 w-20 align-middle" />
+              ) : (
+                database.size_formatted || "0 B"
+              )
+            }
             subtext="conversation_summaries.db"
           />
           <SettingsStat
             label="Journal Mode"
-            value={database.wal_mode ? 'WAL Mode' : 'Standard'}
+            value={database.wal_mode ? "WAL Mode" : "Standard"}
             subtext="Write-Ahead Logging enabled"
             indicatorIcon={CheckCircle2}
           />
         </SettingsStatGroup>
 
-        <SettingsPathRow
-          label="Database File Location"
-          path={database.path}
-        />
+        <SettingsPathRow label="Database File Location" path={database.path} />
       </SettingsSection>
 
       {/* 2. System Paths Inspector Section */}
@@ -252,7 +299,9 @@ export function StorageMaintenanceTab() {
                 className="gap-1.5 cursor-pointer text-xs"
               >
                 <Trash2 className="h-3.5 w-3.5 text-presence-destructive" />
-                <span>{pruneMutation.isPending ? 'Pruning...' : 'Prune Stale Locks'}</span>
+                <span>
+                  {pruneMutation.isPending ? "Pruning..." : "Prune Stale Locks"}
+                </span>
               </Button>
             }
           />
@@ -263,8 +312,16 @@ export function StorageMaintenanceTab() {
             iconColor="accent-blue"
             title="SQLite Integrity Quick Check"
             description="Executes PRAGMA quick_check; to verify B-tree indexing and table storage sanity."
-            badge={integrityState ? (integrityState.integrity === 'ok' ? 'Integrity: OK' : 'Issues') : null}
-            badgeVariant={integrityState?.integrity === 'ok' ? 'success' : 'destructive'}
+            badge={
+              integrityState
+                ? integrityState.integrity === "ok"
+                  ? "Integrity: OK"
+                  : "Issues"
+                : null
+            }
+            badgeVariant={
+              integrityState?.integrity === "ok" ? "success" : "destructive"
+            }
             actionButton={
               <Button
                 type="button"
@@ -275,7 +332,11 @@ export function StorageMaintenanceTab() {
                 className="gap-1.5 cursor-pointer text-xs"
               >
                 <ShieldCheck className="h-3.5 w-3.5 text-accent-blue" />
-                <span>{integrityMutation.isPending ? 'Verifying...' : 'Run Quick Check'}</span>
+                <span>
+                  {integrityMutation.isPending
+                    ? "Verifying..."
+                    : "Run Quick Check"}
+                </span>
               </Button>
             }
           />
@@ -296,7 +357,11 @@ export function StorageMaintenanceTab() {
                 className="gap-1.5 cursor-pointer text-xs"
               >
                 <RefreshCw className="h-3.5 w-3.5 text-presence-active" />
-                <span>{refreshDbMutation.isPending ? 'Refreshing...' : 'Refresh DB Cache'}</span>
+                <span>
+                  {refreshDbMutation.isPending
+                    ? "Refreshing..."
+                    : "Refresh DB Cache"}
+                </span>
               </Button>
             }
           />

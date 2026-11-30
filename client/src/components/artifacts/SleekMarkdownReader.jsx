@@ -1,28 +1,31 @@
-import * as React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import * as React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
-import { fetchArtifactContent, getArtifactRawUrl } from '../../api/artifacts.js';
-import { fetchSkillContent } from '../../api/skills.js';
-import { MarkdownIcon } from '../ui/MarkdownIcon.jsx';
-import { Button } from '../ui/button.jsx';
-import { Badge } from '../ui/badge.jsx';
-import { Skeleton } from '../ui/skeleton.jsx';
-import { Tabs, TabsList, TabsTrigger } from '../ui/tabs.jsx';
+import {
+  fetchArtifactContent,
+  getArtifactRawUrl,
+} from "../../api/artifacts.js";
+import { fetchSkillContent } from "../../api/skills.js";
+import { MarkdownIcon } from "../ui/MarkdownIcon.jsx";
+import { Button } from "../ui/button.jsx";
+import { Badge } from "../ui/badge.jsx";
+import { Skeleton } from "../ui/skeleton.jsx";
+import { Tabs, TabsList, TabsTrigger } from "../ui/tabs.jsx";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator
-} from '../ui/dropdown-menu.jsx';
-import { useToast } from '../ui/toast.jsx';
-import { formatFileSize, formatDate } from '../../lib/formatters.js';
-import { cn } from '../../lib/utils.js';
-import { ModernCodeBlock } from '../ui/ModernCodeBlock.jsx';
+  DropdownMenuSeparator,
+} from "../ui/dropdown-menu.jsx";
+import { useToast } from "../ui/toast.jsx";
+import { formatFileSize, formatDate } from "../../lib/formatters.js";
+import { cn } from "../../lib/utils.js";
+import { ModernCodeBlock } from "../ui/ModernCodeBlock.jsx";
 
 import {
   Copy,
@@ -47,14 +50,14 @@ import {
   FileCode,
   Sparkles,
   FolderOpen,
-  MoreVertical
-} from 'lucide-react';
+  MoreVertical,
+} from "lucide-react";
 
 // Custom Markdown Code Block with Prism Syntax Highlighting and Copy
 function ReaderCodeBlock({ inline, className, children, ...props }) {
-  const match = /language-(\w+)/.exec(className || '');
-  const lang = match ? match[1] : '';
-  const codeString = String(children).replace(/\n$/, '');
+  const match = /language-(\w+)/.exec(className || "");
+  const lang = match ? match[1] : "";
+  const codeString = String(children).replace(/\n$/, "");
 
   if (inline) {
     return (
@@ -67,54 +70,56 @@ function ReaderCodeBlock({ inline, className, children, ...props }) {
     );
   }
 
-  return <ModernCodeBlock code={codeString} language={lang || 'text'} />;
+  return <ModernCodeBlock code={codeString} language={lang || "text"} />;
 }
 
 // GitHub Alert Callouts: NOTE, TIP, IMPORTANT, WARNING, CAUTION
 const ALERT_TYPES = {
   NOTE: {
-    title: 'Note',
+    title: "Note",
     icon: Info,
-    border: 'border-l-4 border-l-google-blue border-border-subtle',
-    bg: 'bg-accent-blue-surface/40',
-    titleColor: 'text-google-blue'
+    border: "border-l-4 border-l-google-blue border-border-subtle",
+    bg: "bg-accent-blue-surface/40",
+    titleColor: "text-google-blue",
   },
   TIP: {
-    title: 'Tip',
+    title: "Tip",
     icon: Lightbulb,
-    border: 'border-l-4 border-l-google-green border-border-subtle',
-    bg: 'bg-presence-active-surface/40',
-    titleColor: 'text-presence-active'
+    border: "border-l-4 border-l-google-green border-border-subtle",
+    bg: "bg-presence-active-surface/40",
+    titleColor: "text-presence-active",
   },
   IMPORTANT: {
-    title: 'Important',
+    title: "Important",
     icon: AlertCircle,
-    border: 'border-l-4 border-l-accent-purple border-border-subtle',
-    bg: 'bg-accent-purple-surface/40',
-    titleColor: 'text-accent-purple'
+    border: "border-l-4 border-l-accent-purple border-border-subtle",
+    bg: "bg-accent-purple-surface/40",
+    titleColor: "text-accent-purple",
   },
   WARNING: {
-    title: 'Warning',
+    title: "Warning",
     icon: AlertTriangle,
-    border: 'border-l-4 border-l-google-yellow border-border-subtle',
-    bg: 'bg-presence-warning-surface/40',
-    titleColor: 'text-presence-warning'
+    border: "border-l-4 border-l-google-yellow border-border-subtle",
+    bg: "bg-presence-warning-surface/40",
+    titleColor: "text-presence-warning",
   },
   CAUTION: {
-    title: 'Caution',
+    title: "Caution",
     icon: ShieldAlert,
-    border: 'border-l-4 border-l-google-red border-border-subtle',
-    bg: 'bg-presence-destructive-surface/40',
-    titleColor: 'text-google-red'
-  }
+    border: "border-l-4 border-l-google-red border-border-subtle",
+    bg: "bg-presence-destructive-surface/40",
+    titleColor: "text-google-red",
+  },
 };
 
 function ReaderBlockquote({ children }) {
   const textContent = React.Children.toArray(children)
-    .map((c) => (c?.props?.children ? String(c.props.children) : ''))
-    .join(' ');
+    .map((c) => (c?.props?.children ? String(c.props.children) : ""))
+    .join(" ");
 
-  const alertMatch = textContent.match(/\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i);
+  const alertMatch = textContent.match(
+    /\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i,
+  );
 
   if (alertMatch) {
     const alertKey = alertMatch[1].toUpperCase();
@@ -124,12 +129,17 @@ function ReaderBlockquote({ children }) {
     return (
       <div
         className={cn(
-          'my-4 p-3.5 rounded-r-xl border border-l-4 shadow-2xs',
+          "my-4 p-3.5 rounded-r-xl border border-l-4 shadow-2xs",
           config.border,
-          config.bg
+          config.bg,
         )}
       >
-        <div className={cn('flex items-center gap-2 font-bold text-xs mb-1.5', config.titleColor)}>
+        <div
+          className={cn(
+            "flex items-center gap-2 font-bold text-xs mb-1.5",
+            config.titleColor,
+          )}
+        >
           <AlertIcon className="h-4 w-4 shrink-0" />
           <span>{config.title}</span>
         </div>
@@ -148,23 +158,27 @@ function ReaderBlockquote({ children }) {
 }
 
 const HEADING_STYLES = {
-  1: 'text-xl font-bold text-text-main border-b border-border-subtle pb-2 mt-6 mb-3 tracking-tight',
-  2: 'text-lg font-bold text-text-main border-b border-border-subtle/60 pb-1.5 mt-5 mb-2.5 tracking-tight',
-  3: 'text-base font-bold text-text-main mt-4 mb-2 tracking-tight',
-  4: 'text-sm font-bold text-text-main mt-3 mb-1.5',
-  5: 'text-xs font-bold text-text-main mt-2.5 mb-1',
-  6: 'text-xs font-semibold text-text-muted uppercase mt-2 mb-1'
+  1: "text-xl font-bold text-text-main border-b border-border-subtle pb-2 mt-6 mb-3 tracking-tight",
+  2: "text-lg font-bold text-text-main border-b border-border-subtle/60 pb-1.5 mt-5 mb-2.5 tracking-tight",
+  3: "text-base font-bold text-text-main mt-4 mb-2 tracking-tight",
+  4: "text-sm font-bold text-text-main mt-3 mb-1.5",
+  5: "text-xs font-bold text-text-main mt-2.5 mb-1",
+  6: "text-xs font-semibold text-text-muted uppercase mt-2 mb-1",
 };
 
 function HeadingRenderer({ level, children, ...props }) {
   const Tag = `h${level}`;
-  const text = String(children || '')
+  const text = String(children || "")
     .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/\s+/g, '-');
+    .replace(/[^\w\s-]/g, "")
+    .replace(/\s+/g, "-");
 
   return (
-    <Tag id={text} className={HEADING_STYLES[level] || HEADING_STYLES[4]} {...props}>
+    <Tag
+      id={text}
+      className={HEADING_STYLES[level] || HEADING_STYLES[4]}
+      {...props}
+    >
       {children}
     </Tag>
   );
@@ -184,13 +198,19 @@ const TableRenderer = ({ children, ...props }) => (
 );
 
 const ThRenderer = ({ children, ...props }) => (
-  <th className="p-3 bg-surface-hover border-b border-border-subtle font-bold text-text-main" {...props}>
+  <th
+    className="p-3 bg-surface-hover border-b border-border-subtle font-bold text-text-main"
+    {...props}
+  >
     {children}
   </th>
 );
 
 const TdRenderer = ({ children, ...props }) => (
-  <td className="p-3 border-b border-border-subtle/60 text-text-main" {...props}>
+  <td
+    className="p-3 border-b border-border-subtle/60 text-text-main"
+    {...props}
+  >
     {children}
   </td>
 );
@@ -219,7 +239,7 @@ const READER_MARKDOWN_COMPONENTS = {
   table: TableRenderer,
   th: ThRenderer,
   td: TdRenderer,
-  a: LinkRenderer
+  a: LinkRenderer,
 };
 
 export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
@@ -228,10 +248,10 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
   isExpanded = false,
   onToggleExpand,
   onOpenEditor,
-  onRevealFolder
+  onRevealFolder,
 }) {
   const { showSuccess } = useToast();
-  const [activeTab, setActiveTab] = React.useState('preview');
+  const [activeTab, setActiveTab] = React.useState("preview");
   const [copied, setCopied] = React.useState(false);
   const [copiedPath, setCopiedPath] = React.useState(false);
 
@@ -241,16 +261,16 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
 
   // 1. Fetch live artifact content if artifact is a conversation artifact and content missing
   const { data: artifactContentData, isLoading: isArtifactLoading } = useQuery({
-    queryKey: ['artifactContent', convId, artifactPath],
+    queryKey: ["artifactContent", convId, artifactPath],
     queryFn: () => fetchArtifactContent(convId, artifactPath),
-    enabled: Boolean(convId && artifactPath && !artifact?.content)
+    enabled: Boolean(convId && artifactPath && !artifact?.content),
   });
 
   // 2. Fetch live skill content if artifact is a skill and content missing
   const { data: skillContentData, isLoading: isSkillLoading } = useQuery({
-    queryKey: ['skillContent', artifact?.path],
+    queryKey: ["skillContent", artifact?.path],
     queryFn: () => fetchSkillContent(artifact.path),
-    enabled: Boolean(isSkill && artifact?.path && !artifact?.content)
+    enabled: Boolean(isSkill && artifact?.path && !artifact?.content),
   });
 
   const isLoading = isArtifactLoading || isSkillLoading;
@@ -259,26 +279,26 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
     () => ({
       ...artifact,
       ...(artifactContentData || {}),
-      ...(skillContentData || {})
+      ...(skillContentData || {}),
     }),
-    [artifact, artifactContentData, skillContentData]
+    [artifact, artifactContentData, skillContentData],
   );
 
-  const rawContent = activeArtifact.content || '';
-  const isImage = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp'].includes(
-    activeArtifact.extension?.toLowerCase()
+  const rawContent = activeArtifact.content || "";
+  const isImage = ["png", "jpg", "jpeg", "gif", "svg", "webp"].includes(
+    activeArtifact.extension?.toLowerCase(),
   );
   const isMarkdown =
     isSkill ||
-    activeArtifact.extension === 'md' ||
-    activeArtifact.name?.endsWith('.md') ||
-    activeArtifact.category === 'plan' ||
-    activeArtifact.category === 'document';
+    activeArtifact.extension === "md" ||
+    activeArtifact.name?.endsWith(".md") ||
+    activeArtifact.category === "plan" ||
+    activeArtifact.category === "document";
 
   // Extract outline / table of contents from markdown headings
   const outline = React.useMemo(() => {
     if (!rawContent || !isMarkdown) return [];
-    const lines = rawContent.split('\n');
+    const lines = rawContent.split("\n");
     const items = [];
     for (const line of lines) {
       const match = /^(#{1,3})\s+(.+)$/.exec(line);
@@ -287,8 +307,8 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
         const text = match[2].trim();
         const id = text
           .toLowerCase()
-          .replace(/[^\w\s-]/g, '')
-          .replace(/\s+/g, '-');
+          .replace(/[^\w\s-]/g, "")
+          .replace(/\s+/g, "-");
         items.push({ level, text, id });
       }
     }
@@ -299,7 +319,10 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
     try {
       await navigator.clipboard.writeText(rawContent);
       setCopied(true);
-      showSuccess('Copied to clipboard', `${activeArtifact.name} content copied.`);
+      showSuccess(
+        "Copied to clipboard",
+        `${activeArtifact.name} content copied.`,
+      );
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
       console.error(err);
@@ -312,7 +335,7 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
     try {
       await navigator.clipboard.writeText(pathToCopy);
       setCopiedPath(true);
-      showSuccess('Path copied', pathToCopy);
+      showSuccess("Path copied", pathToCopy);
       setTimeout(() => setCopiedPath(false), 2000);
     } catch (err) {
       console.error(err);
@@ -320,26 +343,30 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
   };
 
   const handleDownload = () => {
-    const element = document.createElement('a');
-    const file = new Blob([rawContent], { type: 'text/plain;charset=utf-8' });
+    const element = document.createElement("a");
+    const file = new Blob([rawContent], { type: "text/plain;charset=utf-8" });
     element.href = URL.createObjectURL(file);
-    element.download = activeArtifact.name ? (activeArtifact.name.endsWith('.md') ? activeArtifact.name : `${activeArtifact.name}.md`) : 'document.md';
+    element.download = activeArtifact.name
+      ? activeArtifact.name.endsWith(".md")
+        ? activeArtifact.name
+        : `${activeArtifact.name}.md`
+      : "document.md";
     document.body.appendChild(element);
     element.click();
     document.body.removeChild(element);
-    showSuccess('Download started', activeArtifact.name);
+    showSuccess("Download started", activeArtifact.name);
   };
 
   const scrollToSection = (id) => {
     const el = document.getElementById(id);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   };
 
   const effectiveTab = React.useMemo(() => {
-    if (isImage) return activeTab === 'info' ? 'info' : 'preview';
-    if (activeTab === 'outline' && outline.length === 0) return 'preview';
+    if (isImage) return activeTab === "info" ? "info" : "preview";
+    if (activeTab === "outline" && outline.length === 0) return "preview";
     return activeTab;
   }, [activeTab, isImage, outline.length]);
 
@@ -351,7 +378,8 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
         </div>
         <h3 className="font-bold text-sm text-text-main">No item selected</h3>
         <p className="text-xs text-text-muted mt-1 max-w-xs">
-          Select an item from the list to inspect its contents, outline, and properties.
+          Select an item from the list to inspect its contents, outline, and
+          properties.
         </p>
       </div>
     );
@@ -360,8 +388,11 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
   const displayPath = activeArtifact.path || activeArtifact.relative_path;
   const hasMoreActions = Boolean(onOpenEditor || onRevealFolder || !isImage);
   const typeLabel = isSkill
-    ? (activeArtifact.source === 'builtin' ? 'Built-in' : 'User')
-    : (activeArtifact.category || (activeArtifact.extension ? `.${activeArtifact.extension}` : null));
+    ? activeArtifact.source === "builtin"
+      ? "Built-in"
+      : "User"
+    : activeArtifact.category ||
+      (activeArtifact.extension ? `.${activeArtifact.extension}` : null);
 
   return (
     <div className="h-full flex flex-col bg-card rounded-2xl border border-accent-blue-border/85 shadow-[0_4px_20px_-6px_rgba(66,133,244,0.16)] overflow-hidden select-text">
@@ -369,14 +400,16 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
       <div className="px-3.5 py-2.5 border-b border-accent-blue-border/75 bg-gradient-to-r from-accent-blue-surface/45 via-white to-accent-purple-surface/25 backdrop-blur-md space-y-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <div className={cn(
-              'w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border',
-              isSkill
-                ? (activeArtifact.source === 'builtin'
-                    ? 'bg-presence-active-surface text-presence-active border-presence-active-border'
-                    : 'bg-accent-purple-surface text-accent-purple border-accent-purple-border')
-                : 'bg-accent-blue-surface text-accent-blue border-accent-blue-border'
-            )}>
+            <div
+              className={cn(
+                "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border",
+                isSkill
+                  ? activeArtifact.source === "builtin"
+                    ? "bg-presence-active-surface text-presence-active border-presence-active-border"
+                    : "bg-accent-purple-surface text-accent-purple border-accent-purple-border"
+                  : "bg-accent-blue-surface text-accent-blue border-accent-blue-border",
+              )}
+            >
               {isSkill ? (
                 <Sparkles className="h-3.5 w-3.5" />
               ) : isImage ? (
@@ -398,12 +431,12 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
             {typeLabel && (
               <Badge
                 className={cn(
-                  'text-[10px] capitalize font-medium px-1.5 py-0 border shrink-0',
+                  "text-[10px] capitalize font-medium px-1.5 py-0 border shrink-0",
                   isSkill
-                    ? (activeArtifact.source === 'builtin'
-                        ? 'bg-presence-active-surface text-presence-active border-presence-active-border'
-                        : 'bg-accent-purple-surface text-accent-purple border-accent-purple-border')
-                    : 'bg-accent-blue-surface text-accent-blue border-accent-blue-border'
+                    ? activeArtifact.source === "builtin"
+                      ? "bg-presence-active-surface text-presence-active border-presence-active-border"
+                      : "bg-accent-purple-surface text-accent-purple border-accent-purple-border"
+                    : "bg-accent-blue-surface text-accent-blue border-accent-blue-border",
                 )}
               >
                 {typeLabel}
@@ -427,7 +460,9 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
                 ) : (
                   <Copy className="h-3 w-3" />
                 )}
-                <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
+                <span className="hidden sm:inline">
+                  {copied ? "Copied" : "Copy"}
+                </span>
               </Button>
             )}
 
@@ -465,7 +500,9 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
                     </DropdownMenuItem>
                   )}
 
-                  {(onOpenEditor || onRevealFolder) && !isImage && <DropdownMenuSeparator />}
+                  {(onOpenEditor || onRevealFolder) && !isImage && (
+                    <DropdownMenuSeparator />
+                  )}
 
                   {!isImage && (
                     <DropdownMenuItem
@@ -486,8 +523,8 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
                 size="icon"
                 onClick={onToggleExpand}
                 className="h-7 w-7 text-text-muted hover:text-text-main cursor-pointer"
-                title={isExpanded ? 'Collapse reader' : 'Expand reader'}
-                aria-label={isExpanded ? 'Collapse reader' : 'Expand reader'}
+                title={isExpanded ? "Collapse reader" : "Expand reader"}
+                aria-label={isExpanded ? "Collapse reader" : "Expand reader"}
               >
                 {isExpanded ? (
                   <Minimize2 className="h-3.5 w-3.5" />
@@ -513,23 +550,39 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
         </div>
 
         {/* Compact Mode Tabs: Preview | Raw | Outline | Info */}
-        <Tabs value={effectiveTab} onValueChange={setActiveTab} className="w-full">
+        <Tabs
+          value={effectiveTab}
+          onValueChange={setActiveTab}
+          className="w-full"
+        >
           <TabsList className="h-7 p-0.5 w-full sm:w-auto overflow-x-auto scrollbar-none">
-            <TabsTrigger value="preview" className="text-[11px] px-2.5 py-0.5 font-medium">
+            <TabsTrigger
+              value="preview"
+              className="text-[11px] px-2.5 py-0.5 font-medium"
+            >
               Preview
             </TabsTrigger>
             {!isImage && (
-              <TabsTrigger value="raw" className="text-[11px] px-2.5 py-0.5 font-medium">
+              <TabsTrigger
+                value="raw"
+                className="text-[11px] px-2.5 py-0.5 font-medium"
+              >
                 Raw
               </TabsTrigger>
             )}
             {!isImage && outline.length > 0 && (
-              <TabsTrigger value="outline" className="text-[11px] px-2.5 py-0.5 font-medium gap-1">
+              <TabsTrigger
+                value="outline"
+                className="text-[11px] px-2.5 py-0.5 font-medium gap-1"
+              >
                 <ListTree className="h-3 w-3" />
                 <span>Outline ({outline.length})</span>
               </TabsTrigger>
             )}
-            <TabsTrigger value="info" className="text-[11px] px-2.5 py-0.5 font-medium gap-1">
+            <TabsTrigger
+              value="info"
+              className="text-[11px] px-2.5 py-0.5 font-medium gap-1"
+            >
               <Info className="h-3 w-3" />
               <span>Info</span>
             </TabsTrigger>
@@ -547,7 +600,7 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
             <Skeleton className="h-32 w-full rounded-xl" />
             <Skeleton className="h-4 w-2/3 rounded" />
           </div>
-        ) : effectiveTab === 'info' ? (
+        ) : effectiveTab === "info" ? (
           /* Dedicated Properties / Info View */
           <div className="max-w-2xl mx-auto space-y-5 py-1 text-xs">
             {activeArtifact.metadata?.summary && (
@@ -595,7 +648,8 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
                         title={`Open Conversation: ${activeArtifact.conversation_title || activeArtifact.conversation_id}`}
                       >
                         <span className="truncate">
-                          {activeArtifact.conversation_title || activeArtifact.conversation_id.slice(0, 8)}
+                          {activeArtifact.conversation_title ||
+                            activeArtifact.conversation_id.slice(0, 8)}
                         </span>
                         <ExternalLink className="h-3 w-3 shrink-0" />
                       </Link>
@@ -610,18 +664,21 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
                       </span>
                       <Badge
                         className={cn(
-                          'text-[10px] capitalize font-medium px-2 py-0 border',
-                          activeArtifact.source === 'builtin'
-                            ? 'bg-presence-active-surface text-presence-active border-presence-active-border'
-                            : 'bg-accent-purple-surface text-accent-purple border-accent-purple-border'
+                          "text-[10px] capitalize font-medium px-2 py-0 border",
+                          activeArtifact.source === "builtin"
+                            ? "bg-presence-active-surface text-presence-active border-presence-active-border"
+                            : "bg-accent-purple-surface text-accent-purple border-accent-purple-border",
                         )}
                       >
-                        {activeArtifact.source === 'builtin' ? 'Built-in' : 'User'}
+                        {activeArtifact.source === "builtin"
+                          ? "Built-in"
+                          : "User"}
                       </Badge>
                     </div>
                   )}
 
-                  {(activeArtifact.metadata?.userFacing || activeArtifact.metadata?.requestFeedback) && (
+                  {(activeArtifact.metadata?.userFacing ||
+                    activeArtifact.metadata?.requestFeedback) && (
                     <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
                       <span className="text-text-muted shrink-0">Flags</span>
                       <div className="flex items-center gap-1.5 flex-wrap justify-end">
@@ -654,7 +711,10 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
                       <span>Path</span>
                     </span>
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-mono text-[11px] text-text-main truncate" title={displayPath}>
+                      <span
+                        className="font-mono text-[11px] text-text-main truncate"
+                        title={displayPath}
+                      >
                         {displayPath}
                       </span>
                       <Button
@@ -681,10 +741,12 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
                     <span className="font-mono text-[11px] text-text-main capitalize">
                       {[
                         activeArtifact.category,
-                        activeArtifact.extension ? `.${activeArtifact.extension}` : null
+                        activeArtifact.extension
+                          ? `.${activeArtifact.extension}`
+                          : null,
                       ]
                         .filter(Boolean)
-                        .join(' • ')}
+                        .join(" • ")}
                     </span>
                   </div>
                 )}
@@ -720,13 +782,16 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
           <div className="h-full flex flex-col items-center justify-center p-6 text-center">
             <div className="p-3 bg-white rounded-2xl border border-accent-blue-border shadow-md max-w-full overflow-hidden">
               <img
-                src={getArtifactRawUrl(activeArtifact.conversation_id, activeArtifact.relative_path)}
+                src={getArtifactRawUrl(
+                  activeArtifact.conversation_id,
+                  activeArtifact.relative_path,
+                )}
                 alt={activeArtifact.name}
                 className="max-h-[70vh] max-w-full object-contain rounded-lg"
               />
             </div>
           </div>
-        ) : effectiveTab === 'outline' ? (
+        ) : effectiveTab === "outline" ? (
           /* Table of Contents Outline */
           <div className="max-w-2xl mx-auto py-2">
             <h3 className="text-xs font-bold text-accent-blue uppercase tracking-wider mb-4 flex items-center gap-2">
@@ -738,14 +803,14 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
                 <button
                   key={idx}
                   onClick={() => {
-                    setActiveTab('preview');
+                    setActiveTab("preview");
                     setTimeout(() => scrollToSection(item.id), 100);
                   }}
                   className={cn(
-                    'block text-left text-xs transition-colors hover:text-accent-blue hover:underline cursor-pointer py-1 truncate w-full',
-                    item.level === 1 && 'font-bold text-text-main text-sm',
-                    item.level === 2 && 'font-semibold text-text-main pl-3',
-                    item.level >= 3 && 'font-normal text-text-muted pl-6'
+                    "block text-left text-xs transition-colors hover:text-accent-blue hover:underline cursor-pointer py-1 truncate w-full",
+                    item.level === 1 && "font-bold text-text-main text-sm",
+                    item.level === 2 && "font-semibold text-text-main pl-3",
+                    item.level >= 3 && "font-normal text-text-muted pl-6",
                   )}
                 >
                   {item.text}
@@ -753,11 +818,13 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
               ))}
             </div>
           </div>
-        ) : effectiveTab === 'raw' || !isMarkdown ? (
+        ) : effectiveTab === "raw" || !isMarkdown ? (
           /* Raw / Source Code Viewer */
           <div className="max-w-4xl mx-auto">
-            <ReaderCodeBlock className={`language-${activeArtifact.extension || (isSkill ? 'markdown' : 'text')}`}>
-              {rawContent || '/* Empty file */'}
+            <ReaderCodeBlock
+              className={`language-${activeArtifact.extension || (isSkill ? "markdown" : "text")}`}
+            >
+              {rawContent || "/* Empty file */"}
             </ReaderCodeBlock>
           </div>
         ) : (
@@ -767,7 +834,7 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
               remarkPlugins={REMARK_PLUGINS}
               components={READER_MARKDOWN_COMPONENTS}
             >
-              {rawContent || '*Empty file*'}
+              {rawContent || "*Empty file*"}
             </ReactMarkdown>
           </div>
         )}

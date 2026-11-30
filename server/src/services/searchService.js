@@ -1,9 +1,9 @@
 import {
   resolveWorkspacePath,
   resolveProjectName,
-  loadProjectsJson
-} from './projectService.js';
-import { getAntigravityPaths } from '../config/paths.js';
+  loadProjectsJson,
+} from "./projectService.js";
+import { getAntigravityPaths } from "../config/paths.js";
 
 /**
  * Sanitizes user search query into safe SQLite FTS5 syntax with prefix wildcard matching.
@@ -11,22 +11,22 @@ import { getAntigravityPaths } from '../config/paths.js';
  * @returns {string}
  */
 export function sanitizeFtsQuery(rawQuery) {
-  if (!rawQuery || typeof rawQuery !== 'string') {
-    return '';
+  if (!rawQuery || typeof rawQuery !== "string") {
+    return "";
   }
 
   // Strip apostrophes so contractions stay contiguous, then replace other punctuation with space
   const cleaned = rawQuery
-    .replace(/['’]/g, '')
-    .replace(/["*^:(){}[\]~+\-<>=\\;,?]/g, ' ')
+    .replace(/['’]/g, "")
+    .replace(/["*^:(){}[\]~+\-<>=\\;,?]/g, " ")
     .trim();
   if (!cleaned) {
-    return '';
+    return "";
   }
 
   const tokens = cleaned.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) {
-    return '';
+    return "";
   }
 
   return tokens
@@ -37,7 +37,7 @@ export function sanitizeFtsQuery(rawQuery) {
       }
       return `"${token}"`;
     })
-    .join(' ');
+    .join(" ");
 }
 
 /**
@@ -47,7 +47,11 @@ export function sanitizeFtsQuery(rawQuery) {
  */
 export function checkFtsTableExists(db) {
   try {
-    const row = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversations_fts'").get();
+    const row = db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversations_fts'",
+      )
+      .get();
     return Boolean(row);
   } catch {
     return false;
@@ -62,58 +66,67 @@ export function checkFtsTableExists(db) {
  * @param {number} startTime
  * @returns {object}
  */
-export function searchFallbackLike(db, rawQuery, options = {}, startTime = performance.now()) {
+export function searchFallbackLike(
+  db,
+  rawQuery,
+  options = {},
+  startTime = performance.now(),
+) {
   const {
     page: rawPage = 1,
     pageSize: rawPageSize = 20,
     project,
     source,
     nesting,
-    rootDir
+    rootDir,
   } = options;
 
   const page = Math.max(1, parseInt(rawPage, 10) || 1);
   const pageSize = Math.min(100, Math.max(1, parseInt(rawPageSize, 10) || 20));
   const offset = (page - 1) * pageSize;
 
-  const trimmedQuery = typeof rawQuery === 'string' ? rawQuery.trim() : '';
+  const trimmedQuery = typeof rawQuery === "string" ? rawQuery.trim() : "";
   if (!trimmedQuery) {
     return {
       data: [],
       pagination: { total: 0, page, pageSize, totalPages: 0, hasMore: false },
       query: rawQuery,
-      executionTimeMs: Number((performance.now() - startTime).toFixed(1))
+      executionTimeMs: Number((performance.now() - startTime).toFixed(1)),
     };
   }
 
   const likeTerm = `%${trimmedQuery}%`;
-  const whereClauses = ['(cs.title LIKE ? OR cs.preview LIKE ?)'];
+  const whereClauses = ["(cs.title LIKE ? OR cs.preview LIKE ?)"];
   const params = [likeTerm, likeTerm];
 
-  if (project && project !== 'all') {
-    whereClauses.push('(cs.project_id = ? OR cs.workspace_uris LIKE ?)');
+  if (project && project !== "all") {
+    whereClauses.push("(cs.project_id = ? OR cs.workspace_uris LIKE ?)");
     params.push(project, `%${project}%`);
   }
 
-  if (source && source !== 'all') {
-    if (source === 'cli' || source === 'antigravity-cli') {
+  if (source && source !== "all") {
+    if (source === "cli" || source === "antigravity-cli") {
       whereClauses.push("cs.app_data_dir = 'antigravity-cli'");
-    } else if (source === 'ide' || source === 'antigravity') {
+    } else if (source === "ide" || source === "antigravity") {
       whereClauses.push("cs.app_data_dir = 'antigravity'");
     }
   }
 
-  if (nesting && nesting !== 'all') {
-    if (nesting === 'root') {
-      whereClauses.push('cs.nesting_depth = 0');
-    } else if (nesting === 'subagents' || nesting === 'subagent') {
-      whereClauses.push('cs.nesting_depth > 0');
+  if (nesting && nesting !== "all") {
+    if (nesting === "root") {
+      whereClauses.push("cs.nesting_depth = 0");
+    } else if (nesting === "subagents" || nesting === "subagent") {
+      whereClauses.push("cs.nesting_depth > 0");
     }
   }
 
-  const whereSql = `WHERE ${whereClauses.join(' AND ')}`;
+  const whereSql = `WHERE ${whereClauses.join(" AND ")}`;
 
-  const countRow = db.prepare(`SELECT COUNT(*) AS total FROM conversation_summaries cs ${whereSql}`).get(...params);
+  const countRow = db
+    .prepare(
+      `SELECT COUNT(*) AS total FROM conversation_summaries cs ${whereSql}`,
+    )
+    .get(...params);
   const total = countRow ? countRow.total : 0;
 
   const selectSql = `
@@ -137,25 +150,27 @@ export function searchFallbackLike(db, rawQuery, options = {}, startTime = perfo
   `;
 
   const rows = db.prepare(selectSql).all(...params, pageSize, offset);
-  const projectsJson = loadProjectsJson(rootDir ? getAntigravityPaths(rootDir).projectsJson : undefined);
+  const projectsJson = loadProjectsJson(
+    rootDir ? getAntigravityPaths(rootDir).projectsJson : undefined,
+  );
 
-  const data = rows.map(r => {
+  const data = rows.map((r) => {
     const wsPath = resolveWorkspacePath(r.workspace_uris);
     const projectName = resolveProjectName(wsPath, r.project_id, projectsJson);
     return {
       conversation_id: r.conversation_id,
-      title: r.title || r.preview || 'Untitled Conversation',
-      preview: r.preview || '',
+      title: r.title || r.preview || "Untitled Conversation",
+      preview: r.preview || "",
       step_count: r.step_count,
       last_modified_time: r.last_modified_time,
       project_name: projectName,
       project_id: r.project_id,
-      source: r.app_data_dir === 'antigravity-cli' ? 'cli' : 'ide',
+      source: r.app_data_dir === "antigravity-cli" ? "cli" : "ide",
       nesting_depth: r.nesting_depth ?? 0,
       parent_conversation_id: r.parent_conversation_id || null,
       parent_id: r.parent_conversation_id || null,
       rank: 0,
-      snippet: r.snippet || r.preview || ''
+      snippet: r.snippet || r.preview || "",
     };
   });
 
@@ -168,10 +183,10 @@ export function searchFallbackLike(db, rawQuery, options = {}, startTime = perfo
       page,
       pageSize,
       totalPages,
-      hasMore: page < totalPages
+      hasMore: page < totalPages,
     },
     query: rawQuery,
-    executionTimeMs: Number((performance.now() - startTime).toFixed(1))
+    executionTimeMs: Number((performance.now() - startTime).toFixed(1)),
   };
 }
 
@@ -192,7 +207,7 @@ export function searchConversations(db, rawQuery, options = {}) {
     source,
     nesting,
     snippetLength = 20,
-    rootDir
+    rootDir,
   } = options;
 
   const page = Math.max(1, parseInt(rawPage, 10) || 1);
@@ -208,10 +223,10 @@ export function searchConversations(db, rawQuery, options = {}) {
         page,
         pageSize,
         totalPages: 0,
-        hasMore: false
+        hasMore: false,
       },
       query: rawQuery,
-      executionTimeMs: 0
+      executionTimeMs: 0,
     };
   }
 
@@ -223,28 +238,29 @@ export function searchConversations(db, rawQuery, options = {}) {
     const whereClauses = [];
     const filterParams = [];
 
-    if (project && project !== 'all') {
-      whereClauses.push('(cs.project_id = ? OR cs.workspace_uris LIKE ?)');
+    if (project && project !== "all") {
+      whereClauses.push("(cs.project_id = ? OR cs.workspace_uris LIKE ?)");
       filterParams.push(project, `%${project}%`);
     }
 
-    if (source && source !== 'all') {
-      if (source === 'cli' || source === 'antigravity-cli') {
+    if (source && source !== "all") {
+      if (source === "cli" || source === "antigravity-cli") {
         whereClauses.push("cs.app_data_dir = 'antigravity-cli'");
-      } else if (source === 'ide' || source === 'antigravity') {
+      } else if (source === "ide" || source === "antigravity") {
         whereClauses.push("cs.app_data_dir = 'antigravity'");
       }
     }
 
-    if (nesting && nesting !== 'all') {
-      if (nesting === 'root') {
-        whereClauses.push('cs.nesting_depth = 0');
-      } else if (nesting === 'subagents' || nesting === 'subagent') {
-        whereClauses.push('cs.nesting_depth > 0');
+    if (nesting && nesting !== "all") {
+      if (nesting === "root") {
+        whereClauses.push("cs.nesting_depth = 0");
+      } else if (nesting === "subagents" || nesting === "subagent") {
+        whereClauses.push("cs.nesting_depth > 0");
       }
     }
 
-    const whereSql = whereClauses.length > 0 ? `AND ${whereClauses.join(' AND ')}` : '';
+    const whereSql =
+      whereClauses.length > 0 ? `AND ${whereClauses.join(" AND ")}` : "";
 
     const countSql = `
       SELECT COUNT(DISTINCT f.conversation_id) AS total
@@ -297,33 +313,35 @@ export function searchConversations(db, rawQuery, options = {}) {
       LIMIT ? OFFSET ?
     `;
 
-    const rows = db.prepare(querySql).all(
-      snippetLength,
-      sanitized,
-      ...filterParams,
-      pageSize,
-      offset
+    const rows = db
+      .prepare(querySql)
+      .all(snippetLength, sanitized, ...filterParams, pageSize, offset);
+
+    const projectsJson = loadProjectsJson(
+      rootDir ? getAntigravityPaths(rootDir).projectsJson : undefined,
     );
 
-    const projectsJson = loadProjectsJson(rootDir ? getAntigravityPaths(rootDir).projectsJson : undefined);
-
-    const data = rows.map(r => {
+    const data = rows.map((r) => {
       const wsPath = resolveWorkspacePath(r.workspace_uris);
-      const projectName = resolveProjectName(wsPath, r.project_id, projectsJson);
+      const projectName = resolveProjectName(
+        wsPath,
+        r.project_id,
+        projectsJson,
+      );
       return {
         conversation_id: r.conversation_id,
-        title: r.title || r.preview || 'Untitled Conversation',
-        preview: r.preview || '',
+        title: r.title || r.preview || "Untitled Conversation",
+        preview: r.preview || "",
         step_count: r.step_count,
         last_modified_time: r.last_modified_time,
         project_name: projectName,
         project_id: r.project_id,
-        source: r.app_data_dir === 'antigravity-cli' ? 'cli' : 'ide',
+        source: r.app_data_dir === "antigravity-cli" ? "cli" : "ide",
         nesting_depth: r.nesting_depth ?? 0,
         parent_conversation_id: r.parent_conversation_id || null,
         parent_id: r.parent_conversation_id || null,
         rank: r.rank,
-        snippet: r.snippet
+        snippet: r.snippet,
       };
     });
 
@@ -336,10 +354,10 @@ export function searchConversations(db, rawQuery, options = {}) {
         page,
         pageSize,
         totalPages,
-        hasMore: page < totalPages
+        hasMore: page < totalPages,
       },
       query: rawQuery,
-      executionTimeMs: Number((performance.now() - startTime).toFixed(1))
+      executionTimeMs: Number((performance.now() - startTime).toFixed(1)),
     };
   } catch {
     // If FTS fails (e.g. malformed MATCH or corrupted table), fall back to LIKE search

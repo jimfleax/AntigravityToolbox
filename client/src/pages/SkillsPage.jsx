@@ -1,52 +1,54 @@
-import * as React from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useQuery, useSuspenseInfiniteQuery } from '@tanstack/react-query';
+import * as React from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useQuery, useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import {
   fetchSkills,
   fetchSkillContent,
   openSkillInEditor,
-  revealSkillInFolder
-} from '../api/skills.js';
-import { SkillCard } from '../components/skills/SkillCard.jsx';
-import { SleekMarkdownReader } from '../components/artifacts/SleekMarkdownReader.jsx';
-import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
-import { EntityGridSkeleton, SplitReaderSkeleton } from '../components/common/Skeletons.jsx';
-import { InfiniteScrollSentinel } from '../components/common/InfiniteScrollSentinel.jsx';
-import { PageLayout } from '../components/layout/PageLayout.jsx';
-import { Button } from '../components/ui/button.jsx';
-import { Dialog, DialogContent } from '../components/ui/dialog.jsx';
-import { useToast } from '../components/ui/toast.jsx';
-import { useDebouncedSearch } from '../hooks/useDebouncedSearch.js';
-import { cn } from '../lib/utils.js';
+  revealSkillInFolder,
+} from "../api/skills.js";
+import { SkillCard } from "../components/skills/SkillCard.jsx";
+import { SleekMarkdownReader } from "../components/artifacts/SleekMarkdownReader.jsx";
+import { AsyncBoundary } from "../components/common/AsyncBoundary.jsx";
 import {
-  Sparkles,
-  RotateCcw,
-  LayoutGrid,
-  Columns2
-} from 'lucide-react';
+  EntityGridSkeleton,
+  SplitReaderSkeleton,
+} from "../components/common/Skeletons.jsx";
+import { InfiniteScrollSentinel } from "../components/common/InfiniteScrollSentinel.jsx";
+import { PageLayout } from "../components/layout/PageLayout.jsx";
+import { Button } from "../components/ui/button.jsx";
+import { Dialog, DialogContent } from "../components/ui/dialog.jsx";
+import { useToast } from "../components/ui/toast.jsx";
+import { useDebouncedSearch } from "../hooks/useDebouncedSearch.js";
+import { cn } from "../lib/utils.js";
+import { Sparkles, RotateCcw, LayoutGrid, Columns2 } from "lucide-react";
 
 const SOURCE_TABS = [
   {
-    id: 'all',
-    label: 'All Skills',
-    activeClass: 'bg-accent-blue text-white border-accent-blue shadow-xs',
-    inactiveClass: 'bg-accent-blue-surface/45 text-accent-blue border-accent-blue-border hover:bg-accent-blue-surface/85',
-    countClass: 'text-accent-blue border-accent-blue-border/60'
+    id: "all",
+    label: "All Skills",
+    activeClass: "bg-accent-blue text-white border-accent-blue shadow-xs",
+    inactiveClass:
+      "bg-accent-blue-surface/45 text-accent-blue border-accent-blue-border hover:bg-accent-blue-surface/85",
+    countClass: "text-accent-blue border-accent-blue-border/60",
   },
   {
-    id: 'user',
-    label: 'User Skills',
-    activeClass: 'bg-accent-purple text-white border-accent-purple shadow-xs',
-    inactiveClass: 'bg-accent-purple-surface/50 text-accent-purple border-accent-purple-border hover:bg-accent-purple-surface/85',
-    countClass: 'text-accent-purple border-accent-purple-border/60'
+    id: "user",
+    label: "User Skills",
+    activeClass: "bg-accent-purple text-white border-accent-purple shadow-xs",
+    inactiveClass:
+      "bg-accent-purple-surface/50 text-accent-purple border-accent-purple-border hover:bg-accent-purple-surface/85",
+    countClass: "text-accent-purple border-accent-purple-border/60",
   },
   {
-    id: 'builtin',
-    label: 'Built-in Skills',
-    activeClass: 'bg-presence-active text-white border-presence-active shadow-xs',
-    inactiveClass: 'bg-presence-active-surface/55 text-presence-active border-presence-active-border hover:bg-presence-active-surface/90',
-    countClass: 'text-presence-active border-presence-active-border/60'
-  }
+    id: "builtin",
+    label: "Built-in Skills",
+    activeClass:
+      "bg-presence-active text-white border-presence-active shadow-xs",
+    inactiveClass:
+      "bg-presence-active-surface/55 text-presence-active border-presence-active-border hover:bg-presence-active-surface/90",
+    countClass: "text-presence-active border-presence-active-border/60",
+  },
 ];
 
 function SkillsBody({
@@ -67,30 +69,27 @@ function SkillsBody({
   onCopyTrigger,
   onCopyPath,
   onBackupSkill,
-  onStatsUpdate
+  onStatsUpdate,
 }) {
-  const {
-    data,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-    isFetching
-  } = useSuspenseInfiniteQuery({
-    queryKey: ['skills', filterParams],
-    initialPageParam: 1,
-    queryFn: ({ pageParam }) => fetchSkills({ ...filterParams, page: pageParam }),
-    getNextPageParam: (lastPage) => {
-      const pag = lastPage?.pagination;
-      if (!pag) return undefined;
-      if (pag.hasMore) return pag.nextPage ?? (pag.page || 1) + 1;
-      if (pag.page && pag.totalPages && pag.page < pag.totalPages) return pag.page + 1;
-      return undefined;
-    }
-  });
+  const { data, hasNextPage, isFetchingNextPage, fetchNextPage, isFetching } =
+    useSuspenseInfiniteQuery({
+      queryKey: ["skills", filterParams],
+      initialPageParam: 1,
+      queryFn: ({ pageParam }) =>
+        fetchSkills({ ...filterParams, page: pageParam }),
+      getNextPageParam: (lastPage) => {
+        const pag = lastPage?.pagination;
+        if (!pag) return undefined;
+        if (pag.hasMore) return pag.nextPage ?? (pag.page || 1) + 1;
+        if (pag.page && pag.totalPages && pag.page < pag.totalPages)
+          return pag.page + 1;
+        return undefined;
+      },
+    });
 
   const skills = React.useMemo(
     () => (data?.pages || []).flatMap((p) => p.data || []),
-    [data]
+    [data],
   );
   const firstPage = data?.pages?.[0];
   const totalCount = firstPage?.pagination?.total ?? skills.length;
@@ -103,7 +102,7 @@ function SkillsBody({
   }, [firstPageStats, onStatsUpdate]);
 
   React.useEffect(() => {
-    if (viewMode === 'split' && skills.length > 0 && !selectedSkill) {
+    if (viewMode === "split" && skills.length > 0 && !selectedSkill) {
       onSelectedSkillSync(skills[0]);
     }
   }, [skills, viewMode, selectedSkill, onSelectedSkillSync]);
@@ -115,36 +114,38 @@ function SkillsBody({
         title="No skills found"
         description={
           hasActiveFilters
-            ? 'No skills match the current filter or search criteria. Try adjusting your query or resetting filters.'
-            : 'No skills found in your global or built-in directories.'
+            ? "No skills match the current filter or search criteria. Try adjusting your query or resetting filters."
+            : "No skills found in your global or built-in directories."
         }
-        actionLabel={hasActiveFilters ? 'Reset Filters' : undefined}
+        actionLabel={hasActiveFilters ? "Reset Filters" : undefined}
         onAction={clearAllFilters}
       />
     );
   }
 
-  if (viewMode === 'split') {
+  if (viewMode === "split") {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Column: Natural Full-Page Flow Master List */}
         <div
           className={cn(
-            'space-y-3 transition-all min-w-0',
-            readerExpanded ? 'hidden' : 'lg:col-span-5'
+            "space-y-3 transition-all min-w-0",
+            readerExpanded ? "hidden" : "lg:col-span-5",
           )}
         >
           <div
             className={cn(
-              'space-y-3 transition-opacity duration-150',
-              isFetching && !isFetchingNextPage && 'opacity-70'
+              "space-y-3 transition-opacity duration-150",
+              isFetching && !isFetchingNextPage && "opacity-70",
             )}
           >
             {skills.map((sk) => (
               <SkillCard
                 key={sk.path}
                 skill={sk}
-                isSelected={Boolean(selectedSkill && selectedSkill.path === sk.path)}
+                isSelected={Boolean(
+                  selectedSkill && selectedSkill.path === sk.path,
+                )}
                 onSelect={onSelectSkill}
                 onOpenEditor={onOpenEditor}
                 onRevealFolder={onRevealFolder}
@@ -168,9 +169,9 @@ function SkillsBody({
         {/* Right Column: Sticky SleekMarkdownReader */}
         <div
           className={cn(
-            'transition-all',
-            readerExpanded ? 'lg:col-span-12' : 'lg:col-span-7',
-            'h-[calc(100vh-140px)] min-h-[420px] sticky top-28'
+            "transition-all",
+            readerExpanded ? "lg:col-span-12" : "lg:col-span-7",
+            "h-[calc(100vh-140px)] min-h-[420px] sticky top-28",
           )}
         >
           <SleekMarkdownReader
@@ -189,8 +190,8 @@ function SkillsBody({
     <div className="space-y-6">
       <div
         className={cn(
-          'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 transition-opacity duration-150',
-          isFetching && !isFetchingNextPage && 'opacity-70'
+          "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 transition-opacity duration-150",
+          isFetching && !isFetchingNextPage && "opacity-70",
         )}
       >
         {skills.map((sk) => (
@@ -246,41 +247,49 @@ export function SkillsPage() {
   const { showSuccess, showError } = useToast();
 
   // State from URL Search Params
-  const pageSize = Number(searchParams.get('pageSize')) || 24;
-  const search = searchParams.get('search') || '';
-  const source = searchParams.get('source') || 'all';
-  const sort = searchParams.get('sort') || 'name';
-  const order = searchParams.get('order') || 'asc';
-  const viewMode = searchParams.get('view') || 'grid'; // Default 'grid' per requirement
+  const pageSize = Number(searchParams.get("pageSize")) || 24;
+  const search = searchParams.get("search") || "";
+  const source = searchParams.get("source") || "all";
+  const sort = searchParams.get("sort") || "name";
+  const order = searchParams.get("order") || "asc";
+  const viewMode = searchParams.get("view") || "grid"; // Default 'grid' per requirement
 
   const [selectedSkill, setSelectedSkill] = React.useState(null);
   const [modalSkill, setModalSkill] = React.useState(null);
   const [readerExpanded, setReaderExpanded] = React.useState(false);
-  const [stats, setStats] = React.useState({ total: 0, userCount: 0, builtinCount: 0 });
+  const [stats, setStats] = React.useState({
+    total: 0,
+    userCount: 0,
+    builtinCount: 0,
+  });
 
   const setFilter = React.useCallback(
     (key, value) => {
       const next = new URLSearchParams(searchParams);
-      if (value && value !== 'all') {
+      if (value && value !== "all") {
         next.set(key, value);
       } else {
         next.delete(key);
       }
-      next.delete('page');
+      next.delete("page");
       setSearchParams(next);
     },
-    [searchParams, setSearchParams]
+    [searchParams, setSearchParams],
   );
 
-  const [searchInput, setSearchInput] = useDebouncedSearch(search, 300, (val) => {
-    setFilter('search', val);
-  });
+  const [searchInput, setSearchInput] = useDebouncedSearch(
+    search,
+    300,
+    (val) => {
+      setFilter("search", val);
+    },
+  );
 
   const clearAllFilters = React.useCallback(() => {
-    setSearchInput('');
+    setSearchInput("");
     const next = new URLSearchParams();
-    if (viewMode !== 'grid') {
-      next.set('view', viewMode);
+    if (viewMode !== "grid") {
+      next.set("view", viewMode);
     }
     setSearchParams(next);
   }, [setSearchInput, setSearchParams, viewMode]);
@@ -290,134 +299,152 @@ export function SkillsPage() {
     () => ({
       pageSize,
       search: search.trim() || undefined,
-      source: source !== 'all' ? source : undefined,
+      source: source !== "all" ? source : undefined,
       sort,
-      order
+      order,
     }),
-    [pageSize, search, source, sort, order]
+    [pageSize, search, source, sort, order],
   );
 
   React.useEffect(() => {
     setSelectedSkill(null);
   }, [filterParams]);
 
-  const activeSkillForReader = viewMode === 'split' ? selectedSkill : modalSkill;
+  const activeSkillForReader =
+    viewMode === "split" ? selectedSkill : modalSkill;
 
   // Fetch full skill content when a skill is active in split view or modal
   const { data: activeContentData } = useQuery({
-    queryKey: ['activeSkillContent', activeSkillForReader?.path],
+    queryKey: ["activeSkillContent", activeSkillForReader?.path],
     queryFn: () => fetchSkillContent(activeSkillForReader.path),
-    enabled: Boolean(activeSkillForReader?.path)
+    enabled: Boolean(activeSkillForReader?.path),
   });
 
   const mergedReaderSkill = React.useMemo(
-    () => (activeSkillForReader ? { ...activeSkillForReader, ...(activeContentData || {}) } : null),
-    [activeSkillForReader, activeContentData]
+    () =>
+      activeSkillForReader
+        ? { ...activeSkillForReader, ...(activeContentData || {}) }
+        : null,
+    [activeSkillForReader, activeContentData],
   );
 
   const handleSelectSkill = React.useCallback(
     (sk) => {
-      if (viewMode === 'split') {
+      if (viewMode === "split") {
         setSelectedSkill(sk);
       } else {
         setModalSkill(sk);
       }
     },
-    [viewMode]
+    [viewMode],
   );
 
   const handleCloseModal = React.useCallback(() => setModalSkill(null), []);
-  const handleToggleExpand = React.useCallback(() => setReaderExpanded((prev) => !prev), []);
+  const handleToggleExpand = React.useCallback(
+    () => setReaderExpanded((prev) => !prev),
+    [],
+  );
 
   // Actions
   const handleOpenEditor = React.useCallback(
     async (sk) => {
       try {
         const res = await openSkillInEditor(sk.path);
-        showSuccess('Editor launched', res.message || `Opening ${sk.name} in code editor`);
+        showSuccess(
+          "Editor launched",
+          res.message || `Opening ${sk.name} in code editor`,
+        );
       } catch (err) {
-        showError('Failed to open editor', err.message || 'Error executing editor launch');
+        showError(
+          "Failed to open editor",
+          err.message || "Error executing editor launch",
+        );
       }
     },
-    [showSuccess, showError]
+    [showSuccess, showError],
   );
 
   const handleRevealFolder = React.useCallback(
     async (sk) => {
       try {
         const res = await revealSkillInFolder(sk.path);
-        showSuccess('Folder revealed', res.message || `Opened folder containing ${sk.name}`);
+        showSuccess(
+          "Folder revealed",
+          res.message || `Opened folder containing ${sk.name}`,
+        );
       } catch (err) {
-        showError('Failed to reveal folder', err.message || 'Error opening file manager');
+        showError(
+          "Failed to reveal folder",
+          err.message || "Error opening file manager",
+        );
       }
     },
-    [showSuccess, showError]
+    [showSuccess, showError],
   );
 
   const handleCopyTrigger = React.useCallback(
     (trigger) => {
-      showSuccess('Slash command copied', trigger);
+      showSuccess("Slash command copied", trigger);
     },
-    [showSuccess]
+    [showSuccess],
   );
 
   const handleCopyPath = React.useCallback(
     (path) => {
-      showSuccess('Skill path copied to clipboard', path);
+      showSuccess("Skill path copied to clipboard", path);
     },
-    [showSuccess]
+    [showSuccess],
   );
 
   const hasActiveFilters = Boolean(
-    search ||
-    source !== 'all' ||
-    order !== 'asc' ||
-    sort !== 'name'
+    search || source !== "all" || order !== "asc" || sort !== "name",
   );
 
   const activeChips = React.useMemo(
     () =>
       [
         search && {
-          id: 'search',
+          id: "search",
           label: `Search: "${search}"`,
           onRemove: () => {
-            setSearchInput('');
-            setFilter('search', '');
-          }
+            setSearchInput("");
+            setFilter("search", "");
+          },
         },
-        source !== 'all' && {
-          id: 'source',
+        source !== "all" && {
+          id: "source",
           label: `Source: ${source}`,
-          onRemove: () => setFilter('source', 'all')
+          onRemove: () => setFilter("source", "all"),
         },
-        (sort !== 'name' || order !== 'asc') && {
-          id: 'sort',
+        (sort !== "name" || order !== "asc") && {
+          id: "sort",
           label: `Sort: ${sort} (${order})`,
           onRemove: () => {
-            setFilter('sort', 'name');
-            setFilter('order', 'asc');
-          }
-        }
+            setFilter("sort", "name");
+            setFilter("order", "asc");
+          },
+        },
       ].filter(Boolean),
-    [search, source, sort, order, setFilter, setSearchInput]
+    [search, source, sort, order, setFilter, setSearchInput],
   );
 
   const handleBackupSkill = React.useCallback(
     (s) => {
       const sourceRoot =
         s.sourceRoot ||
-        (s.source === 'config'
-          ? 'config-skills'
-          : s.source === 'agents'
-            ? 'agents-skills'
-            : s.source === 'ide'
-              ? 'ide-skills'
-              : 'skills');
+        (s.source === "config"
+          ? "config-skills"
+          : s.source === "agents"
+            ? "agents-skills"
+            : s.source === "ide"
+              ? "ide-skills"
+              : "skills");
       const slug = s.slug || s.name;
-      navigate(`/sync?preselect=${encodeURIComponent(`skill:${sourceRoot}:${slug}`)}`);
+      navigate(
+        `/sync?preselect=${encodeURIComponent(`skill:${sourceRoot}:${slug}`)}`,
+      );
     },
-    [navigate]
+    [navigate],
   );
 
   const filterPillItems = React.useMemo(
@@ -425,13 +452,13 @@ export function SkillsPage() {
       SOURCE_TABS.map((tab) => ({
         ...tab,
         count:
-          tab.id === 'all'
+          tab.id === "all"
             ? stats.total
-            : tab.id === 'user'
-            ? stats.userCount
-            : stats.builtinCount
+            : tab.id === "user"
+              ? stats.userCount
+              : stats.builtinCount,
       })),
-    [stats]
+    [stats],
   );
 
   return (
@@ -445,11 +472,21 @@ export function SkillsPage() {
         actions={
           <PageLayout.ViewToggle
             value={viewMode}
-            onChange={(val) => setFilter('view', val)}
+            onChange={(val) => setFilter("view", val)}
             layoutId="skillsViewToggle"
             options={[
-              { value: 'grid', label: 'Grid View', icon: LayoutGrid, title: 'Grid view' },
-              { value: 'split', label: 'Split View', icon: Columns2, title: 'Split reader view' }
+              {
+                value: "grid",
+                label: "Grid View",
+                icon: LayoutGrid,
+                title: "Grid view",
+              },
+              {
+                value: "split",
+                label: "Split View",
+                icon: Columns2,
+                title: "Split reader view",
+              },
             ]}
           />
         }
@@ -459,7 +496,7 @@ export function SkillsPage() {
       <PageLayout.FilterPills
         items={filterPillItems}
         activeId={source}
-        onChange={(id) => setFilter('source', id)}
+        onChange={(id) => setFilter("source", id)}
       />
 
       {/* ---------------- 3. Controls & Filter Panel ---------------- */}
@@ -470,8 +507,8 @@ export function SkillsPage() {
             value={searchInput}
             onChange={setSearchInput}
             onClear={() => {
-              setSearchInput('');
-              setFilter('search', '');
+              setSearchInput("");
+              setFilter("search", "");
             }}
           />
 
@@ -479,14 +516,16 @@ export function SkillsPage() {
             {/* Sort Dropdown & Order Toggle */}
             <PageLayout.SortControls
               sort={sort}
-              onSortChange={(val) => setFilter('sort', val)}
+              onSortChange={(val) => setFilter("sort", val)}
               sortOptions={[
-                { value: 'name', label: 'Name (A-Z)' },
-                { value: 'modified_at', label: 'Last Modified' },
-                { value: 'size', label: 'File Size' }
+                { value: "name", label: "Name (A-Z)" },
+                { value: "modified_at", label: "Last Modified" },
+                { value: "size", label: "File Size" },
               ]}
               order={order}
-              onOrderToggle={() => setFilter('order', order === 'desc' ? 'asc' : 'desc')}
+              onOrderToggle={() =>
+                setFilter("order", order === "desc" ? "asc" : "desc")
+              }
             />
 
             {/* Clear All Filters Button */}
@@ -506,7 +545,10 @@ export function SkillsPage() {
         </div>
 
         {/* Active Filter Chips */}
-        <PageLayout.FilterChips chips={activeChips} onClearAll={clearAllFilters} />
+        <PageLayout.FilterChips
+          chips={activeChips}
+          onClearAll={clearAllFilters}
+        />
       </PageLayout.Toolbar>
 
       {/* ---------------- 4. Main Body: Grid View vs Split View ---------------- */}
@@ -514,7 +556,7 @@ export function SkillsPage() {
         resetKeys={[filterParams, viewMode]}
         errorTitle="Failed to load skills"
         fallback={
-          viewMode === 'split' ? (
+          viewMode === "split" ? (
             <SplitReaderSkeleton listCount={5} label="Loading skills" />
           ) : (
             <EntityGridSkeleton count={8} label="Loading skills" />

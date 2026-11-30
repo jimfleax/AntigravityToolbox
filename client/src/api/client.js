@@ -1,7 +1,7 @@
 export class ApiError extends Error {
-  constructor(message, status = 500, code = 'INTERNAL_ERROR', details = null) {
+  constructor(message, status = 500, code = "INTERNAL_ERROR", details = null) {
     super(message);
-    this.name = 'ApiError';
+    this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.details = details;
@@ -16,12 +16,12 @@ export class ApiError extends Error {
 export function buildQueryString(params = {}) {
   const searchParams = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== '') {
+    if (value !== undefined && value !== null && value !== "") {
       searchParams.set(key, String(value));
     }
   }
   const query = searchParams.toString();
-  return query ? `?${query}` : '';
+  return query ? `?${query}` : "";
 }
 
 /**
@@ -43,13 +43,13 @@ export function parseValidLoopbackPort(rawPort) {
  * @returns {string}
  */
 export function getInitialApiBase() {
-  if (typeof window === 'undefined') return '';
+  if (typeof window === "undefined") return "";
   if (window.__API_BASE__) return window.__API_BASE__;
 
   // Check URL query parameters (e.g. ?apiPort=34567 passed in dev mode)
   try {
     const urlParams = new URLSearchParams(window.location.search);
-    const apiPort = parseValidLoopbackPort(urlParams.get('apiPort'));
+    const apiPort = parseValidLoopbackPort(urlParams.get("apiPort"));
     if (apiPort !== null) {
       return `http://127.0.0.1:${apiPort}`;
     }
@@ -60,7 +60,7 @@ export function getInitialApiBase() {
     return `http://127.0.0.1:${electronPort}`;
   }
 
-  return import.meta.env?.VITE_API_BASE_URL || '';
+  return import.meta.env?.VITE_API_BASE_URL || "";
 }
 
 const API_BASE_URL = getInitialApiBase();
@@ -87,7 +87,8 @@ export function buildApiUrl(endpoint, params) {
 let inMemoryAuthToken = null;
 
 export function setAuthToken(token) {
-  inMemoryAuthToken = typeof token === 'string' && token.length > 0 ? token : null;
+  inMemoryAuthToken =
+    typeof token === "string" && token.length > 0 ? token : null;
 }
 
 export function getAuthToken() {
@@ -105,7 +106,7 @@ let authHandlers = {
   onUnauthorized: null,
   onToast: null,
   onRedirect: null,
-  getCurrentPath: null
+  getCurrentPath: null,
 };
 
 /**
@@ -117,7 +118,7 @@ export function registerAuthHandlers(handlers = {}) {
     onUnauthorized: handlers.onUnauthorized ?? null,
     onToast: handlers.onToast ?? null,
     onRedirect: handlers.onRedirect ?? null,
-    getCurrentPath: handlers.getCurrentPath ?? null
+    getCurrentPath: handlers.getCurrentPath ?? null,
   };
   return () => {
     authHandlers = prev;
@@ -138,25 +139,25 @@ export function resetAuthClientState() {
     onUnauthorized: null,
     onToast: null,
     onRedirect: null,
-    getCurrentPath: null
+    getCurrentPath: null,
   };
 }
 
 function shouldHandleUnauthorized(endpoint, skipAuthRedirect) {
-  if (skipAuthRedirect || typeof endpoint !== 'string') return false;
-  const normalized = endpoint.replace(/^\/+/, '/');
-  return !normalized.startsWith('/api/auth/');
+  if (skipAuthRedirect || typeof endpoint !== "string") return false;
+  const normalized = endpoint.replace(/^\/+/, "/");
+  return !normalized.startsWith("/api/auth/");
 }
 
 function handleUnauthorizedResponse(endpoint) {
   clearAuthToken();
-  if (typeof window === 'undefined') return;
+  if (typeof window === "undefined") return;
 
   const currentPath = authHandlers.getCurrentPath
     ? authHandlers.getCurrentPath()
     : window.location.pathname;
 
-  if (typeof currentPath === 'string' && currentPath.startsWith('/signin')) {
+  if (typeof currentPath === "string" && currentPath.startsWith("/signin")) {
     return;
   }
   if (isRedirectingToSignin) {
@@ -173,18 +174,19 @@ function handleUnauthorizedResponse(endpoint) {
     redirectResetTimer = null;
   }, AUTH_REDIRECT_COOLDOWN_MS);
 
-  const redirectUrl = '/signin?error=session_expired';
+  const redirectUrl = "/signin?error=session_expired";
   if (authHandlers.onUnauthorized) {
     authHandlers.onUnauthorized({ endpoint, redirectUrl });
     return;
   }
 
   authHandlers.onToast?.({
-    title: 'Session expired',
-    description: 'Your session expired. Please sign in again.',
-    variant: 'destructive'
+    title: "Session expired",
+    description: "Your session expired. Please sign in again.",
+    variant: "destructive",
   });
-  const redirectFn = authHandlers.onRedirect || ((u) => window.location.assign(u));
+  const redirectFn =
+    authHandlers.onRedirect || ((u) => window.location.assign(u));
   redirectFn(redirectUrl);
 }
 
@@ -195,51 +197,70 @@ function handleUnauthorizedResponse(endpoint) {
  * @returns {Promise<any>}
  */
 export async function apiClient(endpoint, options = {}) {
-  const { params, headers = {}, timeout = 30000, skipAuthRedirect = false, ...customConfig } = options;
+  const {
+    params,
+    headers = {},
+    timeout = 30000,
+    skipAuthRedirect = false,
+    ...customConfig
+  } = options;
   const url = buildApiUrl(endpoint, params);
 
   const mergedHeaders = {
-    Accept: 'application/json, text/plain, */*',
-    ...headers
+    Accept: "application/json, text/plain, */*",
+    ...headers,
   };
 
-  if (inMemoryAuthToken && !mergedHeaders.Authorization && !mergedHeaders.authorization) {
+  if (
+    inMemoryAuthToken &&
+    !mergedHeaders.Authorization &&
+    !mergedHeaders.authorization
+  ) {
     mergedHeaders.Authorization = `Bearer ${inMemoryAuthToken}`;
   }
 
   const config = {
-    method: customConfig.method || 'GET',
-    credentials: customConfig.credentials ?? 'include',
+    method: customConfig.method || "GET",
+    credentials: customConfig.credentials ?? "include",
     ...customConfig,
-    headers: mergedHeaders
+    headers: mergedHeaders,
   };
 
-  if (config.body && typeof config.body === 'object' && !(config.body instanceof FormData)) {
-    config.headers['Content-Type'] = 'application/json';
+  if (
+    config.body &&
+    typeof config.body === "object" &&
+    !(config.body instanceof FormData)
+  ) {
+    config.headers["Content-Type"] = "application/json";
     config.body = JSON.stringify(config.body);
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(new Error('Request timed out')), timeout);
+  const timeoutId = setTimeout(
+    () => controller.abort(new Error("Request timed out")),
+    timeout,
+  );
 
   let response;
   try {
     const signal = customConfig.signal
-      ? (typeof AbortSignal.any === 'function' ? AbortSignal.any([customConfig.signal, controller.signal]) : customConfig.signal)
+      ? typeof AbortSignal.any === "function"
+        ? AbortSignal.any([customConfig.signal, controller.signal])
+        : customConfig.signal
       : controller.signal;
 
     response = await fetch(url, { ...config, signal });
   } catch (err) {
-    if (err.name === 'AbortError') {
+    if (err.name === "AbortError") {
       throw err; // Preserve native AbortError for TanStack Query
     }
-    throw new ApiError(`Network error: ${err.message}`, 0, 'NETWORK_ERROR');
+    throw new ApiError(`Network error: ${err.message}`, 0, "NETWORK_ERROR");
   } finally {
     clearTimeout(timeoutId);
   }
 
-  const contentType = response.headers.get('content-type') || '';
-  const isJson = contentType.includes('application/json');
+  const contentType = response.headers.get("content-type") || "";
+  const isJson = contentType.includes("application/json");
 
   let data;
   if (isJson) {
@@ -253,25 +274,27 @@ export async function apiClient(endpoint, options = {}) {
   }
 
   if (!response.ok) {
-    let message = response.statusText || 'Request failed';
+    let message = response.statusText || "Request failed";
     let code = `HTTP_${response.status}`;
 
-    if (typeof data === 'string') {
-      message = data.startsWith('<') ? `Server Error (${response.status})` : data;
-    } else if (data && typeof data === 'object') {
-      if (typeof data.error === 'string') {
+    if (typeof data === "string") {
+      message = data.startsWith("<")
+        ? `Server Error (${response.status})`
+        : data;
+    } else if (data && typeof data === "object") {
+      if (typeof data.error === "string") {
         message = data.error;
-      } else if (data.error && typeof data.error.message === 'string') {
+      } else if (data.error && typeof data.error.message === "string") {
         message = data.error.message;
         code = data.error.code || code;
-      } else if (typeof data.message === 'string') {
+      } else if (typeof data.message === "string") {
         message = data.message;
       }
     }
 
     if (
       response.status === 401 &&
-      code !== 'INTEGRATION_ERROR' &&
+      code !== "INTEGRATION_ERROR" &&
       shouldHandleUnauthorized(endpoint, skipAuthRedirect)
     ) {
       handleUnauthorizedResponse(endpoint);

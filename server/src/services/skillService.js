@@ -1,34 +1,37 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import os from 'node:os';
-import { spawn } from 'node:child_process';
-import { assertCanonicalContainment, isPathWithinRoots } from '../utils/pathSecurity.js';
-import { createHttpError } from '../utils/httpError.js';
-import { spawnDetachedProcess } from '../utils/commandSecurity.js';
-import { getBackupSkillRoots } from '../config/paths.js';
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { spawn } from "node:child_process";
+import {
+  assertCanonicalContainment,
+  isPathWithinRoots,
+} from "../utils/pathSecurity.js";
+import { createHttpError } from "../utils/httpError.js";
+import { spawnDetachedProcess } from "../utils/commandSecurity.js";
+import { getBackupSkillRoots } from "../config/paths.js";
 
 export const ALLOWED_EDITORS = new Set([
-  'code',
-  'code-insiders',
-  'cursor',
-  'codium',
-  'vscodium',
-  'subl',
-  'sublime_text',
-  'atom',
-  'webstorm',
-  'idea',
-  'zed',
-  'windsurf',
-  'antigravity',
-  'agy',
-  'vim',
-  'nvim',
-  'nano',
-  'gedit',
-  'kate',
-  'notepad',
-  'notepad++'
+  "code",
+  "code-insiders",
+  "cursor",
+  "codium",
+  "vscodium",
+  "subl",
+  "sublime_text",
+  "atom",
+  "webstorm",
+  "idea",
+  "zed",
+  "windsurf",
+  "antigravity",
+  "agy",
+  "vim",
+  "nvim",
+  "nano",
+  "gedit",
+  "kate",
+  "notepad",
+  "notepad++",
 ]);
 
 /**
@@ -37,39 +40,41 @@ export const ALLOWED_EDITORS = new Set([
  * @returns {string}
  */
 export function validateEditorBinary(editorInput) {
-  if (editorInput === undefined || editorInput === null || editorInput === '') {
-    return 'code';
+  if (editorInput === undefined || editorInput === null || editorInput === "") {
+    return "code";
   }
-  if (typeof editorInput !== 'string') {
-    const error = new Error('Invalid editor: must be a string');
+  if (typeof editorInput !== "string") {
+    const error = new Error("Invalid editor: must be a string");
     error.status = 400;
-    error.code = 'INVALID_EDITOR';
+    error.code = "INVALID_EDITOR";
     throw error;
   }
 
   const trimmed = editorInput.trim();
   if (!trimmed) {
-    return 'code';
+    return "code";
   }
 
   if (
     /\s/.test(trimmed) ||
-    trimmed.includes('/') ||
-    trimmed.includes('\\') ||
-    trimmed.startsWith('-') ||
+    trimmed.includes("/") ||
+    trimmed.includes("\\") ||
+    trimmed.startsWith("-") ||
     /[;&|`$<>()'"\n\r\0]/.test(trimmed)
   ) {
     const error = new Error(`Invalid editor executable: "${editorInput}"`);
     error.status = 400;
-    error.code = 'INVALID_EDITOR';
+    error.code = "INVALID_EDITOR";
     throw error;
   }
 
   const normalized = trimmed.toLowerCase();
   if (!ALLOWED_EDITORS.has(normalized)) {
-    const error = new Error(`Editor "${editorInput}" is not in the allowed editors list`);
+    const error = new Error(
+      `Editor "${editorInput}" is not in the allowed editors list`,
+    );
     error.status = 400;
-    error.code = 'INVALID_EDITOR';
+    error.code = "INVALID_EDITOR";
     throw error;
   }
 
@@ -82,18 +87,21 @@ export function validateEditorBinary(editorInput) {
  * @returns {{ geminiRoot: string, user: string[], builtin: string[] }}
  */
 export function getSkillDirectories(customRootDir) {
-  const root = customRootDir || process.env.ANTIGRAVITY_DATA_DIR || path.join(os.homedir(), '.gemini');
+  const root =
+    customRootDir ||
+    process.env.ANTIGRAVITY_DATA_DIR ||
+    path.join(os.homedir(), ".gemini");
   const normalizedRoot = path.resolve(root);
 
   return {
     geminiRoot: normalizedRoot,
     user: [
-      path.join(normalizedRoot, 'config', 'skills'),
-      path.join(normalizedRoot, 'skills')
+      path.join(normalizedRoot, "config", "skills"),
+      path.join(normalizedRoot, "skills"),
     ],
     builtin: [
-      path.join(normalizedRoot, 'antigravity-cli', 'builtin', 'skills')
-    ]
+      path.join(normalizedRoot, "antigravity-cli", "builtin", "skills"),
+    ],
   };
 }
 
@@ -103,9 +111,12 @@ export function getSkillDirectories(customRootDir) {
  * @returns {string}
  */
 function cleanYamlScalar(val) {
-  if (!val) return '';
+  if (!val) return "";
   let str = val.trim();
-  if ((str.startsWith('"') && str.endsWith('"')) || (str.startsWith("'") && str.endsWith("'"))) {
+  if (
+    (str.startsWith('"') && str.endsWith('"')) ||
+    (str.startsWith("'") && str.endsWith("'"))
+  ) {
     str = str.slice(1, -1);
   }
   return str.trim();
@@ -118,39 +129,41 @@ function cleanYamlScalar(val) {
  * @param {string} [fallbackName='']
  * @returns {{ name: string, description: string, body: string }}
  */
-export function parseSkillFrontmatter(content, fallbackName = '') {
-  if (!content || typeof content !== 'string') {
+export function parseSkillFrontmatter(content, fallbackName = "") {
+  if (!content || typeof content !== "string") {
     return {
       name: fallbackName,
-      description: '',
-      body: ''
+      description: "",
+      body: "",
     };
   }
 
   const trimmed = content.trimStart();
-  if (!trimmed.startsWith('---')) {
+  if (!trimmed.startsWith("---")) {
     return {
       name: fallbackName,
-      description: '',
-      body: content
+      description: "",
+      body: content,
     };
   }
 
-  const match = trimmed.match(/^---\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n([\s\S]*))?$/);
+  const match = trimmed.match(
+    /^---\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n([\s\S]*))?$/,
+  );
   if (!match) {
     return {
       name: fallbackName,
-      description: '',
-      body: content
+      description: "",
+      body: content,
     };
   }
 
   const frontmatterStr = match[1];
-  const body = match[2] || '';
+  const body = match[2] || "";
   const lines = frontmatterStr.split(/\r?\n/);
 
-  let name = '';
-  let description = '';
+  let name = "";
+  let description = "";
 
   let i = 0;
   while (i < lines.length) {
@@ -169,31 +182,56 @@ export function parseSkillFrontmatter(content, fallbackName = '') {
     if (descMatch) {
       const headerVal = descMatch[1].trim();
 
-      if (headerVal === '>' || headerVal === '>-' || headerVal === '|' || headerVal === '|-') {
-        const isFolded = headerVal.startsWith('>');
+      if (
+        headerVal === ">" ||
+        headerVal === ">-" ||
+        headerVal === "|" ||
+        headerVal === "|-"
+      ) {
+        const isFolded = headerVal.startsWith(">");
         const blockLines = [];
         i++;
-        while (i < lines.length && (lines[i].startsWith('  ') || lines[i].startsWith('\t') || lines[i].trim() === '')) {
-          blockLines.push(lines[i].replace(/^(\t| {2})/, ''));
+        while (
+          i < lines.length &&
+          (lines[i].startsWith("  ") ||
+            lines[i].startsWith("\t") ||
+            lines[i].trim() === "")
+        ) {
+          blockLines.push(lines[i].replace(/^(\t| {2})/, ""));
           i++;
         }
         if (isFolded) {
-          description = blockLines.map(l => l.trim()).filter(Boolean).join(' ');
+          description = blockLines
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .join(" ");
         } else {
-          description = blockLines.join('\n').trim();
+          description = blockLines.join("\n").trim();
         }
         continue;
       } else {
         let singleVal = cleanYamlScalar(headerVal);
         i++;
         // If empty on first line, check if subsequent lines are indented multiline
-        if (!singleVal && i < lines.length && (lines[i].startsWith('  ') || lines[i].startsWith('\t'))) {
+        if (
+          !singleVal &&
+          i < lines.length &&
+          (lines[i].startsWith("  ") || lines[i].startsWith("\t"))
+        ) {
           const blockLines = [];
-          while (i < lines.length && (lines[i].startsWith('  ') || lines[i].startsWith('\t') || lines[i].trim() === '')) {
-            blockLines.push(lines[i].replace(/^(\t| {2})/, ''));
+          while (
+            i < lines.length &&
+            (lines[i].startsWith("  ") ||
+              lines[i].startsWith("\t") ||
+              lines[i].trim() === "")
+          ) {
+            blockLines.push(lines[i].replace(/^(\t| {2})/, ""));
             i++;
           }
-          description = blockLines.map(l => l.trim()).filter(Boolean).join(' ');
+          description = blockLines
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .join(" ");
         } else {
           description = singleVal;
         }
@@ -206,8 +244,8 @@ export function parseSkillFrontmatter(content, fallbackName = '') {
 
   return {
     name: name || fallbackName,
-    description: description || '',
-    body
+    description: description || "",
+    body,
   };
 }
 
@@ -218,8 +256,12 @@ export function parseSkillFrontmatter(content, fallbackName = '') {
  */
 export function getAllowedSkillRoots(options = {}) {
   const dirs = getSkillDirectories(options.rootDir);
-  const user = options.userDirs ? options.userDirs.map(d => path.resolve(d)) : dirs.user;
-  const builtin = options.builtinDirs ? options.builtinDirs.map(d => path.resolve(d)) : dirs.builtin;
+  const user = options.userDirs
+    ? options.userDirs.map((d) => path.resolve(d))
+    : dirs.user;
+  const builtin = options.builtinDirs
+    ? options.builtinDirs.map((d) => path.resolve(d))
+    : dirs.builtin;
 
   const all = [...new Set([...user, ...builtin])];
   return { all, user, builtin };
@@ -233,18 +275,20 @@ export function getAllowedSkillRoots(options = {}) {
  */
 export function listAllSkills(options = {}) {
   const {
-    source = 'all',
-    search = '',
-    sort = 'name',
-    order = 'asc',
+    source = "all",
+    search = "",
+    sort = "name",
+    order = "asc",
     page = 1,
-    pageSize = 20
+    pageSize = 20,
   } = options;
 
   const roots = getAllowedSkillRoots(options);
   const visitedRealPaths = new Set();
   const dirToSourceRoot = new Map(
-    getBackupSkillRoots({ rootDir: options.rootDir }).map(({ sourceRoot, dir }) => [path.resolve(dir), sourceRoot])
+    getBackupSkillRoots({ rootDir: options.rootDir }).map(
+      ({ sourceRoot, dir }) => [path.resolve(dir), sourceRoot],
+    ),
   );
 
   let globalUserCount = 0;
@@ -252,8 +296,8 @@ export function listAllSkills(options = {}) {
 
   // We scan all roots (both user and builtin) to compute global stats accurately
   const allScanRoots = [
-    ...roots.user.map(d => ({ dir: d, source: 'user' })),
-    ...roots.builtin.map(d => ({ dir: d, source: 'builtin' }))
+    ...roots.user.map((d) => ({ dir: d, source: "user" })),
+    ...roots.builtin.map((d) => ({ dir: d, source: "builtin" })),
   ];
 
   const allFoundSkills = [];
@@ -292,7 +336,7 @@ export function listAllSkills(options = {}) {
       visitedRealPaths.add(canonicalPath);
 
       // Look for SKILL.md inside the directory
-      const skillMdPath = path.join(fullEntryPath, 'SKILL.md');
+      const skillMdPath = path.join(fullEntryPath, "SKILL.md");
       let skillStat;
       try {
         skillStat = fs.statSync(skillMdPath);
@@ -305,7 +349,7 @@ export function listAllSkills(options = {}) {
 
       let content;
       try {
-        content = fs.readFileSync(skillMdPath, 'utf8');
+        content = fs.readFileSync(skillMdPath, "utf8");
       } catch {
         continue;
       }
@@ -317,14 +361,17 @@ export function listAllSkills(options = {}) {
         slug: entry.name,
         description,
         source: skillSource,
-        sourceRoot: skillSource === 'user' ? (dirToSourceRoot.get(path.resolve(dir)) || 'skills') : null,
+        sourceRoot:
+          skillSource === "user"
+            ? dirToSourceRoot.get(path.resolve(dir)) || "skills"
+            : null,
         path: skillMdPath,
         directory: fullEntryPath,
         size: skillStat.size,
-        modified_at: skillStat.mtime.toISOString()
+        modified_at: skillStat.mtime.toISOString(),
       };
 
-      if (skillSource === 'user') {
+      if (skillSource === "user") {
         globalUserCount++;
       } else {
         globalBuiltinCount++;
@@ -336,7 +383,7 @@ export function listAllSkills(options = {}) {
 
   return filterAndPaginateSkills(
     { allFoundSkills, globalUserCount, globalBuiltinCount },
-    { source, search, sort, order, page, pageSize }
+    { source, search, sort, order, page, pageSize },
   );
 }
 
@@ -356,22 +403,26 @@ export function clearSkillCache() {
  */
 export async function listAllSkillsAsync(options = {}) {
   const {
-    source = 'all',
-    search = '',
-    sort = 'name',
-    order = 'asc',
+    source = "all",
+    search = "",
+    sort = "name",
+    order = "asc",
     page = 1,
     pageSize = 20,
     rootDir,
     userDirs,
-    builtinDirs
+    builtinDirs,
   } = options;
 
   const canUseCache = !rootDir && !userDirs && !builtinDirs;
   const now = Date.now();
   let scanResult;
 
-  if (canUseCache && skillScanCache && now - lastSkillScanTime < SKILL_CACHE_TTL_MS) {
+  if (
+    canUseCache &&
+    skillScanCache &&
+    now - lastSkillScanTime < SKILL_CACHE_TTL_MS
+  ) {
     scanResult = skillScanCache;
   } else if (canUseCache && inFlightSkillScan) {
     scanResult = await inFlightSkillScan;
@@ -380,14 +431,17 @@ export async function listAllSkillsAsync(options = {}) {
       const roots = getAllowedSkillRoots(options);
       const visitedRealPaths = new Set();
       const dirToSourceRoot = new Map(
-        getBackupSkillRoots({ rootDir }).map(({ sourceRoot, dir }) => [path.resolve(dir), sourceRoot])
+        getBackupSkillRoots({ rootDir }).map(({ sourceRoot, dir }) => [
+          path.resolve(dir),
+          sourceRoot,
+        ]),
       );
 
       let globalUserCount = 0;
       let globalBuiltinCount = 0;
       const allScanRoots = [
-        ...roots.user.map((d) => ({ dir: d, source: 'user' })),
-        ...roots.builtin.map((d) => ({ dir: d, source: 'builtin' }))
+        ...roots.user.map((d) => ({ dir: d, source: "user" })),
+        ...roots.builtin.map((d) => ({ dir: d, source: "builtin" })),
       ];
 
       const allFoundSkills = [];
@@ -417,7 +471,7 @@ export async function listAllSkillsAsync(options = {}) {
               canonicalPath = fullEntryPath;
             }
 
-            const skillMdPath = path.join(fullEntryPath, 'SKILL.md');
+            const skillMdPath = path.join(fullEntryPath, "SKILL.md");
             let skillStat;
             try {
               skillStat = await fs.promises.stat(skillMdPath);
@@ -428,12 +482,15 @@ export async function listAllSkillsAsync(options = {}) {
 
             let content;
             try {
-              content = await fs.promises.readFile(skillMdPath, 'utf8');
+              content = await fs.promises.readFile(skillMdPath, "utf8");
             } catch {
               return null;
             }
 
-            const { name, description } = parseSkillFrontmatter(content, entry.name);
+            const { name, description } = parseSkillFrontmatter(
+              content,
+              entry.name,
+            );
             return {
               canonicalPath,
               skillItem: {
@@ -441,20 +498,23 @@ export async function listAllSkillsAsync(options = {}) {
                 slug: entry.name,
                 description,
                 source: skillSource,
-                sourceRoot: skillSource === 'user' ? (dirToSourceRoot.get(path.resolve(dir)) || 'skills') : null,
+                sourceRoot:
+                  skillSource === "user"
+                    ? dirToSourceRoot.get(path.resolve(dir)) || "skills"
+                    : null,
                 path: skillMdPath,
                 directory: fullEntryPath,
                 size: skillStat.size,
-                modified_at: skillStat.mtime.toISOString()
-              }
+                modified_at: skillStat.mtime.toISOString(),
+              },
             };
-          })
+          }),
         );
 
         for (const item of dirResults) {
           if (!item || visitedRealPaths.has(item.canonicalPath)) continue;
           visitedRealPaths.add(item.canonicalPath);
-          if (item.skillItem.source === 'user') globalUserCount++;
+          if (item.skillItem.source === "user") globalUserCount++;
           else globalBuiltinCount++;
           allFoundSkills.push(item.skillItem);
         }
@@ -478,40 +538,59 @@ export async function listAllSkillsAsync(options = {}) {
     }
   }
 
-  return filterAndPaginateSkills(scanResult, { source, search, sort, order, page, pageSize });
+  return filterAndPaginateSkills(scanResult, {
+    source,
+    search,
+    sort,
+    order,
+    page,
+    pageSize,
+  });
 }
 
 function filterAndPaginateSkills(
   { allFoundSkills, globalUserCount, globalBuiltinCount },
-  { source = 'all', search = '', sort = 'name', order = 'asc', page = 1, pageSize = 20 }
+  {
+    source = "all",
+    search = "",
+    sort = "name",
+    order = "asc",
+    page = 1,
+    pageSize = 20,
+  },
 ) {
   let filtered = allFoundSkills;
-  if (source === 'user') {
-    filtered = filtered.filter((s) => s.source === 'user');
-  } else if (source === 'builtin') {
-    filtered = filtered.filter((s) => s.source === 'builtin');
+  if (source === "user") {
+    filtered = filtered.filter((s) => s.source === "user");
+  } else if (source === "builtin") {
+    filtered = filtered.filter((s) => s.source === "builtin");
   }
 
-  if (typeof search === 'string' && search.trim()) {
+  if (typeof search === "string" && search.trim()) {
     const q = search.trim().toLowerCase();
     filtered = filtered.filter((s) => {
       const nameMatch = s.name && s.name.toLowerCase().includes(q);
-      const descMatch = s.description && s.description.toLowerCase().includes(q);
+      const descMatch =
+        s.description && s.description.toLowerCase().includes(q);
       return nameMatch || descMatch;
     });
   }
 
-  const sortOrder = typeof order === 'string' && order.toLowerCase() === 'desc' ? -1 : 1;
+  const sortOrder =
+    typeof order === "string" && order.toLowerCase() === "desc" ? -1 : 1;
   filtered = [...filtered].sort((a, b) => {
-    if (sort === 'size') {
+    if (sort === "size") {
       return (a.size - b.size) * sortOrder;
     }
-    if (sort === 'modified_at') {
+    if (sort === "modified_at") {
       const timeA = new Date(a.modified_at).getTime();
       const timeB = new Date(b.modified_at).getTime();
       return (timeA - timeB) * sortOrder;
     }
-    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) * sortOrder;
+    return (
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) *
+      sortOrder
+    );
   });
 
   const total = filtered.length;
@@ -530,13 +609,13 @@ function filterAndPaginateSkills(
       total,
       totalPages,
       hasMore,
-      nextPage: hasMore ? numPage + 1 : null
+      nextPage: hasMore ? numPage + 1 : null,
     },
     stats: {
       total: allFoundSkills.length,
       userCount: globalUserCount,
-      builtinCount: globalBuiltinCount
-    }
+      builtinCount: globalBuiltinCount,
+    },
   };
 }
 
@@ -550,10 +629,10 @@ export function validateSafeSkillPath(targetPath, options = {}) {
   const roots = getAllowedSkillRoots(options);
 
   return assertCanonicalContainment(targetPath, roots.all, {
-    lexicalErrorCode: 'FORBIDDEN_PATH',
+    lexicalErrorCode: "FORBIDDEN_PATH",
     lexicalErrorMessage: `Access denied: path "${targetPath}" is outside allowed skill directories`,
-    notFoundCode: 'SKILL_NOT_FOUND',
-    notFoundMessage: `Skill not found at path: ${targetPath}`
+    notFoundCode: "SKILL_NOT_FOUND",
+    notFoundMessage: `Skill not found at path: ${targetPath}`,
   });
 }
 
@@ -569,15 +648,19 @@ export function getSkillContent(skillPath, options = {}) {
   // If path is a directory, look for SKILL.md inside and re-validate canonical containment
   const stat = fs.statSync(resolved);
   if (stat.isDirectory()) {
-    const candidate = path.join(resolved, 'SKILL.md');
+    const candidate = path.join(resolved, "SKILL.md");
     resolved = validateSafeSkillPath(candidate, options);
   }
 
   const fileStat = fs.statSync(resolved);
   if (!fileStat.isFile()) {
-    throw createHttpError(400, 'NOT_A_FILE', `Skill path is not a readable file: ${resolved}`);
+    throw createHttpError(
+      400,
+      "NOT_A_FILE",
+      `Skill path is not a readable file: ${resolved}`,
+    );
   }
-  const content = fs.readFileSync(resolved, 'utf8');
+  const content = fs.readFileSync(resolved, "utf8");
   const dirName = path.basename(path.dirname(resolved));
   const { name, description } = parseSkillFrontmatter(content, dirName);
 
@@ -590,7 +673,7 @@ export function getSkillContent(skillPath, options = {}) {
     }
   });
   const isBuiltin = isPathWithinRoots(resolved, canonicalBuiltinRoots);
-  const source = isBuiltin ? 'builtin' : 'user';
+  const source = isBuiltin ? "builtin" : "user";
 
   return {
     name,
@@ -599,7 +682,7 @@ export function getSkillContent(skillPath, options = {}) {
     path: resolved,
     content,
     size: fileStat.size,
-    modified_at: fileStat.mtime.toISOString()
+    modified_at: fileStat.mtime.toISOString(),
   };
 }
 
@@ -621,7 +704,7 @@ export function openSkillInEditor(skillPath, options = {}) {
       path: resolved,
       editor: editorBin,
       spawned: true,
-      pid: child?.pid || null
+      pid: child?.pid || null,
     };
   } catch (err) {
     return {
@@ -629,7 +712,7 @@ export function openSkillInEditor(skillPath, options = {}) {
       path: resolved,
       editor: editorBin,
       spawned: false,
-      message: err.message
+      message: err.message,
     };
   }
 }
@@ -651,15 +734,15 @@ export function revealSkillInFolder(skillPath, options = {}) {
   let cmdBin;
   let cmdArgs;
 
-  if (platform === 'darwin') {
-    cmdBin = 'open';
+  if (platform === "darwin") {
+    cmdBin = "open";
     cmdArgs = [targetDir];
-  } else if (platform === 'win32') {
-    cmdBin = 'explorer.exe';
+  } else if (platform === "win32") {
+    cmdBin = "explorer.exe";
     cmdArgs = [targetDir];
   } else {
     // Linux and others
-    cmdBin = 'xdg-open';
+    cmdBin = "xdg-open";
     cmdArgs = [targetDir];
   }
 
@@ -670,7 +753,7 @@ export function revealSkillInFolder(skillPath, options = {}) {
       path: targetDir,
       command: cmdBin,
       spawned: true,
-      pid: child?.pid || null
+      pid: child?.pid || null,
     };
   } catch (err) {
     return {
@@ -678,7 +761,7 @@ export function revealSkillInFolder(skillPath, options = {}) {
       path: targetDir,
       command: cmdBin,
       spawned: false,
-      message: err.message
+      message: err.message,
     };
   }
 }

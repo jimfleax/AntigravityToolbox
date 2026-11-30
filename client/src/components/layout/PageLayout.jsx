@@ -1,24 +1,24 @@
-import * as React from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
-import { cn } from '../../lib/utils.js';
-import { useMainScrollRef } from './AppLayout.jsx';
-import { useSettings } from '../../hooks/useSettings.js';
-import { Card } from '../ui/card.jsx';
-import { Button } from '../ui/button.jsx';
-import { Skeleton } from '../ui/skeleton.jsx';
+import * as React from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { cn } from "../../lib/utils.js";
+import { useMainScrollRef } from "./AppLayout.jsx";
+import { useSettings } from "../../hooks/useSettings.js";
+import { Card } from "../ui/card.jsx";
+import { Button } from "../ui/button.jsx";
+import { Skeleton } from "../ui/skeleton.jsx";
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
-  SelectItem
-} from '../ui/select.jsx';
+  SelectItem,
+} from "../ui/select.jsx";
 import {
   Search,
   X,
   ArrowDownWideNarrow,
-  ArrowUpNarrowWide
-} from 'lucide-react';
+  ArrowUpNarrowWide,
+} from "lucide-react";
 
 /**
  * PageLayout: Standardized compound layout container for all non-dashboard pages.
@@ -26,22 +26,22 @@ import {
  */
 export function PageLayout({
   children,
-  size = 'default',
+  size = "default",
   className,
   ...props
 }) {
   const sizeClasses = {
-    default: 'max-w-7xl mx-auto',
-    narrow: 'max-w-4xl mx-auto',
-    full: 'w-full'
+    default: "max-w-7xl mx-auto",
+    narrow: "max-w-4xl mx-auto",
+    full: "w-full",
   };
 
   return (
     <div
       className={cn(
-        'min-w-0 space-y-6 pb-12 font-sans text-text-main',
+        "min-w-0 space-y-6 pb-12 font-sans text-text-main",
         sizeClasses[size] || sizeClasses.default,
-        className
+        className,
       )}
       {...props}
     >
@@ -56,7 +56,7 @@ export function PageLayout({
 function PageHeader({
   title,
   icon: Icon,
-  iconColor = 'text-accent-blue',
+  iconColor = "text-accent-blue",
   badge,
   description,
   actions,
@@ -67,14 +67,14 @@ function PageHeader({
   return (
     <div
       className={cn(
-        'flex flex-col sm:flex-row sm:items-center justify-between gap-4',
-        className
+        "flex flex-col sm:flex-row sm:items-center justify-between gap-4",
+        className,
       )}
       {...props}
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2.5 flex-wrap">
-          {Icon && <Icon className={cn('h-6 w-6 shrink-0', iconColor)} />}
+          {Icon && <Icon className={cn("h-6 w-6 shrink-0", iconColor)} />}
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-text-main truncate">
             {title}
           </h1>
@@ -104,19 +104,20 @@ function PageViewToggle({
   options = [],
   value,
   onChange,
-  layoutId = 'pageViewTogglePill',
+  layoutId = "pageViewTogglePill",
   className,
   ...props
 }) {
   const { settings } = useSettings();
   const prefersReducedMotion = useReducedMotion();
-  const disableAnimation = prefersReducedMotion || settings?.animationsEnabled === false;
+  const disableAnimation =
+    prefersReducedMotion || settings?.animationsEnabled === false;
 
   return (
     <div
       className={cn(
-        'relative inline-flex p-1 rounded-xl bg-accent-blue-surface/65 border border-accent-blue-border/90 shadow-xs',
-        className
+        "relative inline-flex p-1 rounded-xl bg-accent-blue-surface/65 border border-accent-blue-border/90 shadow-xs",
+        className,
       )}
       {...props}
     >
@@ -132,10 +133,10 @@ function PageViewToggle({
             onClick={() => onChange(optValue)}
             title={opt.title || opt.label}
             className={cn(
-              'relative flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer select-none',
+              "relative flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer select-none",
               isActive
-                ? 'text-white font-bold'
-                : 'text-accent-blue/80 hover:text-accent-blue'
+                ? "text-white font-bold"
+                : "text-accent-blue/80 hover:text-accent-blue",
             )}
             aria-pressed={isActive}
           >
@@ -146,7 +147,7 @@ function PageViewToggle({
                 <motion.div
                   layoutId={layoutId}
                   className="absolute inset-0 rounded-lg bg-accent-blue shadow-xs"
-                  transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                  transition={{ type: "spring", stiffness: 400, damping: 30 }}
                 />
               ))}
 
@@ -156,10 +157,11 @@ function PageViewToggle({
             {opt.count !== undefined && opt.count !== null && (
               <span
                 className={cn(
-                  'relative z-10 px-1.5 py-0.5 rounded-full text-[10px] font-mono leading-none transition-colors',
+                  "relative z-10 px-1.5 py-0.5 rounded-full text-[10px] font-mono leading-none transition-colors",
                   isActive
-                    ? 'bg-white/25 text-white font-bold'
-                    : opt.countClass || 'bg-white/85 text-accent-blue border border-accent-blue-border/60'
+                    ? "bg-white/25 text-white font-bold"
+                    : opt.countClass ||
+                        "bg-white/85 text-accent-blue border border-accent-blue-border/60",
                 )}
               >
                 {opt.count}
@@ -185,8 +187,8 @@ function PageFilterPills({
   return (
     <div
       className={cn(
-        'flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none',
-        className
+        "flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none",
+        className,
       )}
       {...props}
     >
@@ -200,17 +202,21 @@ function PageFilterPills({
             type="button"
             onClick={() => onChange(item.id)}
             className={cn(
-              'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border shadow-2xs select-none',
+              "flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border shadow-2xs select-none",
               isActive
-                ? item.activeClass || 'bg-accent-blue text-white border-accent-blue shadow-xs'
-                : item.inactiveClass || 'bg-accent-blue-surface/35 text-accent-blue/90 border-accent-blue-border/80 hover:bg-accent-blue-surface/75 hover:text-accent-blue'
+                ? item.activeClass ||
+                    "bg-accent-blue text-white border-accent-blue shadow-xs"
+                : item.inactiveClass ||
+                    "bg-accent-blue-surface/35 text-accent-blue/90 border-accent-blue-border/80 hover:bg-accent-blue-surface/75 hover:text-accent-blue",
             )}
           >
             {Icon && (
               <Icon
                 className={cn(
-                  'h-3.5 w-3.5 shrink-0',
-                  isActive ? 'text-white' : item.iconClass || 'text-accent-blue'
+                  "h-3.5 w-3.5 shrink-0",
+                  isActive
+                    ? "text-white"
+                    : item.iconClass || "text-accent-blue",
                 )}
               />
             )}
@@ -218,16 +224,16 @@ function PageFilterPills({
             {item.count !== undefined && item.count !== null && (
               <span
                 className={cn(
-                  'px-1.5 py-0.2 rounded-full text-[10px] font-mono',
+                  "px-1.5 py-0.2 rounded-full text-[10px] font-mono",
                   isActive
-                    ? 'bg-white/20 text-white font-bold'
+                    ? "bg-white/20 text-white font-bold"
                     : cn(
-                        'bg-white/90 border',
+                        "bg-white/90 border",
                         item.countClass ||
                           (item.inactiveClass
-                            ? 'text-current border-current/25'
-                            : 'text-accent-blue border-accent-blue-border/50')
-                      )
+                            ? "text-current border-current/25"
+                            : "text-accent-blue border-accent-blue-border/50"),
+                      ),
                 )}
               >
                 {item.count}
@@ -244,12 +250,7 @@ function PageFilterPills({
  * PageLayout.Toolbar: Sticky glassmorphic filter and action toolbar.
  * Floats slightly below the top edge when scrolled so list items remain visible behind and above it.
  */
-function PageToolbar({
-  children,
-  sticky = true,
-  className,
-  ...props
-}) {
+function PageToolbar({ children, sticky = true, className, ...props }) {
   const mainScrollRef = useMainScrollRef();
   const toolbarRef = React.useRef(null);
   const [isFloating, setIsFloating] = React.useState(false);
@@ -278,25 +279,25 @@ function PageToolbar({
     };
 
     updateFloating();
-    scrollEl.addEventListener('scroll', updateFloating, { passive: true });
-    window.addEventListener('resize', updateFloating, { passive: true });
+    scrollEl.addEventListener("scroll", updateFloating, { passive: true });
+    window.addEventListener("resize", updateFloating, { passive: true });
     return () => {
-      scrollEl.removeEventListener('scroll', updateFloating);
-      window.removeEventListener('resize', updateFloating);
+      scrollEl.removeEventListener("scroll", updateFloating);
+      window.removeEventListener("resize", updateFloating);
     };
   }, [sticky, mainScrollRef]);
 
   return (
     <div
       ref={toolbarRef}
-      data-floating={sticky && isFloating ? 'true' : 'false'}
+      data-floating={sticky && isFloating ? "true" : "false"}
       className={cn(
-        'rounded-xl border bg-card p-3.5 sm:p-4 space-y-3 transition-[box-shadow,border-color] duration-200 motion-reduce:transition-none',
+        "rounded-xl border bg-card p-3.5 sm:p-4 space-y-3 transition-[box-shadow,border-color] duration-200 motion-reduce:transition-none",
         sticky && isFloating
-          ? 'border-accent-blue-border shadow-[0_12px_32px_-8px_rgba(26,115,232,0.18),0_4px_12px_-4px_rgba(15,23,42,0.08)]'
-          : 'border-border-subtle shadow-xs',
-        sticky && 'sticky top-4 sm:top-5 z-30',
-        className
+          ? "border-accent-blue-border shadow-[0_12px_32px_-8px_rgba(26,115,232,0.18),0_4px_12px_-4px_rgba(15,23,42,0.08)]"
+          : "border-border-subtle shadow-xs",
+        sticky && "sticky top-4 sm:top-5 z-30",
+        className,
       )}
       {...props}
     >
@@ -309,15 +310,15 @@ function PageToolbar({
  * PageLayout.SearchInput: Standardized search box with magnifying glass and quick-clear X button.
  */
 function PageSearchInput({
-  value = '',
+  value = "",
   onChange,
   onClear,
-  placeholder = 'Search...',
+  placeholder = "Search...",
   className,
   ...props
 }) {
   return (
-    <div className={cn('relative flex-1', className)}>
+    <div className={cn("relative flex-1", className)}>
       <Search className="absolute left-3 top-2.5 h-4 w-4 text-accent-blue pointer-events-none" />
       <input
         type="text"
@@ -332,7 +333,7 @@ function PageSearchInput({
           type="button"
           onClick={() => {
             if (onClear) onClear();
-            else if (onChange) onChange('');
+            else if (onChange) onChange("");
           }}
           className="absolute right-2.5 top-2.5 text-text-muted hover:text-text-main cursor-pointer p-0.5 rounded transition-colors"
           title="Clear search"
@@ -352,13 +353,16 @@ function PageSortControls({
   sort,
   onSortChange,
   sortOptions = [],
-  order = 'desc',
+  order = "desc",
   onOrderToggle,
   className,
   ...props
 }) {
   return (
-    <div className={cn('flex items-center gap-1.5 shrink-0', className)} {...props}>
+    <div
+      className={cn("flex items-center gap-1.5 shrink-0", className)}
+      {...props}
+    >
       {sortOptions.length > 0 && (
         <Select value={sort} onValueChange={onSortChange}>
           <SelectTrigger className="w-[140px] sm:w-[160px] h-9 text-xs bg-card border-border-subtle text-text-main rounded-lg shadow-xs cursor-pointer">
@@ -379,10 +383,10 @@ function PageSortControls({
           variant="outline"
           size="icon"
           onClick={onOrderToggle}
-          title={`Order: ${order === 'asc' ? 'Ascending' : 'Descending'}`}
+          title={`Order: ${order === "asc" ? "Ascending" : "Descending"}`}
           className="h-9 w-9 bg-card border-border-subtle text-text-main hover:bg-surface-hover shrink-0 cursor-pointer shadow-xs"
         >
-          {order === 'asc' ? (
+          {order === "asc" ? (
             <ArrowUpNarrowWide className="h-4 w-4 text-accent-blue" />
           ) : (
             <ArrowDownWideNarrow className="h-4 w-4 text-accent-blue" />
@@ -398,8 +402,8 @@ function PageSortControls({
  */
 function PageEmptyState({
   icon: Icon,
-  title = 'No results found',
-  description = 'Try adjusting your search criteria or clearing active filters.',
+  title = "No results found",
+  description = "Try adjusting your search criteria or clearing active filters.",
   actionLabel,
   onAction,
   className,
@@ -408,10 +412,7 @@ function PageEmptyState({
   return (
     <Card
       accent="blue"
-      className={cn(
-        'p-12 text-center shadow-xs',
-        className
-      )}
+      className={cn("p-12 text-center shadow-xs", className)}
       {...props}
     >
       {Icon && (
@@ -446,17 +447,20 @@ function PageEmptyState({
  */
 function PageSkeletonGrid({
   count = 4,
-  variant = 'cards',
+  variant = "cards",
   className,
   ...props
 }) {
   const items = Array.from({ length: count }, (_, i) => i);
 
-  if (variant === 'rows') {
+  if (variant === "rows") {
     return (
-      <div className={cn('space-y-3', className)} {...props}>
+      <div className={cn("space-y-3", className)} {...props}>
         {items.map((i) => (
-          <Card key={i} className="p-4 space-y-3 bg-card border border-border-subtle">
+          <Card
+            key={i}
+            className="p-4 space-y-3 bg-card border border-border-subtle"
+          >
             <Skeleton className="h-5 w-1/3" />
             <Skeleton className="h-4 w-2/3" />
           </Card>
@@ -468,13 +472,16 @@ function PageSkeletonGrid({
   return (
     <div
       className={cn(
-        'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4',
-        className
+        "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4",
+        className,
       )}
       {...props}
     >
       {items.map((i) => (
-        <Card key={i} className="p-5 space-y-4 bg-card border border-border-subtle">
+        <Card
+          key={i}
+          className="p-5 space-y-4 bg-card border border-border-subtle"
+        >
           <div className="flex items-center gap-3">
             <Skeleton className="h-10 w-10 rounded-xl" />
             <div className="space-y-1.5 flex-1">
@@ -502,8 +509,8 @@ function PageFilterChips({ chips = [], onClearAll, className, ...props }) {
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center gap-1.5 pt-2 border-t border-border-subtle/60 text-xs',
-        className
+        "flex flex-wrap items-center gap-1.5 pt-2 border-t border-border-subtle/60 text-xs",
+        className,
       )}
       {...props}
     >

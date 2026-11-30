@@ -1,4 +1,4 @@
-import { apiClient } from './client.js';
+import { apiClient } from "./client.js";
 
 /**
  * Fetch list of known workspaces and projects (supports optional pagination & filter params).
@@ -6,5 +6,7 @@ import { apiClient } from './client.js';
  * @returns {Promise<{ projects: Array, total?: number, pagination?: object }>}
  */
 export async function fetchProjects(params) {
-  return params ? apiClient('/api/projects', { params }) : apiClient('/api/projects');
+  return params
+    ? apiClient("/api/projects", { params })
+    : apiClient("/api/projects");
 }

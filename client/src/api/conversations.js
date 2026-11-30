@@ -1,4 +1,4 @@
-import { apiClient } from './client.js';
+import { apiClient } from "./client.js";
 
 /**
  * Fetch paginated, filtered conversations list.
@@ -6,7 +6,7 @@ import { apiClient } from './client.js';
  * @returns {Promise<{ data: Array, pagination: Object }>}
  */
 export async function fetchConversations(params = {}) {
-  return apiClient('/api/conversations', { params });
+  return apiClient("/api/conversations", { params });
 }
 
 /**
@@ -14,7 +14,7 @@ export async function fetchConversations(params = {}) {
  * @returns {Promise<Object>}
  */
 export async function fetchStats() {
-  return apiClient('/api/conversations/stats');
+  return apiClient("/api/conversations/stats");
 }
 
 /**
@@ -23,7 +23,7 @@ export async function fetchStats() {
  * @returns {Promise<Object>}
  */
 export async function fetchConversation(id) {
-  if (!id) throw new Error('Conversation ID is required');
+  if (!id) throw new Error("Conversation ID is required");
   return apiClient(`/api/conversations/${encodeURIComponent(id)}`);
 }
 
@@ -33,6 +33,6 @@ export async function fetchConversation(id) {
  * @returns {Promise<Object>}
  */
 export async function fetchTree(id) {
-  if (!id) throw new Error('Conversation ID is required');
+  if (!id) throw new Error("Conversation ID is required");
   return apiClient(`/api/conversations/${encodeURIComponent(id)}/tree`);
 }

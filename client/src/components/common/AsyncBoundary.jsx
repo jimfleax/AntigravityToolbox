@@ -1,6 +1,6 @@
-import * as React from 'react';
-import { QueryErrorResetBoundary } from '@tanstack/react-query';
-import { ErrorBoundary } from './ErrorBoundary.jsx';
+import * as React from "react";
+import { QueryErrorResetBoundary } from "@tanstack/react-query";
+import { ErrorBoundary } from "./ErrorBoundary.jsx";
 
 /**
  * Localized Suspense + QueryErrorResetBoundary wrapper so async data failures
@@ -12,7 +12,7 @@ export function AsyncBoundary({
   fallback,
   errorTitle,
   resetKeys,
-  variant = 'inline'
+  variant = "inline",
 }) {
   return (
     <QueryErrorResetBoundary>
@@ -23,9 +23,7 @@ export function AsyncBoundary({
           onReset={reset}
           resetKeys={resetKeys}
         >
-          <React.Suspense fallback={fallback}>
-            {children}
-          </React.Suspense>
+          <React.Suspense fallback={fallback}>{children}</React.Suspense>
         </ErrorBoundary>
       )}
     </QueryErrorResetBoundary>

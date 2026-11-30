@@ -6,12 +6,12 @@
 export function getDynamicGreeting(now = new Date()) {
   const hour = now.getHours();
   if (hour >= 5 && hour < 12) {
-    return 'Good morning';
+    return "Good morning";
   }
   if (hour >= 12 && hour < 17) {
-    return 'Good afternoon';
+    return "Good afternoon";
   }
-  return 'Good evening';
+  return "Good evening";
 }
 
 /**
@@ -20,9 +20,9 @@ export function getDynamicGreeting(now = new Date()) {
  * @returns {string}
  */
 export function formatRelativeTime(inputDate) {
-  if (!inputDate) return 'Unknown';
+  if (!inputDate) return "Unknown";
   const date = new Date(inputDate);
-  if (isNaN(date.getTime())) return 'Invalid date';
+  if (isNaN(date.getTime())) return "Invalid date";
 
   const diffMs = Date.now() - date.getTime();
   const diffSec = Math.floor(diffMs / 1000);
@@ -30,17 +30,18 @@ export function formatRelativeTime(inputDate) {
   const diffHours = Math.floor(diffMin / 60);
   const diffDays = Math.floor(diffHours / 24);
 
-  if (diffSec < 30) return 'Just now';
+  if (diffSec < 30) return "Just now";
   if (diffSec < 60) return `${diffSec}s ago`;
   if (diffMin < 60) return `${diffMin}m ago`;
   if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays === 1) return 'Yesterday';
+  if (diffDays === 1) return "Yesterday";
   if (diffDays < 7) return `${diffDays}d ago`;
 
   return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: date.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined
+    month: "short",
+    day: "numeric",
+    year:
+      date.getFullYear() !== new Date().getFullYear() ? "numeric" : undefined,
   });
 }
 
@@ -50,17 +51,17 @@ export function formatRelativeTime(inputDate) {
  * @returns {string}
  */
 export function formatDate(inputDate) {
-  if (!inputDate) return '';
+  if (!inputDate) return "";
   const date = new Date(inputDate);
-  if (isNaN(date.getTime())) return '';
+  if (isNaN(date.getTime())) return "";
 
   return date.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
   });
 }
 
@@ -70,7 +71,7 @@ export function formatDate(inputDate) {
  * @returns {string}
  */
 export function formatDuration(ms) {
-  if (typeof ms !== 'number' || isNaN(ms) || ms < 0) return '0s';
+  if (typeof ms !== "number" || isNaN(ms) || ms < 0) return "0s";
   const totalSeconds = Math.floor(ms / 1000);
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
@@ -92,9 +93,15 @@ export function formatDuration(ms) {
  * @returns {string}
  */
 export function formatFileSize(bytes) {
-  const numeric = typeof bytes === 'bigint' ? Number(bytes) : typeof bytes === 'string' ? Number(bytes) : bytes;
-  if (typeof numeric !== 'number' || isNaN(numeric) || numeric <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const numeric =
+    typeof bytes === "bigint"
+      ? Number(bytes)
+      : typeof bytes === "string"
+        ? Number(bytes)
+        : bytes;
+  if (typeof numeric !== "number" || isNaN(numeric) || numeric <= 0)
+    return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
   let size = numeric;
   let unitIndex = 0;
   while (size >= 1024 && unitIndex < units.length - 1) {

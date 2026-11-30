@@ -1,12 +1,12 @@
-import * as React from 'react';
-import Prism from 'prismjs';
-import 'prismjs/components/prism-javascript.js';
-import 'prismjs/components/prism-typescript.js';
-import 'prismjs/components/prism-json.js';
-import 'prismjs/components/prism-bash.js';
-import 'prismjs/components/prism-markdown.js';
-import { Copy, Check, ChevronDown, ChevronUp, FileCode } from 'lucide-react';
-import { cn } from '../../lib/utils.js';
+import * as React from "react";
+import Prism from "prismjs";
+import "prismjs/components/prism-javascript.js";
+import "prismjs/components/prism-typescript.js";
+import "prismjs/components/prism-json.js";
+import "prismjs/components/prism-bash.js";
+import "prismjs/components/prism-markdown.js";
+import { Copy, Check, ChevronDown, ChevronUp, FileCode } from "lucide-react";
+import { cn } from "../../lib/utils.js";
 
 /**
  * ModernCodeBlock: Aceternity & Prism inspired syntax-highlighted
@@ -24,8 +24,8 @@ import { cn } from '../../lib/utils.js';
 const MAX_HIGHLIGHT_CHARS = 40_000;
 
 export const ModernCodeBlock = React.memo(function ModernCodeBlock({
-  code = '',
-  language = 'text',
+  code = "",
+  language = "text",
   filename,
   maxHeight = 300,
   collapsible = true,
@@ -37,19 +37,32 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
   const preRef = React.useRef(null);
   const [needsCollapse, setNeedsCollapse] = React.useState(false);
 
-  const cleanCode = React.useMemo(() => String(code || '').replace(/\n$/, ''), [code]);
+  const cleanCode = React.useMemo(
+    () => String(code || "").replace(/\n$/, ""),
+    [code],
+  );
 
   // Defer syntax highlighting so rapid infinite-scroll mounts stay responsive
   React.useEffect(() => {
     const node = codeRef.current;
-    if (!node || !Prism.languages[language] || cleanCode.length > MAX_HIGHLIGHT_CHARS) {
+    if (
+      !node ||
+      !Prism.languages[language] ||
+      cleanCode.length > MAX_HIGHLIGHT_CHARS
+    ) {
       return undefined;
     }
 
-    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-      const idleId = window.requestIdleCallback(() => {
-        if (codeRef.current) Prism.highlightElement(codeRef.current);
-      }, { timeout: 250 });
+    if (
+      typeof window !== "undefined" &&
+      typeof window.requestIdleCallback === "function"
+    ) {
+      const idleId = window.requestIdleCallback(
+        () => {
+          if (codeRef.current) Prism.highlightElement(codeRef.current);
+        },
+        { timeout: 250 },
+      );
       return () => window.cancelIdleCallback(idleId);
     }
 
@@ -61,7 +74,11 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
 
   // Check if content exceeds maxHeight
   React.useEffect(() => {
-    if (preRef.current && collapsible && preRef.current.scrollHeight > maxHeight) {
+    if (
+      preRef.current &&
+      collapsible &&
+      preRef.current.scrollHeight > maxHeight
+    ) {
       setNeedsCollapse(true);
     }
   }, [cleanCode, maxHeight, collapsible]);
@@ -72,15 +89,15 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
-      console.error('Failed to copy code:', err);
+      console.error("Failed to copy code:", err);
     }
   }, [cleanCode]);
 
   return (
     <div
       className={cn(
-        'relative my-3 rounded-xl border border-accent-blue-border/85 bg-gradient-to-b from-accent-blue-surface/20 to-white overflow-hidden shadow-xs group',
-        className
+        "relative my-3 rounded-xl border border-accent-blue-border/85 bg-gradient-to-b from-accent-blue-surface/20 to-white overflow-hidden shadow-xs group",
+        className,
       )}
     >
       {/* Top Header Bar */}
@@ -108,7 +125,7 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
           ) : (
             <Copy className="h-3 w-3" />
           )}
-          <span>{copied ? 'Copied' : 'Copy'}</span>
+          <span>{copied ? "Copied" : "Copy"}</span>
         </button>
       </div>
 
@@ -117,11 +134,15 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
         <pre
           ref={preRef}
           style={{
-            maxHeight: needsCollapse && !isExpanded ? `${maxHeight}px` : undefined,
+            maxHeight:
+              needsCollapse && !isExpanded ? `${maxHeight}px` : undefined,
           }}
           className="p-4 overflow-x-auto text-xs font-mono leading-relaxed transition-all duration-200"
         >
-          <code ref={codeRef} className={language ? `language-${language}` : ''}>
+          <code
+            ref={codeRef}
+            className={language ? `language-${language}` : ""}
+          >
             {cleanCode}
           </code>
         </pre>
@@ -169,11 +190,12 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   node: _node,
   ...props
 }) {
-  const match = /language-([\w-]+)/.exec(className || '');
-  const lang = match ? match[1] : '';
-  const rawCode = String(children ?? '');
+  const match = /language-([\w-]+)/.exec(className || "");
+  const lang = match ? match[1] : "";
+  const rawCode = String(children ?? "");
   // react-markdown v9 removed the `inline` prop; detect inline snippets by absence of language class and newlines.
-  const isInline = typeof inline === 'boolean' ? inline : !match && !rawCode.includes('\n');
+  const isInline =
+    typeof inline === "boolean" ? inline : !match && !rawCode.includes("\n");
 
   if (isInline) {
     return (
@@ -186,7 +208,12 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
     );
   }
 
-  return <ModernCodeBlock code={rawCode.replace(/\n$/, '')} language={lang || 'text'} />;
+  return (
+    <ModernCodeBlock
+      code={rawCode.replace(/\n$/, "")}
+      language={lang || "text"}
+    />
+  );
 });
 
 export default ModernCodeBlock;

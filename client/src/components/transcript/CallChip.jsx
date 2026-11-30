@@ -1,5 +1,5 @@
-import * as React from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import * as React from "react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Terminal,
   FileText,
@@ -14,22 +14,25 @@ import {
   Check,
   AlertCircle,
   Clock,
-} from 'lucide-react';
-import { useSettings } from '../../hooks/useSettings.js';
-import { cn } from '../../lib/utils.js';
+} from "lucide-react";
+import { useSettings } from "../../hooks/useSettings.js";
+import { cn } from "../../lib/utils.js";
 
 /**
  * Returns tool icon component based on normalized tool name
  */
-function getToolIcon(name = '') {
+function getToolIcon(name = "") {
   const normalized = name.toLowerCase();
-  if (normalized === 'run_command' || normalized === 'bash') return Terminal;
-  if (normalized === 'read_file') return FileText;
-  if (normalized === 'edit_file') return Edit3;
-  if (normalized === 'write_file') return FileCode;
-  if (normalized === 'ask_question' || normalized === 'send_message') return MessageSquare;
-  if (normalized === 'search_web' || normalized === 'jina_web_fetch') return Globe;
-  if (normalized === 'system_task' || normalized === 'system_message') return Activity;
+  if (normalized === "run_command" || normalized === "bash") return Terminal;
+  if (normalized === "read_file") return FileText;
+  if (normalized === "edit_file") return Edit3;
+  if (normalized === "write_file") return FileCode;
+  if (normalized === "ask_question" || normalized === "send_message")
+    return MessageSquare;
+  if (normalized === "search_web" || normalized === "jina_web_fetch")
+    return Globe;
+  if (normalized === "system_task" || normalized === "system_message")
+    return Activity;
   return Wrench;
 }
 
@@ -42,10 +45,15 @@ function getToolIcon(name = '') {
  * - defaultExpanded: boolean (default: false)
  * - className: string
  */
-export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded = false, className }) {
+export const CallChip = React.memo(function CallChip({
+  toolCall,
+  defaultExpanded = false,
+  className,
+}) {
   const { settings } = useSettings();
   const prefersReducedMotion = useReducedMotion();
-  const disableMotion = prefersReducedMotion || settings?.animationsEnabled === false;
+  const disableMotion =
+    prefersReducedMotion || settings?.animationsEnabled === false;
   const [isExpanded, setIsExpanded] = React.useState(defaultExpanded);
   const [copiedArgs, setCopiedArgs] = React.useState(false);
   const [copiedOutput, setCopiedOutput] = React.useState(false);
@@ -56,16 +64,17 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
 
   if (!toolCall) return null;
 
-  const toolName = toolCall.name || toolCall.tool_name || 'tool';
+  const toolName = toolCall.name || toolCall.tool_name || "tool";
   const IconComponent = getToolIcon(toolName);
-  const title = toolCall.summary || toolCall.name || toolCall.tool_name || 'Tool Execution';
-  const rawStatus = (toolCall.status || 'DONE').toUpperCase();
-  const isRunning = rawStatus === 'RUNNING' || rawStatus === 'EXECUTING';
-  const isFailed = rawStatus === 'FAILED' || rawStatus === 'ERROR';
+  const title =
+    toolCall.summary || toolCall.name || toolCall.tool_name || "Tool Execution";
+  const rawStatus = (toolCall.status || "DONE").toUpperCase();
+  const isRunning = rawStatus === "RUNNING" || rawStatus === "EXECUTING";
+  const isFailed = rawStatus === "FAILED" || rawStatus === "ERROR";
 
   const formatPayload = (payload) => {
-    if (payload === null || payload === undefined) return '';
-    if (typeof payload === 'string') return payload;
+    if (payload === null || payload === undefined) return "";
+    if (typeof payload === "string") return payload;
     try {
       return JSON.stringify(payload, null, 2);
     } catch {
@@ -85,7 +94,7 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
       setCopiedArgs(true);
       setTimeout(() => setCopiedArgs(false), 2000);
     } catch (err) {
-      console.error('Failed to copy args:', err);
+      console.error("Failed to copy args:", err);
     }
   };
 
@@ -96,21 +105,21 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
       setCopiedOutput(true);
       setTimeout(() => setCopiedOutput(false), 2000);
     } catch (err) {
-      console.error('Failed to copy output:', err);
+      console.error("Failed to copy output:", err);
     }
   };
 
   return (
     <div
       className={cn(
-        'rounded-lg border transition-all overflow-hidden',
+        "rounded-lg border transition-all overflow-hidden",
         isFailed
-          ? 'border-presence-destructive-border bg-presence-destructive-surface/25'
+          ? "border-presence-destructive-border bg-presence-destructive-surface/25"
           : isRunning
-            ? 'border-google-blue/60 bg-accent-blue-surface/35'
-            : 'border-border-subtle bg-card hover:border-google-blue/50',
-        isExpanded && 'shadow-xs',
-        className
+            ? "border-google-blue/60 bg-accent-blue-surface/35"
+            : "border-border-subtle bg-card hover:border-google-blue/50",
+        isExpanded && "shadow-xs",
+        className,
       )}
     >
       {/* Collapsed Header / Single-line chip */}
@@ -125,7 +134,10 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
           <div className="p-1 rounded-md bg-accent-blue-surface text-accent-blue shrink-0">
             <IconComponent className="h-3.5 w-3.5" />
           </div>
-          <span className="font-mono font-medium text-text-main truncate text-[12px]" title={title}>
+          <span
+            className="font-mono font-medium text-text-main truncate text-[12px]"
+            title={title}
+          >
             {title}
           </span>
         </div>
@@ -142,13 +154,19 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
           {/* Status Pill */}
           <span
             className={cn(
-              'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase',
-              isRunning && 'bg-accent-blue-surface text-accent-blue border border-accent-blue-border',
-              isFailed && 'bg-presence-destructive-surface text-presence-destructive border border-presence-destructive-border',
-              !isRunning && !isFailed && 'bg-presence-active-surface text-presence-active border border-presence-active-border'
+              "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase",
+              isRunning &&
+                "bg-accent-blue-surface text-accent-blue border border-accent-blue-border",
+              isFailed &&
+                "bg-presence-destructive-surface text-presence-destructive border border-presence-destructive-border",
+              !isRunning &&
+                !isFailed &&
+                "bg-presence-active-surface text-presence-active border border-presence-active-border",
             )}
           >
-            {isRunning && <span className="h-1.5 w-1.5 rounded-full bg-accent-blue animate-pulse motion-reduce:animate-none" />}
+            {isRunning && (
+              <span className="h-1.5 w-1.5 rounded-full bg-accent-blue animate-pulse motion-reduce:animate-none" />
+            )}
             {isFailed && <AlertCircle className="h-2.5 w-2.5" />}
             {!isRunning && !isFailed && <Check className="h-2.5 w-2.5" />}
             <span>{rawStatus}</span>
@@ -169,9 +187,9 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
         {isExpanded && (
           <motion.div
             initial={disableMotion ? false : { height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
+            animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: disableMotion ? 0 : 0.2, ease: 'easeOut' }}
+            transition={{ duration: disableMotion ? 0 : 0.2, ease: "easeOut" }}
             className="overflow-hidden border-t border-accent-blue-border/60 bg-accent-blue-surface/20 text-xs"
           >
             <div className="p-3 space-y-2.5">
@@ -190,7 +208,7 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
                       ) : (
                         <Copy className="h-3 w-3" />
                       )}
-                      <span>{copiedArgs ? 'Copied' : 'Copy'}</span>
+                      <span>{copiedArgs ? "Copied" : "Copy"}</span>
                     </button>
                   </div>
                   <pre className="p-2.5 rounded-md bg-white border border-accent-blue-border/70 text-[11px] font-mono text-text-main overflow-x-auto leading-relaxed max-h-48 overflow-y-auto">
@@ -198,7 +216,9 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
                   </pre>
                 </div>
               ) : (
-                <div className="text-[11px] text-text-muted italic">No input arguments</div>
+                <div className="text-[11px] text-text-muted italic">
+                  No input arguments
+                </div>
               )}
 
               {/* Output Result */}
@@ -216,7 +236,7 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
                       ) : (
                         <Copy className="h-3 w-3" />
                       )}
-                      <span>{copiedOutput ? 'Copied' : 'Copy'}</span>
+                      <span>{copiedOutput ? "Copied" : "Copy"}</span>
                     </button>
                   </div>
                   <pre className="p-2.5 rounded-md bg-white border border-presence-active-border/80 text-[11px] font-mono text-text-main overflow-x-auto leading-relaxed max-h-64 overflow-y-auto">
@@ -224,7 +244,9 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
                   </pre>
                 </div>
               ) : (
-                <div className="text-[11px] text-text-muted italic">No output recorded</div>
+                <div className="text-[11px] text-text-muted italic">
+                  No output recorded
+                </div>
               )}
             </div>
           </motion.div>

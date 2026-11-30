@@ -2,39 +2,45 @@
 
 /* Product Sans Typography (Consolidated 4-rule Font Stack) */
 @font-face {
-  font-family: 'Product Sans';
-  src: url('./assets/fonts/product-sans/product-sans-regular.ttf') format('truetype');
+  font-family: "Product Sans";
+  src: url("./assets/fonts/product-sans/product-sans-regular.ttf")
+    format("truetype");
   font-weight: 400 500;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Product Sans';
-  src: url('./assets/fonts/product-sans/product-sans-italic.ttf') format('truetype');
+  font-family: "Product Sans";
+  src: url("./assets/fonts/product-sans/product-sans-italic.ttf")
+    format("truetype");
   font-weight: 400 500;
   font-style: italic;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Product Sans';
-  src: url('./assets/fonts/product-sans/product-sans-bold.ttf') format('truetype');
+  font-family: "Product Sans";
+  src: url("./assets/fonts/product-sans/product-sans-bold.ttf")
+    format("truetype");
   font-weight: 600 800;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Product Sans';
-  src: url('./assets/fonts/product-sans/product-sans-bold-italic.ttf') format('truetype');
+  font-family: "Product Sans";
+  src: url("./assets/fonts/product-sans/product-sans-bold-italic.ttf")
+    format("truetype");
   font-weight: 600 800;
   font-style: italic;
   font-display: swap;
 }
 
 @theme {
-  --font-sans: 'Product Sans', 'Open Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-sans:
+    "Product Sans", "Open Sans", system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
   /* Theme Canvas & Surfaces */
   --color-canvas: #f5f8fe;
@@ -100,11 +106,15 @@
 }
 
 @layer base {
-  *, ::before, ::after {
+  *,
+  ::before,
+  ::after {
     border-color: var(--color-border-subtle);
   }
 
-  html, body, #root {
+  html,
+  body,
+  #root {
     height: 100%;
     overflow: hidden;
   }
@@ -116,8 +126,10 @@
     margin: 0;
   }
 
-  code, pre, kbd {
-    font-family: 'JetBrains Mono', Consolas, Monaco, monospace;
+  code,
+  pre,
+  kbd {
+    font-family: "JetBrains Mono", Consolas, Monaco, monospace;
   }
 }
 
@@ -150,7 +162,9 @@
 .glass-dropdown {
   background-color: var(--color-card);
   border: 1px solid var(--color-border-subtle);
-  box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.12), 0 2px 6px -2px rgba(15, 23, 42, 0.06);
+  box-shadow:
+    0 8px 20px -4px rgba(15, 23, 42, 0.12),
+    0 2px 6px -2px rgba(15, 23, 42, 0.06);
 }
 
 /* Prism syntax highlighting theme matching light canvas */
@@ -158,7 +172,7 @@ code[class*="language-"],
 pre[class*="language-"] {
   color: #24292e;
   text-shadow: none;
-  font-family: 'JetBrains Mono', Consolas, Monaco, monospace;
+  font-family: "JetBrains Mono", Consolas, Monaco, monospace;
   direction: ltr;
   text-align: left;
   white-space: pre-wrap;

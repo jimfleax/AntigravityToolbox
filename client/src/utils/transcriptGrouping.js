@@ -4,30 +4,50 @@
  * @returns {string} - Cleaned user prompt text
  */
 export function cleanUserPrompt(raw) {
-  if (!raw || typeof raw !== 'string') return '';
+  if (!raw || typeof raw !== "string") return "";
 
   let cleaned = raw;
   // Remove <CONTEXT_SUMMARY>...</CONTEXT_SUMMARY>
-  cleaned = cleaned.replace(/<CONTEXT_SUMMARY>[\s\S]*?<\/CONTEXT_SUMMARY>/gi, '');
+  cleaned = cleaned.replace(
+    /<CONTEXT_SUMMARY>[\s\S]*?<\/CONTEXT_SUMMARY>/gi,
+    "",
+  );
   // Remove <SYSTEM_REMINDER>...</SYSTEM_REMINDER>
-  cleaned = cleaned.replace(/<SYSTEM_REMINDER>[\s\S]*?<\/SYSTEM_REMINDER>/gi, '');
+  cleaned = cleaned.replace(
+    /<SYSTEM_REMINDER>[\s\S]*?<\/SYSTEM_REMINDER>/gi,
+    "",
+  );
   // Remove <TASK_DESCRIPTION>...</TASK_DESCRIPTION>
-  cleaned = cleaned.replace(/<TASK_DESCRIPTION>[\s\S]*?<\/TASK_DESCRIPTION>/gi, '');
+  cleaned = cleaned.replace(
+    /<TASK_DESCRIPTION>[\s\S]*?<\/TASK_DESCRIPTION>/gi,
+    "",
+  );
   // Remove <ADDITIONAL_METADATA>...</ADDITIONAL_METADATA>
-  cleaned = cleaned.replace(/<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/gi, '');
+  cleaned = cleaned.replace(
+    /<ADDITIONAL_METADATA>[\s\S]*?<\/ADDITIONAL_METADATA>/gi,
+    "",
+  );
   // Remove <USER_SETTINGS_CHANGE>...</USER_SETTINGS_CHANGE>
-  cleaned = cleaned.replace(/<USER_SETTINGS_CHANGE>[\s\S]*?<\/USER_SETTINGS_CHANGE>/gi, '');
+  cleaned = cleaned.replace(
+    /<USER_SETTINGS_CHANGE>[\s\S]*?<\/USER_SETTINGS_CHANGE>/gi,
+    "",
+  );
   // Remove <USER_PROMPT_HEADER>...</USER_PROMPT_HEADER>
-  cleaned = cleaned.replace(/<USER_PROMPT_HEADER>[\s\S]*?<\/USER_PROMPT_HEADER>/gi, '');
+  cleaned = cleaned.replace(
+    /<USER_PROMPT_HEADER>[\s\S]*?<\/USER_PROMPT_HEADER>/gi,
+    "",
+  );
   // Remove slash command doc blocks like <GRILL_ME>...</GRILL_ME>
-  cleaned = cleaned.replace(/<GRILL_ME>[\s\S]*?<\/GRILL_ME>/gi, '');
+  cleaned = cleaned.replace(/<GRILL_ME>[\s\S]*?<\/GRILL_ME>/gi, "");
 
   // Extract content between <USER_REQUEST>...</USER_REQUEST> if present
-  const userReqMatch = cleaned.match(/<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i);
+  const userReqMatch = cleaned.match(
+    /<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/i,
+  );
   if (userReqMatch && userReqMatch[1]) {
     cleaned = userReqMatch[1];
   } else {
-    cleaned = cleaned.replace(/<\/?USER_REQUEST>/gi, '');
+    cleaned = cleaned.replace(/<\/?USER_REQUEST>/gi, "");
   }
 
   return cleaned.trim();
@@ -39,20 +59,20 @@ export function cleanUserPrompt(raw) {
  * @returns {string} - Cleaned markdown response
  */
 export function cleanAssistantResponse(raw) {
-  if (!raw || typeof raw !== 'string') return '';
+  if (!raw || typeof raw !== "string") return "";
 
   let cleaned = raw;
   // Remove "The following is a <SYSTEM_MESSAGE>..." wrapper blocks
   cleaned = cleaned.replace(
     /The following is a <SYSTEM_MESSAGE>[\s\S]*?<\/SYSTEM_MESSAGE>/gi,
-    ''
+    "",
   );
   // Remove raw <SYSTEM_MESSAGE>...</SYSTEM_MESSAGE>
-  cleaned = cleaned.replace(/<SYSTEM_MESSAGE>[\s\S]*?<\/SYSTEM_MESSAGE>/gi, '');
+  cleaned = cleaned.replace(/<SYSTEM_MESSAGE>[\s\S]*?<\/SYSTEM_MESSAGE>/gi, "");
   // Remove runtime two-action instruction banners
   cleaned = cleaned.replace(
     /YOU MUST TAKE ONE OF THE FOLLOWING TWO ACTIONS:[\s\S]*?DO NOTHING ELSE\.?/gi,
-    ''
+    "",
   );
 
   return cleaned.trim();
@@ -64,30 +84,36 @@ export function cleanAssistantResponse(raw) {
  * @returns {Object}
  */
 export function parseSystemMessage(content) {
-  if (!content || typeof content !== 'string') {
-    return { summary: 'System Event', output: '', isFailed: false };
+  if (!content || typeof content !== "string") {
+    return { summary: "System Event", output: "", isFailed: false };
   }
 
   const taskIdMatch = content.match(/Task id ["']([^"']+)["']/i);
   const taskId = taskIdMatch ? taskIdMatch[1] : null;
-  const shortTaskId = taskId ? (taskId.split('/').pop() || taskId) : null;
+  const shortTaskId = taskId ? taskId.split("/").pop() || taskId : null;
 
   const isCanceled = /was canceled/i.test(content);
-  const isFailed = isCanceled || /failed|exited with code [1-9]|RESOURCE_EXHAUSTED/i.test(content);
+  const isFailed =
+    isCanceled ||
+    /failed|exited with code [1-9]|RESOURCE_EXHAUSTED/i.test(content);
 
   // Extract command output if present
   let output = content;
-  const outputMatch = content.match(/Command output:\s*([\s\S]*?)(?:Log:|<\/SYSTEM_MESSAGE>|$)/i);
+  const outputMatch = content.match(
+    /Command output:\s*([\s\S]*?)(?:Log:|<\/SYSTEM_MESSAGE>|$)/i,
+  );
   if (outputMatch && outputMatch[1]) {
     output = outputMatch[1].trim();
   } else {
-    const msgMatch = content.match(/content=([\s\S]*?)(?:Log:|<\/SYSTEM_MESSAGE>|$)/i);
+    const msgMatch = content.match(
+      /content=([\s\S]*?)(?:Log:|<\/SYSTEM_MESSAGE>|$)/i,
+    );
     if (msgMatch && msgMatch[1]) {
       output = msgMatch[1].trim();
     }
   }
 
-  let summary = 'System Event';
+  let summary = "System Event";
   if (shortTaskId) {
     if (isCanceled) {
       summary = `Background Task: ${shortTaskId} (Canceled)`;
@@ -97,9 +123,9 @@ export function parseSystemMessage(content) {
       summary = `Background Task: ${shortTaskId} (Completed)`;
     }
   } else if (/RESOURCE_EXHAUSTED/i.test(content)) {
-    summary = 'System Warning: Resource Quota Exhausted';
+    summary = "System Warning: Resource Quota Exhausted";
   } else if (/subagent/i.test(content)) {
-    summary = 'Subagent Event';
+    summary = "Subagent Event";
   }
 
   return {
@@ -107,7 +133,7 @@ export function parseSystemMessage(content) {
     shortTaskId,
     summary,
     output,
-    isFailed
+    isFailed,
   };
 }
 
@@ -117,22 +143,29 @@ export function parseSystemMessage(content) {
  * @returns {string}
  */
 export function getToolDisplayName(toolCall) {
-  if (!toolCall) return 'Action';
+  if (!toolCall) return "Action";
 
   const args = toolCall.args || toolCall.arguments || {};
 
-  if (args.toolSummary && typeof args.toolSummary === 'string' && args.toolSummary.trim()) {
+  if (
+    args.toolSummary &&
+    typeof args.toolSummary === "string" &&
+    args.toolSummary.trim()
+  ) {
     return args.toolSummary.trim();
   }
 
-  const name = toolCall.name || toolCall.tool_name || 'tool';
+  const name = toolCall.name || toolCall.tool_name || "tool";
 
-  if (name === 'run_command' && args.CommandLine) {
+  if (name === "run_command" && args.CommandLine) {
     const cmd = String(args.CommandLine).trim();
     return cmd.length > 40 ? `Run: ${cmd.slice(0, 40)}...` : `Run: ${cmd}`;
   }
 
-  if ((name === 'read_file' || name === 'edit_file' || name === 'write_file') && args.Path) {
+  if (
+    (name === "read_file" || name === "edit_file" || name === "write_file") &&
+    args.Path
+  ) {
     return `${name}: ${args.Path}`;
   }
 
@@ -155,25 +188,25 @@ export function groupTurnsIntoExchanges(turns) {
   const exchanges = [];
   let currentExchange = null;
 
-  const ensureExchange = (timestamp, status = 'DONE') => {
+  const ensureExchange = (timestamp, status = "DONE") => {
     if (!currentExchange) {
       currentExchange = {
         id: `exchange-${exchanges.length}`,
         exchange_index: exchanges.length + 1,
-        userPrompt: '',
-        rawUserPrompt: '',
-        timestamp: timestamp || '',
+        userPrompt: "",
+        rawUserPrompt: "",
+        timestamp: timestamp || "",
         status,
         activity: {
           hasActivity: false,
           totalActions: 0,
           thinking: [],
-          toolCalls: []
+          toolCalls: [],
         },
-        assistantResponse: '',
+        assistantResponse: "",
         metrics: {
-          step_count: 0
-        }
+          step_count: 0,
+        },
       };
       exchanges.push(currentExchange);
     }
@@ -182,28 +215,29 @@ export function groupTurnsIntoExchanges(turns) {
 
   for (let i = 0; i < turns.length; i++) {
     const turn = turns[i];
-    const isUser = turn.role === 'user' || turn.type === 'user';
-    const isSystem = turn.role === 'system' || turn.type === 'system';
+    const isUser = turn.role === "user" || turn.type === "user";
+    const isSystem = turn.role === "system" || turn.type === "system";
 
     if (isUser) {
-      const cleanPrompt = turn.clean_prompt || cleanUserPrompt(turn.content || '');
+      const cleanPrompt =
+        turn.clean_prompt || cleanUserPrompt(turn.content || "");
       currentExchange = {
         id: `exchange-${exchanges.length}`,
         exchange_index: exchanges.length + 1,
         userPrompt: cleanPrompt,
-        rawUserPrompt: turn.content || '',
-        timestamp: turn.timestamp || '',
-        status: turn.status || 'DONE',
+        rawUserPrompt: turn.content || "",
+        timestamp: turn.timestamp || "",
+        status: turn.status || "DONE",
         activity: {
           hasActivity: false,
           totalActions: 0,
           thinking: [],
-          toolCalls: []
+          toolCalls: [],
         },
-        assistantResponse: '',
+        assistantResponse: "",
         metrics: {
-          step_count: 1
-        }
+          step_count: 1,
+        },
       };
       exchanges.push(currentExchange);
     } else if (isSystem) {
@@ -211,7 +245,7 @@ export function groupTurnsIntoExchanges(turns) {
       const ex = ensureExchange(turn.timestamp, turn.status);
       ex.metrics.step_count += 1;
 
-      const parsed = parseSystemMessage(turn.content || '');
+      const parsed = parseSystemMessage(turn.content || "");
 
       // Check if there is an existing tool call in this exchange waiting for background completion
       let matchedTool = null;
@@ -219,24 +253,28 @@ export function groupTurnsIntoExchanges(turns) {
         matchedTool = ex.activity.toolCalls.find(
           (tc) =>
             tc.output &&
-            typeof tc.output === 'string' &&
-            tc.output.includes(parsed.taskId)
+            typeof tc.output === "string" &&
+            tc.output.includes(parsed.taskId),
         );
       }
 
       if (matchedTool) {
         // Correlate: Append background output directly to the original tool call!
-        matchedTool.output = (matchedTool.output + '\n\n' + parsed.output).trim();
-        matchedTool.status = parsed.isFailed ? 'FAILED' : 'DONE';
+        matchedTool.output = (
+          matchedTool.output +
+          "\n\n" +
+          parsed.output
+        ).trim();
+        matchedTool.status = parsed.isFailed ? "FAILED" : "DONE";
       } else {
         // Add as a sleek Background Task / System Event chip in the Activity drawer
         ex.activity.toolCalls.push({
           id: turn.id || `sys-${ex.activity.toolCalls.length}`,
-          name: 'system_task',
+          name: "system_task",
           summary: parsed.summary,
           args: parsed.taskId ? { taskId: parsed.taskId } : {},
           output: parsed.output || turn.content,
-          status: parsed.isFailed ? 'FAILED' : 'DONE'
+          status: parsed.isFailed ? "FAILED" : "DONE",
         });
         ex.activity.totalActions += 1;
       }
@@ -251,11 +289,11 @@ export function groupTurnsIntoExchanges(turns) {
       if (turn.thinking) {
         if (Array.isArray(turn.thinking)) {
           for (const th of turn.thinking) {
-            if (typeof th === 'string' && th.trim()) {
+            if (typeof th === "string" && th.trim()) {
               ex.activity.thinking.push(th.trim());
             }
           }
-        } else if (typeof turn.thinking === 'string' && turn.thinking.trim()) {
+        } else if (typeof turn.thinking === "string" && turn.thinking.trim()) {
           ex.activity.thinking.push(turn.thinking.trim());
         }
       }
@@ -268,22 +306,22 @@ export function groupTurnsIntoExchanges(turns) {
           const summary = getToolDisplayName(tc);
           ex.activity.toolCalls.push({
             id: tc.id || `tc-${ex.activity.toolCalls.length}`,
-            name: tc.name || tc.tool_name || 'unknown_tool',
+            name: tc.name || tc.tool_name || "unknown_tool",
             summary,
             args: rawArgs,
             output: tc.output !== undefined ? tc.output : null,
-            status: tc.status || 'DONE'
+            status: tc.status || "DONE",
           });
           ex.activity.totalActions += 1;
         }
       }
 
       // Collect assistant markdown text response (sanitized)
-      if (turn.content && typeof turn.content === 'string') {
+      if (turn.content && typeof turn.content === "string") {
         const cleanedContent = cleanAssistantResponse(turn.content);
         if (cleanedContent) {
           if (ex.assistantResponse) {
-            ex.assistantResponse += '\n\n' + cleanedContent;
+            ex.assistantResponse += "\n\n" + cleanedContent;
           } else {
             ex.assistantResponse = cleanedContent;
           }
@@ -291,8 +329,7 @@ export function groupTurnsIntoExchanges(turns) {
       }
 
       ex.activity.hasActivity =
-        ex.activity.thinking.length > 0 ||
-        ex.activity.toolCalls.length > 0;
+        ex.activity.thinking.length > 0 || ex.activity.toolCalls.length > 0;
     }
   }
 

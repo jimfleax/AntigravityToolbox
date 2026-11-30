@@ -1,23 +1,19 @@
-import * as React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  fetchAuthConfig,
-  fetchAuthSession,
-  signOutAuth
-} from '../api/auth.js';
+import * as React from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { fetchAuthConfig, fetchAuthSession, signOutAuth } from "../api/auth.js";
 import {
   clearAuthToken,
   registerAuthHandlers,
-  setAuthToken
-} from '../api/client.js';
-import { useToast } from '../components/ui/toast.jsx';
+  setAuthToken,
+} from "../api/client.js";
+import { useToast } from "../components/ui/toast.jsx";
 
 const UNAUTHENTICATED_SESSION = Object.freeze({
   authenticated: false,
   offlineGrace: false,
   user: null,
-  driveConnected: false
+  driveConnected: false,
 });
 
 const DEFAULT_AUTH_CONTEXT = {
@@ -28,7 +24,7 @@ const DEFAULT_AUTH_CONTEXT = {
   hasActiveSyncJob: false,
   applyClaimedSession: () => {},
   signOut: async () => {},
-  refetchSession: async () => {}
+  refetchSession: async () => {},
 };
 
 const AuthContext = React.createContext(DEFAULT_AUTH_CONTEXT);
@@ -44,42 +40,45 @@ export function AuthProvider({ children }) {
   const pendingUnauthorizedRef = React.useRef(false);
 
   React.useEffect(() => {
-    if (pendingUnauthorizedRef.current && location.pathname.startsWith('/signin')) {
+    if (
+      pendingUnauthorizedRef.current &&
+      location.pathname.startsWith("/signin")
+    ) {
       pendingUnauthorizedRef.current = false;
-      queryClient.setQueryData(['auth', 'session'], UNAUTHENTICATED_SESSION);
-      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+      queryClient.setQueryData(["auth", "session"], UNAUTHENTICATED_SESSION);
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "auth" });
     }
   }, [location.pathname, queryClient]);
 
   const [isOnline, setIsOnline] = React.useState(() =>
-    typeof navigator !== 'undefined' ? navigator.onLine !== false : true
+    typeof navigator !== "undefined" ? navigator.onLine !== false : true,
   );
 
   React.useEffect(() => {
-    if (typeof window === 'undefined') return undefined;
+    if (typeof window === "undefined") return undefined;
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
 
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
     };
   }, []);
 
   const sessionQuery = useQuery({
-    queryKey: ['auth', 'session'],
+    queryKey: ["auth", "session"],
     queryFn: fetchAuthSession,
     staleTime: 30 * 1000,
-    retry: false
+    retry: false,
   });
 
   const configQuery = useQuery({
-    queryKey: ['auth', 'config'],
+    queryKey: ["auth", "config"],
     queryFn: fetchAuthConfig,
     staleTime: 60 * 1000,
-    retry: false
+    retry: false,
   });
 
   React.useEffect(() => {
@@ -87,55 +86,72 @@ export function AuthProvider({ children }) {
       getCurrentPath: () => locationRef.current,
       onUnauthorized: ({ redirectUrl }) => {
         pendingUnauthorizedRef.current = true;
-        showError('Session expired', 'Your session expired. Please sign in again.');
-        navigate(redirectUrl || '/signin?error=session_expired', { replace: true });
-      }
+        showError(
+          "Session expired",
+          "Your session expired. Please sign in again.",
+        );
+        navigate(redirectUrl || "/signin?error=session_expired", {
+          replace: true,
+        });
+      },
     });
   }, [navigate, queryClient, showError]);
 
   const applyClaimedSession = React.useCallback(
     ({ user, sessionToken }) => {
-      if (typeof window !== 'undefined' && window.electronAPI?.isElectron && sessionToken) {
+      if (
+        typeof window !== "undefined" &&
+        window.electronAPI?.isElectron &&
+        sessionToken
+      ) {
         setAuthToken(sessionToken);
       }
-      queryClient.setQueryData(['auth', 'session'], {
+      queryClient.setQueryData(["auth", "session"], {
         authenticated: true,
         offlineGrace: !isOnline,
         user: user ?? null,
-        driveConnected: false
+        driveConnected: false,
       });
-      queryClient.invalidateQueries({ queryKey: ['auth', 'session'] });
+      queryClient.invalidateQueries({ queryKey: ["auth", "session"] });
     },
-    [isOnline, queryClient]
+    [isOnline, queryClient],
   );
 
   const signOut = React.useCallback(async () => {
     try {
       await signOutAuth();
       clearAuthToken();
-      navigate('/signin', { replace: true });
-      queryClient.setQueryData(['auth', 'session'], UNAUTHENTICATED_SESSION);
-      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+      navigate("/signin", { replace: true });
+      queryClient.setQueryData(["auth", "session"], UNAUTHENTICATED_SESSION);
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "auth" });
     } catch (err) {
-      showError('Sign out failed', err?.message || 'Could not sign out. Please try again.');
+      showError(
+        "Sign out failed",
+        err?.message || "Could not sign out. Please try again.",
+      );
       throw err;
     }
   }, [navigate, queryClient, showError]);
 
   const authenticated = Boolean(sessionQuery.data?.authenticated);
-  const offlineGrace = Boolean(authenticated && (!isOnline || sessionQuery.data?.offlineGrace));
+  const offlineGrace = Boolean(
+    authenticated && (!isOnline || sessionQuery.data?.offlineGrace),
+  );
   const hasActiveSyncJob = React.useSyncExternalStore(
     React.useCallback(
       (onStoreChange) =>
         queryClient.getQueryCache().subscribe((event) => {
-          if (event?.query?.queryKey?.[0] === 'sync' && event?.query?.queryKey?.[1] === 'activeJob') {
+          if (
+            event?.query?.queryKey?.[0] === "sync" &&
+            event?.query?.queryKey?.[1] === "activeJob"
+          ) {
             onStoreChange();
           }
         }),
-      [queryClient]
+      [queryClient],
     ),
-    () => Boolean(queryClient.getQueryData(['sync', 'activeJob'])?.active),
-    () => false
+    () => Boolean(queryClient.getQueryData(["sync", "activeJob"])?.active),
+    () => false,
   );
 
   const value = React.useMemo(
@@ -150,7 +166,7 @@ export function AuthProvider({ children }) {
       hasActiveSyncJob,
       applyClaimedSession,
       signOut,
-      refetchSession: sessionQuery.refetch
+      refetchSession: sessionQuery.refetch,
     }),
     [
       authenticated,
@@ -162,8 +178,8 @@ export function AuthProvider({ children }) {
       configQuery.isLoading,
       hasActiveSyncJob,
       applyClaimedSession,
-      signOut
-    ]
+      signOut,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
