@@ -127,7 +127,8 @@ describe('ScrollTopFade and floating PageLayout.Toolbar', () => {
 
     expect(fade).toHaveAttribute('data-visible', 'true');
     expect(toolbar).toHaveAttribute('data-floating', 'true');
-    expect(toolbar.className).toContain('from-white/75');
+    expect(toolbar.className).toContain('bg-card');
+    expect(toolbar.className).toContain('border-accent-blue-border');
 
     main.scrollTop = 0;
     fireEvent.scroll(main);

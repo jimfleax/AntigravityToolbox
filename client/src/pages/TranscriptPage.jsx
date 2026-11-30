@@ -77,6 +77,29 @@ import {
 
 const TRANSCRIPT_BATCH_SIZE = 50;
 
+const STATUS_LABELS = {
+  CASCADE_RUN_STATUS_DONE: 'Completed',
+  CASCADE_RUN_STATUS_COMPLETED: 'Completed',
+  CASCADE_RUN_STATUS_IDLE: 'Idle',
+  CASCADE_RUN_STATUS_CANCELLED: 'Cancelled',
+  CASCADE_RUN_STATUS_CANCELED: 'Cancelled',
+  CASCADE_RUN_STATUS_FAILED: 'Failed',
+  CASCADE_RUN_STATUS_ERROR: 'Error',
+  CASCADE_RUN_STATUS_WAITING_FOR_USER: 'Waiting for User'
+};
+
+function formatStatusLabel(rawStatus) {
+  if (!rawStatus) return '';
+  if (Object.hasOwn(STATUS_LABELS, rawStatus)) {
+    return STATUS_LABELS[rawStatus];
+  }
+  return rawStatus
+    .replace(/^CASCADE_RUN_STATUS_/, '')
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 // Custom Markdown Code Block with ModernCodeBlock
 const CodeBlock = React.memo(function CodeBlock({ inline, className, children, ...props }) {
   const match = /language-(\w+)/.exec(className || '');
@@ -367,10 +390,20 @@ export function TranscriptPage() {
   const [drawerOpen, setDrawerOpen] = React.useState(true);
 
   // Conversational view vs raw steps mode
+  const defaultExpandActivity = Boolean(
+    settings?.thoughtLinesAutoExpand || settings?.toolCallsAutoExpand
+  );
   const [viewMode, setViewMode] = React.useState('conversational'); // 'conversational' | 'raw'
-  const [allActivityExpanded, setAllActivityExpanded] = React.useState(false);
+  const [allActivityExpanded, setAllActivityExpanded] = React.useState(defaultExpandActivity);
   const [activityExpandedMap, setActivityExpandedMap] = React.useState({});
   const [searchQuery, setSearchQuery] = React.useState('');
+
+  React.useEffect(() => {
+    setAllActivityExpanded(defaultExpandActivity);
+  }, [defaultExpandActivity]);
+
+  const pollIntervalMs =
+    settings?.pollingIntervalMs === 0 ? false : (settings?.pollingIntervalMs ?? 5000);
 
   // Fetch conversation meta
   const { data: convData, isLoading: convLoading } = useQuery({
@@ -382,7 +415,7 @@ export function TranscriptPage() {
       const locked = Boolean(
         conv?.has_presence_lock || conv?.is_locked || conv?.status === 'CASCADE_RUN_STATUS_RUNNING'
       );
-      return locked ? (settings?.pollingIntervalMs || 3000) : false;
+      return locked ? pollIntervalMs : false;
     }
   });
 
@@ -413,7 +446,7 @@ export function TranscriptPage() {
       if (pag?.hasMore) return pag.nextOffset ?? undefined;
       return undefined;
     },
-    refetchInterval: () => (isLocked ? (settings?.pollingIntervalMs || 3000) : false)
+    refetchInterval: () => (isLocked ? pollIntervalMs : false)
   });
 
   // Fetch subagent tree
@@ -606,9 +639,9 @@ export function TranscriptPage() {
   }
 
   return (
-    <PageLayout size="default" className="pb-20">
+    <PageLayout size="default">
       {/* Top Header / Action Bar */}
-      <div className="rounded-xl border border-accent-blue-border/85 bg-gradient-to-br from-white via-white to-accent-blue-surface/35 p-5 shadow-[0_4px_16px_-6px_rgba(66,133,244,0.14)] space-y-4">
+      <div className="rounded-xl border border-border-subtle bg-card p-5 shadow-xs space-y-4">
         {/* Navigation row */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <Button
@@ -639,7 +672,7 @@ export function TranscriptPage() {
 
             {conversation.status && conversation.status !== 'CASCADE_RUN_STATUS_RUNNING' && (
               <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-accent-purple-surface text-accent-purple border border-accent-purple-border">
-                {conversation.status}
+                {formatStatusLabel(conversation.status)}
               </span>
             )}
           </div>
@@ -693,7 +726,7 @@ export function TranscriptPage() {
 
         {/* Summary metrics badge bar if summary exists */}
         {summary && (summary.tool_calls_count > 0 || summary.total_input_tokens > 0) && (
-          <div className="flex items-center gap-4 text-xs font-mono text-text-muted bg-gradient-to-r from-accent-blue-surface/55 via-accent-purple-surface/35 to-presence-active-surface/40 border border-accent-blue-border/80 rounded-lg px-3 py-2 flex-wrap">
+          <div className="flex items-center gap-4 text-xs font-mono text-text-muted bg-surface-hover/70 border border-border-subtle rounded-lg px-3 py-2 flex-wrap">
             {summary.user_messages_count > 0 && (
               <span><b className="text-accent-blue">{summary.user_messages_count}</b> User {summary.user_messages_count === 1 ? 'Prompt' : 'Prompts'}</span>
             )}
@@ -795,16 +828,16 @@ export function TranscriptPage() {
         </div>
       </div>
 
-      {/* Global View Mode & Filter Controls Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl border border-accent-blue-border/85 bg-gradient-to-r from-white via-white to-accent-blue-surface/30 shadow-xs">
+      {/* Sticky View Mode, Filter & Navigation Toolbar */}
+      <div className="sticky top-4 z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3 rounded-xl border border-border-subtle bg-card shadow-sm">
         {/* Left: View Mode Toggle Tabs */}
-        <div className="flex items-center gap-1.5 bg-accent-blue-surface/60 p-1 rounded-lg border border-accent-blue-border/80">
+        <div className="flex items-center gap-1.5 bg-accent-blue-surface/60 p-1 rounded-lg border border-accent-blue-border/80 self-start">
           <button
             type="button"
             onClick={() => setViewMode('conversational')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
               viewMode === 'conversational'
-                ? 'bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-xs font-semibold'
+                ? 'bg-accent-blue text-white shadow-xs font-semibold'
                 : 'text-accent-blue/85 hover:text-accent-blue hover:bg-white/70'
             }`}
           >
@@ -824,7 +857,7 @@ export function TranscriptPage() {
             onClick={() => setViewMode('raw')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer ${
               viewMode === 'raw'
-                ? 'bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-xs font-semibold'
+                ? 'bg-accent-blue text-white shadow-xs font-semibold'
                 : 'text-accent-blue/85 hover:text-accent-blue hover:bg-white/70'
             }`}
           >
@@ -840,51 +873,121 @@ export function TranscriptPage() {
           </button>
         </div>
 
-        {/* Right: Conversational Controls (Search & Expand/Collapse All Activity) */}
-        {viewMode === 'conversational' && (
-          <div className="flex items-center gap-2 flex-1 sm:justify-end">
-            {/* Search Filter Input */}
-            <div className="relative flex-1 sm:max-w-xs">
-              <Search className="h-3.5 w-3.5 text-accent-blue absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter exchanges & tools..."
-                className="w-full pl-8 pr-7 py-1 text-xs rounded-md border border-accent-blue-border/85 bg-accent-blue-surface/20 text-text-main placeholder:text-text-muted focus:outline-none focus:bg-white focus:ring-2 focus:ring-accent-blue/30"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-main cursor-pointer"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </div>
+        {/* Right: Search, Expand/Collapse, Jump & Scroll Controls */}
+        <div className="flex items-center gap-2 flex-1 lg:justify-end flex-wrap">
+          {viewMode === 'conversational' && (
+            <>
+              {/* Search Filter Input */}
+              <div className="relative flex-1 min-w-[180px] sm:max-w-xs">
+                <Search className="h-3.5 w-3.5 text-accent-blue absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter exchanges & tools..."
+                  className="w-full pl-8 pr-7 py-1 text-xs rounded-md border border-accent-blue-border/85 bg-accent-blue-surface/20 text-text-main placeholder:text-text-muted focus:outline-none focus:bg-white focus:ring-2 focus:ring-accent-blue/30"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                    title="Clear search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-main cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
 
-            {/* Expand / Collapse All Activity */}
+              {/* Expand / Collapse All Activity */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleToggleAllActivity}
+                className="h-7 text-xs gap-1.5 shrink-0"
+              >
+                {allActivityExpanded ? (
+                  <>
+                    <ChevronUp className="h-3 w-3" />
+                    <span>Collapse All Activity</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="h-3 w-3" />
+                    <span>Expand All Activity</span>
+                  </>
+                )}
+              </Button>
+            </>
+          )}
+
+          {/* Quick Jump & Top/Bottom Controls */}
+          <div className="flex items-center gap-1 shrink-0">
+            {viewMode === 'conversational' && exchanges.length > 0 ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2.5 text-xs font-mono gap-1 text-accent-blue cursor-pointer"
+                  >
+                    <span>Jump ({exchanges.length})</span>
+                    <ChevronDown className="h-3 w-3" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-h-60 overflow-y-auto">
+                  {exchanges.map((ex) => (
+                    <DropdownMenuItem key={ex.id} onClick={() => scrollToExchange(ex.id)} className="cursor-pointer">
+                      Exchange #{ex.exchange_index}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : turns.length > 0 ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2.5 text-xs font-mono gap-1 text-accent-blue cursor-pointer"
+                  >
+                    <span>Jump ({turns.length})</span>
+                    <ChevronDown className="h-3 w-3" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="max-h-60 overflow-y-auto">
+                  {turns.map((_, i) => (
+                    <DropdownMenuItem key={i + 1} onClick={() => scrollToTurn(i + 1)} className="cursor-pointer">
+                      Turn #{i + 1}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+
             <Button
               variant="outline"
-              size="sm"
-              onClick={handleToggleAllActivity}
-              className="h-7 text-xs gap-1.5 shrink-0"
+              size="icon"
+              onClick={scrollToTop}
+              className="h-7 w-7 text-text-muted hover:text-text-main"
+              title="Scroll to Top"
+              aria-label="Scroll to Top"
             >
-              {allActivityExpanded ? (
-                <>
-                  <ChevronUp className="h-3 w-3" />
-                  <span>Collapse All Activity</span>
-                </>
-              ) : (
-                <>
-                  <ChevronDown className="h-3 w-3" />
-                  <span>Expand All Activity</span>
-                </>
-              )}
+              <ArrowUp className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={scrollToBottom}
+              className="h-7 w-7 text-text-muted hover:text-text-main"
+              title="Scroll to Bottom"
+              aria-label="Scroll to Bottom"
+            >
+              <ArrowDown className="h-3.5 w-3.5" />
             </Button>
           </div>
-        )}
+        </div>
       </div>
 
       {/* Main Grid: Stream + Right Drawer */}
@@ -953,6 +1056,8 @@ export function TranscriptPage() {
                           <ExchangeCard
                             exchange={exchange}
                             isExpanded={activityExpandedMap[exchange.id] ?? allActivityExpanded}
+                            defaultThoughtExpanded={Boolean(settings?.thoughtLinesAutoExpand)}
+                            defaultToolExpanded={Boolean(settings?.toolCallsAutoExpand)}
                             onToggleExpand={toggleExchangeActivity}
                             CodeBlock={CodeBlock}
                           />
@@ -964,6 +1069,8 @@ export function TranscriptPage() {
                         key={exchange.id}
                         exchange={exchange}
                         isExpanded={activityExpandedMap[exchange.id] ?? allActivityExpanded}
+                        defaultThoughtExpanded={Boolean(settings?.thoughtLinesAutoExpand)}
+                        defaultToolExpanded={Boolean(settings?.toolCallsAutoExpand)}
                         onToggleExpand={toggleExchangeActivity}
                         CodeBlock={CodeBlock}
                       />
@@ -1055,10 +1162,11 @@ export function TranscriptPage() {
                   ) : (
                     <div className="space-y-1.5 max-h-[70vh] overflow-y-auto pr-1">
                       {artifacts.map((art, idx) => (
-                        <div
+                        <button
                           key={idx}
+                          type="button"
                           onClick={() => setActiveArtifact({ ...art, conversation_id: id })}
-                          className="flex items-center justify-between p-2.5 rounded-lg border border-accent-blue-border/75 bg-accent-blue-surface/25 hover:bg-accent-blue-surface/55 hover:border-google-blue/60 transition-all cursor-pointer text-xs group"
+                          className="w-full text-left flex items-center justify-between p-2.5 rounded-lg border border-accent-blue-border/75 bg-accent-blue-surface/25 hover:bg-accent-blue-surface/55 hover:border-google-blue/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue transition-all cursor-pointer text-xs group"
                         >
                           <div className="min-w-0 flex-1 pr-2">
                             <p className="font-semibold text-text-main group-hover:text-accent-blue transition-colors truncate">
@@ -1069,7 +1177,7 @@ export function TranscriptPage() {
                             </span>
                           </div>
                           <ExternalLink className="h-3.5 w-3.5 text-accent-blue/70 group-hover:text-accent-blue shrink-0" />
-                        </div>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -1091,97 +1199,6 @@ export function TranscriptPage() {
             </Card>
           </div>
         )}
-      </div>
-
-      {/* Floating Action Dock for Transcript Navigation with Jump Selector */}
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3">
-        {viewMode === 'conversational' && exchanges.length > 0 ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-10 px-3.5 rounded-full text-xs font-mono gap-1.5 bg-white/95 backdrop-blur-md border-accent-blue-border shadow-[0_6px_20px_-4px_rgba(26,115,232,0.22)] text-accent-blue hover:bg-accent-blue-surface font-semibold cursor-pointer">
-                <span>Jump ({exchanges.length})</span>
-                <ChevronUp className="h-3 w-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="center" side="top" className="max-h-60 overflow-y-auto mb-2">
-              {exchanges.map((ex) => (
-                <DropdownMenuItem key={ex.id} onClick={() => scrollToExchange(ex.id)} className="cursor-pointer">
-                  Exchange #{ex.exchange_index}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : turns.length > 0 ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="h-10 px-3.5 rounded-full text-xs font-mono gap-1.5 bg-white/95 backdrop-blur-md border-accent-blue-border shadow-[0_6px_20px_-4px_rgba(26,115,232,0.22)] text-accent-blue hover:bg-accent-blue-surface font-semibold cursor-pointer">
-                <span>Jump ({turns.length})</span>
-                <ChevronUp className="h-3 w-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="center" side="top" className="max-h-60 overflow-y-auto mb-2">
-              {turns.map((_, i) => (
-                <DropdownMenuItem key={i + 1} onClick={() => scrollToTurn(i + 1)} className="cursor-pointer">
-                  Turn #{i + 1}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
-
-        <div className="flex items-center gap-1 bg-white/95 backdrop-blur-md border border-accent-blue-border shadow-[0_6px_20px_-4px_rgba(26,115,232,0.22)] rounded-full px-2 py-1.5">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={scrollToTop}
-            className="h-8 w-8 rounded-full text-text-muted hover:text-text-main"
-            title="Scroll to Top"
-            aria-label="Scroll to Top"
-          >
-            <ArrowUp className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={scrollToBottom}
-            className="h-8 w-8 rounded-full text-text-muted hover:text-text-main"
-            title="Scroll to Bottom"
-            aria-label="Scroll to Bottom"
-          >
-            <ArrowDown className="h-4 w-4" />
-          </Button>
-          <div className="h-4 w-[1px] bg-border-subtle mx-0.5" />
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleToggleAllActivity}
-            className="h-8 w-8 rounded-full text-text-muted hover:text-text-main"
-            title={allActivityExpanded ? 'Collapse All Activity' : 'Expand All Activity'}
-            aria-label={allActivityExpanded ? 'Collapse All Activity' : 'Expand All Activity'}
-          >
-            <Layers className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleCopyResume}
-            className="h-8 w-8 rounded-full text-text-muted hover:text-text-main"
-            title="Copy CLI Resume Command"
-            aria-label="Copy CLI Resume Command"
-          >
-            <Terminal className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleCopyId}
-            className="h-8 w-8 rounded-full text-text-muted hover:text-text-main"
-            title="Copy Conversation ID"
-            aria-label="Copy Conversation ID"
-          >
-            <Copy className="h-4 w-4" />
-          </Button>
-        </div>
       </div>
 
       {/* Artifact Preview Modal */}

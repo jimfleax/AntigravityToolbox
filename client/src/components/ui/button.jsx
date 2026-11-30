@@ -8,11 +8,11 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-xs hover:from-accent-blue hover:to-accent-blue-hover active:scale-[0.98]',
+        default: 'bg-accent-blue text-white shadow-xs hover:bg-accent-blue-hover active:scale-[0.98]',
         secondary: 'bg-accent-blue-surface text-accent-blue hover:bg-accent-blue-border/70 border border-accent-blue-border shadow-2xs active:scale-[0.98]',
         outline: 'border border-accent-blue-border/90 bg-white text-accent-blue hover:bg-accent-blue-surface/65 hover:border-google-blue/50 shadow-2xs',
         ghost: 'text-text-muted hover:bg-accent-blue-surface/55 hover:text-accent-blue',
-        destructive: 'bg-gradient-to-r from-google-red to-presence-destructive text-white hover:from-presence-destructive hover:to-red-700 shadow-xs active:scale-[0.98]',
+        destructive: 'bg-presence-destructive text-white hover:bg-red-700 shadow-xs active:scale-[0.98]',
         link: 'text-accent-blue underline-offset-4 hover:underline'
       },
       size: {

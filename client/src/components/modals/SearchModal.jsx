@@ -45,9 +45,10 @@ const SearchHitRow = React.memo(function SearchHitRow({ hit, onSelect }) {
   );
 
   return (
-    <div
+    <button
+      type="button"
       onClick={() => onSelect(hit.conversation_id)}
-      className="p-3.5 hover:bg-surface-hover transition-colors cursor-pointer rounded-lg text-xs space-y-1.5 group"
+      className="w-full text-left p-3.5 hover:bg-surface-hover focus-visible:outline-none focus-visible:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-blue transition-colors cursor-pointer rounded-lg text-xs space-y-1.5 group block"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-semibold text-text-main group-hover:text-accent-blue transition-colors truncate">
@@ -93,7 +94,7 @@ const SearchHitRow = React.memo(function SearchHitRow({ hit, onSelect }) {
           </>
         )}
       </div>
-    </div>
+    </button>
   );
 });
 
@@ -180,7 +181,7 @@ export function SearchModal({ isOpen, onClose }) {
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl p-0 overflow-hidden bg-card border-accent-blue-border shadow-2xl">
         <DialogTitle className="sr-only">Search Conversations</DialogTitle>
-        <div className="flex items-center border-b border-accent-blue-border/80 px-4 py-3 gap-3 bg-gradient-to-r from-accent-blue-surface/55 via-white to-accent-purple-surface/30">
+        <div className="flex items-center border-b border-border-subtle px-4 py-3 gap-3 bg-surface-hover/50">
           <Search className="h-5 w-5 text-accent-blue shrink-0" />
           <input
             type="text"
@@ -212,7 +213,7 @@ export function SearchModal({ isOpen, onClose }) {
                     className={cn(
                       'px-2 py-0.5 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1',
                       isActive
-                        ? 'bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-xs font-semibold'
+                        ? 'bg-accent-blue text-white shadow-xs font-semibold'
                         : 'text-accent-blue/80 hover:text-accent-blue hover:bg-white/75'
                     )}
                   >

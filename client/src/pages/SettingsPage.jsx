@@ -1,6 +1,18 @@
 import * as React from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
+import {
+  Settings,
+  Terminal,
+  HardDrive,
+  Database,
+  BookOpen,
+  Activity,
+  Cloud,
+  RotateCcw,
+  Download,
+  Upload
+} from 'lucide-react';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
 import { Button } from '../components/ui/button.jsx';
@@ -59,19 +71,6 @@ function SettingsTabSkeleton() {
   );
 }
 
-import {
-  Settings,
-  Terminal,
-  HardDrive,
-  Database,
-  BookOpen,
-  Activity,
-  Cloud,
-  RotateCcw,
-  Download,
-  Upload
-} from 'lucide-react';
-
 const SETTINGS_TABS = [
   { id: 'terminal', label: 'Terminal & CLI', icon: Terminal },
   { id: 'storage', label: 'Storage', icon: HardDrive },
@@ -87,7 +86,9 @@ export function SettingsPage() {
   const [activeTab, setActiveTab] = React.useState(() =>
     SETTINGS_TABS.some((t) => t.id === initialTabParam) ? initialTabParam : 'terminal'
   );
-  const { resetDefaults, exportSettingsJson, importSettingsJson } = useSettings();
+  const { settings, resetDefaults, exportSettingsJson, importSettingsJson } = useSettings();
+  const prefersReducedMotion = useReducedMotion();
+  const disableMotion = prefersReducedMotion || settings?.animationsEnabled === false;
   const { showSuccess, showError } = useToast();
   const fileInputRef = React.useRef(null);
 
@@ -157,13 +158,16 @@ export function SettingsPage() {
               )}
               aria-pressed={isActive}
             >
-              {isActive && (
-                <motion.div
-                  layoutId="settingsActiveTabPill"
-                  className="absolute inset-0 rounded-lg bg-gradient-to-r from-google-blue to-accent-blue shadow-xs"
-                  transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-                />
-              )}
+              {isActive &&
+                (disableMotion ? (
+                  <div className="absolute inset-0 rounded-lg bg-accent-blue shadow-xs" />
+                ) : (
+                  <motion.div
+                    layoutId="settingsActiveTabPill"
+                    className="absolute inset-0 rounded-lg bg-accent-blue shadow-xs"
+                    transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                  />
+                ))}
               <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" />
               <span className="relative z-10">{tab.label}</span>
             </button>
@@ -180,9 +184,9 @@ export function SettingsPage() {
         >
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, y: 4 }}
+            initial={disableMotion ? false : { opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.14, ease: 'easeOut' }}
+            transition={disableMotion ? { duration: 0 } : { duration: 0.14, ease: 'easeOut' }}
           >
             {activeTab === 'terminal' && <LazyTerminalSettingsTab />}
             {activeTab === 'storage' && <LazyStorageBreakdownTab />}
@@ -195,7 +199,7 @@ export function SettingsPage() {
       </div>
 
       {/* 4. Bottom Global Actions Footer */}
-      <div className="p-4 rounded-xl bg-gradient-to-r from-white via-white to-accent-blue-surface/35 border border-accent-blue-border/80 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+      <div className="p-4 rounded-xl bg-card border border-border-subtle shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
         <Button
           type="button"
           variant="outline"

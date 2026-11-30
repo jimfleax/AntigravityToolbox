@@ -70,6 +70,8 @@ const STATIC_MARKDOWN_COMPONENTS = {
 export const ExchangeCard = React.memo(function ExchangeCard({
   exchange,
   isExpanded = false,
+  defaultThoughtExpanded = false,
+  defaultToolExpanded = false,
   onToggleExpand,
   CodeBlock,
   className
@@ -116,13 +118,10 @@ export const ExchangeCard = React.memo(function ExchangeCard({
       )}
     >
       {/* Exchange Header Bar */}
-      <div className="flex items-center justify-between px-5 py-2.5 bg-gradient-to-r from-accent-blue-surface/50 via-accent-purple-surface/25 to-white border-b border-accent-blue-border/70 text-xs">
+      <div className="flex items-center justify-between px-5 py-2.5 bg-surface-hover/60 border-b border-border-subtle text-xs">
         <div className="flex items-center gap-2.5">
           <span className="font-mono font-bold text-text-main text-[13px]">
             Exchange #{exchange_index}
-          </span>
-          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono bg-blue-50 text-accent-blue border border-accent-blue-border">
-            Conversational
           </span>
           {isFailed ? (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-semibold uppercase bg-presence-destructive-surface text-presence-destructive border border-presence-destructive-border">
@@ -211,7 +210,10 @@ export const ExchangeCard = React.memo(function ExchangeCard({
               <div className="p-4 pt-2 space-y-3 border-t border-accent-purple-border/60 bg-white/90">
                 {/* Thinking Process using ThoughtLine */}
                 {hasThinking && (
-                  <ThoughtLine thinking={thinkingList} />
+                  <ThoughtLine
+                    thinking={thinkingList}
+                    defaultExpanded={defaultThoughtExpanded}
+                  />
                 )}
 
                 {/* Tool Executions List using CallChip */}
@@ -224,7 +226,11 @@ export const ExchangeCard = React.memo(function ExchangeCard({
 
                     <div className="space-y-2">
                       {toolCalls.map((tc, tcIdx) => (
-                        <CallChip key={tc.id || tcIdx} toolCall={tc} />
+                        <CallChip
+                          key={tc.id || tcIdx}
+                          toolCall={tc}
+                          defaultExpanded={defaultToolExpanded}
+                        />
                       ))}
                     </div>
                   </div>

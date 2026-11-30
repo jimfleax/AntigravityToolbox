@@ -49,7 +49,7 @@ export function TitleBar() {
 
   return (
     <header
-      className="h-9 w-full bg-gradient-to-r from-white via-white to-accent-blue-surface/45 border-b border-accent-blue-border/75 select-none flex items-center justify-between px-3 text-xs text-text-muted z-50 shrink-0 [contain:layout_style_paint]"
+      className="h-9 w-full bg-card border-b border-border-subtle select-none flex items-center justify-between px-3 text-xs text-text-muted z-50 shrink-0 [contain:layout_style_paint]"
       style={{ WebkitAppRegion: 'drag' }}
     >
       {/* Brand & App Title */}

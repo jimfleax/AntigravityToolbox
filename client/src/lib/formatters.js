@@ -1,20 +1,4 @@
 /**
- * Returns dynamic greeting based on current local hour.
- * @param {Date} [now]
- * @returns {string}
- */
-export function getDynamicGreeting(now = new Date()) {
-  const hour = now.getHours();
-  if (hour >= 5 && hour < 12) {
-    return 'Good morning';
-  } else if (hour >= 12 && hour < 17) {
-    return 'Good afternoon';
-  } else {
-    return 'Good evening';
-  }
-}
-
-/**
  * Returns human-friendly relative time string.
  * @param {string | number | Date} inputDate
  * @returns {string}

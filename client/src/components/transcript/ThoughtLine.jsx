@@ -1,6 +1,7 @@
 import * as React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Brain, ChevronDown, Copy, Check, Sparkles, Clock } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { Brain, ChevronDown, Copy, Check, Cpu, Clock } from 'lucide-react';
+import { useSettings } from '../../hooks/useSettings.js';
 import { cn } from '../../lib/utils.js';
 
 /**
@@ -10,6 +11,7 @@ import { cn } from '../../lib/utils.js';
  * Props:
  * - thinking: string | string[] (reasoning text or array of step thoughts)
  * - isExpanded: boolean
+ * - defaultExpanded: boolean
  * - onToggle: () => void
  * - duration: string | number (optional elapsed time)
  * - tokens: number (optional token count)
@@ -18,13 +20,21 @@ import { cn } from '../../lib/utils.js';
 export const ThoughtLine = React.memo(function ThoughtLine({
   thinking,
   isExpanded: controlledExpanded,
+  defaultExpanded = false,
   onToggle,
   duration,
   tokens,
   className,
 }) {
-  const [internalExpanded, setInternalExpanded] = React.useState(false);
+  const { settings } = useSettings();
+  const prefersReducedMotion = useReducedMotion();
+  const disableMotion = prefersReducedMotion || settings?.animationsEnabled === false;
+  const [internalExpanded, setInternalExpanded] = React.useState(defaultExpanded);
   const [copied, setCopied] = React.useState(false);
+
+  React.useEffect(() => {
+    setInternalExpanded(defaultExpanded);
+  }, [defaultExpanded]);
 
   const isExpanded = controlledExpanded !== undefined ? controlledExpanded : internalExpanded;
   const handleToggle = () => {
@@ -72,7 +82,6 @@ export const ThoughtLine = React.memo(function ThoughtLine({
         <div className="flex items-center gap-2 min-w-0">
           <div className="relative flex items-center justify-center p-1 rounded-md bg-presence-warning-surface text-presence-warning border border-presence-warning-border">
             <Brain className="h-3.5 w-3.5" />
-            <span className="absolute -top-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-google-yellow animate-pulse" />
           </div>
 
           <span className="font-semibold text-text-main text-xs">
@@ -94,14 +103,14 @@ export const ThoughtLine = React.memo(function ThoughtLine({
 
           {tokens && (
             <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-text-muted">
-              <Sparkles className="h-3 w-3 text-google-yellow" />
+              <Cpu className="h-3 w-3 text-presence-warning" />
               <span>{tokens.toLocaleString()} tokens</span>
             </span>
           )}
 
           <motion.div
             animate={{ rotate: isExpanded ? 180 : 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: disableMotion ? 0 : 0.2 }}
             className="text-text-muted"
           >
             <ChevronDown className="h-3.5 w-3.5" />
@@ -113,15 +122,15 @@ export const ThoughtLine = React.memo(function ThoughtLine({
       <AnimatePresence initial={false}>
         {isExpanded && (
           <motion.div
-            initial={{ height: 0, opacity: 0 }}
+            initial={disableMotion ? false : { height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: 'easeOut' }}
+            exit={disableMotion ? { height: 0, opacity: 0 } : { height: 0, opacity: 0 }}
+            transition={{ duration: disableMotion ? 0 : 0.25, ease: 'easeOut' }}
             className="overflow-hidden border-t border-presence-warning-border bg-card p-3.5"
           >
             <div className="flex items-center justify-between pb-2 text-[11px] font-medium text-text-muted border-b border-border-subtle/50 mb-2">
               <span className="flex items-center gap-1">
-                <Sparkles className="h-3 w-3 text-presence-warning" />
+                <Brain className="h-3 w-3 text-presence-warning" />
                 <span>Thinking Trace</span>
               </span>
               <button

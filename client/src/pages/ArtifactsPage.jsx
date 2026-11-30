@@ -9,7 +9,6 @@ import { SleekMarkdownReader } from '../components/artifacts/SleekMarkdownReader
 import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
 import { EntityGridSkeleton, SplitReaderSkeleton } from '../components/common/Skeletons.jsx';
 import { InfiniteScrollSentinel } from '../components/common/InfiniteScrollSentinel.jsx';
-import { ScrollTopFade, useScrollRefState } from '../components/common/ScrollTopFade.jsx';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Dialog, DialogContent } from '../components/ui/dialog.jsx';
@@ -44,7 +43,7 @@ const CATEGORY_TABS = [
     id: 'all',
     label: 'All Artifacts',
     icon: Layers,
-    activeClass: 'bg-gradient-to-r from-google-blue to-accent-blue text-white border-google-blue shadow-xs',
+    activeClass: 'bg-accent-blue text-white border-accent-blue shadow-xs',
     inactiveClass: 'bg-accent-blue-surface/45 text-accent-blue border-accent-blue-border hover:bg-accent-blue-surface/85',
     iconClass: 'text-accent-blue'
   },
@@ -60,7 +59,7 @@ const CATEGORY_TABS = [
     id: 'document',
     label: 'Markdown',
     icon: MarkdownIcon,
-    activeClass: 'bg-gradient-to-r from-google-blue to-accent-blue text-white border-google-blue shadow-xs',
+    activeClass: 'bg-accent-blue text-white border-accent-blue shadow-xs',
     inactiveClass: 'bg-accent-blue-surface/45 text-accent-blue border-accent-blue-border hover:bg-accent-blue-surface/85',
     iconClass: 'text-accent-blue'
   },
@@ -108,12 +107,6 @@ function ArtifactsBody({
   onFilterConversation,
   onStatsUpdate
 }) {
-  const {
-    ref: listScrollRef,
-    setRef: setListScrollRef,
-    isScrolled: isListScrolled
-  } = useScrollRefState(2);
-
   const {
     data,
     hasNextPage,
@@ -172,63 +165,54 @@ function ArtifactsBody({
   if (viewMode === 'split') {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Column: Artifacts Cards List */}
+        {/* Left Column: Natural Full-Page Flow Master List */}
         <div
           className={cn(
-            'space-y-3 transition-all',
+            'space-y-3 transition-all min-w-0',
             readerExpanded ? 'hidden' : 'lg:col-span-5'
           )}
         >
-          <div className="relative">
-            <ScrollTopFade
-              sticky={false}
-              visible={isListScrolled}
-              className="right-1.5"
-            />
-            <div
-              ref={setListScrollRef}
-              className={cn(
-                'space-y-3 max-h-[calc(100vh-210px)] overflow-y-auto pr-1 transition-opacity duration-150',
-                isFetching && !isFetchingNextPage && 'opacity-70'
-              )}
-            >
-              {artifacts.map((art) => (
-                <ArtifactCard
-                  key={`${art.conversation_id}-${art.relative_path || art.name}`}
-                  artifact={art}
-                  isSelected={Boolean(
-                    selectedArtifact &&
-                    selectedArtifact.conversation_id === art.conversation_id &&
-                    (selectedArtifact.relative_path === art.relative_path ||
-                      selectedArtifact.name === art.name)
-                  )}
-                  onSelect={onSelectArtifact}
-                  onCopyPath={onCopyPath}
-                  onBackup={onBackupArtifact}
-                  onFilterProject={onFilterProject}
-                  _onFilterConversation={onFilterConversation}
-                />
-              ))}
-
-              <InfiniteScrollSentinel
-                hasNextPage={hasNextPage}
-                isFetchingNextPage={isFetchingNextPage}
-                fetchNextPage={fetchNextPage}
-                totalLoaded={artifacts.length}
-                totalCount={totalCount}
-                itemLabel="artifacts"
-                rootRef={listScrollRef}
+          <div
+            className={cn(
+              'space-y-3 transition-opacity duration-150',
+              isFetching && !isFetchingNextPage && 'opacity-70'
+            )}
+          >
+            {artifacts.map((art) => (
+              <ArtifactCard
+                key={`${art.conversation_id}-${art.relative_path || art.name}`}
+                artifact={art}
+                isSelected={Boolean(
+                  selectedArtifact &&
+                  selectedArtifact.conversation_id === art.conversation_id &&
+                  (selectedArtifact.relative_path === art.relative_path ||
+                    selectedArtifact.name === art.name)
+                )}
+                onSelect={onSelectArtifact}
+                onCopyPath={onCopyPath}
+                onBackup={onBackupArtifact}
+                onFilterProject={onFilterProject}
+                _onFilterConversation={onFilterConversation}
               />
-            </div>
+            ))}
+
+            <InfiniteScrollSentinel
+              hasNextPage={hasNextPage}
+              isFetchingNextPage={isFetchingNextPage}
+              fetchNextPage={fetchNextPage}
+              totalLoaded={artifacts.length}
+              totalCount={totalCount}
+              itemLabel="artifacts"
+            />
           </div>
         </div>
 
-        {/* Right Column: Sleek Sticky Reader Pane */}
+        {/* Right Column: Sticky Reader Pane */}
         <div
           className={cn(
             'transition-all',
             readerExpanded ? 'lg:col-span-12' : 'lg:col-span-7',
-            'h-[calc(100vh-210px)] sticky top-28'
+            'h-[calc(100vh-140px)] min-h-[420px] sticky top-28'
           )}
         >
           <SleekMarkdownReader
@@ -300,7 +284,9 @@ export function ArtifactsPage() {
   const { settings } = useSettings();
   const defaultNesting = settings?.hideSubagentsByDefault === false ? 'all' : 'root';
 
-  // State from URL Search Params
+  // State from URL Search Params & Settings Defaults
+  const defaultView = settings?.artifactsDefaultView === 'grid' ? 'grid' : 'split';
+  const viewParam = searchParams.get('view');
   const pageSize = Number(searchParams.get('pageSize')) || 24;
   const search = searchParams.get('search') || '';
   const project = searchParams.get('project') || '';
@@ -308,7 +294,7 @@ export function ArtifactsPage() {
   const category = searchParams.get('category') || 'all';
   const sort = searchParams.get('sort') || 'modified_at';
   const order = searchParams.get('order') || 'desc';
-  const viewMode = searchParams.get('view') || 'split'; // 'split' or 'grid'
+  const viewMode = viewParam === 'split' || viewParam === 'grid' ? viewParam : defaultView;
 
   const [selectedArtifact, setSelectedArtifact] = React.useState(null);
   const [modalArtifact, setModalArtifact] = React.useState(null);
@@ -336,11 +322,11 @@ export function ArtifactsPage() {
   const clearAllFilters = React.useCallback(() => {
     setSearchInput('');
     const next = new URLSearchParams();
-    if (viewMode !== 'split') {
+    if (viewMode !== defaultView) {
       next.set('view', viewMode);
     }
     setSearchParams(next);
-  }, [setSearchInput, setSearchParams, viewMode]);
+  }, [setSearchInput, setSearchParams, viewMode, defaultView]);
 
   // ---------------- Data Queries ----------------
   // 1. Projects for filter dropdown

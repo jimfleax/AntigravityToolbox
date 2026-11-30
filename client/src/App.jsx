@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSettings } from './hooks/useSettings.js';
 import { AuthProvider } from './hooks/useAuth.jsx';
@@ -7,7 +7,6 @@ import { ProtectedRoute } from './components/auth/ProtectedRoute.jsx';
 import { ToastProvider } from './components/ui/toast.jsx';
 
 import { AppLayout } from './components/layout/AppLayout.jsx';
-import { BootScreen } from './components/layout/BootScreen.jsx';
 import { ErrorBoundary } from './components/common/ErrorBoundary.jsx';
 import { PageSkeleton } from './components/common/PageSkeleton.jsx';
 import { routeLoaders } from './lib/routePreload.js';
@@ -51,6 +50,21 @@ function AppQueryProvider({ children }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
+function LandingRoute() {
+  const { settings } = useSettings();
+  const location = useLocation();
+  const target = settings?.defaultLandingPage;
+  const shouldRedirect =
+    !location.state?.explicitHome &&
+    (target === '/conversations' || target === '/artifacts');
+
+  if (shouldRedirect) {
+    return <Navigate to={target} replace />;
+  }
+
+  return <HomePage />;
+}
+
 export function AppRoutes() {
   return (
     <Routes>
@@ -70,7 +84,7 @@ export function AppRoutes() {
       />
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<AppLayout />}>
-          <Route index element={<HomePage />} />
+          <Route index element={<LandingRoute />} />
           <Route path="conversations" element={<ConversationsPage />} />
           <Route path="artifacts" element={<ArtifactsPage />} />
           <Route path="skills" element={<SkillsPage />} />
@@ -91,7 +105,6 @@ export function App() {
         <ToastProvider>
           <BrowserRouter>
             <AuthProvider>
-              <BootScreen />
               <AppRoutes />
             </AuthProvider>
           </BrowserRouter>

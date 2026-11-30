@@ -1,7 +1,8 @@
 import * as React from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '../../lib/utils.js';
 import { useMainScrollRef } from './AppLayout.jsx';
+import { useSettings } from '../../hooks/useSettings.js';
 import { Card } from '../ui/card.jsx';
 import { Button } from '../ui/button.jsx';
 import { Skeleton } from '../ui/skeleton.jsx';
@@ -107,6 +108,10 @@ function PageViewToggle({
   className,
   ...props
 }) {
+  const { settings } = useSettings();
+  const prefersReducedMotion = useReducedMotion();
+  const disableAnimation = prefersReducedMotion || settings?.animationsEnabled === false;
+
   return (
     <div
       className={cn(
@@ -134,13 +139,16 @@ function PageViewToggle({
             )}
             aria-pressed={isActive}
           >
-            {isActive && (
-              <motion.div
-                layoutId={layoutId}
-                className="absolute inset-0 rounded-lg bg-gradient-to-r from-google-blue to-accent-blue shadow-xs"
-                transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-              />
-            )}
+            {isActive &&
+              (disableAnimation ? (
+                <div className="absolute inset-0 rounded-lg bg-accent-blue shadow-xs" />
+              ) : (
+                <motion.div
+                  layoutId={layoutId}
+                  className="absolute inset-0 rounded-lg bg-accent-blue shadow-xs"
+                  transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                />
+              ))}
 
             {Icon && <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" />}
             <span className="relative z-10">{opt.label}</span>
@@ -194,7 +202,7 @@ function PageFilterPills({
             className={cn(
               'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border shadow-2xs select-none',
               isActive
-                ? item.activeClass || 'bg-gradient-to-r from-google-blue to-accent-blue text-white border-google-blue shadow-xs'
+                ? item.activeClass || 'bg-accent-blue text-white border-accent-blue shadow-xs'
                 : item.inactiveClass || 'bg-accent-blue-surface/35 text-accent-blue/90 border-accent-blue-border/80 hover:bg-accent-blue-surface/75 hover:text-accent-blue'
             )}
           >
@@ -277,10 +285,10 @@ function PageToolbar({
       ref={toolbarRef}
       data-floating={sticky && isFloating ? 'true' : 'false'}
       className={cn(
-        'rounded-xl border backdrop-blur-md p-3.5 sm:p-4 space-y-3 transition-[box-shadow,border-color] duration-200 motion-reduce:transition-none',
+        'rounded-xl border bg-card p-3.5 sm:p-4 space-y-3 transition-[box-shadow,border-color] duration-200 motion-reduce:transition-none',
         sticky && isFloating
-          ? 'border-accent-blue-border bg-gradient-to-r from-white/75 via-white/72 to-accent-blue-surface/40 shadow-[0_12px_32px_-8px_rgba(26,115,232,0.22),0_4px_12px_-4px_rgba(15,23,42,0.08)] ring-1 ring-white/70'
-          : 'border-accent-blue-border/85 bg-gradient-to-r from-white/92 via-white/90 to-accent-blue-surface/35 shadow-[0_4px_16px_-6px_rgba(66,133,244,0.14)]',
+          ? 'border-accent-blue-border shadow-[0_12px_32px_-8px_rgba(26,115,232,0.18),0_4px_12px_-4px_rgba(15,23,42,0.08)]'
+          : 'border-border-subtle shadow-xs',
         sticky && 'sticky top-4 sm:top-5 z-30',
         className
       )}
@@ -322,6 +330,7 @@ function PageSearchInput({
           }}
           className="absolute right-2.5 top-2.5 text-text-muted hover:text-text-main cursor-pointer p-0.5 rounded transition-colors"
           title="Clear search"
+          aria-label="Clear search"
         >
           <X className="h-3.5 w-3.5" />
         </button>

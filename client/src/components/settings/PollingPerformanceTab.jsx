@@ -11,7 +11,7 @@ import {
 import {
   Activity,
   Zap,
-  Sparkles,
+  SlidersHorizontal,
   RefreshCw
 } from 'lucide-react';
 
@@ -64,10 +64,10 @@ export function PollingPerformanceTab() {
 
       {/* Animation & Motion Card */}
       <SettingsSection
-        icon={Sparkles}
+        icon={SlidersHorizontal}
         iconColor="accent-purple"
         title="Animation & Motion Physics"
-        description="Enable or disable dynamic transitions, sliding pill physics, and canvas particles."
+        description="Enable or disable UI transitions and sliding pill animations."
       >
         <SettingsRow
           label="UI Transitions & Framer Motion Springs"

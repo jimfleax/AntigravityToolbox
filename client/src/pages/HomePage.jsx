@@ -1,17 +1,14 @@
 import * as React from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useOutletContext } from 'react-router-dom';
 import { useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchStats, fetchConversations } from '../api/conversations.js';
-import { formatDate, getDynamicGreeting } from '../lib/formatters.js';
+import { formatDate } from '../lib/formatters.js';
 import { Card } from '../components/ui/card.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
 import { ConversationListSkeleton } from '../components/common/Skeletons.jsx';
 import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
 import { useToast } from '../components/ui/toast.jsx';
-import { CardSpotlight } from '../components/ui/CardSpotlight.jsx';
-import { CountUp } from '../components/ui/CountUp.jsx';
-import { HeroSearchInput } from '../components/ui/HeroSearchInput.jsx';
 import { ConversationCard } from '../components/conversations/ConversationCard.jsx';
 import { useSettings } from '../hooks/useSettings.js';
 import { cn } from '../lib/utils.js';
@@ -24,19 +21,17 @@ import {
   ChevronDown,
   ChevronUp,
   Calendar,
-  GitBranch
+  GitBranch,
+  Search,
+  X
 } from 'lucide-react';
 
 const LazyDeleteModal = React.lazy(() =>
   import('../components/modals/DeleteModal.jsx').then((m) => ({ default: m.DeleteModal }))
 );
-
-const SEARCH_PLACEHOLDERS = [
-  'Search conversations by topic or query...',
-  'Search by prompt, e.g. refactor auth...',
-  'Find tool calls, e.g. run_command or write_file...',
-  'Search conversations across workspaces...'
-];
+const LazySearchModal = React.lazy(() =>
+  import('../components/modals/SearchModal.jsx').then((m) => ({ default: m.default ?? m.SearchModal }))
+);
 
 const NESTING_FILTERS = [
   { id: 'root', label: 'Root Sessions' },
@@ -67,7 +62,7 @@ function HomeRecentSkeleton() {
   return <ConversationListSkeleton count={4} />;
 }
 
-function HomeKpiGrid({ animationsEnabled, onNavigate }) {
+function HomeKpiGrid({ animationsEnabled }) {
   const { data: stats } = useSuspenseQuery({
     queryKey: ['stats'],
     queryFn: fetchStats
@@ -87,11 +82,9 @@ function HomeKpiGrid({ animationsEnabled, onNavigate }) {
         icon: MessageSquare,
         to: '/conversations',
         ariaLabel: 'View all sessions',
-        spotlightColor: 'rgba(255, 255, 255, 0.16)',
-        focusRing: 'group-focus-visible:ring-google-blue',
+        focusRing: 'focus-visible:ring-google-blue',
         brandColor: '#4285F4',
-        cardGradient: 'linear-gradient(135deg, #4285F4 0%, #3367D6 55%, #1E4D9E 100%)',
-        hoverShadow: 'hover:shadow-blue-950/20'
+        isDarkForeground: false
       },
       {
         id: 'locks',
@@ -100,11 +93,9 @@ function HomeKpiGrid({ animationsEnabled, onNavigate }) {
         icon: Radio,
         to: '/conversations?status=active',
         ariaLabel: 'View active sessions and presence locks',
-        spotlightColor: 'rgba(255, 255, 255, 0.16)',
-        focusRing: 'group-focus-visible:ring-google-red',
+        focusRing: 'focus-visible:ring-google-red',
         brandColor: '#EA4335',
-        cardGradient: 'linear-gradient(135deg, #EA4335 0%, #C53929 55%, #962317 100%)',
-        hoverShadow: 'hover:shadow-red-950/20',
+        isDarkForeground: false,
         isLive: activeLocks > 0
       },
       {
@@ -114,11 +105,9 @@ function HomeKpiGrid({ animationsEnabled, onNavigate }) {
         icon: Layers,
         to: '/conversations?sort=step_count&order=desc',
         ariaLabel: 'View sessions ordered by turn count',
-        spotlightColor: 'rgba(255, 255, 255, 0.16)',
-        focusRing: 'group-focus-visible:ring-google-yellow',
+        focusRing: 'focus-visible:ring-google-yellow',
         brandColor: '#FBBC05',
-        cardGradient: 'linear-gradient(135deg, #FBBC05 0%, #D99B04 55%, #9E6800 100%)',
-        hoverShadow: 'hover:shadow-amber-950/20'
+        isDarkForeground: true
       },
       {
         id: 'workspaces',
@@ -127,11 +116,9 @@ function HomeKpiGrid({ animationsEnabled, onNavigate }) {
         icon: FolderGit2,
         to: '/conversations?view=projects',
         ariaLabel: 'View workspace projects',
-        spotlightColor: 'rgba(255, 255, 255, 0.16)',
-        focusRing: 'group-focus-visible:ring-google-green',
+        focusRing: 'focus-visible:ring-google-green',
         brandColor: '#34A853',
-        cardGradient: 'linear-gradient(135deg, #34A853 0%, #278B43 55%, #1A6530 100%)',
-        hoverShadow: 'hover:shadow-emerald-950/20'
+        isDarkForeground: false
       }
     ],
     [totalSessions, activeLocks, totalTurns, totalProjects]
@@ -141,65 +128,51 @@ function HomeKpiGrid({ animationsEnabled, onNavigate }) {
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {kpiCards.map((card) => {
         const IconComponent = card.icon;
+        const textMainClass = card.isDarkForeground ? 'text-[#202124]' : 'text-white';
+        const textLabelClass = card.isDarkForeground ? 'text-[#202124]/90' : 'text-white/95';
+        const iconBoxClass = card.isDarkForeground
+          ? 'border-black/15 bg-black/10 text-[#202124] group-hover:bg-black/15'
+          : 'border-white/25 bg-white/15 text-white group-hover:bg-white/25';
+
         return (
-          <div
+          <Link
             key={card.id}
-            className="relative group cursor-pointer focus-visible:outline-none"
-            onClick={() => onNavigate(card.to)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onNavigate(card.to);
-              }
-            }}
+            to={card.to}
             aria-label={card.ariaLabel}
+            style={{ backgroundColor: card.brandColor }}
+            className={cn(
+              'group relative rounded-xl border border-black/10 p-4 sm:p-5 flex items-center justify-between gap-4 min-h-[105px] shadow-xs hover:shadow-md transition-shadow duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
+              animationsEnabled && 'transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0',
+              card.focusRing
+            )}
           >
-            <CardSpotlight
-              color={card.spotlightColor}
-              style={{ backgroundColor: card.brandColor, backgroundImage: card.cardGradient }}
-              className={cn(
-                'relative z-10 bg-transparent text-white border-white/20 hover:border-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] transition-all duration-300 ease-out hover:shadow-xl group-hover:shadow-xl focus-visible:outline-none group-focus-visible:ring-2 group-focus-visible:ring-offset-2',
-                animationsEnabled &&
-                  'group-hover:scale-[1.02] group-focus-visible:scale-[1.02] motion-reduce:group-hover:scale-100 motion-reduce:group-focus-visible:scale-100',
-                card.focusRing,
-                card.hoverShadow
-              )}
-            >
-              <div
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.16),transparent_60%),radial-gradient(circle_at_bottom_left,rgba(15,23,42,0.16),transparent_65%)]"
-                aria-hidden="true"
-              />
-              <div className="metric-grain-overlay" aria-hidden="true" />
+            <div className="flex flex-col justify-between h-full min-w-0 flex-1">
+              <span className={cn('text-xs font-bold block truncate tracking-wide', textLabelClass)}>
+                {card.title}
+              </span>
 
-              <div className="relative z-10 p-4 sm:p-5 flex items-center justify-between gap-4 h-full min-h-[105px]">
-                <div className="flex flex-col justify-between h-full min-w-0 flex-1">
-                  <span className="text-xs font-bold text-white/80 group-hover:text-white block truncate transition-colors duration-200 tracking-wide drop-shadow-xs">
-                    {card.title}
-                  </span>
-
-                  <div className="mt-3">
-                    <div className="text-3xl sm:text-4xl font-bold text-white font-sans tracking-tight leading-none flex items-center gap-2.5 drop-shadow-xs">
-                      <CountUp to={card.value} className="font-sans" />
-                      {card.isLive && (
-                        <span className="inline-flex rounded-full h-2.5 w-2.5 bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)] animate-pulse" />
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                <div
-                  className={cn(
-                    'w-11 h-11 sm:w-12 sm:h-12 rounded-xl border border-white/25 bg-white/15 backdrop-blur-md text-white flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] shrink-0 transition-all duration-200 group-hover:bg-white/20',
-                    animationsEnabled && 'group-hover:scale-105 motion-reduce:group-hover:scale-100'
+              <div className="mt-3">
+                <div className={cn('text-3xl sm:text-4xl font-bold font-sans tracking-tight leading-none flex items-center gap-2.5', textMainClass)}>
+                  <span className="tabular-nums">{card.value.toLocaleString()}</span>
+                  {card.isLive && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+                      <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden="true" />
+                      Live
+                    </span>
                   )}
-                >
-                  <IconComponent className="h-5 w-5 sm:h-6 sm:w-6 drop-shadow-xs" />
                 </div>
               </div>
-            </CardSpotlight>
-          </div>
+            </div>
+
+            <div
+              className={cn(
+                'w-11 h-11 sm:w-12 sm:h-12 rounded-xl border flex items-center justify-center shrink-0 transition-colors duration-200',
+                iconBoxClass
+              )}
+            >
+              <IconComponent className="h-5 w-5 sm:h-6 sm:w-6" />
+            </div>
+          </Link>
         );
       })}
     </div>
@@ -305,11 +278,13 @@ function HomeRecentFeed({
 
 export function HomePage() {
   const navigate = useNavigate();
+  const outletContext = useOutletContext() || {};
   const queryClient = useQueryClient();
   const { showSuccess } = useToast();
   const { settings } = useSettings();
   const defaultNesting = settings?.hideSubagentsByDefault === false ? 'all' : 'root';
   const [heroSearch, setHeroSearch] = React.useState('');
+  const [localSearchOpen, setLocalSearchOpen] = React.useState(false);
   const [showAllRecent, setShowAllRecent] = React.useState(false);
   const [deleteTarget, setDeleteTarget] = React.useState(null);
   const [recentNesting, setRecentNesting] = React.useState(defaultNesting);
@@ -319,7 +294,6 @@ export function HomePage() {
     setRecentNesting(defaultNesting);
   }, [defaultNesting]);
 
-  const greeting = React.useMemo(() => getDynamicGreeting(), []);
   const todayFormatted = React.useMemo(() => formatDate(new Date()), []);
 
   const handleCopyId = React.useCallback(
@@ -350,14 +324,23 @@ export function HomePage() {
   );
 
   const handleHeroSubmit = React.useCallback(
-    (query) => {
-      const trimmed = (query || heroSearch).trim();
+    (e) => {
+      e.preventDefault();
+      const trimmed = heroSearch.trim();
       if (trimmed) {
         navigate(`/conversations?search=${encodeURIComponent(trimmed)}`);
       }
     },
     [heroSearch, navigate]
   );
+
+  const handleOpenSearchModal = React.useCallback(() => {
+    if (outletContext.onOpenSearch) {
+      outletContext.onOpenSearch();
+    } else {
+      setLocalSearchOpen(true);
+    }
+  }, [outletContext]);
 
   const handleOpenConversation = React.useCallback(
     (conv) => {
@@ -379,30 +362,25 @@ export function HomePage() {
   const animationsEnabled = settings?.animationsEnabled !== false;
 
   return (
-    <div className="space-y-8 pb-12">
-      {/* Top Greeting & Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 pb-2">
-        <div className="flex-1 min-w-0 pr-4 sm:pr-8">
-          <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-wide leading-tight py-1">
-            <span
-              className={cn(
-                'animated-gradient-text',
-                settings?.animationsEnabled === false && '!animate-none'
-              )}
-            >
-              {greeting}!
+    <div className="space-y-6 pb-12">
+      {/* Compact Utilitarian Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3 flex-wrap">
+            <h1 className="text-2xl font-bold tracking-tight text-text-main">
+              Workspace Overview
+            </h1>
+            <span className="inline-flex items-center gap-1.5 text-xs text-text-muted font-medium">
+              <Calendar className="h-3.5 w-3.5 text-accent-blue shrink-0" />
+              <span>{todayFormatted}</span>
             </span>
-          </h1>
-          <p className="text-sm md:text-base text-text-muted mt-3 flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-accent-blue shrink-0" />
-            <b>{todayFormatted}</b>
-          </p>
+          </div>
         </div>
 
         <Button
           onClick={() => navigate('/conversations')}
           variant="secondary"
-          className="self-start md:self-auto gap-2 text-xs font-semibold shrink-0 cursor-pointer"
+          className="self-start sm:self-auto gap-2 text-xs font-semibold shrink-0 cursor-pointer"
         >
           <MessageSquare className="h-4 w-4 text-accent-blue" />
           <span>Browse All Sessions</span>
@@ -414,18 +392,42 @@ export function HomePage() {
         errorTitle="Failed to load dashboard stats"
         fallback={<HomeKpiSkeleton />}
       >
-        <HomeKpiGrid animationsEnabled={animationsEnabled} onNavigate={navigate} />
+        <HomeKpiGrid animationsEnabled={animationsEnabled} />
       </AsyncBoundary>
 
-      {/* Hero Search Bar with Animated Placeholders */}
-      <div className="w-full">
-        <HeroSearchInput
-          placeholders={SEARCH_PLACEHOLDERS}
-          value={heroSearch}
-          onChange={(e) => setHeroSearch(e.target.value)}
-          onSubmit={handleHeroSubmit}
-        />
-      </div>
+      {/* Clean Search Bar with Cmd+K Hint */}
+      <form onSubmit={handleHeroSubmit} className="w-full">
+        <div className="relative flex items-center rounded-xl bg-card border border-border-subtle shadow-xs hover:border-google-blue/60 focus-within:border-google-blue focus-within:ring-2 focus-within:ring-google-blue/25 transition-colors px-3.5 h-11">
+          <Search className="h-4 w-4 text-accent-blue shrink-0 mr-2.5" aria-hidden="true" />
+          <input
+            type="text"
+            value={heroSearch}
+            onChange={(e) => setHeroSearch(e.target.value)}
+            placeholder="Search conversations, prompts, or tool calls..."
+            aria-label="Search conversations, prompts, or tool calls"
+            className="flex-1 bg-transparent text-sm text-text-main placeholder:text-text-muted focus:outline-none"
+          />
+          {heroSearch && (
+            <button
+              type="button"
+              onClick={() => setHeroSearch('')}
+              aria-label="Clear search"
+              className="p-1 mr-1 rounded text-text-muted hover:text-text-main cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleOpenSearchModal}
+            title="Open full-text search modal (Cmd+K)"
+            aria-label="Open global search modal"
+            className="hidden sm:inline-flex items-center gap-1 rounded-md border border-border-subtle bg-surface-hover/70 px-2 py-1 font-mono text-[11px] font-medium text-text-muted hover:text-accent-blue hover:border-accent-blue-border transition-colors cursor-pointer shrink-0"
+          >
+            <span>⌘K</span>
+          </button>
+        </div>
+      </form>
 
       {/* Recent Activity Section (7-Day Limit, Collapsed to 5 with View More) */}
       <div className="space-y-4">
@@ -450,7 +452,7 @@ export function HomePage() {
                     className={cn(
                       'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
                       isActive
-                        ? 'bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-xs font-semibold'
+                        ? 'bg-accent-blue text-white shadow-xs font-semibold'
                         : 'text-accent-blue/80 hover:text-accent-blue hover:bg-white/70'
                     )}
                   >
@@ -499,6 +501,16 @@ export function HomePage() {
             onClose={handleCloseDelete}
             conversation={deleteTarget}
             onSuccess={handleDeleteSuccess}
+          />
+        </React.Suspense>
+      )}
+
+      {/* Fallback Search Modal when HomePage is rendered outside AppLayout */}
+      {localSearchOpen && (
+        <React.Suspense fallback={null}>
+          <LazySearchModal
+            isOpen={localSearchOpen}
+            onClose={() => setLocalSearchOpen(false)}
           />
         </React.Suspense>
       )}

@@ -222,7 +222,7 @@ export function ConversationsPage() {
   );
 
   const handleCopyResume = React.useCallback(
-    (id) => copyToClipboard(`antigravity --resume ${id}`, 'Resume command copied'),
+    (id) => copyToClipboard(`agy --conversation ${id}`, 'Resume command copied'),
     [copyToClipboard]
   );
 
@@ -262,7 +262,7 @@ export function ConversationsPage() {
     if (source && source !== 'all') {
       chips.push({
         id: 'source',
-        label: `Source: ${source === 'cli' ? 'Antigravity CLI' : 'Cursor IDE'}`,
+        label: `Source: ${source === 'cli' ? 'Antigravity CLI' : 'Antigravity IDE'}`,
         onRemove: () => setFilter('source', 'all')
       });
     }
@@ -368,7 +368,7 @@ export function ConversationsPage() {
                           className={cn(
                             'px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer flex items-center gap-1.5',
                             isActive
-                              ? 'bg-gradient-to-r from-google-blue to-accent-blue text-white shadow-xs font-semibold'
+                              ? 'bg-accent-blue text-white shadow-xs font-semibold'
                               : 'text-accent-blue/80 hover:text-accent-blue hover:bg-white/75'
                           )}
                         >
@@ -420,7 +420,7 @@ export function ConversationsPage() {
                     <SelectContent>
                       <SelectItem value="all" className="text-xs">All Sources</SelectItem>
                       <SelectItem value="cli" className="text-xs">Antigravity CLI</SelectItem>
-                      <SelectItem value="ide" className="text-xs">Cursor IDE</SelectItem>
+                      <SelectItem value="ide" className="text-xs">Antigravity IDE</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

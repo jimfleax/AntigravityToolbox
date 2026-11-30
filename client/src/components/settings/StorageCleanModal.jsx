@@ -17,14 +17,14 @@ import {
   Loader2,
   HardDrive,
   FileCheck2,
-  Sparkles
+  Database
 } from 'lucide-react';
 
 const TARGET_META = {
   tmp: {
     title: 'Clear Ephemeral Workspaces',
     description: 'Deletes build artifacts, detached worktrees, and temporary caches in ~/.gemini/tmp/',
-    badge: 'High Yield (~1.3 GB)',
+    badge: 'Ephemeral Cache',
     variant: 'destructive'
   },
   scratches: {
@@ -57,6 +57,7 @@ export function StorageCleanModal({
   isOpen,
   onClose,
   target,
+  estimatedSize,
   onSuccess
 }) {
   const queryClient = useQueryClient();
@@ -68,6 +69,7 @@ export function StorageCleanModal({
     badge: 'Cleanup',
     variant: 'default'
   };
+  const badgeLabel = target === 'tmp' && estimatedSize ? `Ephemeral Cache (${estimatedSize})` : meta.badge;
 
   // Preflight dry-run check
   const {
@@ -106,7 +108,7 @@ export function StorageCleanModal({
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-presence-destructive-surface border border-presence-destructive-border text-presence-destructive">
               {target === 'vacuum' ? (
-                <Sparkles className="h-5 w-5 text-accent-blue" />
+                <Database className="h-5 w-5 text-accent-blue" />
               ) : (
                 <AlertTriangle className="h-5 w-5" />
               )}
@@ -131,7 +133,7 @@ export function StorageCleanModal({
                 Recoverable Space
               </span>
               <Badge variant={meta.variant} className="text-[10px]">
-                {meta.badge}
+                {badgeLabel}
               </Badge>
             </div>
 
@@ -200,7 +202,7 @@ export function StorageCleanModal({
               </>
             ) : target === 'vacuum' ? (
               <>
-                <Sparkles className="h-3.5 w-3.5" />
+                <Database className="h-3.5 w-3.5" />
                 <span>Execute VACUUM</span>
               </>
             ) : (

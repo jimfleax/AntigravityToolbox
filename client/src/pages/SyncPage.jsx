@@ -20,6 +20,7 @@ import {
 import { formatFileSize } from '../lib/formatters.js';
 import { useToast } from '../components/ui/toast.jsx';
 import { useAuth } from '../hooks/useAuth.jsx';
+import { useSettings } from '../hooks/useSettings.js';
 import { useSyncJobProgress } from '../hooks/useSyncJobProgress.js';
 import {
   cancelSyncJob,
@@ -81,10 +82,12 @@ function parsePreselectToken(raw) {
 
 export function SyncPage() {
   const { user } = useAuth();
+  const { settings } = useSettings();
   const { showSuccess, showError } = useToast();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const prefersReducedMotion = useReducedMotion();
+  const disableMotion = prefersReducedMotion || settings?.animationsEnabled === false;
 
   const [mode, setMode] = React.useState('backup');
   const [selectionMode, setSelectionMode] = React.useState('all');
@@ -479,7 +482,7 @@ export function SyncPage() {
       )}
 
       {/* Unified Mode & Sync Controls Header Strip */}
-      <div className="rounded-xl border border-accent-blue-border/85 bg-gradient-to-r from-white via-white to-accent-blue-surface/35 p-2 sm:px-3 sm:py-2.5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="rounded-xl border border-border-subtle bg-card p-2 sm:px-3 sm:py-2.5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           {/* Segmented Mode Pill */}
           <div className="inline-flex rounded-lg border border-accent-blue-border/80 bg-accent-blue-surface/60 p-1">
@@ -497,9 +500,9 @@ export function SyncPage() {
                 >
                   {active && (
                     <motion.span
-                      layoutId={prefersReducedMotion ? undefined : 'sync-mode-pill'}
-                      className="absolute inset-0 rounded-md bg-gradient-to-r from-google-blue to-accent-blue shadow-sm"
-                      transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', bounce: 0.2, duration: 0.35 }}
+                      layoutId={disableMotion ? undefined : 'sync-mode-pill'}
+                      className="absolute inset-0 rounded-md bg-accent-blue shadow-sm"
+                      transition={disableMotion ? { duration: 0 } : { type: 'spring', bounce: 0.2, duration: 0.35 }}
                     />
                   )}
                   <Icon className="relative z-10 h-3.5 w-3.5" />
@@ -617,7 +620,7 @@ export function SyncPage() {
                         setPickerPreset(null);
                         setSelectionMode('custom');
                       }}
-                      className="rounded-full border border-google-blue bg-gradient-to-r from-google-blue to-accent-blue px-2.5 py-1 text-[11px] font-semibold text-white hover:opacity-90 cursor-pointer transition-opacity shadow-2xs"
+                      className="rounded-full border border-accent-blue bg-accent-blue px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-accent-blue-hover cursor-pointer transition-colors shadow-2xs"
                     >
                       Browse All Items →
                     </button>

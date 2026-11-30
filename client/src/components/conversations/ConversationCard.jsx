@@ -16,28 +16,28 @@ import { cn } from '../../lib/utils.js';
 
 const CONVERSATION_ACCENTS = {
   active: {
-    card: 'border-presence-active-border border-l-4 border-l-google-green bg-gradient-to-br from-white via-white to-presence-active-surface/45 hover:border-google-green/70 hover:shadow-[0_6px_20px_-6px_rgba(52,168,83,0.22)]',
-    prompt: 'bg-presence-active-surface/50 border-presence-active-border border-l-3 border-l-google-green',
+    card: 'border-presence-active-border border-l-4 border-l-google-green bg-card hover:border-google-green/70 hover:shadow-md',
+    prompt: 'bg-surface-hover/70 border-border-subtle/80',
     titleHover: 'group-hover:text-presence-active',
     divider: 'border-presence-active-border/60'
   },
   subagent: {
-    card: 'border-accent-purple-border border-l-4 border-l-accent-purple bg-gradient-to-br from-white via-white to-accent-purple-surface/45 hover:border-accent-purple/70 hover:shadow-[0_6px_20px_-6px_rgba(132,48,206,0.22)]',
-    prompt: 'bg-accent-purple-surface/50 border-accent-purple-border border-l-3 border-l-accent-purple',
+    card: 'border-accent-purple-border border-l-4 border-l-accent-purple bg-card hover:border-accent-purple/70 hover:shadow-md',
+    prompt: 'bg-surface-hover/70 border-border-subtle/80',
     titleHover: 'group-hover:text-accent-purple',
     divider: 'border-accent-purple-border/60'
   },
   ide: {
-    card: 'border-accent-blue-border border-l-4 border-l-google-blue bg-gradient-to-br from-white via-white to-accent-blue-surface/40 hover:border-google-blue/70 hover:shadow-[0_6px_20px_-6px_rgba(66,133,244,0.22)]',
-    prompt: 'bg-accent-blue-surface/50 border-accent-blue-border border-l-3 border-l-google-blue',
+    card: 'border-border-subtle bg-card hover:border-google-blue/60 hover:shadow-md',
+    prompt: 'bg-surface-hover/70 border-border-subtle/80',
     titleHover: 'group-hover:text-accent-blue',
-    divider: 'border-accent-blue-border/60'
+    divider: 'border-border-subtle'
   },
   cli: {
-    card: 'border-accent-blue-border border-l-4 border-l-accent-blue bg-gradient-to-br from-white via-accent-blue-surface/15 to-accent-purple-surface/25 hover:border-accent-blue/70 hover:shadow-[0_6px_20px_-6px_rgba(26,115,232,0.22)]',
-    prompt: 'bg-accent-blue-surface/45 border-accent-blue-border border-l-3 border-l-accent-blue',
+    card: 'border-border-subtle bg-card hover:border-accent-blue/60 hover:shadow-md',
+    prompt: 'bg-surface-hover/70 border-border-subtle/80',
     titleHover: 'group-hover:text-accent-blue',
-    divider: 'border-accent-blue-border/60'
+    divider: 'border-border-subtle'
   }
 };
 
@@ -81,7 +81,7 @@ export const ConversationCard = React.memo(function ConversationCard({
       accent="none"
       onClick={handleCardClick}
       className={cn(
-        'p-5 hover:shadow-md transition-all cursor-pointer group border select-none',
+        'p-5 transition-all cursor-pointer group border select-none focus-within:ring-2 focus-within:ring-accent-blue/35',
         accentTheme.card,
         className
       )}
@@ -90,9 +90,18 @@ export const ConversationCard = React.memo(function ConversationCard({
         <div className="min-w-0 flex-1">
           {/* Header with Title and Relevant Status Badges */}
           <div className="flex items-center gap-2 flex-wrap mb-1">
-            <h3 className={cn('text-base font-semibold text-text-main transition-colors truncate', accentTheme.titleHover)}>
-              {conversation.title || 'Untitled Session'}
-            </h3>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleCardClick();
+              }}
+              className="text-left min-w-0 max-w-full rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue cursor-pointer"
+            >
+              <h3 className={cn('text-base font-semibold text-text-main transition-colors truncate', accentTheme.titleHover)}>
+                {conversation.title || 'Untitled Session'}
+              </h3>
+            </button>
 
             {isLocked && (
               <span className="flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-presence-active-surface text-presence-active border border-presence-active-border">

@@ -139,9 +139,9 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
   const displayName = user?.name || user?.email || 'Signed-in User';
 
   return (
-    <aside className="w-64 border-r border-accent-blue-border/75 bg-gradient-to-b from-white via-white to-accent-blue-surface/25 flex flex-col shrink-0 h-full overflow-hidden select-none shadow-xs [contain:layout_style_paint]">
+    <aside className="w-64 border-r border-border-subtle bg-card flex flex-col shrink-0 h-full overflow-hidden select-none shadow-2xs [contain:layout_style_paint]">
       {/* Brand Header */}
-      <div className="h-16 shrink-0 flex items-center gap-3 px-5 border-b border-accent-blue-border/60 bg-gradient-to-r from-accent-blue-surface/30 via-white to-accent-purple-surface/20">
+      <div className="h-16 shrink-0 flex items-center gap-3 px-5 border-b border-border-subtle bg-card">
         <div className="relative">
           <img
             src="/icon-192x192.png"
@@ -194,6 +194,7 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
               key={item.to}
               to={item.to}
               end={item.end}
+              state={item.to === '/' ? { explicitHome: true } : undefined}
               onMouseEnter={() => preloadRoute(item.to)}
               onFocus={() => preloadRoute(item.to)}
               className={({ isActive }) =>

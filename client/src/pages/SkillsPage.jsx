@@ -12,7 +12,6 @@ import { SleekMarkdownReader } from '../components/artifacts/SleekMarkdownReader
 import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
 import { EntityGridSkeleton, SplitReaderSkeleton } from '../components/common/Skeletons.jsx';
 import { InfiniteScrollSentinel } from '../components/common/InfiniteScrollSentinel.jsx';
-import { ScrollTopFade, useScrollRefState } from '../components/common/ScrollTopFade.jsx';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Dialog, DialogContent } from '../components/ui/dialog.jsx';
@@ -30,7 +29,7 @@ const SOURCE_TABS = [
   {
     id: 'all',
     label: 'All Skills',
-    activeClass: 'bg-gradient-to-r from-google-blue to-accent-blue text-white border-google-blue shadow-xs',
+    activeClass: 'bg-accent-blue text-white border-accent-blue shadow-xs',
     inactiveClass: 'bg-accent-blue-surface/45 text-accent-blue border-accent-blue-border hover:bg-accent-blue-surface/85'
   },
   {
@@ -67,12 +66,6 @@ function SkillsBody({
   onBackupSkill,
   onStatsUpdate
 }) {
-  const {
-    ref: listScrollRef,
-    setRef: setListScrollRef,
-    isScrolled: isListScrolled
-  } = useScrollRefState(2);
-
   const {
     data,
     hasNextPage,
@@ -131,50 +124,41 @@ function SkillsBody({
   if (viewMode === 'split') {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left Column: Skills Cards List */}
+        {/* Left Column: Natural Full-Page Flow Master List */}
         <div
           className={cn(
-            'space-y-3 transition-all',
+            'space-y-3 transition-all min-w-0',
             readerExpanded ? 'hidden' : 'lg:col-span-5'
           )}
         >
-          <div className="relative">
-            <ScrollTopFade
-              sticky={false}
-              visible={isListScrolled}
-              className="right-1.5"
-            />
-            <div
-              ref={setListScrollRef}
-              className={cn(
-                'space-y-3 max-h-[calc(100vh-210px)] overflow-y-auto pr-1 transition-opacity duration-150',
-                isFetching && !isFetchingNextPage && 'opacity-70'
-              )}
-            >
-              {skills.map((sk) => (
-                <SkillCard
-                  key={sk.path}
-                  skill={sk}
-                  isSelected={Boolean(selectedSkill && selectedSkill.path === sk.path)}
-                  onSelect={onSelectSkill}
-                  onOpenEditor={onOpenEditor}
-                  onRevealFolder={onRevealFolder}
-                  onCopyTrigger={onCopyTrigger}
-                  onCopyPath={onCopyPath}
-                  onBackup={onBackupSkill}
-                />
-              ))}
-
-              <InfiniteScrollSentinel
-                hasNextPage={hasNextPage}
-                isFetchingNextPage={isFetchingNextPage}
-                fetchNextPage={fetchNextPage}
-                totalLoaded={skills.length}
-                totalCount={totalCount}
-                itemLabel="skills"
-                rootRef={listScrollRef}
+          <div
+            className={cn(
+              'space-y-3 transition-opacity duration-150',
+              isFetching && !isFetchingNextPage && 'opacity-70'
+            )}
+          >
+            {skills.map((sk) => (
+              <SkillCard
+                key={sk.path}
+                skill={sk}
+                isSelected={Boolean(selectedSkill && selectedSkill.path === sk.path)}
+                onSelect={onSelectSkill}
+                onOpenEditor={onOpenEditor}
+                onRevealFolder={onRevealFolder}
+                onCopyTrigger={onCopyTrigger}
+                onCopyPath={onCopyPath}
+                onBackup={onBackupSkill}
               />
-            </div>
+            ))}
+
+            <InfiniteScrollSentinel
+              hasNextPage={hasNextPage}
+              isFetchingNextPage={isFetchingNextPage}
+              fetchNextPage={fetchNextPage}
+              totalLoaded={skills.length}
+              totalCount={totalCount}
+              itemLabel="skills"
+            />
           </div>
         </div>
 
@@ -183,7 +167,7 @@ function SkillsBody({
           className={cn(
             'transition-all',
             readerExpanded ? 'lg:col-span-12' : 'lg:col-span-7',
-            'h-[calc(100vh-210px)] sticky top-28'
+            'h-[calc(100vh-140px)] min-h-[420px] sticky top-28'
           )}
         >
           <SleekMarkdownReader

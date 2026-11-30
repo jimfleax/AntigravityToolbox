@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import {
   Terminal,
   FileText,
@@ -15,6 +15,7 @@ import {
   AlertCircle,
   Clock,
 } from 'lucide-react';
+import { useSettings } from '../../hooks/useSettings.js';
 import { cn } from '../../lib/utils.js';
 
 /**
@@ -42,9 +43,16 @@ function getToolIcon(name = '') {
  * - className: string
  */
 export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded = false, className }) {
+  const { settings } = useSettings();
+  const prefersReducedMotion = useReducedMotion();
+  const disableMotion = prefersReducedMotion || settings?.animationsEnabled === false;
   const [isExpanded, setIsExpanded] = React.useState(defaultExpanded);
   const [copiedArgs, setCopiedArgs] = React.useState(false);
   const [copiedOutput, setCopiedOutput] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsExpanded(defaultExpanded);
+  }, [defaultExpanded]);
 
   if (!toolCall) return null;
 
@@ -100,23 +108,16 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
           ? 'border-presence-destructive-border bg-presence-destructive-surface/25'
           : isRunning
             ? 'border-google-blue/60 bg-accent-blue-surface/35'
-            : 'border-accent-blue-border/80 bg-gradient-to-r from-accent-blue-surface/25 via-white to-white hover:border-google-blue/50',
+            : 'border-border-subtle bg-card hover:border-google-blue/50',
         isExpanded && 'shadow-xs',
         className
       )}
     >
       {/* Collapsed Header / Single-line chip */}
-      <div
-        role="button"
-        tabIndex={0}
+      <button
+        type="button"
         onClick={() => setIsExpanded((prev) => !prev)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            setIsExpanded((prev) => !prev);
-          }
-        }}
-        className="flex items-center justify-between gap-3 px-3 py-2 cursor-pointer select-none text-xs"
+        className="w-full text-left flex items-center justify-between gap-3 px-3 py-2 cursor-pointer select-none text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-blue"
         aria-expanded={isExpanded}
       >
         {/* Left: Icon & Human-friendly Title */}
@@ -142,12 +143,12 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
           <span
             className={cn(
               'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold uppercase',
-              isRunning && 'bg-blue-50 text-accent-blue border border-accent-blue-border animate-pulse',
+              isRunning && 'bg-accent-blue-surface text-accent-blue border border-accent-blue-border',
               isFailed && 'bg-presence-destructive-surface text-presence-destructive border border-presence-destructive-border',
               !isRunning && !isFailed && 'bg-presence-active-surface text-presence-active border border-presence-active-border'
             )}
           >
-            {isRunning && <span className="h-1.5 w-1.5 rounded-full bg-accent-blue animate-ping" />}
+            {isRunning && <span className="h-1.5 w-1.5 rounded-full bg-accent-blue animate-pulse motion-reduce:animate-none" />}
             {isFailed && <AlertCircle className="h-2.5 w-2.5" />}
             {!isRunning && !isFailed && <Check className="h-2.5 w-2.5" />}
             <span>{rawStatus}</span>
@@ -155,22 +156,22 @@ export const CallChip = React.memo(function CallChip({ toolCall, defaultExpanded
 
           <motion.div
             animate={{ rotate: isExpanded ? 180 : 0 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: disableMotion ? 0 : 0.2 }}
             className="text-text-muted hover:text-text-main"
           >
             <ChevronDown className="h-3.5 w-3.5" />
           </motion.div>
         </div>
-      </div>
+      </button>
 
       {/* Expanded Details Drawer */}
       <AnimatePresence initial={false}>
         {isExpanded && (
           <motion.div
-            initial={{ height: 0, opacity: 0 }}
+            initial={disableMotion ? false : { height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: 'easeOut' }}
+            transition={{ duration: disableMotion ? 0 : 0.2, ease: 'easeOut' }}
             className="overflow-hidden border-t border-accent-blue-border/60 bg-accent-blue-surface/20 text-xs"
           >
             <div className="p-3 space-y-2.5">

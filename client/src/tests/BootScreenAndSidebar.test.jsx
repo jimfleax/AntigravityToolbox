@@ -2,23 +2,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { BootScreen } from '../components/layout/BootScreen.jsx';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Sidebar } from '../components/layout/Sidebar.jsx';
 import { AuthProvider } from '../hooks/useAuth.jsx';
 import { useSettings } from '../hooks/useSettings.js';
 import { ToastProvider } from '../components/ui/toast.jsx';
 import * as routePreload from '../lib/routePreload.js';
 
-function UnrelatedFetchingProbe() {
-  useQuery({
-    queryKey: ['conversations', 'list'],
-    queryFn: () => new Promise(() => {}) // never resolves
-  });
-  return null;
-}
-
-describe('BootScreen & Sidebar', () => {
+describe('Sidebar', () => {
   const originalFetch = globalThis.fetch;
   const originalMatchMedia = window.matchMedia;
 
@@ -30,87 +21,6 @@ describe('BootScreen & Sidebar', () => {
     globalThis.fetch = originalFetch;
     window.matchMedia = originalMatchMedia;
     vi.useRealTimers();
-  });
-
-  it('BootScreen dismisses within <= 2.5s when unauthenticated even if non-auth queries are fetching', async () => {
-    globalThis.fetch = vi.fn(async (url) => {
-      if (String(url).includes('/api/auth/session')) {
-        return {
-          ok: true,
-          status: 200,
-          headers: { get: () => 'application/json' },
-          json: async () => ({ authenticated: false, offlineGrace: false, user: null, driveConnected: false })
-        };
-      }
-      return {
-        ok: true,
-        status: 200,
-        headers: { get: () => 'application/json' },
-        json: async () => ({ configured: true })
-      };
-    });
-
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } }
-    });
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/signin']}>
-          <AuthProvider>
-            <UnrelatedFetchingProbe />
-            <BootScreen />
-          </AuthProvider>
-        </MemoryRouter>
-      </QueryClientProvider>
-    );
-
-    expect(screen.getByAltText('Antigravity Logo')).toBeInTheDocument();
-
-    await waitFor(
-      () => {
-        expect(screen.queryByAltText('Antigravity Logo')).not.toBeInTheDocument();
-      },
-      { timeout: 2500 }
-    );
-  });
-
-  it('BootScreen dismisses immediately when prefers-reduced-motion is enabled', async () => {
-    window.matchMedia = vi.fn().mockImplementation((query) => ({
-      matches: query === '(prefers-reduced-motion: reduce)',
-      media: query,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn()
-    }));
-
-    globalThis.fetch = vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      headers: { get: () => 'application/json' },
-      json: async () => ({ authenticated: false, offlineGrace: false, user: null, driveConnected: false })
-    }));
-
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } }
-    });
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/signin']}>
-          <AuthProvider>
-            <BootScreen />
-          </AuthProvider>
-        </MemoryRouter>
-      </QueryClientProvider>
-    );
-
-    await waitFor(() => {
-      expect(screen.queryByAltText('Antigravity Logo')).not.toBeInTheDocument();
-    });
   });
 
   it('Sidebar shows user profile with avatar fallback, Drive status dot, and Sign Out with active sync warning dialog', async () => {

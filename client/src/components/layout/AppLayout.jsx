@@ -43,13 +43,7 @@ export function AppLayout() {
   return (
     <ToastProvider>
       <MainScrollContext.Provider value={mainScrollRef}>
-        <div
-          className="flex flex-col h-screen w-full overflow-hidden bg-canvas text-text-main font-sans"
-          style={{
-            backgroundImage:
-              'radial-gradient(circle at 15% 10%, rgba(66, 133, 244, 0.06), transparent 40%), radial-gradient(circle at 88% 18%, rgba(132, 48, 206, 0.045), transparent 38%), radial-gradient(circle at 80% 88%, rgba(52, 168, 83, 0.045), transparent 42%)'
-          }}
-        >
+        <div className="flex flex-col h-screen w-full overflow-hidden bg-canvas text-text-main font-sans">
           <TitleBar />
           <div className="flex flex-1 min-h-0 overflow-hidden">
             <Sidebar onOpenSearch={handleOpenSearch} />
@@ -63,7 +57,7 @@ export function AppLayout() {
                 <ScrollTopFade visible={isMainScrolled} />
                 <div className="p-4 sm:p-6 md:p-8">
                   <AsyncBoundary variant="page" fallback={<PageSkeleton />}>
-                    <Outlet />
+                    <Outlet context={{ onOpenSearch: handleOpenSearch }} />
                   </AsyncBoundary>
                 </div>
               </main>

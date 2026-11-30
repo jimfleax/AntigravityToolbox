@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Save,
   CheckCircle2,
+  AlertCircle,
   FolderGit2,
   Sliders,
   Code2
@@ -116,8 +117,8 @@ export function TerminalSettingsTab() {
       : (formState.terminal_emulator === 'auto' ? (statusData?.terminal?.detected || 'auto-detected') : formState.terminal_emulator);
 
     const sampleCommand = formState.cli_resume_template
-      .replace('{id}', 'conv_demo123')
-      .replace('{workspace}', '~/Projects/my-app');
+      .replaceAll('{id}', 'conv_demo123')
+      .replaceAll('{workspace}', '~/Projects/my-app');
 
     showSuccess(
       'Launcher Test Validated',
@@ -129,9 +130,16 @@ export function TerminalSettingsTab() {
   const detectedAvailable = statusData?.terminal?.available || [];
   const allTerminals = Array.from(new Set([...COMMON_TERMINALS, ...detectedAvailable]));
 
+  const trimmedTemplate = formState.cli_resume_template.trim();
+  const isTemplateValid = trimmedTemplate.includes('{id}');
+
+  const previewCliCommand = formState.cli_resume_template
+    .replaceAll('{id}', 'conv_demo123')
+    .replaceAll('{workspace}', '~/Projects/my-app');
+
   const previewCommand = formState.terminal_emulator === 'custom'
-    ? `${formState.custom_terminal_command || 'custom-term'} bash -c "${formState.cli_resume_template.replace('{id}', 'conv_demo123')}; exec bash"`
-    : `${formState.terminal_emulator === 'auto' ? (statusData?.terminal?.detected || 'x-terminal-emulator') : formState.terminal_emulator} -- bash -c "${formState.cli_resume_template.replace('{id}', 'conv_demo123')}; exec bash"`;
+    ? `${formState.custom_terminal_command || 'custom-term'} bash -c "${previewCliCommand}; exec bash"`
+    : `${formState.terminal_emulator === 'auto' ? (statusData?.terminal?.detected || 'x-terminal-emulator') : formState.terminal_emulator} -- bash -c "${previewCliCommand}; exec bash"`;
 
   return (
     <div className="space-y-6">
@@ -252,10 +260,17 @@ export function TerminalSettingsTab() {
             <span className="font-semibold uppercase tracking-wider text-[10px]">
               Command Execution Preview
             </span>
-            <span className="flex items-center gap-1 text-presence-active font-medium">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              Valid template
-            </span>
+            {isTemplateValid ? (
+              <span className="flex items-center gap-1 text-presence-active font-medium">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Valid template
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 text-presence-warning font-medium">
+                <AlertCircle className="h-3.5 w-3.5" />
+                Include {'{id}'} placeholder
+              </span>
+            )}
           </div>
           <div className="font-mono text-[11px] text-text-main select-all truncate py-1.5 px-2.5 rounded-lg bg-surface-hover/70 border border-border-subtle/40">
             {previewCommand}

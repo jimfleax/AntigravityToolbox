@@ -101,6 +101,11 @@ export function StorageBreakdownTab() {
 
   const categories = storageData?.categories || [];
   const totalFormatted = storageData?.total_formatted || '0 B';
+  const tempCategory = React.useMemo(
+    () => categories.find((c) => c.id === 'temp_cache'),
+    [categories]
+  );
+  const tempSizeFormatted = tempCategory?.formatted_size || '';
 
   // Find currently selected category or default to first
   const activeCategory = React.useMemo(() => {
@@ -178,7 +183,7 @@ export function StorageBreakdownTab() {
               className="gap-1.5 text-presence-destructive hover:bg-presence-destructive-surface cursor-pointer text-xs"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span>Clear Temp (~1.3 GB)</span>
+              <span>{tempSizeFormatted ? `Clear Temp (${tempSizeFormatted})` : 'Clear Temp'}</span>
             </Button>
 
             <Button
@@ -199,7 +204,7 @@ export function StorageBreakdownTab() {
               onClick={() => setCleanModalTarget('vacuum')}
               className="gap-1.5 text-accent-blue hover:bg-accent-blue-surface cursor-pointer text-xs"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <Database className="h-3.5 w-3.5" />
               <span>VACUUM DB</span>
             </Button>
 
@@ -560,6 +565,7 @@ export function StorageBreakdownTab() {
         <StorageCleanModal
           isOpen={Boolean(cleanModalTarget)}
           target={cleanModalTarget}
+          estimatedSize={cleanModalTarget === 'tmp' ? tempSizeFormatted : undefined}
           onClose={() => setCleanModalTarget(null)}
           onSuccess={() => refetch()}
         />
