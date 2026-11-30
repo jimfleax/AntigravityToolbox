@@ -112,10 +112,10 @@ export function createRestoreRouter({ resolveDriveAdapter } = {}) {
     }
   });
 
-  router.get('/restore/jobs', (req, res, next) => {
+  router.get('/restore/jobs', async (req, res, next) => {
     try {
       const ctx = getContext(req);
-      return res.json(listRestoreJobs({ hubDb: ctx.hubDb, ownerId: req.ownerId }));
+      return res.json(await listRestoreJobs({ hubDb: ctx.hubDb, ownerId: req.ownerId }));
     } catch (err) {
       return next(err);
     }

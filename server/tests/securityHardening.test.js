@@ -941,7 +941,7 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
   });
 
   describe('8. Round-2 Critic Audit Fixes: Cleanup Symlinks, DB Isolation, Electron URLs, ELOOP & Input Validation', () => {
-    it('blocks symlink escapes in executeStorageCleanup without deleting or truncating external files', () => {
+    it('blocks symlink escapes in executeStorageCleanup without deleting or truncating external files', async () => {
       const externalScratch = path.join(outsideDir, 'keep-me.txt');
       fs.writeFileSync(externalScratch, 'DO_NOT_DELETE');
       const externalLog = path.join(outsideDir, 'external.log');
@@ -951,9 +951,9 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
       fs.mkdirSync(convBrain, { recursive: true });
       fs.symlinkSync(outsideDir, path.join(convBrain, 'scratch'), 'dir');
 
-      expect(() => executeStorageCleanup('scratches', { rootDir: tempDir, dryRun: false })).toThrow();
+      await expect(executeStorageCleanup('scratches', { rootDir: tempDir, dryRun: false })).rejects.toThrow();
       try {
-        executeStorageCleanup('scratches', { rootDir: tempDir, dryRun: false });
+        await executeStorageCleanup('scratches', { rootDir: tempDir, dryRun: false });
       } catch (err) {
         expect(err.status).toBe(403);
         expect(err.code).toBe('PATH_TRAVERSAL');
@@ -963,7 +963,7 @@ describe('Phase 0 Security, Presence Lock & Symlink Hardening', () => {
       const cliRoot = path.join(tempDir, 'antigravity-cli');
       fs.symlinkSync(externalLog, path.join(cliRoot, 'cli.log'));
       try {
-        executeStorageCleanup('logs', { rootDir: tempDir, dryRun: false });
+        await executeStorageCleanup('logs', { rootDir: tempDir, dryRun: false });
         expect.fail('Expected PATH_TRAVERSAL for symlinked cli.log');
       } catch (err) {
         expect(err.status).toBe(403);

@@ -15,11 +15,11 @@ import { sendApiError, resolveRequestDb } from "../utils/httpError.js";
  * Handles fetching full diagnostic status for the Antigravity system.
  * GET /api/system/status
  */
-export function getSystemStatusHandler(req, res, next) {
+export async function getSystemStatusHandler(req, res, next) {
   try {
     const rootDir = req.app.locals.rootDir;
     const db = resolveRequestDb(req);
-    const status = getSystemStatus(db, rootDir);
+    const status = await getSystemStatus(db, rootDir);
     res.json({
       success: true,
       status: "ok",
@@ -112,11 +112,11 @@ export function refreshDatabaseHandler(req, res, next) {
  * Handles fetching storage breakdown analytics.
  * GET /api/system/storage
  */
-export function getStorageBreakdownHandler(req, res, next) {
+export async function getStorageBreakdownHandler(req, res, next) {
   try {
     const rootDir = req.app.locals.rootDir;
     const refresh = req.query.refresh === 'true' || req.query.refresh === true;
-    const data = getStorageBreakdown(rootDir, { refresh });
+    const data = await getStorageBreakdown(rootDir, { refresh });
     res.json({
       success: true,
       storage: data,
@@ -131,7 +131,7 @@ export function getStorageBreakdownHandler(req, res, next) {
  * Handles executing storage cleanup tasks (dryRun or live).
  * POST /api/system/storage/clean
  */
-export function storageCleanHandler(req, res, next) {
+export async function storageCleanHandler(req, res, next) {
   try {
     const { target, dryRun } = req.body || {};
     if (!target) {
@@ -145,7 +145,7 @@ export function storageCleanHandler(req, res, next) {
 
     const rootDir = req.app.locals.rootDir;
     const db = req.app.locals.db;
-    const result = executeStorageCleanup(target, {
+    const result = await executeStorageCleanup(target, {
       dryRun: Boolean(dryRun),
       rootDir,
       db

@@ -14,7 +14,9 @@ import {
   Check,
   X,
   FolderGit2,
-  RotateCcw
+  RotateCcw,
+  AlertCircle,
+  RefreshCw
 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs.jsx';
 import { Input } from '../ui/input.jsx';
@@ -227,6 +229,9 @@ const InventoryTableRow = React.memo(function InventoryTableRow({
 export function SelectiveBackupPicker({
   inventory,
   isLoading,
+  isError = false,
+  error = null,
+  onRetry = null,
   selectedChats,
   selectedArtifacts,
   selectedSkills,
@@ -286,9 +291,15 @@ export function SelectiveBackupPicker({
     return Array.from(set).sort();
   }, [normalized.artifacts]);
 
+  const deferredSearchQuery = React.useDeferredValue(filters.searchQuery);
+  const deferredFilters = React.useMemo(
+    () => (deferredSearchQuery === filters.searchQuery ? filters : { ...filters, searchQuery: deferredSearchQuery }),
+    [filters, deferredSearchQuery]
+  );
+
   const filteredItems = React.useMemo(
-    () => filterNormalizedItems(normalized.all, activeTab, filters, includeSubagents),
-    [normalized.all, activeTab, filters, includeSubagents]
+    () => filterNormalizedItems(normalized.all, activeTab, deferredFilters, includeSubagents),
+    [normalized.all, activeTab, deferredFilters, includeSubagents]
   );
 
   const sortedItems = React.useMemo(
@@ -1060,6 +1071,28 @@ export function SelectiveBackupPicker({
                 </div>
               ))}
             </div>
+          ) : isError ? (
+            <div className="p-8 text-center space-y-2.5" role="alert">
+              <AlertCircle className="h-6 w-6 text-presence-destructive mx-auto" />
+              <p className="text-xs font-medium text-text-main">
+                Failed to load workspace inventory
+              </p>
+              <p className="text-[11px] text-text-muted max-w-md mx-auto">
+                {error?.message || 'An error occurred while scanning workspace items.'}
+              </p>
+              {onRetry && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs gap-1.5"
+                  onClick={onRetry}
+                >
+                  <RefreshCw className="h-3 w-3" />
+                  Retry
+                </Button>
+              )}
+            </div>
           ) : flatRows.length === 0 ? (
             <div className="p-8 text-center space-y-2">
               <p className="text-xs font-medium text-text-main">No matching items found.</p>
@@ -1077,7 +1110,7 @@ export function SelectiveBackupPicker({
             </div>
           ) : useFallbackWindow ? (
             <div>
-              {flatRows.slice(0, 40).map((row) =>
+              {flatRows.slice(0, 12).map((row) =>
                 row.kind === 'group' ? (
                   <GroupHeaderRow
                     key={row.id}

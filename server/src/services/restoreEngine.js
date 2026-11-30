@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
 import {
   getAntigravityPaths,
@@ -704,39 +705,48 @@ export async function executeRestore({
   }
 }
 
-export function listRestoreJobs({ hubDb, ownerId }) {
+export async function listRestoreJobs({ hubDb, ownerId }) {
   const rows = hubDb.all(
     'SELECT * FROM restore_jobs WHERE owner_id = ? ORDER BY created_at DESC',
     ownerId
   );
-  return {
-    jobs: rows.map((r) => ({
-      restoreId: r.restore_id,
-      snapshotId: r.snapshot_id,
-      conflictPolicy: r.conflict_policy,
-      pathRemaps: (() => {
+  const jobs = await Promise.all(
+    rows.map(async (r) => {
+      let canRollback = false;
+      if (r.status === 'completed' && r.rollback_dir) {
         try {
-          return JSON.parse(r.path_remaps_json || '[]');
+          await fsp.access(path.join(r.rollback_dir, 'rollback-manifest.json'));
+          canRollback = true;
         } catch {
-          return [];
+          canRollback = false;
         }
-      })(),
-      rollbackDir: r.rollback_dir || null,
-      status: r.status,
-      insertedCount: Number(r.inserted_count || 0),
-      updatedCount: Number(r.updated_count || 0),
-      skippedCount: Number(r.skipped_count || 0),
-      blockedCount: Number(r.blocked_count || 0),
-      integrityStatus: r.integrity_status || null,
-      errorMessage: r.error_message || null,
-      canRollback:
-        r.status === 'completed' &&
-        Boolean(r.rollback_dir) &&
-        fs.existsSync(path.join(r.rollback_dir, 'rollback-manifest.json')),
-      createdAt: r.created_at,
-      completedAt: r.completed_at || null
-    }))
-  };
+      }
+      return {
+        restoreId: r.restore_id,
+        snapshotId: r.snapshot_id,
+        conflictPolicy: r.conflict_policy,
+        pathRemaps: (() => {
+          try {
+            return JSON.parse(r.path_remaps_json || '[]');
+          } catch {
+            return [];
+          }
+        })(),
+        rollbackDir: r.rollback_dir || null,
+        status: r.status,
+        insertedCount: Number(r.inserted_count || 0),
+        updatedCount: Number(r.updated_count || 0),
+        skippedCount: Number(r.skipped_count || 0),
+        blockedCount: Number(r.blocked_count || 0),
+        integrityStatus: r.integrity_status || null,
+        errorMessage: r.error_message || null,
+        canRollback,
+        createdAt: r.created_at,
+        completedAt: r.completed_at || null
+      };
+    })
+  );
+  return { jobs };
 }
 
 export async function rollbackRestore({

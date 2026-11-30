@@ -453,6 +453,9 @@ export function SyncPage() {
         driveErrorCode={driveErrorCode}
         integrationRevoked={integrationRevoked}
         onClearDriveError={() => setDriveErrorCode(null)}
+        isError={driveStatusQuery.isError}
+        error={driveStatusQuery.error}
+        onRetry={() => driveStatusQuery.refetch()}
         onRefreshStatus={handleRefreshQuota}
         onConnected={async () => {
           setIntegrationRevoked(false);
@@ -537,44 +540,53 @@ export function SyncPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 xl:justify-end">
-          <div className="flex items-center gap-2 rounded-lg border border-accent-purple-border/80 bg-accent-purple-surface/35 px-2.5 py-1">
-            <Lock className="h-3.5 w-3.5 text-accent-purple" />
-            <label htmlFor="sync-encryption-switch" className="text-xs font-medium text-accent-purple cursor-pointer">
-              Encrypt Backups
-            </label>
-            <Switch
-              id="sync-encryption-switch"
-              checked={syncConfig.encryptionEnabled}
-              onCheckedChange={handleEncryptionToggle}
-            />
-            {syncConfig.encryptionEnabled && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-6 px-2 text-[11px]"
-                onClick={() => setPassphraseDialogMode('setup')}
-              >
-                Change Passphrase
-              </Button>
-            )}
-          </div>
+          {syncConfigQuery.isLoading ? (
+            <>
+              <Skeleton className="h-8 w-40 rounded-lg" />
+              <Skeleton className="h-8 w-[140px] rounded-md" />
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-2 rounded-lg border border-accent-purple-border/80 bg-accent-purple-surface/35 px-2.5 py-1">
+                <Lock className="h-3.5 w-3.5 text-accent-purple" />
+                <label htmlFor="sync-encryption-switch" className="text-xs font-medium text-accent-purple cursor-pointer">
+                  Encrypt Backups
+                </label>
+                <Switch
+                  id="sync-encryption-switch"
+                  checked={syncConfig.encryptionEnabled}
+                  onCheckedChange={handleEncryptionToggle}
+                />
+                {syncConfig.encryptionEnabled && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={() => setPassphraseDialogMode('setup')}
+                  >
+                    Change Passphrase
+                  </Button>
+                )}
+              </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-accent-blue">Schedule:</span>
-            <Select value={syncConfig.scheduleMode} onValueChange={handleScheduleChange}>
-              <SelectTrigger className="h-8 w-[140px] text-xs bg-accent-blue-surface/25" aria-label="Auto-backup schedule">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="off">Manual Only</SelectItem>
-                <SelectItem value="on_launch">On Launch</SelectItem>
-                <SelectItem value="hourly">Hourly</SelectItem>
-                <SelectItem value="daily">Daily</SelectItem>
-                <SelectItem value="weekly">Weekly</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-accent-blue">Schedule:</span>
+                <Select value={syncConfig.scheduleMode} onValueChange={handleScheduleChange}>
+                  <SelectTrigger className="h-8 w-[140px] text-xs bg-accent-blue-surface/25" aria-label="Auto-backup schedule">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="off">Manual Only</SelectItem>
+                    <SelectItem value="on_launch">On Launch</SelectItem>
+                    <SelectItem value="hourly">Hourly</SelectItem>
+                    <SelectItem value="daily">Daily</SelectItem>
+                    <SelectItem value="weekly">Weekly</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -591,6 +603,17 @@ export function SyncPage() {
                   <div className="text-xs text-text-muted">
                     {inventoryQuery.data ? (
                       `${inventoryQuery.data.summary.chats} chats · ${inventoryQuery.data.summary.artifacts} artifacts · ${inventoryQuery.data.summary.skills} skills · ~${formatFileSize(uploadPreview.estimatedBytes)}`
+                    ) : inventoryQuery.isError ? (
+                      <span className="inline-flex items-center gap-2 text-presence-destructive" role="alert">
+                        <span>Failed to scan workspace inventory.</span>
+                        <button
+                          type="button"
+                          onClick={() => inventoryQuery.refetch()}
+                          className="underline font-medium cursor-pointer"
+                        >
+                          Retry
+                        </button>
+                      </span>
                     ) : (
                       <Skeleton className="inline-block h-4 w-64 align-middle" />
                     )}
@@ -639,6 +662,9 @@ export function SyncPage() {
             <SelectiveBackupPicker
               inventory={inventoryQuery.data}
               isLoading={inventoryQuery.isLoading}
+              isError={inventoryQuery.isError}
+              error={inventoryQuery.error}
+              onRetry={() => inventoryQuery.refetch()}
               selectedChats={selectedChats}
               selectedArtifacts={selectedArtifacts}
               selectedSkills={selectedSkills}
@@ -661,6 +687,8 @@ export function SyncPage() {
           snapshots={snapshotsQuery.data?.snapshots || []}
           networkOnline={snapshotsQuery.data?.networkOnline ?? true}
           isLoading={snapshotsQuery.isLoading || snapshotsQuery.isFetching}
+          isError={snapshotsQuery.isError}
+          error={snapshotsQuery.error}
           onRefresh={() => snapshotsQuery.refetch()}
           onRestoreSnapshot={(snap, opts) => setRestoreTarget({ snapshot: snap, ...opts })}
           onDeleted={() => {
@@ -682,6 +710,9 @@ export function SyncPage() {
           <LazyRestoreHistoryTable
             jobs={restoreJobsQuery.data?.jobs || []}
             isLoading={restoreJobsQuery.isLoading}
+            isError={restoreJobsQuery.isError}
+            error={restoreJobsQuery.error}
+            onRetry={() => restoreJobsQuery.refetch()}
             onRolledBack={async () => {
               showSuccess('Rollback completed', 'Local files and database restored.');
               await invalidatePostRestore();

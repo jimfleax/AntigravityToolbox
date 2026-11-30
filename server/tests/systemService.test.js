@@ -126,8 +126,8 @@ describe("System Service (server/src/services/systemService.js)", () => {
   });
 
   describe("getSystemStatus", () => {
-    it("gathers live database, path verification, terminal detection, and system info", () => {
-      const status = getSystemStatus(testDb, tempDir);
+    it("gathers live database, path verification, terminal detection, and system info", async () => {
+      const status = await getSystemStatus(testDb, tempDir);
       expect(status).toBeDefined();
       expect(status.driver).toBeDefined();
       expect(status.database).toBeDefined();

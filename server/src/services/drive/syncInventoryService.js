@@ -14,6 +14,15 @@ import {
   isValidConversationId
 } from '../../utils/pathSecurity.js';
 
+const INVENTORY_CACHE_TTL_MS = 15 * 1000;
+const inventoryCacheMap = new Map();
+const inventoryInFlightMap = new Map();
+
+export function clearSyncInventoryCache() {
+  inventoryCacheMap.clear();
+  inventoryInFlightMap.clear();
+}
+
 async function safeFileSize(filePath) {
   try {
     return (await fsp.stat(filePath)).size;
@@ -155,49 +164,62 @@ async function scanBrainArtifactsForDir(brainRoot, appDataDir, cacheMap) {
 
 export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db: providedDb = null } = {}) {
   const paths = getAntigravityPaths(rootDir);
-  const projectsMap = loadProjectsMap(paths.projectsJson);
-  const cacheMap = new Map();
+  const canUseCache = !providedDb && query.refresh !== '1' && query.refresh !== 'true';
+  const inventoryCacheKey = `${paths.geminiRoot}:${ownerId || 'anon'}`;
 
-  if (hubDb && ownerId) {
-    const syncConfig = hubDb.get('SELECT encryption_enabled FROM sync_configs WHERE owner_id = ?', ownerId);
-    const encryptedFlag = syncConfig?.encryption_enabled ? 1 : 0;
-    const cacheRows = hubDb.all(
-      'SELECT entity_type, entity_key, content_sha256, updated_at FROM backup_bundle_cache WHERE owner_id = ? AND encrypted = ?',
-      ownerId,
-      encryptedFlag
-    );
-    for (const row of cacheRows) {
-      cacheMap.set(`${row.entity_type}:${row.entity_key}`, row);
+  let rawInventory = null;
+  if (canUseCache) {
+    const cached = inventoryCacheMap.get(inventoryCacheKey);
+    if (cached && (Date.now() - cached.timestamp < INVENTORY_CACHE_TTL_MS)) {
+      rawInventory = cached.data;
     }
   }
 
-  // 1. Chats from conversation_summaries (via online WAL-safe snapshot) + IDE .pb fallback
-  const chats = [];
-  const seenChatKeys = new Set();
-  let db = providedDb;
-  let tempSnapshotDir = null;
-  let ownDb = false;
+  if (!rawInventory) {
+    const runScan = async () => {
+      const projectsMap = loadProjectsMap(paths.projectsJson);
+      const cacheMap = new Map();
 
-  try {
-    if (!db && fs.existsSync(paths.cli.summariesDb)) {
-      tempSnapshotDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-inv-db-'));
-      const snapshotDbPath = path.join(tempSnapshotDir, 'conversation_summaries.db');
-      await onlineBackupSqlite({
-        srcPath: paths.cli.summariesDb,
-        destPath: snapshotDbPath
-      });
-      db = createConnection({ path: snapshotDbPath, readonly: true });
-      ownDb = true;
-    }
+      if (hubDb && ownerId) {
+        const syncConfig = hubDb.get('SELECT encryption_enabled FROM sync_configs WHERE owner_id = ?', ownerId);
+        const encryptedFlag = syncConfig?.encryption_enabled ? 1 : 0;
+        const cacheRows = hubDb.all(
+          'SELECT entity_type, entity_key, content_sha256, updated_at FROM backup_bundle_cache WHERE owner_id = ? AND encrypted = ?',
+          ownerId,
+          encryptedFlag
+        );
+        for (const row of cacheRows) {
+          cacheMap.set(`${row.entity_type}:${row.entity_key}`, row);
+        }
+      }
 
-    if (db) {
-      const rows = db.all('SELECT * FROM conversation_summaries ORDER BY last_modified_time DESC');
-      for (const row of rows) {
-        const appDataDir = row.app_data_dir || 'antigravity-cli';
-        const entityKey = `${appDataDir}:${row.conversation_id}`;
-        seenChatKeys.add(entityKey);
-        const workspaces = parseWorkspaceUris(row.workspace_uris);
-        const projectName = workspaces.length > 0 ? resolveProjectName(workspaces[0], row.project_id, projectsMap) : '';
+      // 1. Chats from conversation_summaries (via online WAL-safe snapshot) + IDE .pb fallback
+      const chats = [];
+      const seenChatKeys = new Set();
+      let db = providedDb;
+      let tempSnapshotDir = null;
+      let ownDb = false;
+
+      try {
+        if (!db && fs.existsSync(paths.cli.summariesDb)) {
+          tempSnapshotDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-inv-db-'));
+          const snapshotDbPath = path.join(tempSnapshotDir, 'conversation_summaries.db');
+          await onlineBackupSqlite({
+            srcPath: paths.cli.summariesDb,
+            destPath: snapshotDbPath
+          });
+          db = createConnection({ path: snapshotDbPath, readonly: true });
+          ownDb = true;
+        }
+
+        if (db) {
+          const rows = db.all('SELECT * FROM conversation_summaries ORDER BY last_modified_time DESC');
+          for (const row of rows) {
+            const appDataDir = row.app_data_dir || 'antigravity-cli';
+            const entityKey = `${appDataDir}:${row.conversation_id}`;
+            seenChatKeys.add(entityKey);
+            const workspaces = parseWorkspaceUris(row.workspace_uris);
+            const projectName = workspaces.length > 0 ? resolveProjectName(workspaces[0], row.project_id, projectsMap) : '';
         const cacheEntry = cacheMap.get(`chat:${entityKey}`);
         chats.push({
           entityType: 'chat',
@@ -391,6 +413,34 @@ export async function getSyncInventory({ rootDir, hubDb, ownerId, query = {}, db
       });
     }
   }
+
+      const scanned = { chats, artifacts, skills };
+      if (canUseCache) {
+        inventoryCacheMap.set(inventoryCacheKey, {
+          timestamp: Date.now(),
+          data: scanned
+        });
+      }
+      return scanned;
+    };
+
+    if (canUseCache) {
+      let inFlight = inventoryInFlightMap.get(inventoryCacheKey);
+      if (!inFlight) {
+        inFlight = runScan().finally(() => {
+          if (inventoryInFlightMap.get(inventoryCacheKey) === inFlight) {
+            inventoryInFlightMap.delete(inventoryCacheKey);
+          }
+        });
+        inventoryInFlightMap.set(inventoryCacheKey, inFlight);
+      }
+      rawInventory = await inFlight;
+    } else {
+      rawInventory = await runScan();
+    }
+  }
+
+  const { chats, artifacts, skills } = rawInventory;
 
   // Optional query filters
   const q = typeof query.q === 'string' ? query.q.trim().toLowerCase() : '';

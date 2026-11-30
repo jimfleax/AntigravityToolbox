@@ -15,6 +15,11 @@ import {
 } from 'lucide-react';
 import { PageLayout } from '../components/layout/PageLayout.jsx';
 import { AsyncBoundary } from '../components/common/AsyncBoundary.jsx';
+import {
+  StorageBreakdownSkeleton,
+  StorageMaintenanceSkeleton,
+  CloudAuthSettingsSkeleton
+} from '../components/settings/SettingsSkeletons.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Card } from '../components/ui/card.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
@@ -180,7 +185,17 @@ export function SettingsPage() {
         <AsyncBoundary
           resetKeys={[activeTab]}
           errorTitle="Failed to load settings section"
-          fallback={<SettingsTabSkeleton />}
+          fallback={
+            activeTab === 'storage' ? (
+              <StorageBreakdownSkeleton />
+            ) : activeTab === 'database' ? (
+              <StorageMaintenanceSkeleton />
+            ) : activeTab === 'cloud' ? (
+              <CloudAuthSettingsSkeleton />
+            ) : (
+              <SettingsTabSkeleton />
+            )
+          }
         >
           <motion.div
             key={activeTab}

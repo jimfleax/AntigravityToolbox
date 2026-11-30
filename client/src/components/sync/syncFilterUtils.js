@@ -124,6 +124,7 @@ export function normalizeInventoryItems(inventory) {
     nestingDepth: Number(c.nestingDepth || 0),
     bytes: Number(c.estimatedBytes || 0),
     modifiedAt: c.lastModifiedTime || '',
+    modifiedMs: c.lastModifiedTime ? Date.parse(c.lastModifiedTime) || 0 : 0,
     syncStatus: c.syncStatus || 'never_backed_up',
     raw: c
   }));
@@ -154,6 +155,7 @@ export function normalizeInventoryItems(inventory) {
       nestingDepth: 0,
       bytes: Number(a.size || 0),
       modifiedAt: a.modifiedAt || '',
+      modifiedMs: a.modifiedAt ? Date.parse(a.modifiedAt) || 0 : 0,
       syncStatus: a.syncStatus || 'never_backed_up',
       raw: a
     };
@@ -176,6 +178,7 @@ export function normalizeInventoryItems(inventory) {
     nestingDepth: 0,
     bytes: Number(s.size || 0),
     modifiedAt: s.modifiedAt || '',
+    modifiedMs: s.modifiedAt ? Date.parse(s.modifiedAt) || 0 : 0,
     syncStatus: s.syncStatus || 'never_backed_up',
     raw: s
   }));
@@ -286,10 +289,16 @@ export function filterNormalizedItems(items, activeTab, filters, includeSubagent
 
 export function sortNormalizedItems(items, sortBy = 'modified_desc') {
   const copy = [...items];
+  const getMs = (item) =>
+    typeof item.modifiedMs === 'number'
+      ? item.modifiedMs
+      : item.modifiedAt
+        ? Date.parse(item.modifiedAt) || 0
+        : 0;
   copy.sort((a, b) => {
     switch (sortBy) {
       case 'modified_asc':
-        return (Date.parse(a.modifiedAt || 0) || 0) - (Date.parse(b.modifiedAt || 0) || 0);
+        return getMs(a) - getMs(b);
       case 'size_desc':
         return b.bytes - a.bytes;
       case 'size_asc':
@@ -304,11 +313,11 @@ export function sortNormalizedItems(items, sortBy = 'modified_desc') {
         const orderA = SYNC_STATUS_META[a.syncStatus]?.order ?? 99;
         const orderB = SYNC_STATUS_META[b.syncStatus]?.order ?? 99;
         if (orderA !== orderB) return orderA - orderB;
-        return (Date.parse(b.modifiedAt || 0) || 0) - (Date.parse(a.modifiedAt || 0) || 0);
+        return getMs(b) - getMs(a);
       }
       case 'modified_desc':
       default:
-        return (Date.parse(b.modifiedAt || 0) || 0) - (Date.parse(a.modifiedAt || 0) || 0);
+        return getMs(b) - getMs(a);
     }
   });
   return copy;

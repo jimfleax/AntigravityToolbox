@@ -30,8 +30,8 @@ describe('Storage Service - getStorageBreakdown & executeStorageCleanup', () => 
     clearStorageCache();
   });
 
-  it('handles completely empty/missing directories without throwing', () => {
-    const breakdown = getStorageBreakdown(tempDir);
+  it('handles completely empty/missing directories without throwing', async () => {
+    const breakdown = await getStorageBreakdown(tempDir);
     expect(breakdown).toBeDefined();
     expect(breakdown.total_bytes).toBe(0);
     expect(breakdown.total_formatted).toBe('0 B');
@@ -43,7 +43,7 @@ describe('Storage Service - getStorageBreakdown & executeStorageCleanup', () => 
     }
   });
 
-  it('accurately categorizes files into the 8 buckets', () => {
+  it('accurately categorizes files into the 8 buckets', async () => {
     // 1. conversations
     const convDir = path.join(tempDir, 'antigravity-cli', 'conversations');
     fs.mkdirSync(convDir, { recursive: true });
@@ -85,7 +85,7 @@ describe('Storage Service - getStorageBreakdown & executeStorageCleanup', () => 
     const metaDb = path.join(tempDir, 'antigravity-cli', 'conversation_summaries.db');
     fs.writeFileSync(metaDb, Buffer.alloc(1500));
 
-    const breakdown = getStorageBreakdown(tempDir);
+    const breakdown = await getStorageBreakdown(tempDir);
     expect(breakdown.total_bytes).toBe(1000 + 2000 + 500 + 3000 + 400 + 600 + 700 + 800 + 1500);
 
     const catMap = Object.fromEntries(breakdown.categories.map((c) => [c.id, c]));
@@ -102,32 +102,32 @@ describe('Storage Service - getStorageBreakdown & executeStorageCleanup', () => 
     expect(catMap.conversations.top_items[0].name).toBe('conv1.db');
   });
 
-  it('caches results and bypasses on refresh: true', () => {
+  it('caches results and bypasses on refresh: true', async () => {
     const tmpDir = path.join(tempDir, 'tmp');
     fs.mkdirSync(tmpDir, { recursive: true });
     fs.writeFileSync(path.join(tmpDir, 'file1.bin'), Buffer.alloc(1000));
 
-    const first = getStorageBreakdown(tempDir);
+    const first = await getStorageBreakdown(tempDir);
     expect(first.total_bytes).toBe(1000);
 
     // Add another file without refresh
     fs.writeFileSync(path.join(tmpDir, 'file2.bin'), Buffer.alloc(2000));
-    const cached = getStorageBreakdown(tempDir);
+    const cached = await getStorageBreakdown(tempDir);
     expect(cached.total_bytes).toBe(1000); // from cache
 
     // With refresh
-    const refreshed = getStorageBreakdown(tempDir, { refresh: true });
+    const refreshed = await getStorageBreakdown(tempDir, { refresh: true });
     expect(refreshed.total_bytes).toBe(3000);
   });
 
-  it('executeStorageCleanup performs dryRun and live deletions for tmp', () => {
+  it('executeStorageCleanup performs dryRun and live deletions for tmp', async () => {
     const tmpDir = path.join(tempDir, 'tmp');
     fs.mkdirSync(tmpDir, { recursive: true });
     fs.writeFileSync(path.join(tmpDir, 't1.txt'), Buffer.alloc(500));
     fs.writeFileSync(path.join(tmpDir, 't2.txt'), Buffer.alloc(500));
 
     // Dry Run
-    const dry = executeStorageCleanup('tmp', { dryRun: true, rootDir: tempDir });
+    const dry = await executeStorageCleanup('tmp', { dryRun: true, rootDir: tempDir });
     expect(dry.success).toBe(true);
     expect(dry.dryRun).toBe(true);
     expect(dry.files_affected).toBe(2);
@@ -135,7 +135,7 @@ describe('Storage Service - getStorageBreakdown & executeStorageCleanup', () => 
     expect(fs.existsSync(path.join(tmpDir, 't1.txt'))).toBe(true);
 
     // Live Run
-    const live = executeStorageCleanup('tmp', { dryRun: false, rootDir: tempDir });
+    const live = await executeStorageCleanup('tmp', { dryRun: false, rootDir: tempDir });
     expect(live.success).toBe(true);
     expect(live.dryRun).toBe(false);
     expect(live.files_affected).toBe(2);
@@ -143,19 +143,19 @@ describe('Storage Service - getStorageBreakdown & executeStorageCleanup', () => 
     expect(fs.existsSync(path.join(tmpDir, 't1.txt'))).toBe(false);
   });
 
-  it('executeStorageCleanup purges scratches while preserving scratch dir', () => {
+  it('executeStorageCleanup purges scratches while preserving scratch dir', async () => {
     const scratchDir = path.join(tempDir, 'antigravity-cli', 'brain', 'c1', 'scratch');
     fs.mkdirSync(scratchDir, { recursive: true });
     fs.writeFileSync(path.join(scratchDir, 's1.tmp'), Buffer.alloc(400));
 
-    const live = executeStorageCleanup('scratches', { dryRun: false, rootDir: tempDir });
+    const live = await executeStorageCleanup('scratches', { dryRun: false, rootDir: tempDir });
     expect(live.files_affected).toBe(1);
     expect(live.reclaimed_bytes).toBe(400);
     expect(fs.existsSync(scratchDir)).toBe(true);
     expect(fs.existsSync(path.join(scratchDir, 's1.tmp'))).toBe(false);
   });
 
-  it('executeStorageCleanup rotates/truncates logs', () => {
+  it('executeStorageCleanup rotates/truncates logs', async () => {
     const cliDir = path.join(tempDir, 'antigravity-cli');
     const logDir = path.join(cliDir, 'log');
     fs.mkdirSync(logDir, { recursive: true });
@@ -163,7 +163,7 @@ describe('Storage Service - getStorageBreakdown & executeStorageCleanup', () => 
     const cliLog = path.join(cliDir, 'cli.log');
     fs.writeFileSync(cliLog, Buffer.alloc(400));
 
-    const live = executeStorageCleanup('logs', { dryRun: false, rootDir: tempDir });
+    const live = await executeStorageCleanup('logs', { dryRun: false, rootDir: tempDir });
     expect(live.files_affected).toBe(2);
     expect(live.reclaimed_bytes).toBe(1000);
     expect(fs.existsSync(path.join(logDir, 'test.log'))).toBe(false);
@@ -171,8 +171,8 @@ describe('Storage Service - getStorageBreakdown & executeStorageCleanup', () => 
     expect(fs.statSync(cliLog).size).toBe(0);
   });
 
-  it('rejects invalid cleanup target with 400 error', () => {
-    expect(() => executeStorageCleanup('invalid_target', { rootDir: tempDir }))
-      .toThrow(/Invalid cleanup target/);
+  it('rejects invalid cleanup target with 400 error', async () => {
+    await expect(executeStorageCleanup('invalid_target', { rootDir: tempDir }))
+      .rejects.toThrow(/Invalid cleanup target/);
   });
 });

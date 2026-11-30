@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { RotateCcw, Search, X } from 'lucide-react';
+import { RotateCcw, Search, X, AlertCircle, RefreshCw } from 'lucide-react';
 import { Card, CardContent } from '../ui/card.jsx';
 import { Button } from '../ui/button.jsx';
 import { Badge } from '../ui/badge.jsx';
@@ -20,6 +20,9 @@ import { rollbackRestoreJob } from '../../api/sync.js';
 export function RestoreHistoryTable({
   jobs = [],
   isLoading = false,
+  isError = false,
+  error = null,
+  onRetry = null,
   onRolledBack
 }) {
   const [confirmTarget, setConfirmTarget] = React.useState(null);
@@ -184,6 +187,20 @@ export function RestoreHistoryTable({
 
         {isLoading && jobs.length === 0 ? (
           <TableRowsSkeleton rows={4} columns={4} />
+        ) : isError && jobs.length === 0 ? (
+          <div className="p-6 text-center space-y-2.5" role="alert">
+            <AlertCircle className="h-6 w-6 text-presence-destructive mx-auto" />
+            <p className="text-xs font-medium text-text-main">Failed to load restore history</p>
+            <p className="text-[11px] text-text-muted">
+              {error?.message || 'Unable to fetch restore job history.'}
+            </p>
+            {onRetry && (
+              <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={onRetry}>
+                <RefreshCw className="h-3 w-3" />
+                Retry
+              </Button>
+            )}
+          </div>
         ) : jobs.length === 0 ? (
           <p className="p-6 text-center text-xs text-text-muted">No restore operations recorded yet.</p>
         ) : filteredJobs.length === 0 ? (

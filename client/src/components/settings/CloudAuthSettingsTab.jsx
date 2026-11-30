@@ -1,12 +1,13 @@
 import * as React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Cloud, KeyRound, Trash2 } from 'lucide-react';
+import { Cloud, KeyRound, Trash2, AlertCircle, RefreshCw } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card.jsx';
 import { Button } from '../ui/button.jsx';
 import { Badge } from '../ui/badge.jsx';
 import { Input } from '../ui/input.jsx';
 import { useToast } from '../ui/toast.jsx';
 import { useAuth } from '../../hooks/useAuth.jsx';
+import { CloudAuthSettingsSkeleton } from './SettingsSkeletons.jsx';
 import {
   fetchSyncConfig,
   pruneRollbackSnapshots,
@@ -14,7 +15,7 @@ import {
 } from '../../api/sync.js';
 
 export function CloudAuthSettingsTab() {
-  const { authConfig, saveOAuthConfig, clearOAuthConfig } = useAuth();
+  const { authConfig, isConfigLoading, saveOAuthConfig, clearOAuthConfig } = useAuth();
   const { showSuccess, showError } = useToast();
   const queryClient = useQueryClient();
 
@@ -121,6 +122,36 @@ export function CloudAuthSettingsTab() {
     } finally {
       setPruning(false);
     }
+  }
+
+  if (syncConfigQuery.isLoading || isConfigLoading) {
+    return <CloudAuthSettingsSkeleton />;
+  }
+
+  if (syncConfigQuery.isError && !syncConfigQuery.data) {
+    return (
+      <Card accent="red" className="shadow-xs" role="alert">
+        <CardContent className="p-8 text-center space-y-3">
+          <AlertCircle className="h-7 w-7 text-presence-destructive mx-auto" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-text-main">Failed to load cloud sync settings</p>
+            <p className="text-xs text-text-muted max-w-md mx-auto">
+              {syncConfigQuery.error?.message || 'Unable to fetch sync configuration from the server.'}
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => syncConfigQuery.refetch()}
+            className="gap-1.5"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Retry
+          </Button>
+        </CardContent>
+      </Card>
+    );
   }
 
   return (

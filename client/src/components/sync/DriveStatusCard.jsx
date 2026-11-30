@@ -55,6 +55,9 @@ export function DriveStatusCard({
   user,
   driveStatus,
   isLoading,
+  isError = false,
+  error = null,
+  onRetry = null,
   driveErrorCode,
   integrationRevoked,
   onClearDriveError,
@@ -288,16 +291,25 @@ export function DriveStatusCard({
           </div>
         )}
 
-        {(driveErrorCode || connectError) && (
+        {(driveErrorCode || connectError || (isError && !driveStatus)) && (
           <div
             role="alert"
-            className="rounded-lg border border-presence-destructive-border bg-presence-destructive-surface px-3 py-2 text-xs text-presence-destructive"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-presence-destructive-border bg-presence-destructive-surface px-3 py-2 text-xs text-presence-destructive"
           >
-            {driveErrorCode ? getSafeDriveErrorMessage(driveErrorCode) : connectError}
+            <span>
+              {driveErrorCode
+                ? getSafeDriveErrorMessage(driveErrorCode)
+                : connectError || error?.message || 'Failed to check Google Drive status.'}
+            </span>
+            {isError && !driveStatus && onRetry && (
+              <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[11px]" onClick={onRetry}>
+                Retry
+              </Button>
+            )}
           </div>
         )}
 
-        {!connected && !integrationRevoked && (
+        {!isLoading && !connected && !integrationRevoked && !(isError && !driveStatus) && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent-blue-border/80 bg-accent-blue-surface/40 px-3.5 py-2.5">
             <p className="text-xs text-text-muted max-w-xl">
               Connect your Google Drive account to store encrypted or standard snapshots of your conversations, artifacts, and custom skills.

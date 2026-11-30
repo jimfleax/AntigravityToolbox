@@ -11,7 +11,8 @@ import {
   WifiOff,
   Search,
   X,
-  RotateCcw
+  RotateCcw,
+  AlertCircle
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card.jsx';
 import { TableRowsSkeleton } from '../common/Skeletons.jsx';
@@ -35,6 +36,8 @@ export function SnapshotsList({
   snapshots = [],
   networkOnline = true,
   isLoading,
+  isError = false,
+  error = null,
   onRefresh,
   onRestoreSnapshot,
   onDeleted
@@ -54,6 +57,7 @@ export function SnapshotsList({
   const [sortBy, setSortBy] = React.useState('newest'); // 'newest' | 'oldest' | 'largest'
   const [itemSearchById, setItemSearchById] = React.useState({});
   const [itemTypeFilterById, setItemTypeFilterById] = React.useState({});
+  const [itemLimitById, setItemLimitById] = React.useState({});
 
   const machineOptions = React.useMemo(() => {
     const set = new Set();
@@ -262,6 +266,22 @@ export function SnapshotsList({
         <div className="rounded-xl border border-accent-blue-border/85 bg-card shadow-xs overflow-hidden">
           <TableRowsSkeleton rows={4} columns={4} />
         </div>
+      ) : isError && snapshots.length === 0 ? (
+        <Card className="border-presence-destructive-border bg-card" role="alert">
+          <CardContent className="p-6 text-center space-y-2.5">
+            <AlertCircle className="h-6 w-6 text-presence-destructive mx-auto" />
+            <p className="text-xs font-medium text-text-main">Failed to load Drive snapshots</p>
+            <p className="text-[11px] text-text-muted">
+              {error?.message || 'Unable to fetch snapshots from Google Drive.'}
+            </p>
+            {onRefresh && (
+              <Button type="button" size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={onRefresh}>
+                <RefreshCw className="h-3 w-3" />
+                Retry
+              </Button>
+            )}
+          </CardContent>
+        </Card>
       ) : snapshots.length === 0 ? (
         <Card className="border-dashed border-border-subtle bg-card">
           <CardContent className="p-6 text-center text-xs text-text-muted">
@@ -453,7 +473,7 @@ export function SnapshotsList({
                           </div>
 
                           <div className="max-h-56 overflow-y-auto rounded-lg border border-border-subtle bg-card divide-y divide-border-subtle">
-                            {filteredItems.map((item) => (
+                            {filteredItems.slice(0, itemLimitById[snap.snapshotId] || 50).map((item) => (
                               <div key={item.entityKey} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
                                 <div className="flex items-center gap-2 min-w-0">
                                   <Checkbox
@@ -471,6 +491,24 @@ export function SnapshotsList({
                                 </span>
                               </div>
                             ))}
+                            {filteredItems.length > (itemLimitById[snap.snapshotId] || 50) && (
+                              <div className="p-2 text-center bg-surface-hover/40">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 text-xs"
+                                  onClick={() =>
+                                    setItemLimitById((prev) => ({
+                                      ...prev,
+                                      [snap.snapshotId]: (prev[snap.snapshotId] || 50) + 50
+                                    }))
+                                  }
+                                >
+                                  Show more ({filteredItems.length - (itemLimitById[snap.snapshotId] || 50)} remaining)
+                                </Button>
+                              </div>
+                            )}
                           </div>
                           <div className="flex justify-end">
                             <Button

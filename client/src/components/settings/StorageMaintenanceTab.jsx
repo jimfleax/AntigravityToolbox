@@ -14,8 +14,10 @@ import {
   SettingsActionRow
 } from './SettingsPrimitives.jsx';
 import { Button } from '../ui/button.jsx';
+import { Card, CardContent } from '../ui/card.jsx';
 import { useToast } from '../ui/toast.jsx';
 import { Skeleton } from '../ui/skeleton.jsx';
+import { StorageMaintenanceSkeleton } from './SettingsSkeletons.jsx';
 import {
   Database,
   HardDrive,
@@ -24,7 +26,8 @@ import {
   Copy,
   Trash2,
   CheckCircle2,
-  FileText
+  FileText,
+  AlertCircle
 } from 'lucide-react';
 
 export function StorageMaintenanceTab() {
@@ -33,7 +36,7 @@ export function StorageMaintenanceTab() {
 
   const [integrityState, setIntegrityState] = React.useState(null);
 
-  const { data: statusData, isLoading, refetch } = useQuery({
+  const { data: statusData, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['systemStatus'],
     queryFn: fetchSystemStatus
   });
@@ -145,6 +148,30 @@ export function StorageMaintenanceTab() {
       variant: 'success'
     }
   ];
+
+  if (isLoading) {
+    return <StorageMaintenanceSkeleton />;
+  }
+
+  if (isError && !statusData) {
+    return (
+      <Card accent="red" className="shadow-xs" role="alert">
+        <CardContent className="p-8 text-center space-y-3">
+          <AlertCircle className="h-7 w-7 text-presence-destructive mx-auto" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-text-main">Failed to load system diagnostics</p>
+            <p className="text-xs text-text-muted max-w-md mx-auto">
+              {error?.message || 'Unable to fetch database status and system paths.'}
+            </p>
+          </div>
+          <Button type="button" size="sm" variant="outline" onClick={() => refetch()} className="gap-1.5">
+            <RefreshCw className="h-3.5 w-3.5" />
+            Retry
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6">

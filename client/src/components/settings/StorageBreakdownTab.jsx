@@ -15,6 +15,7 @@ import {
   openDirectoryInTerminal
 } from '../../api/system.js';
 import { StorageCleanModal } from './StorageCleanModal.jsx';
+import { StorageBreakdownSkeleton } from './SettingsSkeletons.jsx';
 import { SettingsPathRow } from './SettingsPrimitives.jsx';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../ui/card.jsx';
 import { Button } from '../ui/button.jsx';
@@ -85,19 +86,30 @@ export function StorageBreakdownTab() {
   const [selectedId, setSelectedId] = React.useState('conversations');
   const [cleanModalTarget, setCleanModalTarget] = React.useState(null);
   const [copiedItemPath, setCopiedItemPath] = React.useState(null);
+  const forceRefreshRef = React.useRef(false);
   const { showSuccess, showError } = useToast();
 
   const {
     data: storageData,
     isLoading,
     isError,
+    error,
     refetch,
     isFetching
   } = useQuery({
     queryKey: ['storageBreakdown'],
-    queryFn: () => fetchStorageBreakdown({ refresh: false }),
+    queryFn: () => {
+      const refresh = forceRefreshRef.current;
+      forceRefreshRef.current = false;
+      return fetchStorageBreakdown({ refresh });
+    },
     staleTime: 30000
   });
+
+  const handleRescan = () => {
+    forceRefreshRef.current = true;
+    refetch();
+  };
 
   const categories = storageData?.categories || [];
   const totalFormatted = storageData?.total_formatted || '0 B';
@@ -157,6 +169,30 @@ export function StorageBreakdownTab() {
   const SelectedIcon = activeCategory ? (CATEGORY_ICONS[activeCategory.id] || HardDrive) : HardDrive;
   const activeColor = activeCategory ? (CATEGORY_COLORS[activeCategory.id] || '#6366f1') : '#6366f1';
 
+  if (isLoading) {
+    return <StorageBreakdownSkeleton />;
+  }
+
+  if (isError && !storageData) {
+    return (
+      <Card accent="red" className="shadow-xs" role="alert">
+        <CardContent className="p-8 text-center space-y-3">
+          <AlertCircle className="h-7 w-7 text-presence-destructive mx-auto" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-text-main">Failed to analyze storage</p>
+            <p className="text-xs text-text-muted max-w-md mx-auto">
+              {error?.message || 'Check server connection and try scanning again.'}
+            </p>
+          </div>
+          <Button type="button" size="sm" variant="outline" onClick={handleRescan} className="gap-1.5">
+            <RefreshCw className="h-3.5 w-3.5" />
+            Retry Scan
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* 1. Quick Storage Actions Toolbar */}
@@ -212,7 +248,7 @@ export function StorageBreakdownTab() {
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => refetch()}
+              onClick={handleRescan}
               disabled={isFetching}
               className="gap-1.5 text-text-muted cursor-pointer text-xs"
               title="Re-scan ~/.gemini storage"
