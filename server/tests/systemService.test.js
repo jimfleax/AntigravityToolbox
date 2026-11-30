@@ -10,7 +10,7 @@ import {
   updateSystemConfig,
   getSystemStatus,
   checkDatabaseIntegrity,
-  formatBytes
+  formatBytes,
 } from "../src/services/systemService.js";
 
 describe("System Service (server/src/services/systemService.js)", () => {
@@ -19,13 +19,21 @@ describe("System Service (server/src/services/systemService.js)", () => {
 
   beforeEach(() => {
     testDb = createTestDb();
-    tempDir = path.join(os.tmpdir(), "agy-sys-test-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7));
+    tempDir = path.join(
+      os.tmpdir(),
+      "agy-sys-test-" +
+        Date.now() +
+        "-" +
+        Math.random().toString(36).slice(2, 7),
+    );
     fs.mkdirSync(tempDir, { recursive: true });
   });
 
   afterEach(() => {
     if (testDb && testDb.close) {
-      try { testDb.close(); } catch {}
+      try {
+        testDb.close();
+      } catch {}
     }
     if (fs.existsSync(tempDir)) {
       fs.rmSync(tempDir, { recursive: true, force: true });
@@ -38,13 +46,15 @@ describe("System Service (server/src/services/systemService.js)", () => {
         terminal_emulator: "auto",
         custom_terminal_command: "",
         cli_resume_template: "agy --conversation {id}",
-        launch_cwd_mode: "workspace"
+        launch_cwd_mode: "workspace",
       });
     });
 
     it("getHubConfigPath resolves hub-config.json inside antigravity-cli root", () => {
       const configPath = getHubConfigPath(tempDir);
-      expect(configPath).toBe(path.join(tempDir, "antigravity-cli", "hub-config.json"));
+      expect(configPath).toBe(
+        path.join(tempDir, "antigravity-cli", "hub-config.json"),
+      );
     });
   });
 
@@ -57,17 +67,20 @@ describe("System Service (server/src/services/systemService.js)", () => {
     it("reads and parses hub-config.json safely, merging with DEFAULT_CONFIG", () => {
       const configPath = getHubConfigPath(tempDir);
       fs.mkdirSync(path.dirname(configPath), { recursive: true });
-      fs.writeFileSync(configPath, JSON.stringify({
-        terminal_emulator: "kitty",
-        custom_terminal_command: "kitty -e"
-      }));
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          terminal_emulator: "kitty",
+          custom_terminal_command: "kitty -e",
+        }),
+      );
 
       const config = getSystemConfig(tempDir);
       expect(config).toEqual({
         terminal_emulator: "kitty",
         custom_terminal_command: "kitty -e",
         cli_resume_template: "agy --conversation {id}",
-        launch_cwd_mode: "workspace"
+        launch_cwd_mode: "workspace",
       });
     });
 
@@ -83,36 +96,52 @@ describe("System Service (server/src/services/systemService.js)", () => {
 
   describe("updateSystemConfig", () => {
     it("creates hub-config.json and merges updates with DEFAULT_CONFIG", () => {
-      const updated = updateSystemConfig({
-        terminal_emulator: "alacritty",
-        launch_cwd_mode: "current"
-      }, tempDir);
+      const updated = updateSystemConfig(
+        {
+          terminal_emulator: "alacritty",
+          launch_cwd_mode: "current",
+        },
+        tempDir,
+      );
 
       expect(updated.terminal_emulator).toBe("alacritty");
       expect(updated.launch_cwd_mode).toBe("current");
       expect(updated.cli_resume_template).toBe("agy --conversation {id}");
 
-      const onDisk = JSON.parse(fs.readFileSync(getHubConfigPath(tempDir), "utf8"));
+      const onDisk = JSON.parse(
+        fs.readFileSync(getHubConfigPath(tempDir), "utf8"),
+      );
       expect(onDisk).toEqual(updated);
     });
 
     it("preserves existing custom settings when updating a single key", () => {
-      updateSystemConfig({ custom_terminal_command: "wezterm start --" }, tempDir);
-      const updated2 = updateSystemConfig({ terminal_emulator: "custom" }, tempDir);
+      updateSystemConfig(
+        { custom_terminal_command: "wezterm start --" },
+        tempDir,
+      );
+      const updated2 = updateSystemConfig(
+        { terminal_emulator: "custom" },
+        tempDir,
+      );
 
       expect(updated2.custom_terminal_command).toBe("wezterm start --");
       expect(updated2.terminal_emulator).toBe("custom");
     });
 
     it("rejects non-object updates with validation error", () => {
-      expect(() => updateSystemConfig(null, tempDir)).toThrow(/Invalid updates/);
-      expect(() => updateSystemConfig("string", tempDir)).toThrow(/Invalid updates/);
+      expect(() => updateSystemConfig(null, tempDir)).toThrow(
+        /Invalid updates/,
+      );
+      expect(() => updateSystemConfig("string", tempDir)).toThrow(
+        /Invalid updates/,
+      );
       expect(() => updateSystemConfig([], tempDir)).toThrow(/Invalid updates/);
     });
 
     it("validates launch_cwd_mode", () => {
-      expect(() => updateSystemConfig({ launch_cwd_mode: "invalid_mode" }, tempDir))
-        .toThrow(/Invalid launch_cwd_mode/);
+      expect(() =>
+        updateSystemConfig({ launch_cwd_mode: "invalid_mode" }, tempDir),
+      ).toThrow(/Invalid launch_cwd_mode/);
     });
   });
 

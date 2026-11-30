@@ -4,8 +4,16 @@ import path from "node:path";
 import os from "node:os";
 import { createApp } from "../src/app.js";
 import { createTestDb } from "./helpers/testDb.js";
-import { createTestHubDb, createTestSecretStore, createAuthenticatedSession, createAuthedAgent } from "./helpers/testAuth.js";
-import { getHubConfigPath, updateSystemConfig } from "../src/services/systemService.js";
+import {
+  createTestHubDb,
+  createTestSecretStore,
+  createAuthenticatedSession,
+  createAuthedAgent,
+} from "./helpers/testAuth.js";
+import {
+  getHubConfigPath,
+  updateSystemConfig,
+} from "../src/services/systemService.js";
 import { launchTerminalSession } from "../src/services/operationsService.js";
 
 describe("System API & Terminal Fallback Integration Tests", () => {
@@ -20,7 +28,13 @@ describe("System API & Terminal Fallback Integration Tests", () => {
     hubDb = createTestHubDb();
     const secretStore = createTestSecretStore();
     const auth = await createAuthenticatedSession(hubDb, secretStore);
-    tempDir = path.join(os.tmpdir(), "agy-sys-api-test-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7));
+    tempDir = path.join(
+      os.tmpdir(),
+      "agy-sys-api-test-" +
+        Date.now() +
+        "-" +
+        Math.random().toString(36).slice(2, 7),
+    );
     fs.mkdirSync(tempDir, { recursive: true });
     app = createApp({ db: testDb, rootDir: tempDir, hubDb, secretStore });
     authed = createAuthedAgent(app, auth);
@@ -29,7 +43,9 @@ describe("System API & Terminal Fallback Integration Tests", () => {
   afterEach(() => {
     hubDb?.close();
     if (testDb && testDb.close) {
-      try { testDb.close(); } catch {}
+      try {
+        testDb.close();
+      } catch {}
     }
     if (fs.existsSync(tempDir)) {
       fs.rmSync(tempDir, { recursive: true, force: true });
@@ -60,7 +76,7 @@ describe("System API & Terminal Fallback Integration Tests", () => {
         terminal_emulator: "auto",
         custom_terminal_command: "",
         cli_resume_template: "agy --conversation {id}",
-        launch_cwd_mode: "workspace"
+        launch_cwd_mode: "workspace",
       });
     });
 
@@ -68,7 +84,7 @@ describe("System API & Terminal Fallback Integration Tests", () => {
       const updatePayload = {
         terminal_emulator: "custom",
         custom_terminal_command: "foot --",
-        cli_resume_template: "antigravity resume {id}"
+        cli_resume_template: "antigravity resume {id}",
       };
 
       const postRes = await authed
@@ -79,7 +95,9 @@ describe("System API & Terminal Fallback Integration Tests", () => {
       expect(postRes.body.success).toBe(true);
       expect(postRes.body.config.terminal_emulator).toBe("custom");
       expect(postRes.body.config.custom_terminal_command).toBe("foot --");
-      expect(postRes.body.config.cli_resume_template).toBe("antigravity resume {id}");
+      expect(postRes.body.config.cli_resume_template).toBe(
+        "antigravity resume {id}",
+      );
 
       // Verify persistence via GET
       const getRes = await authed.get("/api/system/config");
@@ -125,20 +143,23 @@ describe("System API & Terminal Fallback Integration Tests", () => {
 
   describe("Operations Service Terminal Launcher Config Fallback", () => {
     it("uses custom_terminal_command from config when options.terminalCommand is not supplied", () => {
-      updateSystemConfig({
-        terminal_emulator: "custom",
-        custom_terminal_command: "foot --"
-      }, tempDir);
+      updateSystemConfig(
+        {
+          terminal_emulator: "custom",
+          custom_terminal_command: "foot --",
+        },
+        tempDir,
+      );
 
       const mockSpawn = vi.fn().mockReturnValue({
         pid: 12345,
-        unref: vi.fn()
+        unref: vi.fn(),
       });
 
       const result = launchTerminalSession("conv-root-1", {
         rootDir: tempDir,
         spawnFn: mockSpawn,
-        workspacePath: "/test/workspace"
+        workspacePath: "/test/workspace",
       });
 
       expect(result.success).toBe(true);
@@ -150,19 +171,22 @@ describe("System API & Terminal Fallback Integration Tests", () => {
     });
 
     it("uses terminal_emulator from config when set to a specific emulator", () => {
-      updateSystemConfig({
-        terminal_emulator: "kitty",
-        custom_terminal_command: ""
-      }, tempDir);
+      updateSystemConfig(
+        {
+          terminal_emulator: "kitty",
+          custom_terminal_command: "",
+        },
+        tempDir,
+      );
 
       const mockSpawn = vi.fn().mockReturnValue({
         pid: 54321,
-        unref: vi.fn()
+        unref: vi.fn(),
       });
 
       const result = launchTerminalSession("conv-root-1", {
         rootDir: tempDir,
-        spawnFn: mockSpawn
+        spawnFn: mockSpawn,
       });
 
       expect(result.success).toBe(true);

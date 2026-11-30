@@ -1,29 +1,34 @@
-import request from 'supertest';
-import { openHubDb } from '../../src/db/hubConnection.js';
-import { createSecretStore } from '../../src/utils/secretStore.js';
-import { issueSessionToken } from '../../src/services/authService.js';
+import request from "supertest";
+import { openHubDb } from "../../src/db/hubConnection.js";
+import { createSecretStore } from "../../src/utils/secretStore.js";
+import { issueSessionToken } from "../../src/services/authService.js";
 
 export function createTestHubDb() {
-  return openHubDb({ path: ':memory:' });
+  return openHubDb({ path: ":memory:" });
 }
 
 export function createTestSecretStore(overrides = {}) {
   return createSecretStore({
     env: {
-      HUB_ENCRYPTION_KEY: overrides.masterKey || 'test-hub-encryption-key-0123456789abcdef',
-      AUTH_SECRET: overrides.authSecret || 'test-auth-secret-0123456789abcdef'
-    }
+      HUB_ENCRYPTION_KEY:
+        overrides.masterKey || "test-hub-encryption-key-0123456789abcdef",
+      AUTH_SECRET: overrides.authSecret || "test-auth-secret-0123456789abcdef",
+    },
   });
 }
 
-export async function createAuthenticatedSession(hubDb, secretStore, options = {}) {
+export async function createAuthenticatedSession(
+  hubDb,
+  secretStore,
+  options = {},
+) {
   const {
-    ownerId = 'test-owner-1',
-    email = 'tester@example.com',
-    name = 'Test User',
-    picture = '',
-    runtimeMode = 'web',
-    driveRefreshTokenEnc = null
+    ownerId = "test-owner-1",
+    email = "tester@example.com",
+    name = "Test User",
+    picture = "",
+    runtimeMode = "web",
+    driveRefreshTokenEnc = null,
   } = options;
 
   const nowIso = new Date().toISOString();
@@ -44,14 +49,14 @@ export async function createAuthenticatedSession(hubDb, secretStore, options = {
     nowIso,
     nowIso,
     nowIso,
-    nowIso
+    nowIso,
   );
 
   const { sessionId, token, expiresAt } = await issueSessionToken({
     hubDb,
     secretStore,
     user: { ownerId, email, name, picture },
-    runtimeMode
+    runtimeMode,
   });
 
   return {
@@ -60,18 +65,19 @@ export async function createAuthenticatedSession(hubDb, secretStore, options = {
     token,
     expiresAt,
     cookieHeader: `agy_session=${token}`,
-    authHeader: `Bearer ${token}`
+    authHeader: `Bearer ${token}`,
   };
 }
 
 export function createAuthedAgent(app, auth) {
   const base = request(app);
-  const wrap = (method) => (url) => base[method](url).set('Authorization', `Bearer ${auth.token}`);
+  const wrap = (method) => (url) =>
+    base[method](url).set("Authorization", `Bearer ${auth.token}`);
   return {
-    get: wrap('get'),
-    post: wrap('post'),
-    put: wrap('put'),
-    patch: wrap('patch'),
-    delete: wrap('delete')
+    get: wrap("get"),
+    post: wrap("post"),
+    put: wrap("put"),
+    patch: wrap("patch"),
+    delete: wrap("delete"),
   };
 }

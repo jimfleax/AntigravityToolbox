@@ -72,13 +72,11 @@ describe("authClient & redirect sanitization", () => {
     });
 
     setAuthToken("token-to-clear");
-    globalThis.fetch = vi
-      .fn()
-      .mockResolvedValue(
-        makeJsonResponse(401, {
-          error: { message: "Session expired", code: "UNAUTHORIZED" },
-        }),
-      );
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      makeJsonResponse(401, {
+        error: { message: "Session expired", code: "UNAUTHORIZED" },
+      }),
+    );
 
     const endpoints = [
       "/api/conversations",
@@ -116,13 +114,11 @@ describe("authClient & redirect sanitization", () => {
       getCurrentPath: () => "/conversations",
     });
 
-    globalThis.fetch = vi
-      .fn()
-      .mockResolvedValue(
-        makeJsonResponse(401, {
-          error: { message: "Unauthorized", code: "UNAUTHORIZED" },
-        }),
-      );
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      makeJsonResponse(401, {
+        error: { message: "Unauthorized", code: "UNAUTHORIZED" },
+      }),
+    );
 
     await expect(apiClient("/api/conversations")).rejects.toBeInstanceOf(
       ApiError,
@@ -152,13 +148,11 @@ describe("authClient & redirect sanitization", () => {
       getCurrentPath: () => currentPath,
     });
 
-    globalThis.fetch = vi
-      .fn()
-      .mockResolvedValue(
-        makeJsonResponse(401, {
-          error: { message: "Unauthorized", code: "UNAUTHORIZED" },
-        }),
-      );
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      makeJsonResponse(401, {
+        error: { message: "Unauthorized", code: "UNAUTHORIZED" },
+      }),
+    );
 
     await expect(apiClient("/api/conversations")).rejects.toBeInstanceOf(
       ApiError,
