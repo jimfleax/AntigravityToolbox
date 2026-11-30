@@ -17,6 +17,7 @@ function isPrefersReducedMotion() {
  */
 export function GravityEasterEggController() {
   const [active, setActive] = React.useState(false);
+  const stageMountedRef = React.useRef(false);
   const { settings } = useSettings();
 
   const reduceMotion = Boolean(
@@ -27,7 +28,12 @@ export function GravityEasterEggController() {
     setActive((prev) => (prev ? prev : true));
   }, []);
 
+  const handleStageReady = React.useCallback(() => {
+    stageMountedRef.current = true;
+  }, []);
+
   const handleExit = React.useCallback(() => {
+    stageMountedRef.current = false;
     setActive(false);
   }, []);
 
@@ -36,13 +42,14 @@ export function GravityEasterEggController() {
     enabled: !active,
   });
 
-  // Fallback Escape handler covering the async Suspense chunk-loading window
+  // Fallback Escape handler covering ONLY the async Suspense chunk-loading window
   React.useEffect(() => {
     if (!active || typeof window === "undefined") {
       return undefined;
     }
 
     const handleEscape = (event) => {
+      if (stageMountedRef.current) return;
       if (event.key === "Escape" && !event.repeat) {
         event.preventDefault();
         event.stopImmediatePropagation?.();
@@ -53,6 +60,7 @@ export function GravityEasterEggController() {
 
     window.addEventListener("keydown", handleEscape, { capture: true });
     return () => {
+      stageMountedRef.current = false;
       window.removeEventListener("keydown", handleEscape, { capture: true });
     };
   }, [active]);
@@ -63,7 +71,11 @@ export function GravityEasterEggController() {
 
   return (
     <React.Suspense fallback={null}>
-      <GravityStage onExit={handleExit} reduceMotion={reduceMotion} />
+      <GravityStage
+        onReady={handleStageReady}
+        onExit={handleExit}
+        reduceMotion={reduceMotion}
+      />
     </React.Suspense>
   );
 }
