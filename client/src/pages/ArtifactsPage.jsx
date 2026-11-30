@@ -45,7 +45,8 @@ const CATEGORY_TABS = [
     icon: Layers,
     activeClass: 'bg-accent-blue text-white border-accent-blue shadow-xs',
     inactiveClass: 'bg-accent-blue-surface/45 text-accent-blue border-accent-blue-border hover:bg-accent-blue-surface/85',
-    iconClass: 'text-accent-blue'
+    iconClass: 'text-accent-blue',
+    countClass: 'text-accent-blue border-accent-blue-border/60'
   },
   {
     id: 'plan',
@@ -53,7 +54,8 @@ const CATEGORY_TABS = [
     icon: ClipboardList,
     activeClass: 'bg-accent-purple text-white border-accent-purple shadow-xs',
     inactiveClass: 'bg-accent-purple-surface/50 text-accent-purple border-accent-purple-border hover:bg-accent-purple-surface/85',
-    iconClass: 'text-accent-purple'
+    iconClass: 'text-accent-purple',
+    countClass: 'text-accent-purple border-accent-purple-border/60'
   },
   {
     id: 'document',
@@ -61,7 +63,8 @@ const CATEGORY_TABS = [
     icon: MarkdownIcon,
     activeClass: 'bg-accent-blue text-white border-accent-blue shadow-xs',
     inactiveClass: 'bg-accent-blue-surface/45 text-accent-blue border-accent-blue-border hover:bg-accent-blue-surface/85',
-    iconClass: 'text-accent-blue'
+    iconClass: 'text-accent-blue',
+    countClass: 'text-accent-blue border-accent-blue-border/60'
   },
   {
     id: 'code',
@@ -69,7 +72,8 @@ const CATEGORY_TABS = [
     icon: Code2,
     activeClass: 'bg-presence-active text-white border-presence-active shadow-xs',
     inactiveClass: 'bg-presence-active-surface/55 text-presence-active border-presence-active-border hover:bg-presence-active-surface/90',
-    iconClass: 'text-presence-active'
+    iconClass: 'text-presence-active',
+    countClass: 'text-presence-active border-presence-active-border/60'
   },
   {
     id: 'scratch',
@@ -77,7 +81,8 @@ const CATEGORY_TABS = [
     icon: Terminal,
     activeClass: 'bg-presence-warning text-white border-presence-warning shadow-xs',
     inactiveClass: 'bg-presence-warning-surface/65 text-presence-warning border-presence-warning-border hover:bg-presence-warning-surface',
-    iconClass: 'text-presence-warning'
+    iconClass: 'text-presence-warning',
+    countClass: 'text-presence-warning border-presence-warning-border/60'
   },
   {
     id: 'image',
@@ -85,7 +90,8 @@ const CATEGORY_TABS = [
     icon: ImageIcon,
     activeClass: 'bg-presence-destructive text-white border-presence-destructive shadow-xs',
     inactiveClass: 'bg-presence-destructive-surface/55 text-presence-destructive border-presence-destructive-border hover:bg-presence-destructive-surface/90',
-    iconClass: 'text-presence-destructive'
+    iconClass: 'text-presence-destructive',
+    countClass: 'text-presence-destructive border-presence-destructive-border/60'
   }
 ];
 

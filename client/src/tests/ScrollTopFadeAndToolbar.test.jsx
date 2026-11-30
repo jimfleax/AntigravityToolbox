@@ -151,4 +151,52 @@ describe('ScrollTopFade and floating PageLayout.Toolbar', () => {
     expect(toolbar.className).toContain('sticky');
     expect(toolbar.className).toContain('top-4');
   });
+
+  it('renders PageLayout.FilterPills count badges using each pill accent color when inactive', () => {
+    render(
+      <PageLayout>
+        <PageLayout.FilterPills
+          activeId="all"
+          onChange={() => {}}
+          items={[
+            {
+              id: 'all',
+              label: 'All Items',
+              count: 10,
+              activeClass: 'bg-accent-blue text-white border-accent-blue',
+              inactiveClass: 'bg-accent-blue-surface/45 text-accent-blue border-accent-blue-border',
+              countClass: 'text-accent-blue border-accent-blue-border/60'
+            },
+            {
+              id: 'plans',
+              label: 'Plans & Specs',
+              count: 4,
+              activeClass: 'bg-accent-purple text-white border-accent-purple',
+              inactiveClass: 'bg-accent-purple-surface/50 text-accent-purple border-accent-purple-border',
+              countClass: 'text-accent-purple border-accent-purple-border/60'
+            },
+            {
+              id: 'code',
+              label: 'Code',
+              count: 6,
+              activeClass: 'bg-presence-active text-white border-presence-active',
+              inactiveClass: 'bg-presence-active-surface/55 text-presence-active border-presence-active-border'
+            }
+          ]}
+        />
+      </PageLayout>
+    );
+
+    const activeCount = screen.getByText('10');
+    expect(activeCount.className).toContain('text-white');
+
+    const purpleCount = screen.getByText('4');
+    expect(purpleCount.className).toContain('text-accent-purple');
+    expect(purpleCount.className).toContain('border-accent-purple-border/60');
+    expect(purpleCount.className).not.toContain('text-accent-blue');
+
+    const fallbackAccentCount = screen.getByText('6');
+    expect(fallbackAccentCount.className).toContain('text-current');
+    expect(fallbackAccentCount.className).not.toContain('text-accent-blue');
+  });
 });

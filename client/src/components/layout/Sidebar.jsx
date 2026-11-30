@@ -162,10 +162,6 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
 
       {/* Navigation */}
       <div className="flex-1 min-h-0 py-4 px-3 space-y-1 overflow-y-auto">
-        <div className="px-3 pb-2 text-[10px] font-bold text-accent-blue/80 uppercase tracking-wider">
-          Navigation
-        </div>
-
         {onOpenSearch && (
           <button
             type="button"
@@ -229,7 +225,13 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
                   </div>
 
                   {item.badge && (
-                    <span className="relative z-10 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-accent-blue-surface text-accent-blue">
+                    <span
+                      className={cn(
+                        'relative z-10 text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full border',
+                        item.activePill || 'bg-accent-blue-surface border-accent-blue-border',
+                        item.activeText || 'text-accent-blue'
+                      )}
+                    >
                       {item.badge}
                     </span>
                   )}

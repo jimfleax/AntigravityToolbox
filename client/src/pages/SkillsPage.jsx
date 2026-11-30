@@ -30,19 +30,22 @@ const SOURCE_TABS = [
     id: 'all',
     label: 'All Skills',
     activeClass: 'bg-accent-blue text-white border-accent-blue shadow-xs',
-    inactiveClass: 'bg-accent-blue-surface/45 text-accent-blue border-accent-blue-border hover:bg-accent-blue-surface/85'
+    inactiveClass: 'bg-accent-blue-surface/45 text-accent-blue border-accent-blue-border hover:bg-accent-blue-surface/85',
+    countClass: 'text-accent-blue border-accent-blue-border/60'
   },
   {
     id: 'user',
     label: 'User Skills',
     activeClass: 'bg-accent-purple text-white border-accent-purple shadow-xs',
-    inactiveClass: 'bg-accent-purple-surface/50 text-accent-purple border-accent-purple-border hover:bg-accent-purple-surface/85'
+    inactiveClass: 'bg-accent-purple-surface/50 text-accent-purple border-accent-purple-border hover:bg-accent-purple-surface/85',
+    countClass: 'text-accent-purple border-accent-purple-border/60'
   },
   {
     id: 'builtin',
     label: 'Built-in Skills',
     activeClass: 'bg-presence-active text-white border-presence-active shadow-xs',
-    inactiveClass: 'bg-presence-active-surface/55 text-presence-active border-presence-active-border hover:bg-presence-active-surface/90'
+    inactiveClass: 'bg-presence-active-surface/55 text-presence-active border-presence-active-border hover:bg-presence-active-surface/90',
+    countClass: 'text-presence-active border-presence-active-border/60'
   }
 ];
 

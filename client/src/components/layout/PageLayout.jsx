@@ -159,7 +159,7 @@ function PageViewToggle({
                   'relative z-10 px-1.5 py-0.5 rounded-full text-[10px] font-mono leading-none transition-colors',
                   isActive
                     ? 'bg-white/25 text-white font-bold'
-                    : 'bg-white/85 text-accent-blue border border-accent-blue-border/60'
+                    : opt.countClass || 'bg-white/85 text-accent-blue border border-accent-blue-border/60'
                 )}
               >
                 {opt.count}
@@ -221,7 +221,13 @@ function PageFilterPills({
                   'px-1.5 py-0.2 rounded-full text-[10px] font-mono',
                   isActive
                     ? 'bg-white/20 text-white font-bold'
-                    : 'bg-white/90 text-accent-blue border border-accent-blue-border/50'
+                    : cn(
+                        'bg-white/90 border',
+                        item.countClass ||
+                          (item.inactiveClass
+                            ? 'text-current border-current/25'
+                            : 'text-accent-blue border-accent-blue-border/50')
+                      )
                 )}
               >
                 {item.count}
