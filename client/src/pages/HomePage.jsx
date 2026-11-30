@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useNavigate, Link, useOutletContext } from 'react-router-dom';
 import { useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchStats, fetchConversations } from '../api/conversations.js';
-import { formatDate } from '../lib/formatters.js';
+import { formatDate, getDynamicGreeting } from '../lib/formatters.js';
 import { Card } from '../components/ui/card.jsx';
 import { Button } from '../components/ui/button.jsx';
 import { Skeleton } from '../components/ui/skeleton.jsx';
@@ -106,8 +106,8 @@ function HomeKpiGrid({ animationsEnabled }) {
         to: '/conversations?sort=step_count&order=desc',
         ariaLabel: 'View sessions ordered by turn count',
         focusRing: 'focus-visible:ring-google-yellow',
-        brandColor: '#FBBC05',
-        isDarkForeground: true
+        brandColor: '#d29d00',
+        isDarkForeground: false
       },
       {
         id: 'workspaces',
@@ -295,6 +295,7 @@ export function HomePage() {
   }, [defaultNesting]);
 
   const todayFormatted = React.useMemo(() => formatDate(new Date()), []);
+  const greeting = `${getDynamicGreeting()}!`;
 
   const handleCopyId = React.useCallback(
     async (id, e) => {
@@ -368,7 +369,7 @@ export function HomePage() {
         <div className="min-w-0">
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className="text-2xl font-bold tracking-tight text-text-main">
-              Workspace Overview
+              {greeting}
             </h1>
             <span className="inline-flex items-center gap-1.5 text-xs text-text-muted font-medium">
               <Calendar className="h-3.5 w-3.5 text-accent-blue shrink-0" />

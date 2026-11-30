@@ -8,6 +8,7 @@ import { ToastProvider } from '../components/ui/toast.jsx';
 import { SETTINGS_STORAGE_KEY } from '../hooks/useSettings.js';
 import { AppRoutes } from '../App.jsx';
 import { HomePage } from '../pages/HomePage.jsx';
+import { getDynamicGreeting } from '../lib/formatters.js';
 import { ArtifactsPage } from '../pages/ArtifactsPage.jsx';
 import { TranscriptPage } from '../pages/TranscriptPage.jsx';
 import { TerminalSettingsTab } from '../components/settings/TerminalSettingsTab.jsx';
@@ -54,7 +55,16 @@ describe('UX Cleanup & Wired Settings', () => {
     window.localStorage.clear();
   });
 
-  it('HomePage renders Workspace Overview header, 4 Google brand KPI links with accessible contrast on yellow, and submits search', async () => {
+  it('getDynamicGreeting returns time-adaptive morning, afternoon, and evening greetings', () => {
+    expect(getDynamicGreeting(new Date(2026, 0, 1, 5, 0))).toBe('Good morning');
+    expect(getDynamicGreeting(new Date(2026, 0, 1, 11, 59))).toBe('Good morning');
+    expect(getDynamicGreeting(new Date(2026, 0, 1, 12, 0))).toBe('Good afternoon');
+    expect(getDynamicGreeting(new Date(2026, 0, 1, 16, 59))).toBe('Good afternoon');
+    expect(getDynamicGreeting(new Date(2026, 0, 1, 17, 0))).toBe('Good evening');
+    expect(getDynamicGreeting(new Date(2026, 0, 1, 4, 59))).toBe('Good evening');
+  });
+
+  it('HomePage renders time-adaptive greeting header, 4 Google brand KPI links with accessible contrast on yellow, and submits search', async () => {
     globalThis.fetch = vi.fn(async (url) => {
       const urlStr = String(url);
       if (urlStr.includes('/api/auth/session')) {
@@ -83,7 +93,7 @@ describe('UX Cleanup & Wired Settings', () => {
       '/'
     );
 
-    expect(screen.getByRole('heading', { name: 'Workspace Overview' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Good (morning|afternoon|evening)!$/ })).toBeInTheDocument();
 
     const sessionsCard = await screen.findByRole('link', { name: /view all sessions/i });
     const locksCard = screen.getByRole('link', { name: /view active sessions/i });
@@ -92,11 +102,11 @@ describe('UX Cleanup & Wired Settings', () => {
 
     expect(sessionsCard).toHaveStyle({ backgroundColor: 'rgb(66, 133, 244)' });
     expect(locksCard).toHaveStyle({ backgroundColor: 'rgb(234, 67, 53)' });
-    expect(turnsCard).toHaveStyle({ backgroundColor: 'rgb(251, 188, 5)' });
+    expect(turnsCard).toHaveStyle({ backgroundColor: 'rgb(210, 157, 0)' });
     expect(workspacesCard).toHaveStyle({ backgroundColor: 'rgb(52, 168, 83)' });
 
-    // Yellow card uses dark foreground for WCAG contrast
-    expect(turnsCard.querySelector('.text-\\[\\#202124\\]')).not.toBeNull();
+    // Amber turn-steps card uses white foreground on #d29d00
+    expect(turnsCard.querySelector('.text-white')).not.toBeNull();
     // Active lock shows crisp static Live pill
     expect(screen.getByText('Live')).toBeInTheDocument();
 
@@ -138,7 +148,7 @@ describe('UX Cleanup & Wired Settings', () => {
 
     await user.click(screen.getByRole('link', { name: /^Home$/i }));
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Workspace Overview' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /^Good (morning|afternoon|evening)!$/ })).toBeInTheDocument();
     });
   });
 
