@@ -7,6 +7,7 @@ import { ProtectedRoute } from './components/auth/ProtectedRoute.jsx';
 import { ToastProvider } from './components/ui/toast.jsx';
 
 import { AppLayout } from './components/layout/AppLayout.jsx';
+import { BootScreen } from './components/layout/BootScreen.jsx';
 import { ErrorBoundary } from './components/common/ErrorBoundary.jsx';
 import { PageSkeleton } from './components/common/PageSkeleton.jsx';
 import { routeLoaders } from './lib/routePreload.js';
@@ -105,6 +106,7 @@ export function App() {
         <ToastProvider>
           <BrowserRouter>
             <AuthProvider>
+              <BootScreen />
               <AppRoutes />
             </AuthProvider>
           </BrowserRouter>

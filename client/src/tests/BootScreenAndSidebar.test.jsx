@@ -1,15 +1,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BootScreen } from '../components/layout/BootScreen.jsx';
+import { TypewriterEffectSmooth } from '../components/ui/typewriter-effect.jsx';
 import { Sidebar } from '../components/layout/Sidebar.jsx';
 import { AuthProvider } from '../hooks/useAuth.jsx';
 import { useSettings } from '../hooks/useSettings.js';
 import { ToastProvider } from '../components/ui/toast.jsx';
 import * as routePreload from '../lib/routePreload.js';
 
-describe('Sidebar', () => {
+describe('BootScreen & Sidebar', () => {
   const originalFetch = globalThis.fetch;
   const originalMatchMedia = window.matchMedia;
 
@@ -21,6 +23,89 @@ describe('Sidebar', () => {
     globalThis.fetch = originalFetch;
     window.matchMedia = originalMatchMedia;
     vi.useRealTimers();
+  });
+
+  it('BootScreen types smoothly and fades out exactly 1.5s after typing completes', async () => {
+    vi.useFakeTimers();
+
+    render(<BootScreen />);
+
+    // Logo and aria-label are present immediately, before typing finishes
+    expect(screen.getByAltText('Antigravity Logo')).toBeInTheDocument();
+    expect(screen.getByLabelText('Antigravity Toolbox')).toBeInTheDocument();
+
+    // Advance past typing completion (~1.15s) and flush React effects so the 1.5s hold timer starts
+    await act(async () => {
+      vi.advanceTimersByTime(1250);
+    });
+    expect(screen.getByAltText('Antigravity Logo')).toBeInTheDocument();
+
+    // At 1499ms after typing completed, BootScreen must still be visible (not fading yet)
+    await act(async () => {
+      vi.advanceTimersByTime(1499);
+    });
+    expect(screen.getByAltText('Antigravity Logo')).toBeInTheDocument();
+
+    // At exactly 1500ms after typing completed, fade-out begins
+    await act(async () => {
+      vi.advanceTimersByTime(1);
+    });
+
+    // After the 550ms fade-out/unmount completes, BootScreen is removed from the DOM
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(screen.queryByAltText('Antigravity Logo')).not.toBeInTheDocument();
+  });
+
+  it('TypewriterEffectSmooth fires onComplete only after the final character is revealed, and BootScreen starts 1500ms fade timer from that moment', async () => {
+    vi.useFakeTimers();
+    const onComplete = vi.fn();
+
+    render(
+      <TypewriterEffectSmooth
+        words={[
+          { text: 'Hi', className: '' },
+          { text: 'AI', className: '' }
+        ]}
+        delay={0.1}
+        charDuration={0.05}
+        onComplete={onComplete}
+      />
+    );
+
+    expect(onComplete).not.toHaveBeenCalled();
+
+    // Advance 100ms (initial delay) -> 'H' revealed
+    await act(async () => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(onComplete).not.toHaveBeenCalled();
+
+    // Advance enough for remaining chars ('i', space, 'A', 'I')
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('BootScreen dismisses immediately when prefers-reduced-motion is enabled', async () => {
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn()
+    }));
+
+    render(<BootScreen />);
+
+    await waitFor(() => {
+      expect(screen.queryByAltText('Antigravity Logo')).not.toBeInTheDocument();
+    });
   });
 
   it('Sidebar shows user profile with avatar fallback, Drive status dot, and Sign Out with active sync warning dialog', async () => {

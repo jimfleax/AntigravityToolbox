@@ -158,4 +158,35 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
   );
 });
 
+/**
+ * ReactMarkdown `code` component that keeps inline snippets inline and renders
+ * fenced or multi-line code blocks with ModernCodeBlock.
+ */
+export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
+  inline,
+  className,
+  children,
+  node: _node,
+  ...props
+}) {
+  const match = /language-([\w-]+)/.exec(className || '');
+  const lang = match ? match[1] : '';
+  const rawCode = String(children ?? '');
+  // react-markdown v9 removed the `inline` prop; detect inline snippets by absence of language class and newlines.
+  const isInline = typeof inline === 'boolean' ? inline : !match && !rawCode.includes('\n');
+
+  if (isInline) {
+    return (
+      <code
+        className="inline bg-surface-hover border border-border-subtle px-1.5 py-0.5 rounded text-accent-blue font-mono text-xs"
+        {...props}
+      >
+        {children}
+      </code>
+    );
+  }
+
+  return <ModernCodeBlock code={rawCode.replace(/\n$/, '')} language={lang || 'text'} />;
+});
+
 export default ModernCodeBlock;

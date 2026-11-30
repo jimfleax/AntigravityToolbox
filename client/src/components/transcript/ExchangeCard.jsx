@@ -14,23 +14,11 @@ import {
 import { formatDate } from '../../lib/formatters.js';
 import { CallChip } from './CallChip.jsx';
 import { ThoughtLine } from './ThoughtLine.jsx';
-import { ModernCodeBlock } from '../ui/ModernCodeBlock.jsx';
+import { MarkdownCodeBlock } from '../ui/ModernCodeBlock.jsx';
 import { cn } from '../../lib/utils.js';
 
-function DefaultCodeBlock({ inline, className, children }) {
-  const match = /language-(\w+)/.exec(className || '');
-  const lang = match ? match[1] : 'text';
-  if (inline) {
-    return (
-      <code className="bg-surface-hover border border-border-subtle px-1.5 py-0.5 rounded text-accent-blue font-mono text-xs">
-        {children}
-      </code>
-    );
-  }
-  return <ModernCodeBlock code={String(children)} language={lang} />;
-}
-
 const STATIC_MARKDOWN_COMPONENTS = {
+  pre: ({ children }) => <>{children}</>,
   p: ({ children }) => <p className="mb-2 leading-relaxed text-text-main">{children}</p>,
   h1: ({ children }) => <h1 className="text-lg font-bold text-text-main mt-4 mb-2">{children}</h1>,
   h2: ({ children }) => <h2 className="text-base font-bold text-text-main mt-3 mb-1.5">{children}</h2>,
@@ -104,7 +92,7 @@ export const ExchangeCard = React.memo(function ExchangeCard({
   const markdownComponents = React.useMemo(
     () => ({
       ...STATIC_MARKDOWN_COMPONENTS,
-      code: CodeBlock || DefaultCodeBlock
+      code: CodeBlock || MarkdownCodeBlock
     }),
     [CodeBlock]
   );

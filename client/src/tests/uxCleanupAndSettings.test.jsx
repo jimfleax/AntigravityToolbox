@@ -107,8 +107,8 @@ describe('UX Cleanup & Wired Settings', () => {
 
     // Amber turn-steps card uses white foreground on #d29d00
     expect(turnsCard.querySelector('.text-white')).not.toBeNull();
-    // Active lock shows crisp static Live pill
-    expect(screen.getByText('Live')).toBeInTheDocument();
+    // Active Sessions card does not render redundant Live pill
+    expect(screen.queryByText('Live')).not.toBeInTheDocument();
 
     const searchInput = screen.getByPlaceholderText('Search conversations, prompts, or tool calls...');
     await user.type(searchInput, 'auth{Enter}');

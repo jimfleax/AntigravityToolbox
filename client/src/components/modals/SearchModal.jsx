@@ -181,7 +181,7 @@ export function SearchModal({ isOpen, onClose }) {
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-2xl p-0 overflow-hidden bg-card border-accent-blue-border shadow-2xl">
         <DialogTitle className="sr-only">Search Conversations</DialogTitle>
-        <div className="flex items-center border-b border-border-subtle px-4 py-3 gap-3 bg-surface-hover/50">
+        <div className="flex items-center border-b border-border-subtle pl-4 pr-11 py-3 gap-3 bg-surface-hover/50">
           <Search className="h-5 w-5 text-accent-blue shrink-0" />
           <input
             type="text"

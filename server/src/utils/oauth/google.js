@@ -169,7 +169,7 @@ export function renderElectronOAuthHtml({
   const brandLogo = iconDataUri
     ? `<img src="${iconDataUri}" alt="Antigravity Toolbox" class="brand-logo" />`
     : `<div class="brand-logo-fallback" aria-hidden="true">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
           <path d="M12 3L4 20h4.2l1.6-3.6h4.4L15.8 20H20L12 3zm-1 10.2L12 10.8l1 2.4h-2z" fill="#1a73e8"/>
         </svg>
       </div>`;
@@ -183,6 +183,10 @@ export function renderElectronOAuthHtml({
   const displayName = user?.name || user?.email || '';
   const displayEmail = user?.email || '';
   const initials = displayName ? escapeHtml(getInitials(user?.name, user?.email)) : '';
+  const scopeNote =
+    flow === 'drive'
+      ? 'App-folder backup &amp; restore access granted'
+      : 'Google account authenticated';
 
   const accountCardHtml =
     success && (displayName || displayEmail)
@@ -191,19 +195,29 @@ export function renderElectronOAuthHtml({
           <div class="account-meta">
             ${displayName ? `<div class="account-name">${escapeHtml(displayName)}</div>` : ''}
             ${displayEmail && displayEmail !== displayName ? `<div class="account-email">${escapeHtml(displayEmail)}</div>` : ''}
-            ${flow === 'drive' ? '<div class="account-scope">App-folder backup &amp; restore access granted</div>' : ''}
+            <div class="account-scope">${scopeNote}</div>
           </div>
           <div class="flow-badge" title="${escapeHtml(flowLabel)}">${flowIcon}</div>
         </div>`
       : '';
 
-  const errorBoxHtml =
-    !success && errorCode
-      ? `<div class="error-box" role="alert">
-          <span class="error-label">Error code</span>
-          <code class="error-code">${escapeHtml(errorCode)}</code>
-        </div>`
-      : '';
+  const errorBoxHtml = !success
+    ? `${
+        errorCode
+          ? `<div class="error-box" role="alert">
+              <span class="error-label">Error code</span>
+              <code class="error-code">${escapeHtml(errorCode)}</code>
+            </div>`
+          : ''
+      }
+      <div class="next-step-hint">
+        Return to <strong>Antigravity Toolbox</strong> and try again. You can close this browser tab at any time.
+      </div>`
+    : '';
+
+  const bridgeBadgeIcon = success
+    ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`
+    : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -217,10 +231,12 @@ export function renderElectronOAuthHtml({
       box-sizing: border-box;
     }
     :root {
-      --canvas: #f8f9fa;
-      --card: rgba(255, 255, 255, 0.94);
-      --surface-subtle: #f1f3f4;
-      --border: #dadce0;
+      --canvas: #f5f8fe;
+      --card: rgba(255, 255, 255, 0.96);
+      --surface-subtle: #f5f8fe;
+      --surface-hover: #edf3fe;
+      --border-subtle: #d5e1f5;
+      --border: #c2d4f0;
       --text-main: #202124;
       --text-muted: #5f6368;
       --accent-blue: #1a73e8;
@@ -229,6 +245,19 @@ export function renderElectronOAuthHtml({
       --status-fg: ${success ? '#137333' : '#c5221f'};
       --status-bg: ${success ? '#e6f4ea' : '#fce8e6'};
       --status-border: ${success ? '#ceead6' : '#fad2cf'};
+      --status-dot: ${success ? '#34a853' : '#ea4335'};
+      --status-halo: ${success ? 'rgba(52, 168, 83, 0.18)' : 'rgba(234, 67, 53, 0.18)'};
+      --ambient-secondary: ${success ? 'rgba(52, 168, 83, 0.07)' : 'rgba(234, 67, 53, 0.07)'};
+    }
+    @keyframes cardEnter {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
     }
     body {
       margin: 0;
@@ -240,8 +269,10 @@ export function renderElectronOAuthHtml({
       padding: 24px 16px;
       background-color: var(--canvas);
       background-image:
-        radial-gradient(circle at 20% 20%, rgba(66, 133, 244, 0.08), transparent 45%),
-        radial-gradient(circle at 80% 80%, rgba(52, 168, 83, 0.06), transparent 45%);
+        radial-gradient(circle at 18% 18%, rgba(66, 133, 244, 0.10), transparent 46%),
+        radial-gradient(circle at 82% 82%, var(--ambient-secondary), transparent 46%),
+        radial-gradient(rgba(26, 115, 232, 0.06) 1px, transparent 1px);
+      background-size: auto, auto, 24px 24px;
       color: var(--text-main);
       font-family: 'Product Sans', 'Open Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       -webkit-font-smoothing: antialiased;
@@ -249,14 +280,15 @@ export function renderElectronOAuthHtml({
     .card {
       position: relative;
       width: 100%;
-      max-width: 448px;
+      max-width: 456px;
       background: var(--card);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      box-shadow: 0 1px 3px rgba(60, 64, 67, 0.08), 0 12px 32px -8px rgba(60, 64, 67, 0.08);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      box-shadow: 0 4px 24px -4px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
       overflow: hidden;
+      animation: cardEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .accent-bar {
       height: 4px;
@@ -264,7 +296,7 @@ export function renderElectronOAuthHtml({
       background: linear-gradient(90deg, #4285f4 0%, #ea4335 33%, #fbbc05 66%, #34a853 100%);
     }
     .card-body {
-      padding: 32px 28px 28px;
+      padding: 32px 30px 26px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -274,99 +306,127 @@ export function renderElectronOAuthHtml({
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 14px;
       margin-bottom: 20px;
     }
+    .connection-bridge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .bridge-tile {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      background: #ffffff;
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
     .brand-logo {
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
-      object-fit: contain;
-      box-shadow: 0 1px 3px rgba(60, 64, 67, 0.1);
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
     }
     .brand-logo-fallback {
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
+      width: 100%;
+      height: 100%;
       background: var(--accent-blue-surface);
-      border: 1px solid var(--accent-blue-border);
       display: flex;
       align-items: center;
       justify-content: center;
     }
-    .brand-title-row {
+    .bridge-tile svg {
+      width: 22px;
+      height: 22px;
+    }
+    .bridge-connector {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 4px;
     }
-    .brand-name {
-      font-size: 20px;
-      font-weight: 700;
+    .bridge-line {
+      width: 14px;
+      height: 2px;
+      border-radius: 9999px;
+      background: var(--border);
+    }
+    .bridge-node {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: var(--status-bg);
+      border: 1px solid var(--status-border);
+      color: var(--status-fg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 0 3px var(--status-halo);
+    }
+    .brand-wordmark {
+      font-size: 18px;
+      font-weight: 600;
       letter-spacing: -0.02em;
       color: var(--text-main);
+      line-height: 1.2;
     }
-    .version-badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      border-radius: 9999px;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text-muted);
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
+    .brand-wordmark-accent {
+      color: var(--accent-blue);
     }
     .status-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 12px;
+      padding: 5px 12px;
       border-radius: 9999px;
       font-size: 12px;
       font-weight: 600;
       color: var(--status-fg);
       background: var(--status-bg);
       border: 1px solid var(--status-border);
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
     .status-pill svg {
-      width: 15px;
-      height: 15px;
+      width: 14px;
+      height: 14px;
       flex-shrink: 0;
     }
     h1 {
       margin: 0 0 8px;
-      font-size: 18px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
       color: var(--text-main);
-      line-height: 1.35;
+      line-height: 1.3;
     }
     .detail {
       margin: 0;
       font-size: 14px;
       line-height: 1.6;
       color: var(--text-muted);
-      max-width: 360px;
+      max-width: 372px;
     }
     .account-chip {
       width: 100%;
-      margin-top: 20px;
-      padding: 12px 14px;
-      border-radius: 12px;
+      margin-top: 22px;
+      padding: 13px 15px;
+      border-radius: 14px;
       background: var(--surface-subtle);
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-subtle);
       display: flex;
       align-items: center;
       gap: 12px;
       text-align: left;
     }
     .avatar {
-      width: 36px;
-      height: 36px;
+      width: 38px;
+      height: 38px;
       border-radius: 9999px;
       background: var(--accent-blue-surface);
-      border: 1px solid var(--accent-blue-border);
+      border: 1.5px solid var(--accent-blue-border);
       color: var(--accent-blue);
       font-size: 13px;
       font-weight: 700;
@@ -380,7 +440,7 @@ export function renderElectronOAuthHtml({
       flex: 1;
     }
     .account-name {
-      font-size: 13px;
+      font-size: 13.5px;
       font-weight: 600;
       color: var(--text-main);
       white-space: nowrap;
@@ -393,19 +453,21 @@ export function renderElectronOAuthHtml({
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      margin-top: 1px;
     }
     .account-scope {
-      margin-top: 2px;
-      font-size: 11px;
+      margin-top: 3px;
+      font-size: 11.5px;
       color: #137333;
-      font-weight: 500;
+      font-weight: 600;
     }
     .flow-badge {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
       background: #ffffff;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -413,9 +475,9 @@ export function renderElectronOAuthHtml({
     }
     .error-box {
       width: 100%;
-      margin-top: 18px;
-      padding: 10px 14px;
-      border-radius: 10px;
+      margin-top: 20px;
+      padding: 11px 14px;
+      border-radius: 12px;
       background: var(--status-bg);
       border: 1px solid var(--status-border);
       display: flex;
@@ -433,17 +495,33 @@ export function renderElectronOAuthHtml({
       font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 12px;
       color: var(--status-fg);
-      background: rgba(255, 255, 255, 0.72);
-      padding: 2px 8px;
+      background: rgba(255, 255, 255, 0.8);
+      padding: 3px 8px;
       border-radius: 6px;
       border: 1px solid var(--status-border);
       word-break: break-all;
+    }
+    .next-step-hint {
+      width: 100%;
+      margin-top: 12px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-subtle);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--text-muted);
+      text-align: left;
+    }
+    .next-step-hint strong {
+      color: var(--text-main);
+      font-weight: 600;
     }
     .footer-note {
       width: 100%;
       margin-top: 22px;
       padding-top: 16px;
-      border-top: 1px solid var(--border);
+      border-top: 1px solid var(--border-subtle);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -452,15 +530,24 @@ export function renderElectronOAuthHtml({
       color: var(--text-muted);
     }
     .footer-dot {
-      width: 6px;
-      height: 6px;
+      width: 7px;
+      height: 7px;
       border-radius: 9999px;
-      background: ${success ? '#34a853' : '#ea4335'};
+      background: var(--status-dot);
+      box-shadow: 0 0 0 3px var(--status-halo);
       flex-shrink: 0;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .card {
+        animation: none;
+      }
     }
     @media (max-width: 480px) {
       .card-body {
         padding: 26px 20px 22px;
+      }
+      h1 {
+        font-size: 18px;
       }
     }
   </style>
@@ -470,10 +557,17 @@ export function renderElectronOAuthHtml({
     <div class="accent-bar" aria-hidden="true"></div>
     <div class="card-body">
       <div class="brand-header">
-        ${brandLogo}
-        <div class="brand-title-row">
-          <span class="brand-name">Antigravity Toolbox</span>
-          <span class="version-badge">v1</span>
+        <div class="connection-bridge" aria-hidden="true">
+          <div class="bridge-tile">${brandLogo}</div>
+          <div class="bridge-connector">
+            <span class="bridge-line"></span>
+            <span class="bridge-node">${bridgeBadgeIcon}</span>
+            <span class="bridge-line"></span>
+          </div>
+          <div class="bridge-tile">${flowIcon}</div>
+        </div>
+        <div class="brand-wordmark">
+          Antigravity <span class="brand-wordmark-accent">Toolbox</span>
         </div>
       </div>
 

@@ -117,36 +117,6 @@ export function CloudAuthSettingsTab() {
 
   return (
     <div className="space-y-4">
-      <Card accent="blue">
-        <CardHeader className="pb-3 border-b border-accent-blue-border/55 bg-gradient-to-r from-accent-blue-surface/40 via-white/60 to-transparent mb-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-sm flex items-center gap-2">
-                <KeyRound className="h-4 w-4 text-accent-blue" />
-                Google OAuth Credentials
-              </CardTitle>
-              <CardDescription className="text-xs mt-0.5">
-                OAuth credentials are managed strictly by the developer environment or packaged build and cannot be overridden at runtime.
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-text-muted">Credential Source:</span>
-              <Badge variant="outline" className="font-mono text-[11px]">
-                {authConfig?.credentialSource || 'none'}
-              </Badge>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <p className="text-xs text-text-muted">
-            Status:{' '}
-            <span className="font-medium text-text-main">
-              {authConfig?.configured ? 'Configured' : 'Not Configured'}
-            </span>
-          </p>
-        </CardContent>
-      </Card>
-
       <Card accent="purple">
         <CardHeader className="pb-3 border-b border-accent-purple-border/55 bg-gradient-to-r from-accent-purple-surface/40 via-white/60 to-transparent mb-4">
           <CardTitle className="text-sm flex items-center gap-2">

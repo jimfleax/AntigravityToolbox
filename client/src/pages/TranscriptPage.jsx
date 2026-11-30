@@ -46,7 +46,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { DeleteModal } from '../components/modals/DeleteModal.jsx';
 import { ArtifactPreviewModal } from '../components/modals/ArtifactPreviewModal.jsx';
 import { ExchangeCard } from '../components/transcript/ExchangeCard.jsx';
-import { ModernCodeBlock } from '../components/ui/ModernCodeBlock.jsx';
+import { MarkdownCodeBlock } from '../components/ui/ModernCodeBlock.jsx';
 import { InfiniteScrollSentinel } from '../components/common/InfiniteScrollSentinel.jsx';
 
 import {
@@ -100,25 +100,9 @@ function formatStatusLabel(rawStatus) {
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-// Custom Markdown Code Block with ModernCodeBlock
-const CodeBlock = React.memo(function CodeBlock({ inline, className, children, ...props }) {
-  const match = /language-(\w+)/.exec(className || '');
-  const lang = match ? match[1] : '';
-  const codeString = String(children).replace(/\n$/, '');
-
-  if (inline) {
-    return (
-      <code className="bg-surface-hover border border-border-subtle px-1.5 py-0.5 rounded text-accent-blue font-mono text-xs" {...props}>
-        {children}
-      </code>
-    );
-  }
-
-  return <ModernCodeBlock code={codeString} language={lang || 'text'} />;
-});
-
 const RAW_MARKDOWN_COMPONENTS = {
-  code: CodeBlock,
+  pre: ({ children }) => <>{children}</>,
+  code: MarkdownCodeBlock,
   p: ({ children }) => <p className="mb-2 leading-relaxed text-text-main">{children}</p>,
   h1: ({ children }) => <h1 className="text-lg font-bold text-text-main mt-4 mb-2">{children}</h1>,
   h2: ({ children }) => <h2 className="text-base font-bold text-text-main mt-3 mb-1.5">{children}</h2>,
@@ -1059,7 +1043,7 @@ export function TranscriptPage() {
                             defaultThoughtExpanded={Boolean(settings?.thoughtLinesAutoExpand)}
                             defaultToolExpanded={Boolean(settings?.toolCallsAutoExpand)}
                             onToggleExpand={toggleExchangeActivity}
-                            CodeBlock={CodeBlock}
+                            CodeBlock={MarkdownCodeBlock}
                           />
                         </div>
                       );
@@ -1072,7 +1056,7 @@ export function TranscriptPage() {
                         defaultThoughtExpanded={Boolean(settings?.thoughtLinesAutoExpand)}
                         defaultToolExpanded={Boolean(settings?.toolCallsAutoExpand)}
                         onToggleExpand={toggleExchangeActivity}
-                        CodeBlock={CodeBlock}
+                        CodeBlock={MarkdownCodeBlock}
                       />
                     ))}
               </div>

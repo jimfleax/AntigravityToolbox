@@ -301,12 +301,12 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
                 type="button"
                 variant="ghost"
                 size="sm"
+                title="Sign out"
                 onClick={handleSignOutClick}
                 disabled={isSigningOut}
                 className="h-7 px-2 text-[11px] text-text-muted hover:text-presence-destructive"
               >
                 <LogOut className="h-3.5 w-3.5 mr-1" />
-                Sign out
               </Button>
             </div>
           </div>

@@ -114,6 +114,12 @@ function registerIpcHandlers() {
     }
   });
 
+  ipcMain.on('window-reload', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.reloadIgnoringCache();
+    }
+  });
+
   ipcMain.handle('window-is-maximized', () => {
     return mainWindow && !mainWindow.isDestroyed() ? mainWindow.isMaximized() : false;
   });

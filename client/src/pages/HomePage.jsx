@@ -95,8 +95,7 @@ function HomeKpiGrid({ animationsEnabled }) {
         ariaLabel: 'View active sessions and presence locks',
         focusRing: 'focus-visible:ring-google-red',
         brandColor: '#EA4335',
-        isDarkForeground: false,
-        isLive: activeLocks > 0
+        isDarkForeground: false
       },
       {
         id: 'turns',
@@ -154,12 +153,6 @@ function HomeKpiGrid({ animationsEnabled }) {
               <div className="mt-3">
                 <div className={cn('text-3xl sm:text-4xl font-bold font-sans tracking-tight leading-none flex items-center gap-2.5', textMainClass)}>
                   <span className="tabular-nums">{card.value.toLocaleString()}</span>
-                  {card.isLive && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
-                      <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden="true" />
-                      Live
-                    </span>
-                  )}
                 </div>
               </div>
             </div>

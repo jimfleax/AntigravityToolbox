@@ -355,7 +355,7 @@ export function ConversationsPage() {
                     {[
                       { id: 'all', label: 'All' },
                       { id: 'running', label: 'Running' },
-                      { id: 'active', label: 'Active Locks' },
+                      { id: 'active', label: 'Active' },
                       { id: 'idle', label: 'Idle' },
                       { id: 'completed', label: 'Completed' }
                     ].map((item) => {

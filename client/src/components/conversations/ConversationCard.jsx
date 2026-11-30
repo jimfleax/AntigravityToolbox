@@ -106,7 +106,7 @@ export const ConversationCard = React.memo(function ConversationCard({
             {isLocked && (
               <span className="flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-md bg-presence-active-surface text-presence-active border border-presence-active-border">
                 <span className="h-1.5 w-1.5 rounded-full bg-presence-active inline-block"></span>
-                Active Lock
+                Active
               </span>
             )}
 
