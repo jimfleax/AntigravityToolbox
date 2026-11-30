@@ -223,6 +223,16 @@ describe('Google Drive Integration Routes (/api/integrations/google-drive*)', ()
     expect(clearedRow.drive_refresh_token_enc).toBeNull();
     expect(clearedRow.drive_folder_id).toBeNull();
 
+    // CRYPTO_DECRYPT_ERROR (e.g. token encrypted with different master key) -> 401 INTEGRATION_ERROR + clears DB tokens
+    const wrongKeyEnc = encrypt('rt-wrong-key', 'different-master-key-0123456789abcdef');
+    hubDb.run('UPDATE users SET drive_refresh_token_enc = ? WHERE owner_id = ?', wrongKeyEnc, auth.ownerId);
+    const sDecryptErr = await agent.get('/api/integrations/google-drive/status?refresh=true');
+    expect(sDecryptErr.status).toBe(401);
+    expect(sDecryptErr.body.error.code).toBe('INTEGRATION_ERROR');
+    const clearedWrongKeyRow = hubDb.get('SELECT drive_refresh_token_enc, drive_folder_id FROM users WHERE owner_id = ?', auth.ownerId);
+    expect(clearedWrongKeyRow.drive_refresh_token_enc).toBeNull();
+    expect(clearedWrongKeyRow.drive_folder_id).toBeNull();
+
     // Disconnect even when remote revoke fails
     fakeDrive.simulateRevoked(auth.ownerId, false);
     hubDb.run('UPDATE users SET drive_refresh_token_enc = ? WHERE owner_id = ?', enc, auth.ownerId);

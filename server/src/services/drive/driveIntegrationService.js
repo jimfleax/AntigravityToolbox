@@ -321,10 +321,18 @@ export async function getDriveStatus({ hubDb, driveAdapter, ownerId, refresh = f
       quotaCache.delete(ownerId);
       throw createHttpError(401, 'INTEGRATION_ERROR', 'Google Drive authorization was revoked or expired. Please reconnect Drive.');
     }
+    if (err?.code === 'CRYPTO_DECRYPT_ERROR') {
+      clearDriveCredentials(hubDb, ownerId);
+      quotaCache.delete(ownerId);
+      throw createHttpError(
+        401,
+        'INTEGRATION_ERROR',
+        'Stored Google Drive credentials could not be decrypted with the current encryption key. Please reconnect Drive.'
+      );
+    }
     if (
       err instanceof OAuthNotConfiguredError ||
       err?.code === 'OAUTH_NOT_CONFIGURED' ||
-      err?.code === 'CRYPTO_DECRYPT_ERROR' ||
       err?.code === 'INTEGRATION_NOT_CONNECTED'
     ) {
       throw err;
