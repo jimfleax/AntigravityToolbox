@@ -11,11 +11,13 @@
 ### Task 1: Electron Dependencies & Tooling Configuration
 
 **Files:**
+
 - Modify: `package.json`
 - Create: `electron/assets/icon.png` (or SVG generator)
 
 **Step 1: Inspect root package dependencies and add Electron tooling**
 Add devDependencies:
+
 - `electron`
 - `electron-builder`
 - `@electron/rebuild`
@@ -38,6 +40,7 @@ Expected: Outputs Electron version (e.g., `v35.x.x` or installed version).
 ### Task 2: Electron Main Process & Embedded Server Lifecycle
 
 **Files:**
+
 - Create: `electron/main.js`
 - Create: `electron/windowState.js`
 - Reference: `server/src/app.js`, `server/src/config/paths.js`
@@ -46,6 +49,7 @@ Expected: Outputs Electron version (e.g., `v35.x.x` or installed version).
 Track and restore `{ x, y, width, height, isMaximized }` persisted to `app.getPath('userData')/window-state.json`.
 
 **Step 2: Create Electron entry point (`electron/main.js`)**
+
 - Initialize Express app using `createApp()` from `server/src/app.js`.
 - Listen on `127.0.0.1` with port `0` (dynamic/ephemeral).
 - Once bound, get actual listening port (`server.address().port`).
@@ -66,37 +70,41 @@ Expected: Express server starts, port logged, window creates and exits cleanly.
 ### Task 3: Secure Preload Script & IPC Handlers
 
 **Files:**
+
 - Create: `electron/preload.js`
 - Modify: `electron/main.js` (register IPC handlers)
 
 **Step 1: Create `electron/preload.js`**
 Expose `window.electronAPI` safely via `contextBridge.exposeInMainWorld`:
-```javascript
-const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('electronAPI', {
+```javascript
+const { contextBridge, ipcRenderer } = require("electron");
+
+contextBridge.exposeInMainWorld("electronAPI", {
   isElectron: true,
   // Window controls
-  minimize: () => ipcRenderer.send('window-minimize'),
-  maximize: () => ipcRenderer.send('window-maximize'),
-  close: () => ipcRenderer.send('window-close'),
-  isMaximized: () => ipcRenderer.invoke('window-is-maximized'),
+  minimize: () => ipcRenderer.send("window-minimize"),
+  maximize: () => ipcRenderer.send("window-maximize"),
+  close: () => ipcRenderer.send("window-close"),
+  isMaximized: () => ipcRenderer.invoke("window-is-maximized"),
   onMaximizedChange: (callback) => {
     const handler = (_event, val) => callback(val);
-    ipcRenderer.on('window-maximized-changed', handler);
-    return () => ipcRenderer.removeListener('window-maximized-changed', handler);
+    ipcRenderer.on("window-maximized-changed", handler);
+    return () =>
+      ipcRenderer.removeListener("window-maximized-changed", handler);
   },
   // Shell actions
-  openPath: (pathStr) => ipcRenderer.invoke('shell-open-path', pathStr),
-  showItemInFolder: (pathStr) => ipcRenderer.invoke('shell-show-item', pathStr),
-  openExternal: (url) => ipcRenderer.invoke('shell-open-external', url),
+  openPath: (pathStr) => ipcRenderer.invoke("shell-open-path", pathStr),
+  showItemInFolder: (pathStr) => ipcRenderer.invoke("shell-show-item", pathStr),
+  openExternal: (url) => ipcRenderer.invoke("shell-open-external", url),
   // App info
-  getServerPort: () => ipcRenderer.invoke('get-server-port'),
-  getAppVersion: () => ipcRenderer.invoke('get-app-version')
+  getServerPort: () => ipcRenderer.invoke("get-server-port"),
+  getAppVersion: () => ipcRenderer.invoke("get-app-version"),
 });
 ```
 
 **Step 2: Register IPC handlers in `electron/main.js`**
+
 - `ipcMain.on('window-minimize')`
 - `ipcMain.on('window-maximize')`
 - `ipcMain.on('window-close')`
@@ -115,11 +123,13 @@ Verify IPC registration via automated unit/smoke test script.
 ### Task 4: Custom Antigravity Frameless Titlebar & Window Controls UI
 
 **Files:**
+
 - Create: `client/src/components/layout/TitleBar.jsx`
 - Modify: `client/src/components/layout/AppLayout.jsx`
 - Modify: `client/src/api/client.js`
 
 **Step 1: Create `TitleBar.jsx`**
+
 - Build sleek `h-9` (36px) bar with Google Antigravity tokens:
   - Left: Logo icon + "Antigravity Conversations" in Product Sans font + presence lock live pulse indicator.
   - Center: Non-clickable draggable zone (`-webkit-app-region: drag`).
@@ -127,17 +137,23 @@ Verify IPC registration via automated unit/smoke test script.
   - Condition: Render titlebar only when `window.electronAPI?.isElectron` is true.
 
 **Step 2: Embed TitleBar in `AppLayout.jsx`**
+
 - Add `<TitleBar />` at top of `AppLayout`.
 - Add conditional top padding or layout adjustment so contents don't clip beneath titlebar.
 
 **Step 3: Update `client/src/api/client.js`**
 Ensure API base URL uses port passed by Electron:
+
 ```javascript
 const API_BASE_URL =
-  (typeof window !== 'undefined' && window.__API_BASE__) ||
-  (typeof window !== 'undefined' && window.electronAPI && window.__ELECTRON_PORT__ ? `http://127.0.0.1:${window.__ELECTRON_PORT__}` : '') ||
+  (typeof window !== "undefined" && window.__API_BASE__) ||
+  (typeof window !== "undefined" &&
+  window.electronAPI &&
+  window.__ELECTRON_PORT__
+    ? `http://127.0.0.1:${window.__ELECTRON_PORT__}`
+    : "") ||
   import.meta.env?.VITE_API_BASE_URL ||
-  '';
+  "";
 ```
 
 **Step 4: Verification**
@@ -149,10 +165,12 @@ Expected: Frontend builds with 0 errors.
 ### Task 5: System Tray & Linux Desktop Integration
 
 **Files:**
+
 - Create: `electron/tray.js`
 - Modify: `electron/main.js`
 
 **Step 1: Implement `electron/tray.js`**
+
 - Create `Tray` instance with custom app icon.
 - Build context menu:
   - `Open Antigravity Conversations`
@@ -173,9 +191,11 @@ Verify tray module imports and executes cleanly without throwing.
 ### Task 6: Scripts & Dual-Mode Configuration
 
 **Files:**
+
 - Modify: `package.json`
 
 **Step 1: Configure npm scripts in root `package.json`**
+
 - `"dev:electron"`: `"concurrently -n \"server,client,electron\" -c \"blue,green,magenta\" \"npm run dev:server\" \"npm run dev:client\" \"wait-on http://localhost:3000 && electron .\""`
 - `"build:electron"`: `"npm run build && electron-builder --dir"`
 - `"dist:dir"`: `"npm run build && electron-builder --linux dir"`
@@ -191,9 +211,11 @@ Expected: Prints CLI help text unchanged.
 ### Task 7: Packaging & RPM Build Configuration
 
 **Files:**
+
 - Modify: `package.json` (`build` field)
 
 **Step 1: Add `build` configuration to `package.json`**
+
 ```json
 "build": {
   "appId": "com.google.antigravity.conversations",

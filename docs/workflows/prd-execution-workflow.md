@@ -8,7 +8,7 @@
 
 ## 1. Architectural Foundations (Industry & Harness Best Practices)
 
-Grounded in Anthropic's *Building Effective Agents* / Claude Code harness patterns and spec-first worktree verification loops:
+Grounded in Anthropic's _Building Effective Agents_ / Claude Code harness patterns and spec-first worktree verification loops:
 
 1. **Deterministic Code Controls Flow; LLMs Control Reasoning:**
    - Python orchestration (`execute-prds.py` inside `run_workflow`) deterministically manages phase dependencies, disk state persistence, git branch/worktree merges, shell verification commands (`eslint`, `vitest`, `vite build`, real simulated HTTP E2E), and bounded retry counters (`MAX_RETRIES = 3`).
@@ -114,27 +114,46 @@ Every phase `N` executes this exact 6-step deterministic-plus-agentic pipeline:
   "startedAt": "2026-11-29T02:50:00Z",
   "status": "running",
   "phases": {
-    "0": { "status": "completed", "retries": 0, "commitSha": "...", "criticsApproved": true },
-    "1": { "status": "completed", "retries": 1, "commitSha": "...", "criticsApproved": true },
-    "2": { "status": "in_progress", "branch": "wf/phase-2-client-auth", "retries": 0 },
-    "3": { "status": "in_progress", "branch": "wf/phase-3-drive-backup", "retries": 0 },
+    "0": {
+      "status": "completed",
+      "retries": 0,
+      "commitSha": "...",
+      "criticsApproved": true
+    },
+    "1": {
+      "status": "completed",
+      "retries": 1,
+      "commitSha": "...",
+      "criticsApproved": true
+    },
+    "2": {
+      "status": "in_progress",
+      "branch": "wf/phase-2-client-auth",
+      "retries": 0
+    },
+    "3": {
+      "status": "in_progress",
+      "branch": "wf/phase-3-drive-backup",
+      "retries": 0
+    },
     "4": { "status": "pending", "retries": 0 },
     "5": { "status": "pending", "retries": 0 }
   },
   "globalVerify": { "status": "pending" }
 }
 ```
+
 - **Resumability:** Passing `Args={"resume": True}` skips phases already marked `"completed"` in `.agent-workflow/state.json`, re-entering cleanly from the exact unfinished phase after a circuit-breaker fix.
 
 ---
 
 ## 5. Model Allocation & Cost Guardrails
 
-| Role | `type_name` | `model` | Why |
-|---|---|---|---|
-| Phase Planner | `self` | `pro` | High-precision contract freezing & dependency analysis |
-| TDD Executor / Fixer | `self` | `inherit` | Full model strength for cryptography, SQLite WAL restore & React state |
-| Security & Boundary Critic | `research` | `pro` | Adversarial read-only security review isolated from builder context |
-| DB & Architecture Critic | `research` | `pro` | Adversarial read-only audit of transactions, rollbacks & DRYness |
-| PRD & Test Auditor | `research` | `flash` | Fast checklist cross-referencing against `prd/` requirements |
-| Global Completion Auditor | `research` | `pro` | Final holistic requirement-to-code coverage verification |
+| Role                       | `type_name` | `model`   | Why                                                                    |
+| -------------------------- | ----------- | --------- | ---------------------------------------------------------------------- |
+| Phase Planner              | `self`      | `pro`     | High-precision contract freezing & dependency analysis                 |
+| TDD Executor / Fixer       | `self`      | `inherit` | Full model strength for cryptography, SQLite WAL restore & React state |
+| Security & Boundary Critic | `research`  | `pro`     | Adversarial read-only security review isolated from builder context    |
+| DB & Architecture Critic   | `research`  | `pro`     | Adversarial read-only audit of transactions, rollbacks & DRYness       |
+| PRD & Test Auditor         | `research`  | `flash`   | Fast checklist cross-referencing against `prd/` requirements           |
+| Global Completion Auditor  | `research`  | `pro`     | Final holistic requirement-to-code coverage verification               |

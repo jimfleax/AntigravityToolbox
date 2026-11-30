@@ -67,12 +67,10 @@ describe("authRoutes.js", () => {
         electronLoopback: true,
       });
 
-      const postUnauth = await request(app)
-        .post("/api/auth/config")
-        .send({
-          clientId: "my-client-id.apps.googleusercontent.com",
-          clientSecret: "super-secret-xyz",
-        });
+      const postUnauth = await request(app).post("/api/auth/config").send({
+        clientId: "my-client-id.apps.googleusercontent.com",
+        clientSecret: "super-secret-xyz",
+      });
       expect(postUnauth.status).toBe(404);
 
       const session = await createAuthenticatedSession(hubDb, secretStore);

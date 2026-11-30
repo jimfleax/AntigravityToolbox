@@ -5,19 +5,21 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 ---
 
 ## Progress Overview
-- [x] **Phase 0: Workspace Setup & Architecture Research** *(Completed)*
-- [x] **Phase 1: Storage Layer & Antigravity Data Discovery** *(Completed - 29 tests passing)*
-- [x] **Phase 2: Conversation Cataloging, Organization & Sorting Backend API** *(Completed - 55 tests passing)*
-- [x] **Phase 3: Full-Text Search (FTS5) & Transcript Streaming Engine** *(Completed - 94 tests passing)*
-- [x] **Phase 4: Operations Backend (Read, Delete, Copy ID, Resume CLI, Export)** *(Completed - 129 tests passing across 15 suites)*
-- [x] **Phase 5: Modern Dashboard Frontend (React + Tailwind UI)** *(Completed - Vite React 19 Build Verified)*
-- [x] **Phase 6: Production Packaging, CLI Runner & End-to-End Verification** *(Completed - 156 tests passing across 17 suites)*
+
+- [x] **Phase 0: Workspace Setup & Architecture Research** _(Completed)_
+- [x] **Phase 1: Storage Layer & Antigravity Data Discovery** _(Completed - 29 tests passing)_
+- [x] **Phase 2: Conversation Cataloging, Organization & Sorting Backend API** _(Completed - 55 tests passing)_
+- [x] **Phase 3: Full-Text Search (FTS5) & Transcript Streaming Engine** _(Completed - 94 tests passing)_
+- [x] **Phase 4: Operations Backend (Read, Delete, Copy ID, Resume CLI, Export)** _(Completed - 129 tests passing across 15 suites)_
+- [x] **Phase 5: Modern Dashboard Frontend (React + Tailwind UI)** _(Completed - Vite React 19 Build Verified)_
+- [x] **Phase 6: Production Packaging, CLI Runner & End-to-End Verification** _(Completed - 156 tests passing across 17 suites)_
 
 ---
 
 ## Detailed Phases & Verifiable Deliverables
 
 ### Phase 0: Workspace Setup & Architecture Research
+
 - [x] Initialize Git repository with `main` branch and `.gitignore`.
 - [x] Create modular directory structure (`server/`, `client/`, `docs/`).
 - [x] Configure root `package.json` with multi-tier scripts (`dev`, `dev:server`, `dev:client`, `build`, `test`).
@@ -28,6 +30,7 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 ---
 
 ### Phase 1: Storage Layer & Antigravity Data Discovery
+
 - **Objective**: Establish reliable, cross-platform access to Antigravity reserved data paths and create the database abstraction layer.
 - **Subphases & Deliverables**:
   - [x] **1.1 Storage Locator (`server/src/config/paths.js`)**
@@ -54,6 +57,7 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 ---
 
 ### Phase 2: Conversation Cataloging, Organization & Sorting Backend API
+
 - **Objective**: Implement the backend business logic and REST endpoints for fetching, categorizing, sorting, and paginating all conversations.
 - **Subphases & Deliverables**:
   - [x] **2.1 Query Builder & Repository (`server/src/services/conversationService.js`)**
@@ -87,6 +91,7 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 ---
 
 ### Phase 3: Full-Text Search (FTS5) & Transcript Streaming Engine
+
 - **Objective**: Implement instantaneous full-text search across all turns and build the transcript parsing engine.
 - **Subphases & Deliverables**:
   - [x] **3.1 Full-Text Search Engine (`server/src/services/searchService.js`)**
@@ -115,6 +120,7 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 ---
 
 ### Phase 4: Operations Backend (Read, Delete, Copy ID, Resume CLI, Export)
+
 - **Objective**: Provide reliable management operations for conversations with safeguards against accidental data loss.
 - **Subphases & Deliverables**:
   - [x] **4.1 Command & Link Generator (`server/src/services/operationsService.js`)**
@@ -142,6 +148,7 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 ---
 
 ### Phase 5: Modern Dashboard Frontend (React + Tailwind UI)
+
 - **Objective**: Build a responsive, fast, intuitive browser dashboard to explore and operate on conversations.
 - **Subphases & Deliverables**:
   - [ ] **5.1 App Layout & Navigation (`client/src/App.jsx`, `client/src/components/Sidebar.jsx`)**
@@ -175,6 +182,7 @@ This checklist defines the phase-by-phase implementation plan for the Antigravit
 ---
 
 ### Phase 6: Production Packaging, CLI Runner & End-to-End Verification
+
 - **Objective**: Package the application into a single executable command and perform end-to-end verification.
 - **Subphases & Deliverables**:
   - [x] **6.1 Unified Production Hosting**

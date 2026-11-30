@@ -51,11 +51,14 @@ flowchart TD
 ### Task 1: Cross-Platform Storage Locator & Path Resolver
 
 **Files:**
+
 - Create/Modify: `server/src/config/paths.js`
 - Test: `server/tests/paths.test.js`
 
 #### Seam Specification
+
 `server/src/config/paths.js` exports:
+
 - `getAntigravityPaths(customRootDir?: string): PathsConfig`: Resolves root directory (argument > `process.env.ANTIGRAVITY_DATA_DIR` > `~/.gemini`), expanding all subpaths (`cli`, `ide`, `projectsJson`).
 - `PATHS: PathsConfig`: Pre-evaluated singleton for standard application execution.
 - `resolveConversationDbPath(conversationId: string, appDataDir?: string, rootDir?: string): string`: Computes absolute path to `<id>.db`.
@@ -65,11 +68,12 @@ flowchart TD
 - `verifyPaths(paths?: PathsConfig): { valid: boolean, rootExists: boolean, summariesDbExists: boolean, projectsJsonExists: boolean, missing: string[] }`: Audits filesystem existence of key storage paths.
 
 #### Step 1: Write failing test (`server/tests/paths.test.js`)
+
 ```javascript
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import path from 'node:path';
-import os from 'node:os';
-import fs from 'node:fs';
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import path from "node:path";
+import os from "node:os";
+import fs from "node:fs";
 import {
   PATHS,
   getAntigravityPaths,
@@ -77,10 +81,10 @@ import {
   resolveBrainDirPath,
   resolveTranscriptPath,
   resolvePresenceLockPath,
-  verifyPaths
-} from '../src/config/paths.js';
+  verifyPaths,
+} from "../src/config/paths.js";
 
-describe('Paths Configuration (server/src/config/paths.js)', () => {
+describe("Paths Configuration (server/src/config/paths.js)", () => {
   const originalEnv = process.env.ANTIGRAVITY_DATA_DIR;
   const tempTestDir = path.join(os.tmpdir(), `agy-test-paths-${Date.now()}`);
 
@@ -99,51 +103,77 @@ describe('Paths Configuration (server/src/config/paths.js)', () => {
     }
   });
 
-  it('should resolve default ~/.gemini paths when no override is provided', () => {
+  it("should resolve default ~/.gemini paths when no override is provided", () => {
     const defaultPaths = getAntigravityPaths();
-    const expectedRoot = path.join(os.homedir(), '.gemini');
+    const expectedRoot = path.join(os.homedir(), ".gemini");
 
     expect(defaultPaths.geminiRoot).toBe(expectedRoot);
-    expect(defaultPaths.projectsJson).toBe(path.join(expectedRoot, 'projects.json'));
-    expect(defaultPaths.cli.root).toBe(path.join(expectedRoot, 'antigravity-cli'));
-    expect(defaultPaths.cli.summariesDb).toBe(path.join(expectedRoot, 'antigravity-cli', 'conversation_summaries.db'));
-    expect(defaultPaths.cli.conversationsDir).toBe(path.join(expectedRoot, 'antigravity-cli', 'conversations'));
-    expect(defaultPaths.cli.brainDir).toBe(path.join(expectedRoot, 'antigravity-cli', 'brain'));
-    expect(defaultPaths.cli.presenceDir).toBe(path.join(expectedRoot, 'antigravity-cli', 'presence'));
-    expect(defaultPaths.cli.annotationsDir).toBe(path.join(expectedRoot, 'antigravity-cli', 'annotations'));
+    expect(defaultPaths.projectsJson).toBe(
+      path.join(expectedRoot, "projects.json"),
+    );
+    expect(defaultPaths.cli.root).toBe(
+      path.join(expectedRoot, "antigravity-cli"),
+    );
+    expect(defaultPaths.cli.summariesDb).toBe(
+      path.join(expectedRoot, "antigravity-cli", "conversation_summaries.db"),
+    );
+    expect(defaultPaths.cli.conversationsDir).toBe(
+      path.join(expectedRoot, "antigravity-cli", "conversations"),
+    );
+    expect(defaultPaths.cli.brainDir).toBe(
+      path.join(expectedRoot, "antigravity-cli", "brain"),
+    );
+    expect(defaultPaths.cli.presenceDir).toBe(
+      path.join(expectedRoot, "antigravity-cli", "presence"),
+    );
+    expect(defaultPaths.cli.annotationsDir).toBe(
+      path.join(expectedRoot, "antigravity-cli", "annotations"),
+    );
 
-    expect(defaultPaths.ide.root).toBe(path.join(expectedRoot, 'antigravity'));
-    expect(defaultPaths.ide.conversationsDir).toBe(path.join(expectedRoot, 'antigravity', 'conversations'));
-    expect(defaultPaths.ide.brainDir).toBe(path.join(expectedRoot, 'antigravity', 'brain'));
+    expect(defaultPaths.ide.root).toBe(path.join(expectedRoot, "antigravity"));
+    expect(defaultPaths.ide.conversationsDir).toBe(
+      path.join(expectedRoot, "antigravity", "conversations"),
+    );
+    expect(defaultPaths.ide.brainDir).toBe(
+      path.join(expectedRoot, "antigravity", "brain"),
+    );
   });
 
-  it('should respect ANTIGRAVITY_DATA_DIR environment variable', () => {
-    const customRoot = '/var/custom/antigravity';
+  it("should respect ANTIGRAVITY_DATA_DIR environment variable", () => {
+    const customRoot = "/var/custom/antigravity";
     process.env.ANTIGRAVITY_DATA_DIR = customRoot;
 
     const paths = getAntigravityPaths();
     expect(paths.geminiRoot).toBe(customRoot);
-    expect(paths.cli.summariesDb).toBe(path.join(customRoot, 'antigravity-cli', 'conversation_summaries.db'));
+    expect(paths.cli.summariesDb).toBe(
+      path.join(customRoot, "antigravity-cli", "conversation_summaries.db"),
+    );
   });
 
-  it('should respect explicit rootDir argument over environment variable', () => {
-    process.env.ANTIGRAVITY_DATA_DIR = '/var/env-override';
-    const explicitRoot = '/var/explicit-override';
+  it("should respect explicit rootDir argument over environment variable", () => {
+    process.env.ANTIGRAVITY_DATA_DIR = "/var/env-override";
+    const explicitRoot = "/var/explicit-override";
 
     const paths = getAntigravityPaths(explicitRoot);
     expect(paths.geminiRoot).toBe(explicitRoot);
   });
 
-  it('should correctly resolve conversation file subpaths', () => {
-    const id = 'test-conv-1234';
-    const cliDb = resolveConversationDbPath(id, 'antigravity-cli');
-    const ideDb = resolveConversationDbPath(id, 'antigravity');
+  it("should correctly resolve conversation file subpaths", () => {
+    const id = "test-conv-1234";
+    const cliDb = resolveConversationDbPath(id, "antigravity-cli");
+    const ideDb = resolveConversationDbPath(id, "antigravity");
 
-    expect(cliDb).toMatch(new RegExp(`antigravity-cli[\\/\\\\]conversations[\\/\\\\]${id}\\.db$`));
-    expect(ideDb).toMatch(new RegExp(`antigravity[\\/\\\\]conversations[\\/\\\\]${id}\\.db$`));
+    expect(cliDb).toMatch(
+      new RegExp(`antigravity-cli[\\/\\\\]conversations[\\/\\\\]${id}\\.db$`),
+    );
+    expect(ideDb).toMatch(
+      new RegExp(`antigravity[\\/\\\\]conversations[\\/\\\\]${id}\\.db$`),
+    );
 
-    const brainDir = resolveBrainDirPath(id, 'antigravity-cli');
-    expect(brainDir).toMatch(new RegExp(`antigravity-cli[\\/\\\\]brain[\\/\\\\]${id}$`));
+    const brainDir = resolveBrainDirPath(id, "antigravity-cli");
+    expect(brainDir).toMatch(
+      new RegExp(`antigravity-cli[\\/\\\\]brain[\\/\\\\]${id}$`),
+    );
 
     const transcript = resolveTranscriptPath(id, { full: false });
     expect(transcript).toMatch(new RegExp(`transcript\\.jsonl$`));
@@ -155,9 +185,11 @@ describe('Paths Configuration (server/src/config/paths.js)', () => {
     expect(lockPath).toMatch(new RegExp(`presence[\\/\\\\]${id}\\.lock$`));
   });
 
-  it('should audit path verification accurately', () => {
-    fs.mkdirSync(path.join(tempTestDir, 'antigravity-cli'), { recursive: true });
-    fs.writeFileSync(path.join(tempTestDir, 'projects.json'), '{}');
+  it("should audit path verification accurately", () => {
+    fs.mkdirSync(path.join(tempTestDir, "antigravity-cli"), {
+      recursive: true,
+    });
+    fs.writeFileSync(path.join(tempTestDir, "projects.json"), "{}");
 
     const testPaths = getAntigravityPaths(tempTestDir);
     const audit = verifyPaths(testPaths);
@@ -172,14 +204,16 @@ describe('Paths Configuration (server/src/config/paths.js)', () => {
 ```
 
 #### Step 2: Run test to verify it fails
+
 Run: `npm --prefix server test -- tests/paths.test.js`
 Expected: FAIL (`resolveConversationDbPath is not a function` or `getAntigravityPaths is not a function`).
 
 #### Step 3: Minimal implementation (`server/src/config/paths.js`)
+
 ```javascript
-import path from 'node:path';
-import os from 'node:os';
-import fs from 'node:fs';
+import path from "node:path";
+import os from "node:os";
+import fs from "node:fs";
 
 /**
  * Returns complete path hierarchy for Antigravity storage.
@@ -187,48 +221,79 @@ import fs from 'node:fs';
  * @returns {object}
  */
 export function getAntigravityPaths(customRootDir) {
-  const root = customRootDir || process.env.ANTIGRAVITY_DATA_DIR || path.join(os.homedir(), '.gemini');
+  const root =
+    customRootDir ||
+    process.env.ANTIGRAVITY_DATA_DIR ||
+    path.join(os.homedir(), ".gemini");
   const normalizedRoot = path.resolve(root);
 
   return {
     geminiRoot: normalizedRoot,
-    projectsJson: path.join(normalizedRoot, 'projects.json'),
+    projectsJson: path.join(normalizedRoot, "projects.json"),
     cli: {
-      root: path.join(normalizedRoot, 'antigravity-cli'),
-      summariesDb: path.join(normalizedRoot, 'antigravity-cli', 'conversation_summaries.db'),
-      conversationsDir: path.join(normalizedRoot, 'antigravity-cli', 'conversations'),
-      brainDir: path.join(normalizedRoot, 'antigravity-cli', 'brain'),
-      annotationsDir: path.join(normalizedRoot, 'antigravity-cli', 'annotations'),
-      presenceDir: path.join(normalizedRoot, 'antigravity-cli', 'presence')
+      root: path.join(normalizedRoot, "antigravity-cli"),
+      summariesDb: path.join(
+        normalizedRoot,
+        "antigravity-cli",
+        "conversation_summaries.db",
+      ),
+      conversationsDir: path.join(
+        normalizedRoot,
+        "antigravity-cli",
+        "conversations",
+      ),
+      brainDir: path.join(normalizedRoot, "antigravity-cli", "brain"),
+      annotationsDir: path.join(
+        normalizedRoot,
+        "antigravity-cli",
+        "annotations",
+      ),
+      presenceDir: path.join(normalizedRoot, "antigravity-cli", "presence"),
     },
     ide: {
-      root: path.join(normalizedRoot, 'antigravity'),
-      conversationsDir: path.join(normalizedRoot, 'antigravity', 'conversations'),
-      brainDir: path.join(normalizedRoot, 'antigravity', 'brain'),
-      annotationsDir: path.join(normalizedRoot, 'antigravity', 'annotations')
-    }
+      root: path.join(normalizedRoot, "antigravity"),
+      conversationsDir: path.join(
+        normalizedRoot,
+        "antigravity",
+        "conversations",
+      ),
+      brainDir: path.join(normalizedRoot, "antigravity", "brain"),
+      annotationsDir: path.join(normalizedRoot, "antigravity", "annotations"),
+    },
   };
 }
 
 export const PATHS = getAntigravityPaths();
 
-export function resolveConversationDbPath(conversationId, appDataDir = 'antigravity-cli', rootDir) {
+export function resolveConversationDbPath(
+  conversationId,
+  appDataDir = "antigravity-cli",
+  rootDir,
+) {
   const paths = getAntigravityPaths(rootDir);
-  const targetDir = appDataDir === 'antigravity' ? paths.ide.conversationsDir : paths.cli.conversationsDir;
+  const targetDir =
+    appDataDir === "antigravity"
+      ? paths.ide.conversationsDir
+      : paths.cli.conversationsDir;
   return path.join(targetDir, `${conversationId}.db`);
 }
 
-export function resolveBrainDirPath(conversationId, appDataDir = 'antigravity-cli', rootDir) {
+export function resolveBrainDirPath(
+  conversationId,
+  appDataDir = "antigravity-cli",
+  rootDir,
+) {
   const paths = getAntigravityPaths(rootDir);
-  const targetDir = appDataDir === 'antigravity' ? paths.ide.brainDir : paths.cli.brainDir;
+  const targetDir =
+    appDataDir === "antigravity" ? paths.ide.brainDir : paths.cli.brainDir;
   return path.join(targetDir, conversationId);
 }
 
 export function resolveTranscriptPath(conversationId, options = {}) {
-  const { full = false, appDataDir = 'antigravity-cli', rootDir } = options;
+  const { full = false, appDataDir = "antigravity-cli", rootDir } = options;
   const brainDir = resolveBrainDirPath(conversationId, appDataDir, rootDir);
-  const fileName = full ? 'transcript_full.jsonl' : 'transcript.jsonl';
-  return path.join(brainDir, '.system_generated', 'logs', fileName);
+  const fileName = full ? "transcript_full.jsonl" : "transcript.jsonl";
+  return path.join(brainDir, ".system_generated", "logs", fileName);
 }
 
 export function resolvePresenceLockPath(conversationId, rootDir) {
@@ -255,16 +320,18 @@ export function verifyPaths(paths = PATHS) {
     rootExists,
     summariesDbExists,
     projectsJsonExists,
-    missing
+    missing,
   };
 }
 ```
 
 #### Step 4: Run test to verify it passes
+
 Run: `npm --prefix server test -- tests/paths.test.js`
 Expected: PASS (5/5 tests passing).
 
 #### Step 5: Suggested Commit
+
 `feat(config): implement cross-platform antigravity path resolver with environment override`
 
 ---
@@ -272,11 +339,14 @@ Expected: PASS (5/5 tests passing).
 ### Task 2: Safe SQLite Connection Manager with Dual-Driver Adapter
 
 **Files:**
+
 - Create: `server/src/db/connection.js`
 - Test: `server/tests/db.test.js`
 
 #### Seam Specification
+
 `server/src/db/connection.js` exports:
+
 - `SqliteDatabaseWrapper`: Unified class wrapping native `better-sqlite3` and `node:sqlite.DatabaseSync` with identical methods:
   - `all(sql: string, ...params: any[]): any[]`: Executes query and returns array of row objects.
   - `get(sql: string, ...params: any[]): any`: Executes query and returns first row or undefined.
@@ -292,27 +362,32 @@ Expected: PASS (5/5 tests passing).
 - `closeAllConnections(): void`: Teardown helper for cleanup in tests and application exit.
 
 #### Step 1: Write failing test (`server/tests/db.test.js`)
+
 ```javascript
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import path from 'node:path';
-import os from 'node:os';
-import fs from 'node:fs';
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import path from "node:path";
+import os from "node:os";
+import fs from "node:fs";
 import {
   createConnection,
   getSummariesDb,
   closeAllConnections,
-  SqliteDatabaseWrapper
-} from '../src/db/connection.js';
-import { PATHS } from '../src/config/paths.js';
+  SqliteDatabaseWrapper,
+} from "../src/db/connection.js";
+import { PATHS } from "../src/config/paths.js";
 
-describe('SQLite Connection Manager (server/src/db/connection.js)', () => {
+describe("SQLite Connection Manager (server/src/db/connection.js)", () => {
   const tempDbDir = path.join(os.tmpdir(), `agy-db-test-${Date.now()}`);
-  const tempDbPath = path.join(tempDbDir, 'test.db');
+  const tempDbPath = path.join(tempDbDir, "test.db");
 
   beforeEach(() => {
     fs.mkdirSync(tempDbDir, { recursive: true });
     // Create seed database with writable connection
-    const seedConn = createConnection({ path: tempDbPath, readonly: false, driver: 'node:sqlite' });
+    const seedConn = createConnection({
+      path: tempDbPath,
+      readonly: false,
+      driver: "node:sqlite",
+    });
     seedConn.exec(`
       CREATE TABLE test_items (id TEXT PRIMARY KEY, value INTEGER, title TEXT);
       INSERT INTO test_items VALUES ('item-1', 10, 'First Item');
@@ -328,66 +403,80 @@ describe('SQLite Connection Manager (server/src/db/connection.js)', () => {
     }
   });
 
-  it('should query data correctly using better-sqlite3 driver in read-only mode', () => {
-    const db = createConnection({ path: tempDbPath, readonly: true, driver: 'better-sqlite3' });
-    expect(db.driver).toBe('better-sqlite3');
+  it("should query data correctly using better-sqlite3 driver in read-only mode", () => {
+    const db = createConnection({
+      path: tempDbPath,
+      readonly: true,
+      driver: "better-sqlite3",
+    });
+    expect(db.driver).toBe("better-sqlite3");
     expect(db.readonly).toBe(true);
 
-    const rows = db.all('SELECT * FROM test_items ORDER BY value ASC');
+    const rows = db.all("SELECT * FROM test_items ORDER BY value ASC");
     expect(rows).toHaveLength(2);
-    expect(rows[0].id).toBe('item-1');
+    expect(rows[0].id).toBe("item-1");
 
-    const single = db.get('SELECT * FROM test_items WHERE id = ?', 'item-2');
+    const single = db.get("SELECT * FROM test_items WHERE id = ?", "item-2");
     expect(single).toBeDefined();
     expect(single.value).toBe(20);
 
     db.close();
   });
 
-  it('should query data correctly using node:sqlite driver in read-only mode', () => {
-    const db = createConnection({ path: tempDbPath, readonly: true, driver: 'node:sqlite' });
-    expect(db.driver).toBe('node:sqlite');
+  it("should query data correctly using node:sqlite driver in read-only mode", () => {
+    const db = createConnection({
+      path: tempDbPath,
+      readonly: true,
+      driver: "node:sqlite",
+    });
+    expect(db.driver).toBe("node:sqlite");
     expect(db.readonly).toBe(true);
 
-    const rows = db.all('SELECT * FROM test_items ORDER BY value ASC');
+    const rows = db.all("SELECT * FROM test_items ORDER BY value ASC");
     expect(rows).toHaveLength(2);
-    expect(rows[0].id).toBe('item-1');
+    expect(rows[0].id).toBe("item-1");
 
-    const single = db.get('SELECT * FROM test_items WHERE id = ?', 'item-2');
+    const single = db.get("SELECT * FROM test_items WHERE id = ?", "item-2");
     expect(single).toBeDefined();
     expect(single.value).toBe(20);
 
     db.close();
   });
 
-  it('should prevent writes when connection is opened read-only', () => {
+  it("should prevent writes when connection is opened read-only", () => {
     const db = createConnection({ path: tempDbPath, readonly: true });
     expect(() => {
-      db.run('INSERT INTO test_items VALUES (?, ?, ?)', 'item-3', 30, 'Third');
+      db.run("INSERT INTO test_items VALUES (?, ?, ?)", "item-3", 30, "Third");
     }).toThrow();
     db.close();
   });
 
-  it('should throw when opening non-existent database file in read-only mode', () => {
-    const nonExistent = path.join(tempDbDir, 'does-not-exist.db');
+  it("should throw when opening non-existent database file in read-only mode", () => {
+    const nonExistent = path.join(tempDbDir, "does-not-exist.db");
     expect(() => {
       createConnection({ path: nonExistent, readonly: true });
     }).toThrow(/does not exist/i);
   });
 
-  it('should configure busy_timeout PRAGMA on opened connections', () => {
-    const db = createConnection({ path: tempDbPath, readonly: true, busyTimeout: 7500 });
-    const result = db.get('PRAGMA busy_timeout;');
+  it("should configure busy_timeout PRAGMA on opened connections", () => {
+    const db = createConnection({
+      path: tempDbPath,
+      readonly: true,
+      busyTimeout: 7500,
+    });
+    const result = db.get("PRAGMA busy_timeout;");
     const timeout = result.timeout ?? Object.values(result)[0];
     expect(timeout).toBe(7500);
     db.close();
   });
 
-  it('should support singleton getSummariesDb() connection to real local database', () => {
+  it("should support singleton getSummariesDb() connection to real local database", () => {
     if (fs.existsSync(PATHS.cli.summariesDb)) {
       const db = getSummariesDb();
       expect(db).toBeInstanceOf(SqliteDatabaseWrapper);
-      const row = db.get('SELECT count(*) as count FROM conversation_summaries');
+      const row = db.get(
+        "SELECT count(*) as count FROM conversation_summaries",
+      );
       expect(row.count).toBeGreaterThan(0);
     }
   });
@@ -395,18 +484,20 @@ describe('SQLite Connection Manager (server/src/db/connection.js)', () => {
 ```
 
 #### Step 2: Run test to verify it fails
+
 Run: `npm --prefix server test -- tests/db.test.js`
 Expected: FAIL (`Cannot find module '../src/db/connection.js'`).
 
 #### Step 3: Minimal implementation (`server/src/db/connection.js`)
+
 ```javascript
-import fs from 'node:fs';
-import path from 'node:path';
-import { PATHS } from '../config/paths.js';
+import fs from "node:fs";
+import path from "node:path";
+import { PATHS } from "../config/paths.js";
 
 let BetterSqlite3 = null;
 try {
-  const mod = await import('better-sqlite3');
+  const mod = await import("better-sqlite3");
   BetterSqlite3 = mod.default || mod;
 } catch {
   // Better-sqlite3 native bindings not installed or failed to compile
@@ -414,7 +505,7 @@ try {
 
 let NodeSqlite = null;
 try {
-  const mod = await import('node:sqlite');
+  const mod = await import("node:sqlite");
   NodeSqlite = mod.DatabaseSync ? mod : null;
 } catch {
   // node:sqlite unavailable
@@ -427,7 +518,11 @@ function normalizeParams(params) {
   if (params.length === 1 && Array.isArray(params[0])) {
     return params[0];
   }
-  if (params.length === 1 && typeof params[0] === 'object' && params[0] !== null) {
+  if (
+    params.length === 1 &&
+    typeof params[0] === "object" &&
+    params[0] !== null
+  ) {
     return params[0];
   }
   return params;
@@ -455,7 +550,7 @@ export class SqliteDatabaseWrapper {
 
   all(sql, ...params) {
     const norm = normalizeParams(params);
-    if (this._driver === 'better-sqlite3') {
+    if (this._driver === "better-sqlite3") {
       const stmt = this._db.prepare(sql);
       return Array.isArray(norm) ? stmt.all(...norm) : stmt.all(norm);
     } else {
@@ -466,7 +561,7 @@ export class SqliteDatabaseWrapper {
 
   get(sql, ...params) {
     const norm = normalizeParams(params);
-    if (this._driver === 'better-sqlite3') {
+    if (this._driver === "better-sqlite3") {
       const stmt = this._db.prepare(sql);
       return Array.isArray(norm) ? stmt.get(...norm) : stmt.get(norm);
     } else {
@@ -477,7 +572,7 @@ export class SqliteDatabaseWrapper {
 
   run(sql, ...params) {
     const norm = normalizeParams(params);
-    if (this._driver === 'better-sqlite3') {
+    if (this._driver === "better-sqlite3") {
       const stmt = this._db.prepare(sql);
       return Array.isArray(norm) ? stmt.run(...norm) : stmt.run(norm);
     } else {
@@ -491,7 +586,7 @@ export class SqliteDatabaseWrapper {
   }
 
   pragma(pragmaStr) {
-    if (this._driver === 'better-sqlite3') {
+    if (this._driver === "better-sqlite3") {
       return this._db.pragma(pragmaStr);
     } else {
       return this._db.prepare(`PRAGMA ${pragmaStr}`).all();
@@ -499,16 +594,16 @@ export class SqliteDatabaseWrapper {
   }
 
   transaction(fn) {
-    if (this._driver === 'better-sqlite3') {
+    if (this._driver === "better-sqlite3") {
       return this._db.transaction(fn)();
     } else {
-      this._db.exec('BEGIN IMMEDIATE TRANSACTION;');
+      this._db.exec("BEGIN IMMEDIATE TRANSACTION;");
       try {
         const result = fn();
-        this._db.exec('COMMIT;');
+        this._db.exec("COMMIT;");
         return result;
       } catch (err) {
-        this._db.exec('ROLLBACK;');
+        this._db.exec("ROLLBACK;");
         throw err;
       }
     }
@@ -529,47 +624,55 @@ export function createConnection(options = {}) {
   const {
     path: dbPath = PATHS.cli.summariesDb,
     readonly = true,
-    driver = 'auto',
+    driver = "auto",
     busyTimeout = 5000,
-    walMode = true
+    walMode = true,
   } = options;
 
   if (readonly && !fs.existsSync(dbPath)) {
-    throw new Error(`Cannot open SQLite database: file does not exist at "${dbPath}"`);
+    throw new Error(
+      `Cannot open SQLite database: file does not exist at "${dbPath}"`,
+    );
   }
 
   let selectedDriver = driver;
-  if (selectedDriver === 'auto') {
-    selectedDriver = BetterSqlite3 ? 'better-sqlite3' : (NodeSqlite ? 'node:sqlite' : null);
+  if (selectedDriver === "auto") {
+    selectedDriver = BetterSqlite3
+      ? "better-sqlite3"
+      : NodeSqlite
+        ? "node:sqlite"
+        : null;
   }
 
   if (!selectedDriver) {
-    throw new Error('No SQLite driver available. Ensure better-sqlite3 or node:sqlite is accessible.');
+    throw new Error(
+      "No SQLite driver available. Ensure better-sqlite3 or node:sqlite is accessible.",
+    );
   }
 
   let rawDb;
-  if (selectedDriver === 'better-sqlite3') {
+  if (selectedDriver === "better-sqlite3") {
     if (!BetterSqlite3) {
-      throw new Error('better-sqlite3 driver requested but not available');
+      throw new Error("better-sqlite3 driver requested but not available");
     }
     rawDb = new BetterSqlite3(dbPath, {
       readonly,
-      fileMustExist: readonly
+      fileMustExist: readonly,
     });
     rawDb.pragma(`busy_timeout = ${busyTimeout}`);
     if (!readonly && walMode) {
-      rawDb.pragma('journal_mode = WAL');
+      rawDb.pragma("journal_mode = WAL");
     }
-  } else if (selectedDriver === 'node:sqlite') {
+  } else if (selectedDriver === "node:sqlite") {
     if (!NodeSqlite) {
-      throw new Error('node:sqlite driver requested but not available');
+      throw new Error("node:sqlite driver requested but not available");
     }
     rawDb = new NodeSqlite.DatabaseSync(dbPath, {
-      readOnly: readonly
+      readOnly: readonly,
     });
     rawDb.exec(`PRAGMA busy_timeout = ${busyTimeout};`);
     if (!readonly && walMode) {
-      rawDb.exec('PRAGMA journal_mode = WAL;');
+      rawDb.exec("PRAGMA journal_mode = WAL;");
     }
   } else {
     throw new Error(`Unsupported driver: ${selectedDriver}`);
@@ -592,7 +695,7 @@ export function getSummariesDb(options = {}) {
     cachedSummariesDb = createConnection({
       path: PATHS.cli.summariesDb,
       readonly: true,
-      ...connOptions
+      ...connOptions,
     });
   }
 
@@ -613,10 +716,12 @@ export function closeAllConnections() {
 ```
 
 #### Step 4: Run test to verify it passes
+
 Run: `npm --prefix server test -- tests/db.test.js`
 Expected: PASS (6/6 tests passing).
 
 #### Step 5: Suggested Commit
+
 `feat(db): safe sqlite connection manager with dual-driver support and WAL mode`
 
 ---
@@ -624,11 +729,14 @@ Expected: PASS (6/6 tests passing).
 ### Task 3: Project & Workspace Normalization Service
 
 **Files:**
+
 - Create: `server/src/services/projectService.js`
 - Test: `server/tests/projectService.test.js`
 
 #### Seam Specification
+
 `server/src/services/projectService.js` exports:
+
 - `loadProjectsMap(filePath?: string): Record<string, string>`: Reads `projects.json`, returns `{ [workspacePath]: projectSlug }`. Never throws on missing or malformed file.
 - `normalizeWorkspaceUri(uri: string): string`: Converts `file:///path/to/repo` to normalized filesystem path `/path/to/repo`, handles Windows file URIs (`file:///C:/path`), URL decoding, and trailing slash removal.
 - `parseWorkspaceUris(workspaceUrisInput: any): string[]`: Parses JSON string array or raw array of URIs into array of normalized paths.
@@ -638,7 +746,7 @@ Expected: PASS (6/6 tests passing).
   2. Parent project match if workspace is a subdirectory of a configured project.
   3. Clean folder basename fallback (sanitized slug).
   4. Explicit `projectIdFallback` (or `'unknown-project'`).
-  Returns:
+     Returns:
   ```typescript
   {
     slug: string,
@@ -651,34 +759,38 @@ Expected: PASS (6/6 tests passing).
 - `listConfiguredProjects(filePath?: string): Array<{ path: string, slug: string, name: string }>`: Returns array of configured projects.
 
 #### Step 1: Write failing test (`server/tests/projectService.test.js`)
+
 ```javascript
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import path from 'node:path';
-import os from 'node:os';
-import fs from 'node:fs';
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import path from "node:path";
+import os from "node:os";
+import fs from "node:fs";
 import {
   loadProjectsMap,
   normalizeWorkspaceUri,
   parseWorkspaceUris,
   resolveProject,
-  listConfiguredProjects
-} from '../src/services/projectService.js';
+  listConfiguredProjects,
+} from "../src/services/projectService.js";
 
-describe('Project & Workspace Service (server/src/services/projectService.js)', () => {
+describe("Project & Workspace Service (server/src/services/projectService.js)", () => {
   const tempDir = path.join(os.tmpdir(), `agy-proj-test-${Date.now()}`);
-  const sampleProjectsFile = path.join(tempDir, 'projects.json');
+  const sampleProjectsFile = path.join(tempDir, "projects.json");
 
   const sampleProjects = {
     projects: {
-      '/home/user/Projects/data-structures': 'data-structures',
-      '/home/user/Projects/metaskills': 'metaskills',
-      '/mnt/storage/repos/corp-app': 'corp-app'
-    }
+      "/home/user/Projects/data-structures": "data-structures",
+      "/home/user/Projects/metaskills": "metaskills",
+      "/mnt/storage/repos/corp-app": "corp-app",
+    },
   };
 
   beforeEach(() => {
     fs.mkdirSync(tempDir, { recursive: true });
-    fs.writeFileSync(sampleProjectsFile, JSON.stringify(sampleProjects, null, 2));
+    fs.writeFileSync(
+      sampleProjectsFile,
+      JSON.stringify(sampleProjects, null, 2),
+    );
   });
 
   afterEach(() => {
@@ -687,103 +799,117 @@ describe('Project & Workspace Service (server/src/services/projectService.js)', 
     }
   });
 
-  it('should load projects map correctly from projects.json', () => {
+  it("should load projects map correctly from projects.json", () => {
     const map = loadProjectsMap(sampleProjectsFile);
-    expect(map['/home/user/Projects/metaskills']).toBe('metaskills');
+    expect(map["/home/user/Projects/metaskills"]).toBe("metaskills");
     expect(Object.keys(map)).toHaveLength(3);
   });
 
-  it('should handle missing projects.json gracefully without throwing', () => {
-    const map = loadProjectsMap(path.join(tempDir, 'non-existent.json'));
+  it("should handle missing projects.json gracefully without throwing", () => {
+    const map = loadProjectsMap(path.join(tempDir, "non-existent.json"));
     expect(map).toEqual({});
   });
 
-  it('should handle malformed projects.json gracefully without throwing', () => {
-    const brokenFile = path.join(tempDir, 'broken.json');
-    fs.writeFileSync(brokenFile, '{ not valid json');
+  it("should handle malformed projects.json gracefully without throwing", () => {
+    const brokenFile = path.join(tempDir, "broken.json");
+    fs.writeFileSync(brokenFile, "{ not valid json");
     const map = loadProjectsMap(brokenFile);
     expect(map).toEqual({});
   });
 
-  it('should normalize file:/// URIs into clean absolute paths', () => {
-    expect(normalizeWorkspaceUri('file:///home/user/my-project')).toBe('/home/user/my-project');
-    expect(normalizeWorkspaceUri('file:///home/user/my-project/')).toBe('/home/user/my-project');
-    expect(normalizeWorkspaceUri('file:///home/user/my%20cool%20project')).toBe('/home/user/my cool project');
+  it("should normalize file:/// URIs into clean absolute paths", () => {
+    expect(normalizeWorkspaceUri("file:///home/user/my-project")).toBe(
+      "/home/user/my-project",
+    );
+    expect(normalizeWorkspaceUri("file:///home/user/my-project/")).toBe(
+      "/home/user/my-project",
+    );
+    expect(normalizeWorkspaceUri("file:///home/user/my%20cool%20project")).toBe(
+      "/home/user/my cool project",
+    );
   });
 
-  it('should parse JSON array strings and raw arrays of workspace URIs', () => {
+  it("should parse JSON array strings and raw arrays of workspace URIs", () => {
     const jsonStr = '["file:///home/user/projA", "file:///home/user/projB/"]';
     const parsed = parseWorkspaceUris(jsonStr);
-    expect(parsed).toEqual(['/home/user/projA', '/home/user/projB']);
+    expect(parsed).toEqual(["/home/user/projA", "/home/user/projB"]);
 
-    const rawArray = ['file:///home/user/projA'];
-    expect(parseWorkspaceUris(rawArray)).toEqual(['/home/user/projA']);
+    const rawArray = ["file:///home/user/projA"];
+    expect(parseWorkspaceUris(rawArray)).toEqual(["/home/user/projA"]);
 
     expect(parseWorkspaceUris(null)).toEqual([]);
-    expect(parseWorkspaceUris('')).toEqual([]);
+    expect(parseWorkspaceUris("")).toEqual([]);
   });
 
-  it('should resolve configured project with exact match', () => {
+  it("should resolve configured project with exact match", () => {
     const res = resolveProject('["file:///home/user/Projects/metaskills"]', {
-      customProjectsMap: sampleProjects.projects
+      customProjectsMap: sampleProjects.projects,
     });
 
-    expect(res.slug).toBe('metaskills');
-    expect(res.name).toBe('metaskills');
-    expect(res.primaryPath).toBe('/home/user/Projects/metaskills');
+    expect(res.slug).toBe("metaskills");
+    expect(res.name).toBe("metaskills");
+    expect(res.primaryPath).toBe("/home/user/Projects/metaskills");
     expect(res.isConfigured).toBe(true);
   });
 
-  it('should resolve parent configured project when workspace is a subfolder', () => {
-    const res = resolveProject('["file:///home/user/Projects/metaskills/backend/src"]', {
-      customProjectsMap: sampleProjects.projects
-    });
+  it("should resolve parent configured project when workspace is a subfolder", () => {
+    const res = resolveProject(
+      '["file:///home/user/Projects/metaskills/backend/src"]',
+      {
+        customProjectsMap: sampleProjects.projects,
+      },
+    );
 
-    expect(res.slug).toBe('metaskills');
+    expect(res.slug).toBe("metaskills");
     expect(res.isConfigured).toBe(true);
-    expect(res.primaryPath).toBe('/home/user/Projects/metaskills/backend/src');
+    expect(res.primaryPath).toBe("/home/user/Projects/metaskills/backend/src");
   });
 
-  it('should fallback to directory basename when not in projects.json', () => {
-    const res = resolveProject('["file:///run/media/user/Drive/AntigravityConversations"]', {
-      customProjectsMap: sampleProjects.projects
-    });
+  it("should fallback to directory basename when not in projects.json", () => {
+    const res = resolveProject(
+      '["file:///run/media/user/Drive/AntigravityConversations"]',
+      {
+        customProjectsMap: sampleProjects.projects,
+      },
+    );
 
-    expect(res.slug).toBe('antigravityconversations');
-    expect(res.name).toBe('AntigravityConversations');
+    expect(res.slug).toBe("antigravityconversations");
+    expect(res.name).toBe("AntigravityConversations");
     expect(res.isConfigured).toBe(false);
   });
 
-  it('should fallback to projectIdFallback when workspace is empty or root', () => {
-    const res = resolveProject('', {
-      projectIdFallback: 'my-custom-slug',
-      customProjectsMap: sampleProjects.projects
+  it("should fallback to projectIdFallback when workspace is empty or root", () => {
+    const res = resolveProject("", {
+      projectIdFallback: "my-custom-slug",
+      customProjectsMap: sampleProjects.projects,
     });
 
-    expect(res.slug).toBe('my-custom-slug');
+    expect(res.slug).toBe("my-custom-slug");
     expect(res.isConfigured).toBe(false);
   });
 
-  it('should list all configured projects with slug and display name', () => {
+  it("should list all configured projects with slug and display name", () => {
     const list = listConfiguredProjects(sampleProjectsFile);
     expect(list).toHaveLength(3);
-    expect(list[0]).toHaveProperty('slug');
-    expect(list[0]).toHaveProperty('path');
-    expect(list[0]).toHaveProperty('name');
+    expect(list[0]).toHaveProperty("slug");
+    expect(list[0]).toHaveProperty("path");
+    expect(list[0]).toHaveProperty("name");
   });
 });
 ```
 
 #### Step 2: Run test to verify it fails
+
 Run: `npm --prefix server test -- tests/projectService.test.js`
 Expected: FAIL (`Cannot find module '../src/services/projectService.js'`).
 
 #### Step 3: Minimal implementation (`server/src/services/projectService.js`)
+
 ```javascript
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { PATHS } from '../config/paths.js';
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { PATHS } from "../config/paths.js";
 
 /**
  * Loads projects.json mapping from disk.
@@ -795,11 +921,14 @@ export function loadProjectsMap(filePath = PATHS.projectsJson) {
     if (!fs.existsSync(filePath)) {
       return {};
     }
-    const raw = fs.readFileSync(filePath, 'utf8');
+    const raw = fs.readFileSync(filePath, "utf8");
     const parsed = JSON.parse(raw);
     return parsed.projects || {};
   } catch (err) {
-    console.warn(`[projectService] Failed to read projects.json at "${filePath}":`, err.message);
+    console.warn(
+      `[projectService] Failed to read projects.json at "${filePath}":`,
+      err.message,
+    );
     return {};
   }
 }
@@ -810,16 +939,16 @@ export function loadProjectsMap(filePath = PATHS.projectsJson) {
  * @returns {string}
  */
 export function normalizeWorkspaceUri(uri) {
-  if (!uri || typeof uri !== 'string') return '';
+  if (!uri || typeof uri !== "string") return "";
   const trimmed = uri.trim();
-  let diskPath = '';
+  let diskPath = "";
 
-  if (trimmed.startsWith('file://')) {
+  if (trimmed.startsWith("file://")) {
     try {
       diskPath = fileURLToPath(trimmed);
     } catch {
       // Fallback manual strip and decode
-      diskPath = decodeURIComponent(trimmed.replace(/^file:\/\//, ''));
+      diskPath = decodeURIComponent(trimmed.replace(/^file:\/\//, ""));
     }
   } else {
     diskPath = trimmed;
@@ -827,7 +956,10 @@ export function normalizeWorkspaceUri(uri) {
 
   // Normalize path separators and remove trailing slash (except root)
   const normalized = path.normalize(diskPath);
-  if (normalized.length > 1 && (normalized.endsWith('/') || normalized.endsWith('\\'))) {
+  if (
+    normalized.length > 1 &&
+    (normalized.endsWith("/") || normalized.endsWith("\\"))
+  ) {
     return normalized.slice(0, -1);
   }
   return normalized;
@@ -844,9 +976,9 @@ export function parseWorkspaceUris(input) {
   let rawList = [];
   if (Array.isArray(input)) {
     rawList = input;
-  } else if (typeof input === 'string') {
+  } else if (typeof input === "string") {
     const trimmed = input.trim();
-    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
       try {
         rawList = JSON.parse(trimmed);
       } catch {
@@ -857,9 +989,7 @@ export function parseWorkspaceUris(input) {
     }
   }
 
-  return rawList
-    .map(normalizeWorkspaceUri)
-    .filter(Boolean);
+  return rawList.map(normalizeWorkspaceUri).filter(Boolean);
 }
 
 /**
@@ -870,9 +1000,9 @@ export function parseWorkspaceUris(input) {
 function slugify(name) {
   return name
     .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
+    .replace(/[^a-z0-9_-]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
 /**
@@ -882,17 +1012,17 @@ function slugify(name) {
  * @returns {object}
  */
 export function resolveProject(workspaceUrisInput, options = {}) {
-  const { projectIdFallback = 'unknown-project', customProjectsMap } = options;
+  const { projectIdFallback = "unknown-project", customProjectsMap } = options;
   const projectsMap = customProjectsMap || loadProjectsMap();
   const allPaths = parseWorkspaceUris(workspaceUrisInput);
 
   if (allPaths.length === 0) {
     return {
-      slug: slugify(projectIdFallback) || 'unknown-project',
+      slug: slugify(projectIdFallback) || "unknown-project",
       name: projectIdFallback,
       primaryPath: null,
       allPaths: [],
-      isConfigured: false
+      isConfigured: false,
     };
   }
 
@@ -906,34 +1036,35 @@ export function resolveProject(workspaceUrisInput, options = {}) {
       name: slug,
       primaryPath,
       allPaths,
-      isConfigured: true
+      isConfigured: true,
     };
   }
 
   // 2. Parent directory match in projects.json
   for (const [configuredPath, slug] of Object.entries(projectsMap)) {
     const relative = path.relative(configuredPath, primaryPath);
-    if (!relative.startsWith('..') && !path.isAbsolute(relative)) {
+    if (!relative.startsWith("..") && !path.isAbsolute(relative)) {
       return {
         slug,
         name: slug,
         primaryPath,
         allPaths,
-        isConfigured: true
+        isConfigured: true,
       };
     }
   }
 
   // 3. Fallback to folder name
-  const folderName = path.basename(primaryPath) || projectIdFallback || 'unknown-project';
-  const cleanSlug = slugify(folderName) || 'unknown-project';
+  const folderName =
+    path.basename(primaryPath) || projectIdFallback || "unknown-project";
+  const cleanSlug = slugify(folderName) || "unknown-project";
 
   return {
     slug: cleanSlug,
     name: folderName,
     primaryPath,
     allPaths,
-    isConfigured: false
+    isConfigured: false,
   };
 }
 
@@ -947,16 +1078,18 @@ export function listConfiguredProjects(filePath = PATHS.projectsJson) {
   return Object.entries(map).map(([projPath, slug]) => ({
     path: projPath,
     slug,
-    name: slug
+    name: slug,
   }));
 }
 ```
 
 #### Step 4: Run test to verify it passes
+
 Run: `npm --prefix server test -- tests/projectService.test.js`
 Expected: PASS (10/10 tests passing).
 
 #### Step 5: Suggested Commit
+
 `feat(services): implement project and workspace URI resolver`
 
 ---
@@ -964,18 +1097,21 @@ Expected: PASS (10/10 tests passing).
 ### Task 4: Storage Reconciliation & Discovery Audit Service
 
 **Files:**
+
 - Create: `server/src/services/discoveryService.js`
 - Test: `server/tests/discoveryService.test.js`
 
 #### Seam Specification
+
 `server/src/services/discoveryService.js` exports:
+
 - `scanDiskConversations(options?: { rootDir?: string }): Promise<Map<string, DiskSessionInfo>>`:
   Scans CLI and IDE `conversations/`, `brain/`, and `presence/` directories on disk, aggregating by `conversation_id`.
   Returns map of:
   ```typescript
   interface DiskSessionInfo {
     conversationId: string;
-    source: 'antigravity-cli' | 'antigravity' | 'both';
+    source: "antigravity-cli" | "antigravity" | "both";
     hasDbFile: boolean;
     dbPath?: string;
     hasBrainDir: boolean;
@@ -994,12 +1130,17 @@ Expected: PASS (10/10 tests passing).
       totalIndexedInDb: number;
       totalUniqueOnDisk: number;
       syncedCount: number;
-      orphanedCount: number;      // On disk but NOT in SQLite
-      missingCount: number;       // In SQLite but missing from disk
+      orphanedCount: number; // On disk but NOT in SQLite
+      missingCount: number; // In SQLite but missing from disk
       activeLocksCount: number;
     };
     orphanedOnDisk: DiskSessionInfo[];
-    missingOnDisk: Array<{ conversationId: string, appDataDir: string, title: string, stepCount: number }>;
+    missingOnDisk: Array<{
+      conversationId: string;
+      appDataDir: string;
+      title: string;
+      stepCount: number;
+    }>;
     activeLocks: string[];
   }
   ```
@@ -1007,21 +1148,22 @@ Expected: PASS (10/10 tests passing).
 - `getActiveLocks(options?: { rootDir?: string }): Promise<string[]>`: Lists active locked session IDs.
 
 #### Step 1: Write failing test (`server/tests/discoveryService.test.js`)
+
 ```javascript
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import path from 'node:path';
-import os from 'node:os';
-import fs from 'node:fs';
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import path from "node:path";
+import os from "node:os";
+import fs from "node:fs";
 import {
   scanDiskConversations,
   auditConversations,
   getActiveLocks,
-  getOrphanedConversations
-} from '../src/services/discoveryService.js';
-import { createConnection } from '../src/db/connection.js';
-import { getAntigravityPaths } from '../src/config/paths.js';
+  getOrphanedConversations,
+} from "../src/services/discoveryService.js";
+import { createConnection } from "../src/db/connection.js";
+import { getAntigravityPaths } from "../src/config/paths.js";
 
-describe('Discovery & Storage Reconciliation Service (server/src/services/discoveryService.js)', () => {
+describe("Discovery & Storage Reconciliation Service (server/src/services/discoveryService.js)", () => {
   const tempRoot = path.join(os.tmpdir(), `agy-discovery-test-${Date.now()}`);
   const paths = getAntigravityPaths(tempRoot);
   let testDb;
@@ -1035,7 +1177,11 @@ describe('Discovery & Storage Reconciliation Service (server/src/services/discov
     fs.mkdirSync(paths.ide.brainDir, { recursive: true });
 
     // Seed test SQLite database
-    testDb = createConnection({ path: paths.cli.summariesDb, readonly: false, driver: 'node:sqlite' });
+    testDb = createConnection({
+      path: paths.cli.summariesDb,
+      readonly: false,
+      driver: "node:sqlite",
+    });
     testDb.exec(`
       CREATE TABLE conversation_summaries (
         conversation_id TEXT PRIMARY KEY,
@@ -1052,15 +1198,28 @@ describe('Discovery & Storage Reconciliation Service (server/src/services/discov
 
     // Scaffold physical files on disk
     // 1. Synced session
-    fs.writeFileSync(path.join(paths.cli.conversationsDir, 'conv-synced-1.db'), '');
-    fs.mkdirSync(path.join(paths.cli.brainDir, 'conv-synced-1'), { recursive: true });
+    fs.writeFileSync(
+      path.join(paths.cli.conversationsDir, "conv-synced-1.db"),
+      "",
+    );
+    fs.mkdirSync(path.join(paths.cli.brainDir, "conv-synced-1"), {
+      recursive: true,
+    });
 
     // 2. Orphaned session on disk (NOT in SQLite)
-    fs.writeFileSync(path.join(paths.cli.conversationsDir, 'conv-orphan-cli.db'), '');
-    fs.mkdirSync(path.join(paths.ide.brainDir, 'conv-orphan-ide'), { recursive: true });
+    fs.writeFileSync(
+      path.join(paths.cli.conversationsDir, "conv-orphan-cli.db"),
+      "",
+    );
+    fs.mkdirSync(path.join(paths.ide.brainDir, "conv-orphan-ide"), {
+      recursive: true,
+    });
 
     // 3. Active presence lock
-    fs.writeFileSync(path.join(paths.cli.presenceDir, 'conv-synced-1.lock'), '');
+    fs.writeFileSync(
+      path.join(paths.cli.presenceDir, "conv-synced-1.lock"),
+      "",
+    );
   });
 
   afterEach(() => {
@@ -1070,26 +1229,29 @@ describe('Discovery & Storage Reconciliation Service (server/src/services/discov
     }
   });
 
-  it('should scan physical disk directories and catalog all sessions', async () => {
+  it("should scan physical disk directories and catalog all sessions", async () => {
     const diskMap = await scanDiskConversations({ rootDir: tempRoot });
 
-    expect(diskMap.has('conv-synced-1')).toBe(true);
-    expect(diskMap.get('conv-synced-1').hasDbFile).toBe(true);
-    expect(diskMap.get('conv-synced-1').hasBrainDir).toBe(true);
-    expect(diskMap.get('conv-synced-1').hasPresenceLock).toBe(true);
+    expect(diskMap.has("conv-synced-1")).toBe(true);
+    expect(diskMap.get("conv-synced-1").hasDbFile).toBe(true);
+    expect(diskMap.get("conv-synced-1").hasBrainDir).toBe(true);
+    expect(diskMap.get("conv-synced-1").hasPresenceLock).toBe(true);
 
-    expect(diskMap.has('conv-orphan-cli')).toBe(true);
-    expect(diskMap.has('conv-orphan-ide')).toBe(true);
-    expect(diskMap.get('conv-orphan-ide').source).toBe('antigravity');
+    expect(diskMap.has("conv-orphan-cli")).toBe(true);
+    expect(diskMap.has("conv-orphan-ide")).toBe(true);
+    expect(diskMap.get("conv-orphan-ide").source).toBe("antigravity");
   });
 
-  it('should list active presence locks correctly', async () => {
+  it("should list active presence locks correctly", async () => {
     const locks = await getActiveLocks({ rootDir: tempRoot });
-    expect(locks).toEqual(['conv-synced-1']);
+    expect(locks).toEqual(["conv-synced-1"]);
   });
 
-  it('should perform complete audit reconciling SQLite against disk', async () => {
-    const audit = await auditConversations({ rootDir: tempRoot, dbInstance: testDb });
+  it("should perform complete audit reconciling SQLite against disk", async () => {
+    const audit = await auditConversations({
+      rootDir: tempRoot,
+      dbInstance: testDb,
+    });
 
     expect(audit.summary.totalIndexedInDb).toBe(2);
     expect(audit.summary.totalUniqueOnDisk).toBe(3);
@@ -1099,31 +1261,36 @@ describe('Discovery & Storage Reconciliation Service (server/src/services/discov
     expect(audit.summary.activeLocksCount).toBe(1);
 
     // Verify orphaned detection
-    const orphanIds = audit.orphanedOnDisk.map(o => o.conversationId);
-    expect(orphanIds).toContain('conv-orphan-cli');
-    expect(orphanIds).toContain('conv-orphan-ide');
+    const orphanIds = audit.orphanedOnDisk.map((o) => o.conversationId);
+    expect(orphanIds).toContain("conv-orphan-cli");
+    expect(orphanIds).toContain("conv-orphan-ide");
 
     // Verify missing on disk detection
-    expect(audit.missingOnDisk[0].conversationId).toBe('conv-missing-disk');
+    expect(audit.missingOnDisk[0].conversationId).toBe("conv-missing-disk");
   });
 
-  it('should return orphaned conversations via helper', async () => {
-    const orphans = await getOrphanedConversations({ rootDir: tempRoot, dbInstance: testDb });
+  it("should return orphaned conversations via helper", async () => {
+    const orphans = await getOrphanedConversations({
+      rootDir: tempRoot,
+      dbInstance: testDb,
+    });
     expect(orphans).toHaveLength(2);
   });
 });
 ```
 
 #### Step 2: Run test to verify it fails
+
 Run: `npm --prefix server test -- tests/discoveryService.test.js`
 Expected: FAIL (`Cannot find module '../src/services/discoveryService.js'`).
 
 #### Step 3: Minimal implementation (`server/src/services/discoveryService.js`)
+
 ```javascript
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { getAntigravityPaths } from '../config/paths.js';
-import { getSummariesDb } from '../db/connection.js';
+import fs from "node:fs/promises";
+import path from "node:path";
+import { getAntigravityPaths } from "../config/paths.js";
+import { getSummariesDb } from "../db/connection.js";
 
 /**
  * Scans physical directories across CLI and IDE storage roots.
@@ -1145,12 +1312,12 @@ export async function scanDiskConversations(options = {}) {
         hasBrainDir: false,
         brainPath: null,
         hasPresenceLock: false,
-        lockPath: null
+        lockPath: null,
       });
     }
     const entry = diskMap.get(id);
-    if (entry.source !== source && entry.source !== 'both') {
-      entry.source = 'both';
+    if (entry.source !== source && entry.source !== "both") {
+      entry.source = "both";
     }
     return entry;
   }
@@ -1159,9 +1326,9 @@ export async function scanDiskConversations(options = {}) {
   try {
     const cliDbFiles = await fs.readdir(paths.cli.conversationsDir);
     for (const file of cliDbFiles) {
-      if (file.endsWith('.db')) {
+      if (file.endsWith(".db")) {
         const id = file.slice(0, -3);
-        const entry = getOrCreateEntry(id, 'antigravity-cli');
+        const entry = getOrCreateEntry(id, "antigravity-cli");
         entry.hasDbFile = true;
         entry.dbPath = path.join(paths.cli.conversationsDir, file);
       }
@@ -1172,7 +1339,7 @@ export async function scanDiskConversations(options = {}) {
   try {
     const cliBrainDirs = await fs.readdir(paths.cli.brainDir);
     for (const dir of cliBrainDirs) {
-      const entry = getOrCreateEntry(dir, 'antigravity-cli');
+      const entry = getOrCreateEntry(dir, "antigravity-cli");
       entry.hasBrainDir = true;
       entry.brainPath = path.join(paths.cli.brainDir, dir);
     }
@@ -1182,9 +1349,9 @@ export async function scanDiskConversations(options = {}) {
   try {
     const ideDbFiles = await fs.readdir(paths.ide.conversationsDir);
     for (const file of ideDbFiles) {
-      if (file.endsWith('.db')) {
+      if (file.endsWith(".db")) {
         const id = file.slice(0, -3);
-        const entry = getOrCreateEntry(id, 'antigravity');
+        const entry = getOrCreateEntry(id, "antigravity");
         entry.hasDbFile = true;
         entry.dbPath = path.join(paths.ide.conversationsDir, file);
       }
@@ -1195,7 +1362,7 @@ export async function scanDiskConversations(options = {}) {
   try {
     const ideBrainDirs = await fs.readdir(paths.ide.brainDir);
     for (const dir of ideBrainDirs) {
-      const entry = getOrCreateEntry(dir, 'antigravity');
+      const entry = getOrCreateEntry(dir, "antigravity");
       entry.hasBrainDir = true;
       entry.brainPath = path.join(paths.ide.brainDir, dir);
     }
@@ -1205,9 +1372,9 @@ export async function scanDiskConversations(options = {}) {
   try {
     const locks = await fs.readdir(paths.cli.presenceDir);
     for (const file of locks) {
-      if (file.endsWith('.lock')) {
+      if (file.endsWith(".lock")) {
         const id = file.slice(0, -5);
-        const entry = getOrCreateEntry(id, 'antigravity-cli');
+        const entry = getOrCreateEntry(id, "antigravity-cli");
         entry.hasPresenceLock = true;
         entry.lockPath = path.join(paths.cli.presenceDir, file);
       }
@@ -1227,9 +1394,7 @@ export async function getActiveLocks(options = {}) {
   const paths = getAntigravityPaths(rootDir);
   try {
     const files = await fs.readdir(paths.cli.presenceDir);
-    return files
-      .filter(f => f.endsWith('.lock'))
-      .map(f => f.slice(0, -5));
+    return files.filter((f) => f.endsWith(".lock")).map((f) => f.slice(0, -5));
   } catch {
     return [];
   }
@@ -1263,9 +1428,9 @@ export async function auditConversations(options = {}) {
     } else {
       missingOnDisk.push({
         conversationId: row.conversation_id,
-        appDataDir: row.app_data_dir || 'antigravity-cli',
-        title: row.title || '',
-        stepCount: row.step_count || 0
+        appDataDir: row.app_data_dir || "antigravity-cli",
+        title: row.title || "",
+        stepCount: row.step_count || 0,
       });
     }
   }
@@ -1290,11 +1455,11 @@ export async function auditConversations(options = {}) {
       syncedCount,
       orphanedCount: orphanedOnDisk.length,
       missingCount: missingOnDisk.length,
-      activeLocksCount: activeLocks.length
+      activeLocksCount: activeLocks.length,
     },
     orphanedOnDisk,
     missingOnDisk,
-    activeLocks
+    activeLocks,
   };
 }
 
@@ -1310,10 +1475,12 @@ export async function getOrphanedConversations(options = {}) {
 ```
 
 #### Step 4: Run test to verify it passes
+
 Run: `npm --prefix server test -- tests/discoveryService.test.js`
 Expected: PASS (4/4 tests passing).
 
 #### Step 5: Suggested Commit
+
 `feat(services): implement storage reconciliation and discovery audit service`
 
 ---
@@ -1321,51 +1488,67 @@ Expected: PASS (4/4 tests passing).
 ### Task 5: Integration & Verification Suite across Local Environment
 
 **Files:**
+
 - Create: `server/tests/phase1.integration.test.js`
 
 #### Seam Specification
+
 End-to-end integration test verifying:
+
 1. Native integration with actual `~/.gemini/antigravity-cli/conversation_summaries.db` (1462+ rows).
 2. Live project mapping against `~/.gemini/projects.json`.
 3. Safe execution without modifying any user files or locking databases.
 4. Total test suite passes cleanly with 0 regressions.
 
 #### Step 1: Write integration test (`server/tests/phase1.integration.test.js`)
-```javascript
-import { describe, it, expect, afterAll } from 'vitest';
-import fs from 'node:fs';
-import { PATHS, verifyPaths } from '../src/config/paths.js';
-import { getSummariesDb, closeAllConnections } from '../src/db/connection.js';
-import { resolveProject, loadProjectsMap } from '../src/services/projectService.js';
-import { auditConversations, getActiveLocks } from '../src/services/discoveryService.js';
 
-describe('Phase 1 Live Environment Integration Test', () => {
+```javascript
+import { describe, it, expect, afterAll } from "vitest";
+import fs from "node:fs";
+import { PATHS, verifyPaths } from "../src/config/paths.js";
+import { getSummariesDb, closeAllConnections } from "../src/db/connection.js";
+import {
+  resolveProject,
+  loadProjectsMap,
+} from "../src/services/projectService.js";
+import {
+  auditConversations,
+  getActiveLocks,
+} from "../src/services/discoveryService.js";
+
+describe("Phase 1 Live Environment Integration Test", () => {
   afterAll(() => {
     closeAllConnections();
   });
 
-  it('should verify live ~/.gemini storage root health', () => {
+  it("should verify live ~/.gemini storage root health", () => {
     const audit = verifyPaths(PATHS);
     expect(audit.rootExists).toBe(true);
     expect(audit.summariesDbExists).toBe(true);
   });
 
-  it('should read real conversations from conversation_summaries.db in read-only mode', () => {
+  it("should read real conversations from conversation_summaries.db in read-only mode", () => {
     if (fs.existsSync(PATHS.cli.summariesDb)) {
       const db = getSummariesDb();
-      const countRow = db.get('SELECT count(*) as total FROM conversation_summaries');
+      const countRow = db.get(
+        "SELECT count(*) as total FROM conversation_summaries",
+      );
       expect(countRow.total).toBeGreaterThanOrEqual(1400);
 
-      const sample = db.get('SELECT conversation_id, workspace_uris, project_id FROM conversation_summaries WHERE workspace_uris IS NOT NULL LIMIT 1');
+      const sample = db.get(
+        "SELECT conversation_id, workspace_uris, project_id FROM conversation_summaries WHERE workspace_uris IS NOT NULL LIMIT 1",
+      );
       expect(sample.conversation_id).toBeDefined();
 
-      const resolved = resolveProject(sample.workspace_uris, { projectIdFallback: sample.project_id });
+      const resolved = resolveProject(sample.workspace_uris, {
+        projectIdFallback: sample.project_id,
+      });
       expect(resolved.slug).toBeDefined();
-      expect(typeof resolved.slug).toBe('string');
+      expect(typeof resolved.slug).toBe("string");
     }
   });
 
-  it('should successfully run audit on actual Antigravity data without errors', async () => {
+  it("should successfully run audit on actual Antigravity data without errors", async () => {
     if (fs.existsSync(PATHS.cli.summariesDb)) {
       const audit = await auditConversations();
       expect(audit.summary.totalIndexedInDb).toBeGreaterThan(0);
@@ -1381,15 +1564,18 @@ describe('Phase 1 Live Environment Integration Test', () => {
 ```
 
 #### Step 2: Run all tests together
+
 Run: `npm test`
 Expected: All test suites PASS (5 test files, 100% pass rate).
 
 #### Step 3: Suggested Commit
+
 `test(integration): add phase 1 end-to-end integration test suite`
 
 ---
 
 ## Verification Criteria & Sign-Off Checklist
+
 - [ ] `npm test` passes all tests cleanly with zero regressions.
 - [ ] `PATHS` correctly prioritizes `ANTIGRAVITY_DATA_DIR` over default `~/.gemini`.
 - [ ] Read-only SQLite manager executes queries under WAL without locking Antigravity agent sessions.

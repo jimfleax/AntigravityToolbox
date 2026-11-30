@@ -1,6 +1,7 @@
 # Antigravity Conversations Storage & Architecture Research
 
 ## 1. Overview
+
 Google Antigravity stores runtime agent states, conversation trajectories, full-text search indexes, lock files, and session artifacts under reserved locations in the user's home directory (`~/.gemini`).
 
 This research document details the storage anatomy, database schemas, and protocols required to build an independent, reliable Conversation Manager across all projects and workspaces.
@@ -44,27 +45,30 @@ This research document details the storage anatomy, database schemas, and protoc
 The database contains over 1,460 indexed conversations across both CLI and IDE modalities.
 
 ### 3.1 Primary Table: `conversation_summaries`
-| Column | Type | Description |
-|---|---|---|
-| `conversation_id` | TEXT (PK) | UUID identifying the conversation. |
-| `title` | TEXT | Auto-generated or annotated title. |
-| `preview` | TEXT | Snippet of the initial user request. |
-| `step_count` | INTEGER | Total step/turn count in trajectory. |
-| `last_modified_time` | DATETIME | ISO 8601 timestamp of last activity. |
-| `workspace_uris` | TEXT | JSON array of `file:///` URIs. |
-| `status` | TEXT | Status string. |
-| `project_id` | TEXT | Project slug (e.g., `default-cli-project`). |
-| `agent_name` | TEXT | Name of assigned agent. |
-| `parent_conversation_id` | TEXT | Parent UUID if forked or subagent. |
-| `nesting_depth` | INTEGER | 0 for root, ≥1 for subagents. |
-| `battle_id` | TEXT | Identifier if spawned during battle mode. |
-| `winning_conversation_id` | TEXT | Winning branch in competitive evaluations. |
-| `killed` | BOOLEAN | Whether session was terminated. |
-| `last_user_input_time` | DATETIME | Timestamp of last user prompt. |
-| `app_data_dir` | TEXT | `"antigravity-cli"` or `"antigravity"`. |
+
+| Column                    | Type      | Description                                 |
+| ------------------------- | --------- | ------------------------------------------- |
+| `conversation_id`         | TEXT (PK) | UUID identifying the conversation.          |
+| `title`                   | TEXT      | Auto-generated or annotated title.          |
+| `preview`                 | TEXT      | Snippet of the initial user request.        |
+| `step_count`              | INTEGER   | Total step/turn count in trajectory.        |
+| `last_modified_time`      | DATETIME  | ISO 8601 timestamp of last activity.        |
+| `workspace_uris`          | TEXT      | JSON array of `file:///` URIs.              |
+| `status`                  | TEXT      | Status string.                              |
+| `project_id`              | TEXT      | Project slug (e.g., `default-cli-project`). |
+| `agent_name`              | TEXT      | Name of assigned agent.                     |
+| `parent_conversation_id`  | TEXT      | Parent UUID if forked or subagent.          |
+| `nesting_depth`           | INTEGER   | 0 for root, ≥1 for subagents.               |
+| `battle_id`               | TEXT      | Identifier if spawned during battle mode.   |
+| `winning_conversation_id` | TEXT      | Winning branch in competitive evaluations.  |
+| `killed`                  | BOOLEAN   | Whether session was terminated.             |
+| `last_user_input_time`    | DATETIME  | Timestamp of last user prompt.              |
+| `app_data_dir`            | TEXT      | `"antigravity-cli"` or `"antigravity"`.     |
 
 ### 3.2 Full-Text Search: `conversations_fts`
+
 An SQLite `fts5` virtual table indexing:
+
 - `conversation_id`
 - `title`
 - `workspace`
@@ -75,15 +79,19 @@ An SQLite `fts5` virtual table indexing:
 Supports near-instant query matching via `conversations_fts MATCH ?`.
 
 ### 3.3 Trajectory Hierarchy: `conversation_parents`
+
 Maps child conversations to parent conversation IDs for tree rendering:
+
 - `conversation_id` (TEXT PK)
 - `parent_id` (TEXT)
 
 ---
 
 ## 4. Transcript JSONL Stream Format
+
 Located at `brain/<id>/.system_generated/logs/transcript.jsonl`.
 Each line is a valid JSON document with the following schema:
+
 - `step_index` (int): Sequential turn index.
 - `source` (string): `"USER_EXPLICIT"`, `"MODEL"`, or `"SYSTEM"`.
 - `type` (string): `"USER_INPUT"`, `"PLANNER_RESPONSE"`.
@@ -99,12 +107,15 @@ Each line is a valid JSON document with the following schema:
 ## 5. Operations & Integrations
 
 ### 5.1 Reopening / Resuming Sessions
+
 - **CLI Mode**: `agy --conversation <conversation_id>` resumes the exact context in the terminal.
 - **Recent Session**: `agy --continue` / `agy -c`.
 - **Deep Links**: `conversation://<conversation_id>`.
 
 ### 5.2 Safe Deletion & Cascade Purge
+
 Removing a conversation must synchronize both SQLite tables and the filesystem to avoid orphaned entries:
+
 1. Delete from `conversation_summaries WHERE conversation_id = ?`
 2. Delete from `conversations_fts WHERE conversation_id = ?`
 3. Delete from `conversation_parents WHERE conversation_id = ?`

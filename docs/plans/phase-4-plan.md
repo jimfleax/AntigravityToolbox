@@ -71,12 +71,15 @@ Database Layer            Filesystem Layer
 ## 2. API Contracts & Specifications
 
 ### 2.1 `GET /api/conversations/:id`
+
 Fetches comprehensive metadata for a single conversation, including operational links, presence lock status, and workspace resolution.
 
 #### Request Parameters
+
 - **Path Parameter**: `id` (string, required): Conversation UUID / ID (e.g., `00fa6d72-f252-4240-9a4c-29efc53835a2`).
 
 #### Response: `200 OK`
+
 ```json
 {
   "conversation_id": "00fa6d72-f252-4240-9a4c-29efc53835a2",
@@ -112,25 +115,29 @@ Fetches comprehensive metadata for a single conversation, including operational 
 ```
 
 #### Error Responses
+
 - `400 Bad Request`: Invalid conversation ID format (`code: "INVALID_CONVERSATION_ID"`).
 - `404 Not Found`: Conversation does not exist (`code: "CONVERSATION_NOT_FOUND"`).
 
 ---
 
 ### 2.2 `GET /api/conversations/:id/export`
+
 Exports the conversation transcript formatted either as clean GitHub Flavored Markdown (`.md`) or as structured JSON.
 
 #### Request Parameters
+
 - **Path Parameter**: `id` (string, required): Conversation UUID.
 - **Query Parameters**:
-  | Parameter | Type | Default | Values | Description |
-  |---|---|---|---|---|
-  | `format` | string | `markdown` | `markdown`, `json` | Output serialization format |
-  | `includeThinking` | boolean | `true` | `true`, `false` | Include reasoning / thinking traces |
-  | `includeToolCalls`| boolean | `true` | `true`, `false` | Include tool execution parameters & summaries |
-  | `download` | boolean | `true` | `true`, `false` | Sets `Content-Disposition: attachment` vs `inline` |
+  | Parameter          | Type    | Default    | Values             | Description                                        |
+  | ------------------ | ------- | ---------- | ------------------ | -------------------------------------------------- |
+  | `format`           | string  | `markdown` | `markdown`, `json` | Output serialization format                        |
+  | `includeThinking`  | boolean | `true`     | `true`, `false`    | Include reasoning / thinking traces                |
+  | `includeToolCalls` | boolean | `true`     | `true`, `false`    | Include tool execution parameters & summaries      |
+  | `download`         | boolean | `true`     | `true`, `false`    | Sets `Content-Disposition: attachment` vs `inline` |
 
 #### Response: `200 OK` (when `format=markdown`)
+
 - **Headers**:
   ```http
   Content-Type: text/markdown; charset=utf-8
@@ -167,6 +174,7 @@ Exports the conversation transcript formatted either as clean GitHub Flavored Ma
   I have examined the repository structure. Here are the target directory locations:
 
   #### Tool Calls:
+
   - **`run_command`**
     ```json
     {
@@ -177,6 +185,7 @@ Exports the conversation transcript formatted either as clean GitHub Flavored Ma
   ````
 
 #### Response: `200 OK` (when `format=json`)
+
 - **Headers**:
   ```http
   Content-Type: application/json; charset=utf-8
@@ -229,24 +238,28 @@ Exports the conversation transcript formatted either as clean GitHub Flavored Ma
   ```
 
 #### Error Responses
+
 - `400 Bad Request`: Unsupported format parameter (`code: "INVALID_EXPORT_FORMAT"`).
 - `404 Not Found`: Conversation does not exist (`code: "CONVERSATION_NOT_FOUND"`), or transcript log files are missing (`code: "TRANSCRIPT_NOT_FOUND"`).
 
 ---
 
 ### 2.3 `POST /api/conversations/:id/launch`
+
 Launches or generates the resume instruction for the Antigravity conversation in the local terminal.
 
 #### Request Parameters
+
 - **Path Parameter**: `id` (string, required): Conversation UUID.
 - **Request Body (JSON, optional)**:
   ```json
   {
-    "terminalCommand": "ptyxis --" 
+    "terminalCommand": "ptyxis --"
   }
   ```
 
 #### Response: `200 OK`
+
 ```json
 {
   "success": true,
@@ -258,23 +271,28 @@ Launches or generates the resume instruction for the Antigravity conversation in
   "terminal": "ptyxis"
 }
 ```
-*(In headless or CI environments where no terminal emulator binary can be spawned, `spawned: false` is returned alongside `command` and `uri` without throwing an error).*
+
+_(In headless or CI environments where no terminal emulator binary can be spawned, `spawned: false` is returned alongside `command` and `uri` without throwing an error)._
 
 #### Error Responses
+
 - `400 Bad Request`: Malformed conversation ID.
 - `404 Not Found`: Conversation does not exist in summaries.
 
 ---
 
 ### 2.4 `DELETE /api/conversations/:id`
+
 Safely removes a conversation by executing an atomic SQLite transaction across all database tables and purging all associated filesystem artifacts.
 
 #### Request Parameters
+
 - **Path Parameter**: `id` (string, required): Conversation UUID.
 - **Query Parameter / JSON Body**:
   - `force` (boolean, optional, default: `false`): If `true`, permits deletion even when an active presence lock (`presence/<id>.lock`) is detected.
 
 #### Response: `200 OK`
+
 ```json
 {
   "success": true,
@@ -290,14 +308,13 @@ Safely removes a conversation by executing an atomic SQLite transaction across a
       "/home/jimfleax/.gemini/antigravity-cli/annotations/conv-root-1.pbtxt",
       "/home/jimfleax/.gemini/antigravity-cli/presence/conv-root-1.lock"
     ],
-    "directories": [
-      "/home/jimfleax/.gemini/antigravity-cli/brain/conv-root-1"
-    ]
+    "directories": ["/home/jimfleax/.gemini/antigravity-cli/brain/conv-root-1"]
   }
 }
 ```
 
 #### Error Responses
+
 - `400 Bad Request`: Malformed conversation ID (`code: "INVALID_CONVERSATION_ID"`).
 - `404 Not Found`: Conversation does not exist in SQLite index or filesystem (`code: "CONVERSATION_NOT_FOUND"`).
 - `409 Conflict`: Conversation is actively running with a presence lock and `force: true` was not provided (`code: "PRESENCE_LOCKED"`).
@@ -317,6 +334,7 @@ Safely removes a conversation by executing an atomic SQLite transaction across a
 `operationsService.js` coordinates all operational tasks. It is implemented as a pure, dependency-injected module.
 
 ### 3.1 CLI Resume & Deep Link Generator
+
 ```javascript
 export function generateResumeCommand(conversationId) {
   return `agy --conversation ${conversationId}`;
@@ -328,7 +346,9 @@ export function generateDeepLink(conversationId) {
 ```
 
 ### 3.2 Terminal Process Launcher
+
 The launcher intelligently detects available terminal emulators depending on the host platform:
+
 1. Custom command passed via `options.terminalCommand`.
 2. Environment variable: `process.env.TERMINAL`.
 3. Linux auto-detection: checks for binaries in PATH (`ptyxis`, `gnome-terminal`, `x-terminal-emulator`, `konsole`, `kitty`, `alacritty`, `xterm`).
@@ -338,15 +358,17 @@ The launcher intelligently detects available terminal emulators depending on the
    ```javascript
    const child = spawn(termBin, termArgs, {
      detached: true,
-     stdio: 'ignore',
-     cwd: workspacePath || process.cwd()
+     stdio: "ignore",
+     cwd: workspacePath || process.cwd(),
    });
    child.unref();
    ```
 7. Fallback: if no graphical terminal is available, returns `{ spawned: false, message: 'Terminal emulator not detected' }` rather than crashing.
 
 ### 3.3 Transcript Parsing & Hydration Engine
+
 The parser reads JSONL log lines from the conversation's brain workspace:
+
 1. Resolves paths to `transcript.jsonl` and `transcript_full.jsonl`.
 2. Reads `transcript_full.jsonl` if it exists to ensure full un-truncated content; otherwise falls back to `transcript.jsonl`.
 3. Normalizes steps into standardized turns:
@@ -354,6 +376,7 @@ The parser reads JSONL log lines from the conversation's brain workspace:
    - Structures `PLANNER_RESPONSE`: extracts markdown `content`, `thinking` traces, and `tool_calls` array (name, args, output).
 
 ### 3.4 Markdown & JSON Serialization
+
 - **`formatMarkdownExport(metadata, turns, options)`**:
   - Emits YAML/Markdown header with Conversation ID, Project, Workspace, Last Modified, and CLI resume command.
   - Formats user turns with clean blockquotes or markdown headers.
@@ -362,7 +385,9 @@ The parser reads JSONL log lines from the conversation's brain workspace:
   - Emits versioned JSON payload (`version: "1.0"`) with `metadata` and structured `turns` array.
 
 ### 3.5 Safe Multi-Location Deletion Engine
+
 Deletion must satisfy four safety criteria:
+
 1. **Presence Lock Gate**:
    - Checks `options.presenceLocks` (for in-memory test overrides) and filesystem presence at `resolvePresenceLockPath(conversationId)`.
    - If present and `options.force !== true`, raises an error with `.status = 409` and `.code = 'PRESENCE_LOCKED'`.
@@ -424,13 +449,17 @@ We strictly apply Test-Driven Development (Red-Green-Refactor).
 ```
 
 ### 4.1 Test Fixture Updates (`server/tests/helpers/testDb.js`)
+
 Update `createTestDb()` to:
+
 1. Create `conversations_fts` FTS5 virtual table.
 2. Insert sample FTS rows matching seed conversations (`conv-root-1`, `conv-child-1a`, `conv-root-2`, `conv-root-3`).
 3. Insert parent-child relationship in `conversation_parents` (`conv-child-1a` -> `conv-root-1`).
 
 ### 4.2 Unit Tests (`server/tests/operations.test.js`)
+
 Create unit test suite covering:
+
 1. **Command Generation**:
    - `generateResumeCommand('test-123')` returns `'agy --conversation test-123'`.
    - `generateDeepLink('test-123')` returns `'conversation://test-123'`.
@@ -451,7 +480,9 @@ Create unit test suite covering:
    - Throws 404 error if conversation does not exist.
 
 ### 4.3 Integration Tests (`server/tests/phase4.integration.test.js`)
+
 Create Supertest suite against `createApp({ db, presenceLocks })`:
+
 1. `GET /api/conversations/:id`:
    - Returns 200 with metadata and `operations` links.
    - Returns 404 for unknown ID.
@@ -476,15 +507,15 @@ Create Supertest suite against `createApp({ db, presenceLocks })`:
 
 ## 5. Edge Cases, Failure Modes & Security Safeguards
 
-| Risk / Edge Case | Failure Mode | Mitigation / Safeguard |
-|---|---|---|
-| **Path Traversal Attack** | Attacker requests `DELETE /api/conversations/../../etc/passwd` | Regex check `/^[a-zA-Z0-9_-]+$/` on `:id` parameter; returns HTTP 400 if invalid characters are present. |
-| **Accidental Deletion of Live Session** | Deleting a conversation while an Antigravity agent process is writing steps corrupts the session database | Strict check against `presence/<id>.lock`. Fails immediately with HTTP 409 Conflict unless `force: true` is explicitly passed. |
-| **Partial Deletion Failure** | DB deletion succeeds but file deletion fails (or vice versa), leaving orphaned records | SQLite deletion is performed inside an immediate atomic transaction (`db.transaction`). File deletion uses `fs.rmSync(..., { recursive: true, force: true })` which gracefully handles missing files. |
-| **Missing Transcript File** | Conversation summary exists in SQLite index but user pruned `brain/<id>` | Export service detects missing transcript and returns HTTP 404 `TRANSCRIPT_NOT_FOUND` with informative error message. |
-| **Database Readonly Lock** | Production database opened in readonly mode rejects delete statement | Connection manager provides `getWritableDb()` / `executeWriteTransaction()` using `walMode: true` and `busyTimeout: 5000` to prevent SQLITE_BUSY deadlocks. |
-| **Headless Server Spawning** | Attempting to launch a GUI terminal in headless CI/Docker throws unhandled spawn error | `launchTerminalSession` checks terminal binary availability. If unavailable, sets `spawned: false` and provides the exact CLI command without throwing. |
-| **Parent/Child Cascades** | Deleting a parent conversation leaves orphaned child references in `conversation_parents` | `DELETE FROM conversation_parents WHERE conversation_id = ? OR parent_id = ?` cleans both incoming and outgoing tree links. |
+| Risk / Edge Case                        | Failure Mode                                                                                              | Mitigation / Safeguard                                                                                                                                                                                |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Path Traversal Attack**               | Attacker requests `DELETE /api/conversations/../../etc/passwd`                                            | Regex check `/^[a-zA-Z0-9_-]+$/` on `:id` parameter; returns HTTP 400 if invalid characters are present.                                                                                              |
+| **Accidental Deletion of Live Session** | Deleting a conversation while an Antigravity agent process is writing steps corrupts the session database | Strict check against `presence/<id>.lock`. Fails immediately with HTTP 409 Conflict unless `force: true` is explicitly passed.                                                                        |
+| **Partial Deletion Failure**            | DB deletion succeeds but file deletion fails (or vice versa), leaving orphaned records                    | SQLite deletion is performed inside an immediate atomic transaction (`db.transaction`). File deletion uses `fs.rmSync(..., { recursive: true, force: true })` which gracefully handles missing files. |
+| **Missing Transcript File**             | Conversation summary exists in SQLite index but user pruned `brain/<id>`                                  | Export service detects missing transcript and returns HTTP 404 `TRANSCRIPT_NOT_FOUND` with informative error message.                                                                                 |
+| **Database Readonly Lock**              | Production database opened in readonly mode rejects delete statement                                      | Connection manager provides `getWritableDb()` / `executeWriteTransaction()` using `walMode: true` and `busyTimeout: 5000` to prevent SQLITE_BUSY deadlocks.                                           |
+| **Headless Server Spawning**            | Attempting to launch a GUI terminal in headless CI/Docker throws unhandled spawn error                    | `launchTerminalSession` checks terminal binary availability. If unavailable, sets `spawned: false` and provides the exact CLI command without throwing.                                               |
+| **Parent/Child Cascades**               | Deleting a parent conversation leaves orphaned child references in `conversation_parents`                 | `DELETE FROM conversation_parents WHERE conversation_id = ? OR parent_id = ?` cleans both incoming and outgoing tree links.                                                                           |
 
 ---
 

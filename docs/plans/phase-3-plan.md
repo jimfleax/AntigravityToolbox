@@ -3,6 +3,7 @@
 **Goal:** Implement instantaneous full-text search across all conversation turns and workspaces using SQLite FTS5 with BM25 ranking and highlighted snippet generation, accompanied by a streaming JSONL parser that reconstructs raw execution steps into structured conversational turns, hydrates truncated payloads from `transcript_full.jsonl`, and discovers session artifacts/scratch files.
 
 **Architecture:** A layered backend service architecture integrated into Express and Node 22:
+
 1. `searchService.js`: Queries the native SQLite `conversations_fts` virtual table using parameterized Common Table Expressions (CTE), BM25 ranking, dynamic `<mark>` snippet extraction, query sanitization, and graceful fallback to LIKE matching on `conversation_summaries`.
 2. `transcriptService.js`: High-throughput streaming parser for `brain/<id>/.system_generated/logs/transcript.jsonl`. Employs lockstep / on-demand hydration from `transcript_full.jsonl` when `truncated_fields` is present, correlates tool execution calls with their corresponding outputs, and packages raw logs into typed turns (`user`, `assistant`, `system`, `tool_call`).
 3. `artifactService.js` (or integrated in `transcriptService.js`): Scans `brain/<id>` and `brain/<id>/scratch/` for generated markdown plans, walkthroughs, images, code files, and parses associated `<name>.metadata.json` descriptors.
@@ -53,6 +54,7 @@ SQLite Database (`conversations_fts`)   Brain Workspace (`~/.gemini/.../brain/<i
 ## 2. Storage & Schema Anatomy
 
 ### 2.1 SQLite FTS5 Virtual Table: `conversations_fts`
+
 From empirical analysis of `~/.gemini/antigravity-cli/conversation_summaries.db`:
 
 ```sql
@@ -78,12 +80,15 @@ CREATE VIRTUAL TABLE conversations_fts USING fts5(
 ```
 
 #### Chunking Topology
+
 - `chunk_index = -1`: Represents conversation metadata (`title`, `workspace`, `project`).
 - `chunk_index >= 0`: Segments of the conversation turns (`user_body`, `agent_body`), spanning step intervals (e.g., steps 0 to 201).
 - Because a search term may match across multiple chunks of the same conversation, queries must rank and partition by `conversation_id` so each conversation appears once with its highest-scoring snippet.
 
 ### 2.2 Transcript Log Formats: `transcript.jsonl` & `transcript_full.jsonl`
+
 Located at `~/.gemini/antigravity-cli/brain/<conversation_id>/.system_generated/logs/`:
+
 - **Line 1:1 Mapping**: Line $N$ in `transcript.jsonl` corresponds directly to Line $N$ in `transcript_full.jsonl`.
 - **Truncation Signal**: When a step in `transcript.jsonl` contains `"truncated_fields": ["content"]` (or `thinking`, `tool_calls`), the complete unabridged payload is retrieved from Line $N$ in `transcript_full.jsonl`.
 - **Step Types**:
@@ -93,7 +98,9 @@ Located at `~/.gemini/antigravity-cli/brain/<conversation_id>/.system_generated/
   - `SYSTEM_MESSAGE`: System notifications, subagent completion broadcasts, checkpoints, errors.
 
 ### 2.3 Artifacts Storage Topology
+
 Located directly under `~/.gemini/antigravity-cli/brain/<conversation_id>/`:
+
 - **Artifact Files**: `[name].md` (e.g. `implementation_plan.md`, `walkthrough.md`, `report.md`).
 - **Metadata Descriptors**: `[name].md.metadata.json` containing:
   ```json
@@ -111,18 +118,21 @@ Located directly under `~/.gemini/antigravity-cli/brain/<conversation_id>/`:
 ## 3. API Contracts & Specifications
 
 ### 3.1 `GET /api/search`
+
 Executes full-text search across all conversation turns, titles, workspaces, and user requests.
 
 #### Request Query Parameters
-| Parameter | Type | Default | Constraints | Description |
-|---|---|---|---|---|
-| `q` | string | *required* | Non-empty string | The search phrase or keywords |
-| `page` | integer | `1` | `≥ 1` | 1-based page number |
-| `pageSize` | integer | `20` | `1 .. 100` | Max items per page |
-| `project` | string | `undefined` | String | Filter matching results to a specific project |
-| `source` | string | `all` | `all`, `cli`, `ide` | Filter by agent client source |
+
+| Parameter  | Type    | Default     | Constraints         | Description                                   |
+| ---------- | ------- | ----------- | ------------------- | --------------------------------------------- |
+| `q`        | string  | _required_  | Non-empty string    | The search phrase or keywords                 |
+| `page`     | integer | `1`         | `≥ 1`               | 1-based page number                           |
+| `pageSize` | integer | `20`        | `1 .. 100`          | Max items per page                            |
+| `project`  | string  | `undefined` | String              | Filter matching results to a specific project |
+| `source`   | string  | `all`       | `all`, `cli`, `ide` | Filter by agent client source                 |
 
 #### Response Schema (HTTP 200 OK)
+
 ```json
 {
   "data": [
@@ -152,6 +162,7 @@ Executes full-text search across all conversation turns, titles, workspaces, and
 ```
 
 #### Error Responses
+
 - **HTTP 400 Bad Request** if `q` is missing or whitespace:
   ```json
   {
@@ -165,17 +176,20 @@ Executes full-text search across all conversation turns, titles, workspaces, and
 ---
 
 ### 3.2 `GET /api/conversations/:id/transcript`
+
 Fetches and structures the event stream for a specific conversation.
 
 #### Request Parameters & Query Options
-| Parameter | In | Type | Default | Description |
-|---|---|---|---|---|
-| `id` | Path | string | *required* | Conversation UUID |
-| `format` | Query | string | `turns` | `turns` (structured conversational turns) or `raw` (array of raw step logs) |
-| `limit` | Query | integer | `undefined` | Optional limit of turns to return |
-| `offset` | Query | integer | `0` | Optional turn offset |
+
+| Parameter | In    | Type    | Default     | Description                                                                 |
+| --------- | ----- | ------- | ----------- | --------------------------------------------------------------------------- |
+| `id`      | Path  | string  | _required_  | Conversation UUID                                                           |
+| `format`  | Query | string  | `turns`     | `turns` (structured conversational turns) or `raw` (array of raw step logs) |
+| `limit`   | Query | integer | `undefined` | Optional limit of turns to return                                           |
+| `offset`  | Query | integer | `0`         | Optional turn offset                                                        |
 
 #### Response Schema (HTTP 200 OK - `format=turns`)
+
 ```json
 {
   "conversation_id": "0212f9b1-a187-45e2-883b-bc89cf639990",
@@ -234,6 +248,7 @@ Fetches and structures the event stream for a specific conversation.
 ```
 
 #### Error Responses
+
 - **HTTP 404 Not Found** if the conversation or transcript file does not exist:
   ```json
   {
@@ -247,15 +262,18 @@ Fetches and structures the event stream for a specific conversation.
 ---
 
 ### 3.3 `GET /api/conversations/:id/artifacts`
+
 Scans the conversation brain workspace for generated artifacts, markdown plans, walkthroughs, images, and scratch scripts.
 
 #### Request Parameters & Query Options
-| Parameter | In | Type | Default | Description |
-|---|---|---|---|---|
-| `id` | Path | string | *required* | Conversation UUID |
-| `category` | Query | string | `all` | Filter by category: `all`, `plan`, `code`, `scratch`, `image`, `document` |
+
+| Parameter  | In    | Type   | Default    | Description                                                               |
+| ---------- | ----- | ------ | ---------- | ------------------------------------------------------------------------- |
+| `id`       | Path  | string | _required_ | Conversation UUID                                                         |
+| `category` | Query | string | `all`      | Filter by category: `all`, `plan`, `code`, `scratch`, `image`, `document` |
 
 #### Response Schema (HTTP 200 OK)
+
 ```json
 {
   "conversation_id": "ca61f9c9-d187-4225-9aeb-b5e34a80844f",
@@ -295,8 +313,10 @@ Scans the conversation brain workspace for generated artifacts, markdown plans, 
 ### 4.1 Search Service (`server/src/services/searchService.js`)
 
 #### Query Sanitization & Prefix Matcher
+
 SQLite FTS5 will throw a syntax exception if user queries contain unclosed quotes, colons, parentheses, asterisks, or FTS keywords (`NOT`, `AND`, `OR`, `NEAR`).
 The sanitizer:
+
 1. Strips dangerous punctuation characters: `["'\*\^\:\(\)\{\}\~]`.
 2. Splits input on whitespace into clean alphanumeric tokens.
 3. Formats tokens into safe quoted string literals or prefix wildcards:
@@ -304,6 +324,7 @@ The sanitizer:
 4. If sanitization yields zero valid tokens, falls back to empty or wildcard matching.
 
 #### CTE Search Execution
+
 ```javascript
 export function searchConversations(db, rawQuery, options = {}) {
   const startTime = performance.now();
@@ -312,16 +333,22 @@ export function searchConversations(db, rawQuery, options = {}) {
     pageSize = 20,
     project,
     source,
-    snippetLength = 20
+    snippetLength = 20,
   } = options;
 
   const sanitized = sanitizeFtsQuery(rawQuery);
   if (!sanitized) {
     return {
       data: [],
-      pagination: { total: 0, page: Number(page), pageSize: Number(pageSize), totalPages: 0, hasMore: false },
+      pagination: {
+        total: 0,
+        page: Number(page),
+        pageSize: Number(pageSize),
+        totalPages: 0,
+        hasMore: false,
+      },
       query: rawQuery,
-      executionTimeMs: 0
+      executionTimeMs: 0,
     };
   }
 
@@ -337,8 +364,8 @@ export function searchConversations(db, rawQuery, options = {}) {
       FROM conversations_fts f
       JOIN conversation_summaries cs ON cs.conversation_id = f.conversation_id
       WHERE conversations_fts MATCH ?
-      ${project ? 'AND (cs.project_id = ? OR cs.workspace_uris LIKE ?)' : ''}
-      ${source && source !== 'all' ? 'AND cs.app_data_dir = ?' : ''}
+      ${project ? "AND (cs.project_id = ? OR cs.workspace_uris LIKE ?)" : ""}
+      ${source && source !== "all" ? "AND cs.app_data_dir = ?" : ""}
     `;
 
     // Construct params for count query
@@ -377,8 +404,8 @@ export function searchConversations(db, rawQuery, options = {}) {
       FROM ranked r
       JOIN conversation_summaries cs ON cs.conversation_id = r.conversation_id
       WHERE r.rn = 1
-      ${project ? 'AND (cs.project_id = ? OR cs.workspace_uris LIKE ?)' : ''}
-      ${source && source !== 'all' ? 'AND cs.app_data_dir = ?' : ''}
+      ${project ? "AND (cs.project_id = ? OR cs.workspace_uris LIKE ?)" : ""}
+      ${source && source !== "all" ? "AND cs.app_data_dir = ?" : ""}
       ORDER BY r.rank ASC
       LIMIT ? OFFSET ?
     `;
@@ -392,9 +419,11 @@ export function searchConversations(db, rawQuery, options = {}) {
 ```
 
 #### Fallback Search (`searchFallbackLike`)
+
 When FTS5 is missing or fails:
+
 ```sql
-SELECT 
+SELECT
   cs.conversation_id,
   cs.title,
   cs.preview,
@@ -416,28 +445,44 @@ LIMIT ? OFFSET ?
 ### 4.2 Transcript Service (`server/src/services/transcriptService.js`)
 
 #### Path Resolution & Existence Checking
+
 1. Checks if `brain/<id>` exists in `antigravity-cli/brain` or `antigravity/brain`.
 2. Locates `.system_generated/logs/transcript.jsonl`.
 3. If not found, throws a descriptive `TranscriptNotFoundError` with code `'TRANSCRIPT_NOT_FOUND'`.
 
 #### Stream Parsing & Hydration Strategy
+
 ```javascript
 export async function getConversationTranscript(conversationId, options = {}) {
-  const { format = 'turns', limit, offset = 0, rootDir } = options;
+  const { format = "turns", limit, offset = 0, rootDir } = options;
   const brainDir = findBrainDir(conversationId, rootDir);
   if (!brainDir) {
-    const error = new Error(`Transcript not found for conversation ${conversationId}`);
-    error.code = 'TRANSCRIPT_NOT_FOUND';
+    const error = new Error(
+      `Transcript not found for conversation ${conversationId}`,
+    );
+    error.code = "TRANSCRIPT_NOT_FOUND";
     error.status = 404;
     throw error;
   }
 
-  const transcriptPath = path.join(brainDir, '.system_generated', 'logs', 'transcript.jsonl');
-  const fullTranscriptPath = path.join(brainDir, '.system_generated', 'logs', 'transcript_full.jsonl');
+  const transcriptPath = path.join(
+    brainDir,
+    ".system_generated",
+    "logs",
+    "transcript.jsonl",
+  );
+  const fullTranscriptPath = path.join(
+    brainDir,
+    ".system_generated",
+    "logs",
+    "transcript_full.jsonl",
+  );
 
   if (!fs.existsSync(transcriptPath)) {
-    const error = new Error(`Transcript file missing for conversation ${conversationId}`);
-    error.code = 'TRANSCRIPT_NOT_FOUND';
+    const error = new Error(
+      `Transcript file missing for conversation ${conversationId}`,
+    );
+    error.code = "TRANSCRIPT_NOT_FOUND";
     error.status = 404;
     throw error;
   }
@@ -447,12 +492,15 @@ export async function getConversationTranscript(conversationId, options = {}) {
   let fullLines = null;
   // If file exists, read lines or create companion stream
   if (hasFull) {
-    fullLines = fs.readFileSync(fullTranscriptPath, 'utf8').split('\n');
+    fullLines = fs.readFileSync(fullTranscriptPath, "utf8").split("\n");
   }
 
   const rawSteps = [];
   const fileStream = fs.createReadStream(transcriptPath);
-  const rl = readline.createInterface({ input: fileStream, crlfDelay: Infinity });
+  const rl = readline.createInterface({
+    input: fileStream,
+    crlfDelay: Infinity,
+  });
 
   let lineIdx = 0;
   for await (const line of rl) {
@@ -465,7 +513,12 @@ export async function getConversationTranscript(conversationId, options = {}) {
     }
 
     // Hydration check
-    if (stepObj.truncated_fields && Array.isArray(stepObj.truncated_fields) && fullLines && fullLines[lineIdx]) {
+    if (
+      stepObj.truncated_fields &&
+      Array.isArray(stepObj.truncated_fields) &&
+      fullLines &&
+      fullLines[lineIdx]
+    ) {
       try {
         const fullObj = JSON.parse(fullLines[lineIdx]);
         for (const field of stepObj.truncated_fields) {
@@ -483,11 +536,13 @@ export async function getConversationTranscript(conversationId, options = {}) {
     lineIdx++;
   }
 
-  if (format === 'raw') {
+  if (format === "raw") {
     return {
       conversation_id: conversationId,
       total_steps: rawSteps.length,
-      steps: limit ? rawSteps.slice(offset, offset + limit) : rawSteps.slice(offset)
+      steps: limit
+        ? rawSteps.slice(offset, offset + limit)
+        : rawSteps.slice(offset),
     };
   }
 
@@ -497,7 +552,9 @@ export async function getConversationTranscript(conversationId, options = {}) {
 ```
 
 #### Turn Aggregation & Tool Correlation
+
 Steps are aggregated into logical conversational turns:
+
 1. `USER_INPUT`:
    - Emits a `{ role: 'user', type: 'user', content, clean_prompt }` turn.
    - Strips `<USER_REQUEST>` tags for `clean_prompt`.
@@ -518,11 +575,13 @@ Steps are aggregated into logical conversational turns:
 
 ```javascript
 export function getConversationArtifacts(conversationId, options = {}) {
-  const { category = 'all', rootDir } = options;
+  const { category = "all", rootDir } = options;
   const brainDir = findBrainDir(conversationId, rootDir);
   if (!brainDir) {
-    const error = new Error(`Brain directory not found for conversation ${conversationId}`);
-    error.code = 'CONVERSATION_NOT_FOUND';
+    const error = new Error(
+      `Brain directory not found for conversation ${conversationId}`,
+    );
+    error.code = "CONVERSATION_NOT_FOUND";
     error.status = 404;
     throw error;
   }
@@ -531,24 +590,26 @@ export function getConversationArtifacts(conversationId, options = {}) {
   const artifacts = [];
 
   for (const ent of entries) {
-    if (ent.name.startsWith('.')) continue; // ignore .system_generated, .user_uploaded, etc.
+    if (ent.name.startsWith(".")) continue; // ignore .system_generated, .user_uploaded, etc.
 
-    if (ent.isDirectory() && ent.name === 'scratch') {
-      const scratchDir = path.join(brainDir, 'scratch');
+    if (ent.isDirectory() && ent.name === "scratch") {
+      const scratchDir = path.join(brainDir, "scratch");
       if (fs.existsSync(scratchDir)) {
-        const scratchFiles = fs.readdirSync(scratchDir, { withFileTypes: true });
+        const scratchFiles = fs.readdirSync(scratchDir, {
+          withFileTypes: true,
+        });
         for (const sf of scratchFiles) {
-          if (sf.isFile() && !sf.name.startsWith('.')) {
+          if (sf.isFile() && !sf.name.startsWith(".")) {
             const filePath = path.join(scratchDir, sf.name);
             const stat = fs.statSync(filePath);
             artifacts.push({
               name: sf.name,
               path: filePath,
-              category: 'scratch',
+              category: "scratch",
               size: stat.size,
               modified_at: stat.mtime.toISOString(),
-              extension: path.extname(sf.name).replace('.', '').toLowerCase(),
-              metadata: null
+              extension: path.extname(sf.name).replace(".", "").toLowerCase(),
+              metadata: null,
             });
           }
         }
@@ -557,7 +618,7 @@ export function getConversationArtifacts(conversationId, options = {}) {
     }
 
     if (ent.isFile()) {
-      if (ent.name.endsWith('.metadata.json')) continue; // parsed alongside primary file
+      if (ent.name.endsWith(".metadata.json")) continue; // parsed alongside primary file
 
       const filePath = path.join(brainDir, ent.name);
       const stat = fs.statSync(filePath);
@@ -565,20 +626,27 @@ export function getConversationArtifacts(conversationId, options = {}) {
       let metadata = null;
       if (fs.existsSync(metaPath)) {
         try {
-          metadata = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+          metadata = JSON.parse(fs.readFileSync(metaPath, "utf8"));
         } catch {
           // ignore corrupted metadata
         }
       }
 
-      const ext = path.extname(ent.name).replace('.', '').toLowerCase();
-      let fileCategory = 'document';
-      if (['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp'].includes(ext)) {
-        fileCategory = 'image';
-      } else if (ent.name.includes('plan') || ent.name.includes('walkthrough')) {
-        fileCategory = 'plan';
-      } else if (['js', 'ts', 'jsx', 'tsx', 'py', 'sh', 'json', 'css', 'html'].includes(ext)) {
-        fileCategory = 'code';
+      const ext = path.extname(ent.name).replace(".", "").toLowerCase();
+      let fileCategory = "document";
+      if (["png", "jpg", "jpeg", "gif", "svg", "webp"].includes(ext)) {
+        fileCategory = "image";
+      } else if (
+        ent.name.includes("plan") ||
+        ent.name.includes("walkthrough")
+      ) {
+        fileCategory = "plan";
+      } else if (
+        ["js", "ts", "jsx", "tsx", "py", "sh", "json", "css", "html"].includes(
+          ext,
+        )
+      ) {
+        fileCategory = "code";
       }
 
       artifacts.push({
@@ -588,19 +656,20 @@ export function getConversationArtifacts(conversationId, options = {}) {
         size: stat.size,
         modified_at: stat.mtime.toISOString(),
         extension: ext,
-        metadata
+        metadata,
       });
     }
   }
 
-  const filtered = category === 'all' 
-    ? artifacts 
-    : artifacts.filter(a => a.category === category);
+  const filtered =
+    category === "all"
+      ? artifacts
+      : artifacts.filter((a) => a.category === category);
 
   return {
     conversation_id: conversationId,
     total: filtered.length,
-    artifacts: filtered
+    artifacts: filtered,
   };
 }
 ```
@@ -610,25 +679,31 @@ export function getConversationArtifacts(conversationId, options = {}) {
 ## 5. Controllers & Routes Design
 
 ### 5.1 Route Mapping (`server/src/routes/api.js`)
+
 ```javascript
-import { searchConversations } from '../controllers/searchController.js';
-import { getTranscript, getArtifacts } from '../controllers/transcriptController.js';
+import { searchConversations } from "../controllers/searchController.js";
+import {
+  getTranscript,
+  getArtifacts,
+} from "../controllers/transcriptController.js";
 
 // Search endpoint
-router.get('/search', searchConversations);
+router.get("/search", searchConversations);
 
 // Transcript & Artifacts endpoints
-router.get('/conversations/:id/transcript', getTranscript);
-router.get('/conversations/:id/artifacts', getArtifacts);
+router.get("/conversations/:id/transcript", getTranscript);
+router.get("/conversations/:id/artifacts", getArtifacts);
 ```
 
 ### 5.2 Search Controller (`server/src/controllers/searchController.js`)
+
 - Validates query param `q`.
 - Validates `page` and `pageSize`.
 - Dispatches to `searchConversations(db, q, options)`.
 - Handles timing and error formatting.
 
 ### 5.3 Transcript Controller (`server/src/controllers/transcriptController.js`)
+
 - Validates UUID format of `:id`.
 - Validates query options `format`, `limit`, `offset`, `category`.
 - Calls `transcriptService.getConversationTranscript(id, options)` and `artifactService.getConversationArtifacts(id, options)`.
@@ -639,6 +714,7 @@ router.get('/conversations/:id/artifacts', getArtifacts);
 ## 6. Step-by-Step TDD Implementation Plan
 
 ### Task 3.1: Full-Text Search Engine & Unit Tests
+
 - **Target File**: `server/src/services/searchService.js`
 - **Test File**: `server/tests/search.test.js`
 - **Seams**:
@@ -656,6 +732,7 @@ router.get('/conversations/:id/artifacts', getArtifacts);
 - **Verification**: `npm test server/tests/search.test.js` passes 100%.
 
 ### Task 3.2: Transcript Streaming Engine & Unit Tests
+
 - **Target File**: `server/src/services/transcriptService.js`
 - **Test File**: `server/tests/transcript.test.js`
 - **Seams**:
@@ -675,6 +752,7 @@ router.get('/conversations/:id/artifacts', getArtifacts);
 - **Verification**: `npm test server/tests/transcript.test.js` passes 100%.
 
 ### Task 3.3: Artifacts Scanner & Unit Tests
+
 - **Target File**: `server/src/services/artifactService.js` (or within `transcriptService.js`)
 - **Test File**: `server/tests/transcript.test.js` (or `server/tests/artifacts.test.js`)
 - **Seams**:
@@ -688,6 +766,7 @@ router.get('/conversations/:id/artifacts', getArtifacts);
 - **Verification**: All artifact scanner tests pass.
 
 ### Task 3.4: REST API Controllers & Endpoints
+
 - **Target Files**:
   - `server/src/controllers/searchController.js`
   - `server/src/controllers/transcriptController.js`
@@ -701,6 +780,7 @@ router.get('/conversations/:id/artifacts', getArtifacts);
 - **Verification**: All Supertest endpoint tests pass.
 
 ### Task 3.5: Live Integration Tests & Performance Verification
+
 - **Target File**: `server/tests/phase3.integration.test.js`
 - **Verifications against Real ~/.gemini Storage**:
   1. `GET /api/search?q=coordinator`: Executes in < 50ms against live 1,460+ sessions in `conversation_summaries.db`, returns ranked results with `<mark>` snippets.
@@ -712,9 +792,9 @@ router.get('/conversations/:id/artifacts', getArtifacts);
 
 ## 7. Verification Criteria & Test Matrix
 
-| Test Suite | Purpose | Target Criteria |
-|---|---|---|
-| `server/tests/search.test.js` | Unit test search service, query sanitizer, CTE ranking, snippet generation, and fallback | 100% pass, covers empty query, quotes, syntax errors, pagination |
-| `server/tests/transcript.test.js` | Unit test JSONL streaming parser, hydration from full log, turn structure, tool link, artifacts | 100% pass, covers missing file, hydration, tool outputs, scratch scan |
-| `server/tests/phase3.integration.test.js` | Live Supertest integration test on real `~/.gemini` data | Search execution < 50ms, live transcript turns structured, live artifacts discovered |
-| Full Regression Suite (`npm test`) | Verify all Phase 1, Phase 2, and Phase 3 suites pass simultaneously | 75+ tests passing across 13 suites, 0 regressions |
+| Test Suite                                | Purpose                                                                                         | Target Criteria                                                                      |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `server/tests/search.test.js`             | Unit test search service, query sanitizer, CTE ranking, snippet generation, and fallback        | 100% pass, covers empty query, quotes, syntax errors, pagination                     |
+| `server/tests/transcript.test.js`         | Unit test JSONL streaming parser, hydration from full log, turn structure, tool link, artifacts | 100% pass, covers missing file, hydration, tool outputs, scratch scan                |
+| `server/tests/phase3.integration.test.js` | Live Supertest integration test on real `~/.gemini` data                                        | Search execution < 50ms, live transcript turns structured, live artifacts discovered |
+| Full Regression Suite (`npm test`)        | Verify all Phase 1, Phase 2, and Phase 3 suites pass simultaneously                             | 75+ tests passing across 13 suites, 0 regressions                                    |

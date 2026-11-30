@@ -1,6 +1,7 @@
 # Implementation Plan: Collapsible Conversational Exchanges in Transcript View
 
 ## 1. Overview
+
 Transform the transcript view in Google Antigravity Conversations Hub from a fragmented list of individual raw turn cards into a clean, hierarchical conversational experience matching the official Antigravity IDE and CLI.
 
 Consecutive raw steps (`USER_INPUT`, `PLANNER_RESPONSE`, `GENERIC`) will be grouped into unified **Conversational Exchanges** where agent reasoning (`thinking`) and tool execution outputs are collapsed into interactive micro-chips by default, keeping the reading flow focused on user prompts and final assistant responses.
@@ -10,6 +11,7 @@ Consecutive raw steps (`USER_INPUT`, `PLANNER_RESPONSE`, `GENERIC`) will be grou
 ## 2. Agreed Seams & Architecture
 
 ### Seam 1: Pure Data Transformation Seam
+
 - **Module**: `client/src/utils/transcriptGrouping.js`
 - **Function**: `groupTurnsIntoExchanges(turns)`
 - **Input**: Array of flat turn objects returned by `/api/conversations/:id/transcript?format=turns`
@@ -45,6 +47,7 @@ Consecutive raw steps (`USER_INPUT`, `PLANNER_RESPONSE`, `GENERIC`) will be grou
 - **Test Seam**: `client/src/utils/transcriptGrouping.test.js`
 
 ### Seam 2: UI Component Seams
+
 - **`ToolCallChip.jsx`**: Compact, single-line chip displaying tool icon, human-readable summary (`args.toolSummary` with fallback to tool name), status badge, and expandable drawer for stdin arguments & stdout result.
 - **`ExchangeCard.jsx`**: Unifies User Prompt bubble, Collapsible Activity Section (thinking + tool chips), and prominent Markdown Assistant Response.
 - **`TranscriptPage.jsx`**: Integrates `groupTurnsIntoExchanges`, adds toolbar controls ("Expand All / Collapse All", "Conversational View vs Raw Step View", Tool Filter).
@@ -54,6 +57,7 @@ Consecutive raw steps (`USER_INPUT`, `PLANNER_RESPONSE`, `GENERIC`) will be grou
 ## 3. Tasks Breakdown (Subagent-Driven & TDD)
 
 ### Task 1: TDD for `transcriptGrouping.js`
+
 - **Seam**: `client/src/utils/transcriptGrouping.js`
 - **TDD Cycle**:
   1. **Red**: Write unit test suite `client/src/utils/transcriptGrouping.test.js` covering:
@@ -66,6 +70,7 @@ Consecutive raw steps (`USER_INPUT`, `PLANNER_RESPONSE`, `GENERIC`) will be grou
   3. **Verify**: Execute test runner and verify 100% pass rate.
 
 ### Task 2: Build `ToolCallChip.jsx` Component
+
 - **Seam**: `client/src/components/transcript/ToolCallChip.jsx`
 - **Requirements**:
   - Contextual icon mapping:
@@ -82,6 +87,7 @@ Consecutive raw steps (`USER_INPUT`, `PLANNER_RESPONSE`, `GENERIC`) will be grou
     - Copy buttons for input and output
 
 ### Task 3: Build `ExchangeCard.jsx` Component
+
 - **Seam**: `client/src/components/transcript/ExchangeCard.jsx`
 - **Requirements**:
   - Exchange index badge (e.g. `Exchange #1`).
@@ -95,6 +101,7 @@ Consecutive raw steps (`USER_INPUT`, `PLANNER_RESPONSE`, `GENERIC`) will be grou
   - Metrics row: Duration, token usage, tool count.
 
 ### Task 4: Integrate into `TranscriptPage.jsx` & Add Global Controls
+
 - **Seam**: `client/src/pages/TranscriptPage.jsx`
 - **Requirements**:
   - Hook `groupTurnsIntoExchanges` into the `turns` state via `useMemo`.
@@ -105,6 +112,7 @@ Consecutive raw steps (`USER_INPUT`, `PLANNER_RESPONSE`, `GENERIC`) will be grou
   - Ensure tree node and artifact sidebar components continue to function seamlessly.
 
 ### Task 5: Quality Gate & Code Review
+
 - **Subagent**: `code-reviewer`
 - **Checks**:
   - Run full test suite (`npm test`).

@@ -7,6 +7,7 @@ A local management hub, catalog, search engine, and dashboard for Google Antigra
 ## Visual Design & Antigravity Aesthetic
 
 Engineered to integrate seamlessly with Google Antigravity design tokens:
+
 - **Light Palette**: Crisp background canvas (`#f8f9fa`), elevated card surfaces (`#ffffff`), and subtle borders (`#dadce0`).
 - **Glassmorphism & Details**: Translucent navigation headers, soft accent glows, and smooth backdrop blur.
 - **Typography & Details**: Clean Product Sans typography, monospace code viewports, and color-coded status badges for active sessions, parent/subagent nesting, and completion states.
@@ -72,13 +73,13 @@ USAGE:
 
 ### Command-Line Options
 
-| Flag | Short | Default | Description |
-|---|---|---|---|
-| `--port <number>` | `-p` | `3001` | Port to run web server on (or `$PORT` environment variable) |
-| `--no-open` | | `false` | Suppress automatic browser launch on startup |
-| `--data-dir <path>` | | `~/.gemini` | Custom Antigravity storage root directory (overrides default) |
-| `--help` | `-h` | | Display help message and exit |
-| `--version` | `-v` | | Display package version and exit |
+| Flag                | Short | Default     | Description                                                   |
+| ------------------- | ----- | ----------- | ------------------------------------------------------------- |
+| `--port <number>`   | `-p`  | `3001`      | Port to run web server on (or `$PORT` environment variable)   |
+| `--no-open`         |       | `false`     | Suppress automatic browser launch on startup                  |
+| `--data-dir <path>` |       | `~/.gemini` | Custom Antigravity storage root directory (overrides default) |
+| `--help`            | `-h`  |             | Display help message and exit                                 |
+| `--version`         | `-v`  |             | Display package version and exit                              |
 
 ### Examples
 
@@ -99,39 +100,39 @@ antigravity-hub --data-dir /custom/gemini/data
 
 The backend provides a comprehensive JSON REST API mounted at `/api/*`:
 
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/health` | Service health status and timestamp |
-| `GET` | `/api/conversations` | Paginated list with filtering (project, status, source) and sorting |
-| `GET` | `/api/conversations/stats` | Aggregated metrics (total conversations, total steps, active projects) |
-| `GET` | `/api/conversations/:id` | Detailed conversation metadata, presence lock status, and resume links |
-| `GET` | `/api/conversations/:id/tree` | Hierarchical subagent relationship tree |
-| `GET` | `/api/conversations/:id/transcript` | Structured turns, thinking traces, and tool execution blocks |
-| `GET` | `/api/conversations/:id/artifacts` | Generated artifacts and scratch files |
-| `GET` | `/api/conversations/:id/export?format=markdown\|json` | Download transcript as Markdown or JSON file |
-| `POST` | `/api/conversations/:id/launch` | Spawn terminal session running `agy --conversation <id>` |
-| `DELETE` | `/api/conversations/:id?force=true` | Cascade delete across database and filesystem |
-| `GET` | `/api/search?q=<query>&limit=20` | Full-text FTS5 search with BM25 ranking and snippets |
-| `GET` | `/api/projects` | List of discovered workspaces and project mappings |
+| Method   | Endpoint                                              | Description                                                            |
+| -------- | ----------------------------------------------------- | ---------------------------------------------------------------------- |
+| `GET`    | `/api/health`                                         | Service health status and timestamp                                    |
+| `GET`    | `/api/conversations`                                  | Paginated list with filtering (project, status, source) and sorting    |
+| `GET`    | `/api/conversations/stats`                            | Aggregated metrics (total conversations, total steps, active projects) |
+| `GET`    | `/api/conversations/:id`                              | Detailed conversation metadata, presence lock status, and resume links |
+| `GET`    | `/api/conversations/:id/tree`                         | Hierarchical subagent relationship tree                                |
+| `GET`    | `/api/conversations/:id/transcript`                   | Structured turns, thinking traces, and tool execution blocks           |
+| `GET`    | `/api/conversations/:id/artifacts`                    | Generated artifacts and scratch files                                  |
+| `GET`    | `/api/conversations/:id/export?format=markdown\|json` | Download transcript as Markdown or JSON file                           |
+| `POST`   | `/api/conversations/:id/launch`                       | Spawn terminal session running `agy --conversation <id>`               |
+| `DELETE` | `/api/conversations/:id?force=true`                   | Cascade delete across database and filesystem                          |
+| `GET`    | `/api/search?q=<query>&limit=20`                      | Full-text FTS5 search with BM25 ranking and snippets                   |
+| `GET`    | `/api/projects`                                       | List of discovered workspaces and project mappings                     |
 
 ---
 
 ## Development Commands
 
-| Command | Description |
-|---|---|
-| `npm run dev` | Run both server and client concurrently with hot reloading |
-| `npm run dev:server` | Run backend server with nodemon (`server/src/index.js`) |
-| `npm run dev:client` | Run Vite frontend development server on port 5173 |
-| `npm run build` | Build production frontend bundle (`client/dist`) |
-| `npm test` | Run backend test suites with Vitest (17 suites, 150+ tests) |
-| `npm run test:coverage` | Run backend tests with code coverage report |
-| `npm start` | Run production CLI hub (`bin/antigravity-hub.js`) |
-| `npm run start:prod` | Build client and run production CLI hub |
-| `npm run dev:electron` | Run fullstack Electron app in dev mode with live reload |
-| `npm run electron` | Launch desktop Electron app |
-| `npm run dist:dir` | Package portable Linux executable (`dist-electron/linux-unpacked/`) |
-| `npm run dist:rpm` | Package compressed RPM installer (`dist-electron/*.rpm`) |
+| Command                 | Description                                                         |
+| ----------------------- | ------------------------------------------------------------------- |
+| `npm run dev`           | Run both server and client concurrently with hot reloading          |
+| `npm run dev:server`    | Run backend server with nodemon (`server/src/index.js`)             |
+| `npm run dev:client`    | Run Vite frontend development server on port 5173                   |
+| `npm run build`         | Build production frontend bundle (`client/dist`)                    |
+| `npm test`              | Run backend test suites with Vitest (17 suites, 150+ tests)         |
+| `npm run test:coverage` | Run backend tests with code coverage report                         |
+| `npm start`             | Run production CLI hub (`bin/antigravity-hub.js`)                   |
+| `npm run start:prod`    | Build client and run production CLI hub                             |
+| `npm run dev:electron`  | Run fullstack Electron app in dev mode with live reload             |
+| `npm run electron`      | Launch desktop Electron app                                         |
+| `npm run dist:dir`      | Package portable Linux executable (`dist-electron/linux-unpacked/`) |
+| `npm run dist:rpm`      | Package compressed RPM installer (`dist-electron/*.rpm`)            |
 
 ---
 

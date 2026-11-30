@@ -1,62 +1,73 @@
-import js from '@eslint/js';
-import globals from 'globals';
+import js from "@eslint/js";
+import globals from "globals";
 
 export default [
   {
     ignores: [
-      '**/node_modules/**',
-      '**/dist/**',
-      '**/build/**',
-      '**/coverage/**',
-      '**/.system_generated/**'
-    ]
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/build/**",
+      "**/coverage/**",
+      "**/.system_generated/**",
+    ],
   },
   js.configs.recommended,
   {
-    files: ['server/**/*.js', 'bin/**/*.js', 'scripts/**/*.js', 'electron/**/*.js'],
+    files: [
+      "server/**/*.js",
+      "bin/**/*.js",
+      "scripts/**/*.js",
+      "electron/**/*.js",
+    ],
     languageOptions: {
-      ecmaVersion: 'latest',
-      sourceType: 'module',
+      ecmaVersion: "latest",
+      sourceType: "module",
       globals: {
         ...globals.node,
-        ...globals.es2024
-      }
+        ...globals.es2024,
+      },
     },
     rules: {
-      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
-      'no-console': 'off',
-      'no-empty': ['error', { allowEmptyCatch: true }]
-    }
+      "no-unused-vars": [
+        "warn",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
+      "no-console": "off",
+      "no-empty": ["error", { allowEmptyCatch: true }],
+    },
   },
   {
-    files: ['client/**/*.{js,jsx}'],
+    files: ["client/**/*.{js,jsx}"],
     languageOptions: {
-      ecmaVersion: 'latest',
-      sourceType: 'module',
+      ecmaVersion: "latest",
+      sourceType: "module",
       parserOptions: {
         ecmaFeatures: {
-          jsx: true
-        }
+          jsx: true,
+        },
       },
       globals: {
         ...globals.browser,
-        ...globals.es2024
-      }
+        ...globals.es2024,
+      },
     },
     rules: {
-      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
-      'no-console': 'off',
-      'no-empty': ['error', { allowEmptyCatch: true }]
-    }
+      "no-unused-vars": [
+        "warn",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
+      "no-console": "off",
+      "no-empty": ["error", { allowEmptyCatch: true }],
+    },
   },
   {
-    files: ['client/src/tests/**/*.{js,jsx}'],
+    files: ["client/src/tests/**/*.{js,jsx}"],
     languageOptions: {
       globals: {
         ...globals.browser,
         ...globals.node,
-        ...globals.es2024
-      }
-    }
-  }
+        ...globals.es2024,
+      },
+    },
+  },
 ];

@@ -1,6 +1,7 @@
 # Phase 5: Antigravity Modern Dashboard Frontend Implementation Plan
 
 ## Goal Description
+
 Build a sleek, high-performance, fluidly animated web dashboard matching the official **Google Antigravity** visual design language (`#121317` surface, subtle glows, glassmorphism, Google Sans Flex / Inter typography, and micro-interactions). The dashboard consumes Phase 1–4 backend APIs to provide cross-project conversation discovery, instant search, dynamic greeting, recent chat collapses, detailed transcript inspection with tool execution cards and thinking traces, and quick session operations (Copy ID, Copy CLI Resume, Export, Delete, Launch).
 
 ---
@@ -8,6 +9,7 @@ Build a sleek, high-performance, fluidly animated web dashboard matching the off
 ## Architecture & Visual Standards
 
 ### Design System Tokens
+
 - **Canvas Base**: `#121317` (Antigravity dark backdrop)
 - **Elevated Card**: `#1a1c23` (surface) with `rgba(255, 255, 255, 0.08)` / `#2e3343` border
 - **Hover Surface**: `#222530`
@@ -18,6 +20,7 @@ Build a sleek, high-performance, fluidly animated web dashboard matching the off
 - **Typography**: Google Sans Flex, Inter, Roboto; Monospace: JetBrains Mono / monospace
 
 ### Component Library Stack
+
 - **Radix UI Primitives**: Accordion, Dialog, Dropdown Menu, Tooltip, Tabs, Slot
 - **Styling**: Tailwind CSS v4, `clsx`, `tailwind-merge`, `class-variance-authority` (shadcn pattern)
 - **Animation**: `framer-motion` (spring layout, fade-in, collapse toggles)
@@ -31,6 +34,7 @@ Build a sleek, high-performance, fluidly animated web dashboard matching the off
 ## Implementation Steps Breakdown
 
 ### Step 1: Base Configuration & Utilities
+
 - `client/index.html`: Preconnect Google Sans & JetBrains Mono, set Antigravity favicon (`/antigravity-icon.png`) and title.
 - `client/src/index.css`: Configure Antigravity CSS variables, custom dark scrollbar, typography defaults.
 - `client/src/lib/utils.js`: `cn()` utility combining `clsx` and `tailwind-merge`.
@@ -41,6 +45,7 @@ Build a sleek, high-performance, fluidly animated web dashboard matching the off
   - `formatDuration(ms)`: "4m 12s".
 
 ### Step 2: API Client Layer (`client/src/api/`)
+
 - `client.js`: Generic fetch wrapper with JSON serialization, query parameter formatting, and custom `ApiError`.
 - `conversations.js`: `fetchConversations(params)`, `fetchStats()`, `fetchConversation(id)`, `fetchTree(id)`.
 - `projects.js`: `fetchProjects()`.
@@ -49,6 +54,7 @@ Build a sleek, high-performance, fluidly animated web dashboard matching the off
 - `operations.js`: `launchConversation(id)`, `deleteConversation(id, force)`, `getExportUrl(id, format)`.
 
 ### Step 3: UI Primitives (`client/src/components/ui/`)
+
 - `button.jsx`: Radix Slot + CVA (default, secondary, outline, ghost, destructive, link, sizes).
 - `input.jsx`: Dark theme input with focus ring.
 - `badge.jsx`: Variant badges (default, secondary, outline, success, warning, destructive, purple).
@@ -62,6 +68,7 @@ Build a sleek, high-performance, fluidly animated web dashboard matching the off
 - `toast.jsx`: Toast state container and trigger for quick action feedback.
 
 ### Step 4: Layout & Navigation (`client/src/components/layout/`)
+
 - `Sidebar.jsx`:
   - Official Antigravity logo & title.
   - Nav links: `Home` (`/`), `Conversations` (`/conversations`), `Sync [Upcoming]` (`/sync`), `Settings [Upcoming]` (`/settings`).
@@ -73,6 +80,7 @@ Build a sleek, high-performance, fluidly animated web dashboard matching the off
 - `AppLayout.jsx`: Combines Sidebar, Header, and `<Outlet />`.
 
 ### Step 5: Feature Pages
+
 1. **HomePage (`/`)**:
    - Dynamic greeting header ("Good morning, Developer!") + current date.
    - 4 Mission Control KPI Cards: Total Conversations, Active Running Locks, Step Turns, Active Projects.
@@ -116,11 +124,13 @@ Build a sleek, high-performance, fluidly animated web dashboard matching the off
    - `SettingsPage.jsx`: System settings and CLI path configuration.
 
 ### Step 6: App Entry & Routes
+
 - `client/src/App.jsx`:
   - `QueryClientProvider` with sensible cache and retry defaults.
   - `BrowserRouter` with route tree: `/`, `/conversations`, `/conversations/:id`, `/sync`, `/settings`.
 
 ### Step 7: Verification & Contract Tests
+
 - `server/tests/frontendApiContract.test.js`: Comprehensive contract test covering all 11 endpoints used by the frontend.
 - `server/scripts/verify-frontend-contract.js`: AST/codebase scanner verifying all endpoints are wired into frontend components.
 - Run `npm run build --prefix client` verifying clean production bundle.

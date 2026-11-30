@@ -12,6 +12,7 @@
 This project transforms **Antigravity Conversations** from a browser-based web hub into a unified, high-performance native desktop application powered by **Electron.js**.
 
 Rather than splitting the application into separate desktop client and detached server processes, the application adopts an **Embedded Engine Architecture**:
+
 - The Node.js Express backend and SQLite database layer run directly inside the Electron runtime on a dynamic local loopback port (`127.0.0.1:0`).
 - The React 19 / Vite 6 frontend runs inside an Electron `BrowserWindow` with full context isolation and a secure preload script.
 - The UI features a custom frameless window with a Google Antigravity-themed titlebar and native Linux desktop integrations (System Tray, OS file managers, native external browser delegation, and window state persistence).
@@ -28,14 +29,14 @@ flowchart TD
         Main["electron/main.js\n(App Lifecycle & Window Management)"]
         Tray["electron/tray.js\n(System Tray & App Status)"]
         WindowState["electron/windowState.js\n(Geometry Persistence)"]
-        
+
         subgraph Backend["Embedded Express Engine"]
             ExpressApp["server/src/app.js\n(createApp)"]
             SqliteDriver["server/src/db/connection.js\n(better-sqlite3 & node:sqlite)"]
             Services["server/src/services/*\n(Transcript, Search, Presence, Operations)"]
             DataRoot[("~/.gemini/antigravity-cli\nLocal DBs & Logs")]
         end
-        
+
         Preload["electron/preload.js\n(Secure Context Bridge)"]
     end
 
@@ -88,6 +89,7 @@ flowchart TD
 ## 3. Desktop Native Feature Specifications
 
 ### 3.1 Custom Frameless Window & Titlebar
+
 - `BrowserWindow` instantiated with `{ frame: false, titleBarStyle: 'hidden' }`.
 - Titlebar component (`client/src/components/layout/TitleBar.jsx`):
   - Height: `36px` (`h-9`), matching Google Chrome / macOS tab strip height.
@@ -100,6 +102,7 @@ flowchart TD
   - Active presence indicator badge indicating count of active CLI locks.
 
 ### 3.2 System Tray
+
 - Tray icon generated from app assets.
 - Context menu:
   - `Open Dashboard` (restores and focuses window).
@@ -110,10 +113,12 @@ flowchart TD
 - Double-clicking tray icon restores/toggles window visibility.
 
 ### 3.3 Window State Persistence
+
 - Stores `{ width, height, x, y, isMaximized }` in `userData/window-state.json`.
 - Restores previous coordinates and dimensions upon next launch, ensuring multi-monitor setups are respected and off-screen coordinates are guarded.
 
 ### 3.4 Native Shell Actions
+
 - External HTTP links (GitHub repo, docs) automatically invoke `shell.openExternal()`.
 - Directory paths (e.g. project workspace directories) open with `shell.openPath()`.
 
@@ -122,6 +127,7 @@ flowchart TD
 ## 4. Native Module Compatibility (`better-sqlite3`)
 
 `better-sqlite3` is a compiled C++ Node.js addon. When running inside Electron, it requires:
+
 1. Compilation against Electron's Node ABI version using `@electron/rebuild`.
 2. Unpacking outside the `.asar` archive during packaging (`asarUnpack: ["**/node_modules/better-sqlite3/**"]`).
 3. Fallback support: `server/src/db/connection.js` already includes dynamic fallback to `node:sqlite`, ensuring high resilience.
@@ -131,11 +137,13 @@ flowchart TD
 ## 5. Build, Compilation & Packaging Pipeline
 
 ### 5.1 Tooling
+
 - **`electron`**: Runtime framework.
 - **`electron-builder`**: Native packaging and distribution engine.
 - **`@electron/rebuild`**: Automatic C++ addon rebuilder for target Electron versions.
 
 ### 5.2 Package Configuration (`package.json` -> `build`)
+
 ```json
 {
   "build": {
@@ -145,9 +153,7 @@ flowchart TD
       "output": "dist-electron"
     },
     "asar": true,
-    "asarUnpack": [
-      "**/node_modules/better-sqlite3/**"
-    ],
+    "asarUnpack": ["**/node_modules/better-sqlite3/**"],
     "files": [
       "electron/**/*",
       "server/**/*",
@@ -155,10 +161,7 @@ flowchart TD
       "package.json"
     ],
     "linux": {
-      "target": [
-        "rpm",
-        "dir"
-      ],
+      "target": ["rpm", "dir"],
       "category": "Development",
       "synopsis": "Antigravity Conversation Manager & Transcript Hub",
       "description": "Local management hub, catalog, search engine, and dashboard for Google Antigravity agent conversations.",
@@ -173,6 +176,7 @@ flowchart TD
 ```
 
 ### 5.3 Scripts Workflow
+
 - `npm run dev:electron`: Runs Vite dev server + boots Electron in development mode with hot reload.
 - `npm run build:electron`: Builds client production assets (`client/dist`) and prepares files.
 - `npm run pack:dir`: Produces unpacked native Linux executable in `dist-electron/linux-unpacked/` for immediate testing.
