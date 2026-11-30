@@ -7,8 +7,8 @@ const RESIZE_DEBOUNCE_MS = 120;
 const THROW_SAMPLE_WINDOW_MS = 90;
 const MIN_THROW_DT_SEC = 0.008;
 
-const REVERT_DURATION_MS = 460;
-const REVERT_MAX_STAGGER_MS = 120;
+const REVERT_DURATION_MS = 1100;
+const REVERT_MAX_STAGGER_MS = 320;
 
 const PASSIVE_FALSE_EVENTS = new Set(["wheel", "touchstart"]);
 const SHIELD_EVENTS = [
@@ -59,9 +59,8 @@ function normalizeAngle(angle) {
   return wrapped - Math.PI;
 }
 
-function easeOutQuint(t) {
-  const inv = 1 - t;
-  return 1 - inv * inv * inv * inv * inv;
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - ((-2 * t + 2) ** 3) / 2;
 }
 
 function applyInertToSiblings(portalEl) {
@@ -370,7 +369,7 @@ export default function GravityStage({
             allDone = false;
           }
 
-          const eased = easeOutQuint(rawT);
+          const eased = easeInOutCubic(rawT);
           const dx = s.startDx + (s.targetDx - s.startDx) * eased;
           const dy = s.startDy + (s.targetDy - s.startDy) * eased;
           const angle = s.startAngle * (1 - eased);

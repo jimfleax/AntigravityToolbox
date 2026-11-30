@@ -358,15 +358,15 @@ describe("GravityEasterEgg integration", () => {
     });
     expect(portal.classList.contains("is-grabbing")).toBe(false);
 
-    // Halfway through revert animation (~200ms): still reverting & translating toward 0
-    now = flushFrames(12, now);
+    // Halfway through revert animation (~580ms): still reverting & translating toward 0
+    now = flushFrames(35, now);
     expect(
       document.querySelector('[data-gravity-portal="true"]'),
     ).toBeInTheDocument();
 
-    // Complete revert animation (~600ms total): clones land at origin & unmount cleanly
+    // Complete revert animation (~1500ms total): clones land at origin & unmount cleanly
     await act(async () => {
-      flushFrames(35, now);
+      flushFrames(65, now);
     });
 
     expect(

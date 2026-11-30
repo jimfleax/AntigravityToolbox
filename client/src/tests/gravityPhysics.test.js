@@ -9,7 +9,7 @@ describe("gravity physicsEngine (matter-js)", () => {
     const world = createPhysicsWorld({ width: 1000, height: 800 });
     const body = world.addBody({ x: 200, y: 100, w: 80, h: 40 });
 
-    for (let i = 0; i < 15; i += 1) {
+    for (let i = 0; i < 20; i += 1) {
       world.step(PHYSICS_CONSTANTS.FIXED_DT);
     }
 
