@@ -51,25 +51,6 @@ export function fetchAuthConfig() {
   return apiClient('/api/auth/config', { skipAuthRedirect: true });
 }
 
-export function saveAuthConfig({ clientId, clientSecret }) {
-  const payload = { clientId };
-  if (clientSecret) {
-    payload.clientSecret = clientSecret;
-  }
-  return apiClient('/api/auth/config', {
-    method: 'POST',
-    body: payload,
-    skipAuthRedirect: true
-  });
-}
-
-export function deleteAuthConfig() {
-  return apiClient('/api/auth/config', {
-    method: 'DELETE',
-    skipAuthRedirect: true
-  });
-}
-
 export function fetchAuthSession() {
   return apiClient('/api/auth/session', { skipAuthRedirect: true });
 }

@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, ExternalLink, Loader2, Settings2 } from 'lucide-react';
+import { AlertCircle, ExternalLink, Loader2 } from 'lucide-react';
 import {
   cancelElectronAuthTx,
   claimElectronAuthTx,
@@ -15,7 +15,6 @@ import { TitleBar } from '../components/layout/TitleBar.jsx';
 import { Card } from '../components/ui/card.jsx';
 import { Badge } from '../components/ui/badge.jsx';
 import { Button } from '../components/ui/button.jsx';
-import { Input } from '../components/ui/input.jsx';
 
 export const SIGNIN_ERROR_MESSAGES = Object.freeze({
   auth_failed_missing_params:
@@ -73,8 +72,8 @@ function GoogleLogoIcon() {
 
 export function SignInPage() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { authenticated, authConfig, applyClaimedSession, saveOAuthConfig } = useAuth();
+  const [searchParams] = useSearchParams();
+  const { authenticated, authConfig, applyClaimedSession } = useAuth();
 
   const rawError = searchParams.get('error');
   const safeRedirect = sanitizeRedirectPath(searchParams.get('redirect'));
@@ -84,11 +83,6 @@ export function SignInPage() {
   const [electronTx, setElectronTx] = React.useState(null);
   const [localErrorCode, setLocalErrorCode] = React.useState(null);
   const [localErrorMessage, setLocalErrorMessage] = React.useState('');
-  const [showConfigForm, setShowConfigForm] = React.useState(false);
-  const [clientIdInput, setClientIdInput] = React.useState('');
-  const [clientSecretInput, setClientSecretInput] = React.useState('');
-  const [configError, setConfigError] = React.useState('');
-  const [isSavingConfig, setIsSavingConfig] = React.useState(false);
 
   const pollTimerRef = React.useRef(null);
   const timeoutTimerRef = React.useRef(null);
@@ -266,36 +260,6 @@ export function SignInPage() {
     redirectBrowserTo(startUrl);
   };
 
-  const handleSaveConfig = async (e) => {
-    e.preventDefault();
-    const trimmedId = clientIdInput.trim();
-    if (!trimmedId) {
-      setConfigError('Google Client ID is required.');
-      return;
-    }
-    setConfigError('');
-    setIsSavingConfig(true);
-    try {
-      await saveOAuthConfig({
-        clientId: trimmedId,
-        clientSecret: clientSecretInput.trim() || undefined
-      });
-      setClientSecretInput('');
-      setShowConfigForm(false);
-      setLocalErrorCode(null);
-      setLocalErrorMessage('');
-      if (searchParams.get('error') === 'oauth_not_configured') {
-        const nextParams = new URLSearchParams(searchParams);
-        nextParams.delete('error');
-        setSearchParams(nextParams, { replace: true });
-      }
-    } catch (err) {
-      setConfigError(err?.message || 'Failed to save Google OAuth credentials.');
-    } finally {
-      setIsSavingConfig(false);
-    }
-  };
-
   return (
     <div className="h-screen overflow-hidden flex flex-col bg-canvas text-text-main font-sans">
       <TitleBar />
@@ -337,77 +301,13 @@ export function SignInPage() {
                 </div>
 
                 {showOAuthSetupHint && (
-                  <div className="pt-1 space-y-2 border-t border-presence-destructive-border/60">
+                  <div className="pt-1 border-t border-presence-destructive-border/60">
                     <p className="text-[11px] opacity-90">
-                      Set <code className="font-mono">ANTIGRAVITY_GOOGLE_CLIENT_ID</code> in <code className="font-mono">.env</code> or configure OAuth credentials below.
+                      Ask the developer to configure <code className="font-mono">ANTIGRAVITY_GOOGLE_CLIENT_ID</code> in the server <code className="font-mono">.env</code>.
                     </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setShowConfigForm((prev) => !prev)}
-                      className="h-7 text-xs bg-card text-text-main border-border-subtle"
-                    >
-                      <Settings2 className="h-3.5 w-3.5 mr-1.5" />
-                      Configure Google OAuth
-                    </Button>
                   </div>
                 )}
               </div>
-            )}
-
-            {/* Inline OAuth Credentials Form */}
-            {showConfigForm && (
-              <form
-                onSubmit={handleSaveConfig}
-                className="rounded-xl border border-border-subtle bg-card p-4 space-y-3"
-              >
-                <div className="space-y-1">
-                  <label htmlFor="oauth-client-id" className="text-xs font-medium text-text-main block">
-                    Google Client ID
-                  </label>
-                  <Input
-                    id="oauth-client-id"
-                    value={clientIdInput}
-                    onChange={(e) => setClientIdInput(e.target.value)}
-                    placeholder="123456-abc.apps.googleusercontent.com"
-                    autoComplete="off"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label htmlFor="oauth-client-secret" className="text-xs font-medium text-text-main block">
-                    Google Client Secret (optional)
-                  </label>
-                  <Input
-                    id="oauth-client-secret"
-                    type="password"
-                    value={clientSecretInput}
-                    onChange={(e) => setClientSecretInput(e.target.value)}
-                    placeholder="Optional for Desktop/PKCE clients"
-                    autoComplete="off"
-                  />
-                </div>
-                {configError && (
-                  <p className="text-xs text-presence-destructive">{configError}</p>
-                )}
-                <div className="flex justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setShowConfigForm(false);
-                      setClientSecretInput('');
-                      setConfigError('');
-                    }}
-                  >
-                    Cancel
-                  </Button>
-                  <Button type="submit" size="sm" disabled={isSavingConfig}>
-                    {isSavingConfig ? 'Saving...' : 'Save Credentials'}
-                  </Button>
-                </div>
-              </form>
             )}
 
             {/* Bottom: Google Sign-In Button */}

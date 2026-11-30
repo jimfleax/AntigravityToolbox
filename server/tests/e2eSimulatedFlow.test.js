@@ -541,8 +541,7 @@ describe('Phase 5 Real-HTTP Simulated E2E Flow', () => {
     expect(mockGoogle.revokedTokens).toContain('secret-drive-refresh-token');
 
     const delCfg = await agent.delete('/api/auth/config');
-    expect(delCfg.status).toBe(200);
-    expect(delCfg.body.credentialSource).toBe('env');
+    expect(delCfg.status).toBe(404);
 
     const signOutRes = await agent.post('/api/auth/signout').send({});
     expect(signOutRes.status).toBe(200);

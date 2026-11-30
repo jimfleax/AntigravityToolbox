@@ -5,8 +5,6 @@ import {
   SESSION_TTL_SECONDS,
   isHttpsRequest,
   verifyRequestSession,
-  saveOAuthSettingsOverride,
-  clearOAuthSettingsOverride,
   initiateWebAuth,
   initiateElectronTx,
   pollElectronTx,
@@ -21,7 +19,6 @@ import {
   createDefaultOAuthProvider,
   renderElectronOAuthHtml
 } from '../utils/oauth/google.js';
-import { sendApiError } from '../utils/httpError.js';
 
 function renderElectronCallbackHtml({ success, user, errorCode }) {
   const title = success ? 'Sign-in Complete' : 'Sign-in Failed';
@@ -68,41 +65,6 @@ export function createAuthRouter() {
       credentialSource: resolved.credentialSource,
       electronLoopback: true
     });
-  });
-
-  router.post('/config', async (req, res, next) => {
-    try {
-      const { hubDb, secretStore, env } = getContext(req);
-      const current = resolveGoogleOAuthConfig({ hubDb, secretStore, env });
-      if (current.configured) {
-        const token = extractRequestToken(req);
-        const session = await verifyRequestSession({ token, hubDb, secretStore });
-        if (!session) {
-          return sendApiError(res, 401, 'UNAUTHENTICATED', 'Authentication required to update OAuth configuration');
-        }
-      }
-
-      const result = saveOAuthSettingsOverride({
-        hubDb,
-        secretStore,
-        clientId: req.body?.clientId,
-        clientSecret: req.body?.clientSecret,
-        env
-      });
-      return res.json(result);
-    } catch (err) {
-      return next(err);
-    }
-  });
-
-  router.delete('/config', requireAuth, (req, res, next) => {
-    try {
-      const { hubDb, secretStore, env } = getContext(req);
-      const result = clearOAuthSettingsOverride({ hubDb, secretStore, env });
-      return res.json(result);
-    } catch (err) {
-      return next(err);
-    }
   });
 
   router.get('/session', async (req, res, next) => {

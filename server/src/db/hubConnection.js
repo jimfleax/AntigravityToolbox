@@ -126,6 +126,14 @@ const MIGRATIONS = [
         );
       `);
     }
+  },
+  {
+    version: 2,
+    up(db) {
+      db.run(
+        "DELETE FROM app_settings WHERE key IN ('google_oauth_client_id', 'google_oauth_client_secret')"
+      );
+    }
   }
 ];
 

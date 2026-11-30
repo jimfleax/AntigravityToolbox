@@ -18,7 +18,7 @@ import { cancelElectronAuthTx, pollElectronAuthTx, redirectBrowserTo } from '../
 import { createElectronDriveTx, disconnectDrive, getDriveConnectUrl } from '../../api/sync.js';
 
 export const DRIVE_ERROR_MESSAGES = {
-  oauth_not_configured: 'Google OAuth credentials are not configured. Configure them in Settings > Cloud & Auth.',
+  oauth_not_configured: 'Google OAuth credentials are not configured in the server environment.',
   drive_failed_state: 'Drive authorization state could not be verified. Please try connecting again.',
   drive_tx_expired: 'The Drive authorization session expired. Please start again.',
   drive_cancelled: 'Google Drive connection was cancelled.',

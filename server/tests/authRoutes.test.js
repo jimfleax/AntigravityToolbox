@@ -36,8 +36,16 @@ describe('authRoutes.js', () => {
     hubDb.close();
   });
 
-  describe('GET & POST /api/auth/config', () => {
-    it('allows initial POST /config when unconfigured, encrypts secret, rejects blank clientId, and protects subsequent updates', async () => {
+  describe('GET /api/auth/config', () => {
+    it('does not expose POST or DELETE /api/auth/config and ignores app_settings OAuth rows', async () => {
+      // Even if someone manually inserts OAuth credentials into app_settings, they must be ignored
+      hubDb.run(
+        `INSERT INTO app_settings (key, value, is_secret, updated_at) VALUES (?, ?, 0, ?)`,
+        'google_oauth_client_id',
+        'injected-db-client-id',
+        new Date().toISOString()
+      );
+
       const app = createApp({
         hubDb,
         secretStore,
@@ -55,50 +63,32 @@ describe('authRoutes.js', () => {
         electronLoopback: true
       });
 
-      const bad = await request(app).post('/api/auth/config').send({ clientId: '   ' });
-      expect(bad.status).toBe(400);
-      expect(bad.body.error.code).toBe('VALIDATION_ERROR');
-
-      const badSecretType = await request(app).post('/api/auth/config').send({ clientId: 'cid', clientSecret: 12345 });
-      expect(badSecretType.status).toBe(400);
-      expect(badSecretType.body.error.code).toBe('VALIDATION_ERROR');
-
-      const save = await request(app)
+      const postUnauth = await request(app)
         .post('/api/auth/config')
         .send({ clientId: 'my-client-id.apps.googleusercontent.com', clientSecret: 'super-secret-xyz' });
-      expect(save.status).toBe(200);
-      expect(save.body).toEqual({
-        configured: true,
-        credentialSource: 'settings',
-        electronLoopback: true
-      });
+      expect(postUnauth.status).toBe(404);
 
-      // Verify secret is encrypted in hub.db
-      const row = hubDb.get('SELECT value, is_secret FROM app_settings WHERE key = ?', 'google_oauth_client_secret');
-      expect(row.is_secret).toBe(1);
-      expect(row.value).not.toContain('super-secret-xyz');
-      expect(decrypt(row.value, secretStore.getMasterKey())).toBe('super-secret-xyz');
-
-      // Subsequent unauthenticated POST /config is blocked
-      const second = await request(app)
-        .post('/api/auth/config')
-        .send({ clientId: 'attacker-client-id' });
-      expect(second.status).toBe(401);
-
-      // Authenticated POST /config succeeds
       const session = await createAuthenticatedSession(hubDb, secretStore);
-      const authedUpdate = await request(app)
+      const postAuth = await request(app)
         .post('/api/auth/config')
         .set('Authorization', `Bearer ${session.token}`)
         .send({ clientId: 'updated-client-id' });
-      expect(authedUpdate.status).toBe(200);
+      expect(postAuth.status).toBe(404);
+
+      const delAuth = await request(app)
+        .delete('/api/auth/config')
+        .set('Authorization', `Bearer ${session.token}`);
+      expect(delAuth.status).toBe(404);
     });
 
-    it('reflects env > settings > builtin > none precedence', async () => {
+    it('reflects env > builtin > none precedence', async () => {
       const appEnv = createApp({
         hubDb,
         secretStore,
-        env: { ANTIGRAVITY_GOOGLE_CLIENT_ID: 'env-client-id' },
+        env: {
+          ANTIGRAVITY_GOOGLE_CLIENT_ID: 'env-client-id',
+          ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID: 'builtin-client-id'
+        },
         serveStatic: false
       });
       const resEnv = await request(appEnv).get('/api/auth/config');

@@ -15,13 +15,9 @@ import {
 } from '../../api/sync.js';
 
 export function CloudAuthSettingsTab() {
-  const { authConfig, isConfigLoading, saveOAuthConfig, clearOAuthConfig } = useAuth();
+  const { authConfig, isConfigLoading } = useAuth();
   const { showSuccess, showError } = useToast();
   const queryClient = useQueryClient();
-
-  const [clientId, setClientId] = React.useState('');
-  const [clientSecret, setClientSecret] = React.useState('');
-  const [savingOAuth, setSavingOAuth] = React.useState(false);
 
   const syncConfigQuery = useQuery({
     queryKey: ['sync', 'config'],
@@ -45,41 +41,6 @@ export function CloudAuthSettingsTab() {
       }
     }
   }, [syncConfigQuery.data]);
-
-  async function handleSaveOAuth(e) {
-    e.preventDefault();
-    const trimmedId = clientId.trim();
-    if (!trimmedId) {
-      showError('Validation Error', 'Google OAuth Client ID is required.');
-      return;
-    }
-    setSavingOAuth(true);
-    try {
-      await saveOAuthConfig({
-        clientId: trimmedId,
-        clientSecret: clientSecret.trim() || undefined
-      });
-      setClientId('');
-      setClientSecret('');
-      showSuccess('OAuth Override Saved', 'Custom Google OAuth credentials are now active.');
-    } catch (err) {
-      showError('Save Failed', err?.message || 'Could not save OAuth override.');
-    } finally {
-      setSavingOAuth(false);
-    }
-  }
-
-  async function handleClearOAuth() {
-    setSavingOAuth(true);
-    try {
-      await clearOAuthConfig();
-      showSuccess('Override Cleared', 'Reverted to environment or built-in OAuth credentials.');
-    } catch (err) {
-      showError('Clear Failed', err?.message || 'Could not clear OAuth override.');
-    } finally {
-      setSavingOAuth(false);
-    }
-  }
 
   async function handleSaveRetention(e) {
     e.preventDefault();
@@ -165,7 +126,7 @@ export function CloudAuthSettingsTab() {
                 Google OAuth Credentials
               </CardTitle>
               <CardDescription className="text-xs mt-0.5">
-                Override the Google OAuth client ID and optional client secret used for Sign-In and Drive backup.
+                OAuth credentials are managed strictly by the developer environment or packaged build and cannot be overridden at runtime.
               </CardDescription>
             </div>
             <div className="flex items-center gap-2 text-xs">
@@ -177,43 +138,12 @@ export function CloudAuthSettingsTab() {
           </div>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSaveOAuth} className="space-y-3">
-            <div className="space-y-1.5">
-              <label htmlFor="settings-oauth-client-id" className="text-xs font-medium text-text-main">
-                Google OAuth Client ID
-              </label>
-              <Input
-                id="settings-oauth-client-id"
-                value={clientId}
-                onChange={(e) => setClientId(e.target.value)}
-                placeholder="1234567890-abc.apps.googleusercontent.com"
-                disabled={savingOAuth}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="settings-oauth-client-secret" className="text-xs font-medium text-text-main">
-                Client Secret (Optional for PKCE)
-              </label>
-              <Input
-                id="settings-oauth-client-secret"
-                type="password"
-                value={clientSecret}
-                onChange={(e) => setClientSecret(e.target.value)}
-                placeholder="GOCSPX-..."
-                disabled={savingOAuth}
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Button type="submit" size="sm" disabled={savingOAuth}>
-                {savingOAuth ? 'Saving...' : 'Save OAuth Override'}
-              </Button>
-              <Button type="button" size="sm" variant="outline" onClick={handleClearOAuth} disabled={savingOAuth}>
-                Clear Override
-              </Button>
-            </div>
-          </form>
+          <p className="text-xs text-text-muted">
+            Status:{' '}
+            <span className="font-medium text-text-main">
+              {authConfig?.configured ? 'Configured' : 'Not Configured'}
+            </span>
+          </p>
         </CardContent>
       </Card>
 

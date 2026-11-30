@@ -2,10 +2,8 @@ import * as React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  deleteAuthConfig,
   fetchAuthConfig,
   fetchAuthSession,
-  saveAuthConfig,
   signOutAuth
 } from '../api/auth.js';
 import {
@@ -29,8 +27,6 @@ const DEFAULT_AUTH_CONTEXT = {
   isConfigLoading: false,
   hasActiveSyncJob: false,
   applyClaimedSession: () => {},
-  saveOAuthConfig: async () => ({}),
-  clearOAuthConfig: async () => ({}),
   signOut: async () => {},
   refetchSession: async () => {}
 };
@@ -113,26 +109,6 @@ export function AuthProvider({ children }) {
     [isOnline, queryClient]
   );
 
-  const saveOAuthConfig = React.useCallback(
-    async (payload) => {
-      const updated = await saveAuthConfig(payload);
-      queryClient.setQueryData(['auth', 'config'], updated);
-      await queryClient.invalidateQueries({ queryKey: ['auth', 'config'] });
-      return updated;
-    },
-    [queryClient]
-  );
-
-  const clearOAuthConfig = React.useCallback(
-    async () => {
-      const updated = await deleteAuthConfig();
-      queryClient.setQueryData(['auth', 'config'], updated);
-      await queryClient.invalidateQueries({ queryKey: ['auth', 'config'] });
-      return updated;
-    },
-    [queryClient]
-  );
-
   const signOut = React.useCallback(async () => {
     try {
       await signOutAuth();
@@ -173,8 +149,6 @@ export function AuthProvider({ children }) {
       isConfigLoading: configQuery.isLoading,
       hasActiveSyncJob,
       applyClaimedSession,
-      saveOAuthConfig,
-      clearOAuthConfig,
       signOut,
       refetchSession: sessionQuery.refetch
     }),
@@ -188,7 +162,6 @@ export function AuthProvider({ children }) {
       configQuery.isLoading,
       hasActiveSyncJob,
       applyClaimedSession,
-      saveOAuthConfig,
       signOut
     ]
   );

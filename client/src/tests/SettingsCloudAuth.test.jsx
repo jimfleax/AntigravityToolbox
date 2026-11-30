@@ -47,16 +47,7 @@ describe('SettingsPage Cloud & Auth Tab', () => {
     globalThis.fetch = originalFetch;
   });
 
-  it('saves and clears OAuth override, updates rollback retention, and triggers manual prune', async () => {
-    let credentialSource = 'builtin';
-    const saveAuthMock = vi.fn().mockImplementation(async () => {
-      credentialSource = 'settings';
-      return jsonResp(200, { configured: true, credentialSource: 'settings', electronLoopback: true });
-    });
-    const deleteAuthMock = vi.fn().mockImplementation(async () => {
-      credentialSource = 'builtin';
-      return jsonResp(200, { configured: true, credentialSource: 'builtin', electronLoopback: true });
-    });
+  it('shows read-only OAuth status without override inputs, updates rollback retention, and triggers manual prune', async () => {
     const patchSyncMock = vi.fn().mockResolvedValue(jsonResp(200, {
       scheduleMode: 'off',
       includeSubagents: true,
@@ -76,9 +67,7 @@ describe('SettingsPage Cloud & Auth Tab', () => {
         });
       }
       if (urlStr.includes('/api/auth/config')) {
-        if (options.method === 'POST') return saveAuthMock(urlStr, options);
-        if (options.method === 'DELETE') return deleteAuthMock(urlStr, options);
-        return jsonResp(200, { configured: true, credentialSource, electronLoopback: true });
+        return jsonResp(200, { configured: true, credentialSource: 'builtin', electronLoopback: true });
       }
       if (urlStr.includes('/api/sync/config')) {
         if (options.method === 'PATCH') return patchSyncMock(urlStr, options);
@@ -102,21 +91,14 @@ describe('SettingsPage Cloud & Auth Tab', () => {
     await waitFor(() => {
       expect(screen.getByText(/Credential Source/i)).toBeInTheDocument();
       expect(screen.getByText(/builtin/i)).toBeInTheDocument();
+      expect(screen.getByText(/Configured/i)).toBeInTheDocument();
     });
 
-    // Save OAuth override
-    await user.type(screen.getByLabelText(/Google OAuth Client ID/i), 'custom-id.apps.googleusercontent.com');
-    await user.click(screen.getByRole('button', { name: /Save OAuth Override/i }));
-
-    await waitFor(() => {
-      expect(saveAuthMock).toHaveBeenCalled();
-    });
-
-    // Clear OAuth override
-    await user.click(screen.getByRole('button', { name: /Clear Override/i }));
-    await waitFor(() => {
-      expect(deleteAuthMock).toHaveBeenCalled();
-    });
+    // OAuth override inputs/buttons must not exist
+    expect(screen.queryByLabelText(/Google OAuth Client ID/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Client Secret/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Save OAuth Override/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Clear Override/i })).not.toBeInTheDocument();
 
     // Update retention bounds
     const maxAgeInput = screen.getByLabelText(/Max Rollback Age/i);

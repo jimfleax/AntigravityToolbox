@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decrypt } from '../crypto.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -516,11 +515,13 @@ export function generatePkcePair() {
 /**
  * Resolves Google OAuth client configuration with precedence:
  * 1. env (ANTIGRAVITY_GOOGLE_CLIENT_ID | GOOGLE_CLIENT_ID | AUTH_GOOGLE_ID)
- * 2. hub.db app_settings
- * 3. build-time builtin client ID (ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID)
- * 4. none
+ * 2. build-time builtin client ID (ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID)
+ * 3. none
+ *
+ * Runtime/user overrides via database or API are intentionally disallowed;
+ * OAuth credentials are scoped exclusively to developer-controlled configuration.
  */
-export function resolveGoogleOAuthConfig({ hubDb, secretStore, env = process.env } = {}) {
+export function resolveGoogleOAuthConfig({ env = process.env } = {}) {
   const envClientId = (
     env.ANTIGRAVITY_GOOGLE_CLIENT_ID ||
     env.GOOGLE_CLIENT_ID ||
@@ -541,24 +542,6 @@ export function resolveGoogleOAuthConfig({ hubDb, secretStore, env = process.env
       clientId: envClientId,
       clientSecret: envClientSecret || null
     };
-  }
-
-  if (hubDb && typeof hubDb.get === 'function') {
-    const idRow = hubDb.get('SELECT value FROM app_settings WHERE key = ?', 'google_oauth_client_id');
-    const settingsClientId = typeof idRow?.value === 'string' ? idRow.value.trim() : '';
-    if (settingsClientId) {
-      let settingsClientSecret = null;
-      const secretRow = hubDb.get('SELECT value FROM app_settings WHERE key = ?', 'google_oauth_client_secret');
-      if (secretRow?.value && secretStore) {
-        settingsClientSecret = decrypt(secretRow.value, secretStore.getMasterKey());
-      }
-      return {
-        configured: true,
-        credentialSource: 'settings',
-        clientId: settingsClientId,
-        clientSecret: settingsClientSecret
-      };
-    }
   }
 
   const builtinClientId = (env.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID || '').trim();

@@ -187,67 +187,6 @@ export async function verifyRequestSession({ token, hubDb, secretStore }) {
   };
 }
 
-export function saveOAuthSettingsOverride({ hubDb, secretStore, clientId, clientSecret, env }) {
-  const trimmedId = typeof clientId === 'string' ? clientId.trim() : '';
-  if (!trimmedId) {
-    throw createHttpError(400, 'VALIDATION_ERROR', 'clientId is required and must be a non-empty string');
-  }
-
-  if (clientSecret !== undefined && clientSecret !== null && typeof clientSecret !== 'string') {
-    throw createHttpError(400, 'VALIDATION_ERROR', 'clientSecret must be a string when provided');
-  }
-
-  const nowIso = new Date().toISOString();
-  const trimmedSecret = typeof clientSecret === 'string' ? clientSecret.trim() : '';
-
-  hubDb.transaction(() => {
-    hubDb.run(
-      `INSERT INTO app_settings (key, value, is_secret, updated_at)
-       VALUES (?, ?, 0, ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value, is_secret = 0, updated_at = excluded.updated_at`,
-      'google_oauth_client_id',
-      trimmedId,
-      nowIso
-    );
-
-    if (trimmedSecret) {
-      const encSecret = encrypt(trimmedSecret, secretStore.getMasterKey());
-      hubDb.run(
-        `INSERT INTO app_settings (key, value, is_secret, updated_at)
-         VALUES (?, ?, 1, ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value, is_secret = 1, updated_at = excluded.updated_at`,
-        'google_oauth_client_secret',
-        encSecret,
-        nowIso
-      );
-    } else {
-      hubDb.run('DELETE FROM app_settings WHERE key = ?', 'google_oauth_client_secret');
-    }
-  });
-
-  const resolved = resolveGoogleOAuthConfig({ hubDb, secretStore, env });
-  return {
-    configured: resolved.configured,
-    credentialSource: resolved.credentialSource,
-    electronLoopback: true
-  };
-}
-
-export function clearOAuthSettingsOverride({ hubDb, secretStore, env }) {
-  hubDb.transaction(() => {
-    hubDb.run(
-      "DELETE FROM app_settings WHERE key IN ('google_oauth_client_id', 'google_oauth_client_secret')"
-    );
-  });
-
-  const resolved = resolveGoogleOAuthConfig({ hubDb, secretStore, env });
-  return {
-    configured: resolved.configured,
-    credentialSource: resolved.credentialSource,
-    electronLoopback: true
-  };
-}
-
 function createOAuthTransaction({ hubDb, secretStore, config, req, mode, rawRedirectTo }) {
   const txId = crypto.randomUUID();
   const txSecret = generateTxSecret();

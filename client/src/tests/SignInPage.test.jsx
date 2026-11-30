@@ -203,61 +203,27 @@ describe('SignInPage', () => {
     }
   });
 
-  it('shows OAuth setup form when oauth_not_configured and submits POST /api/auth/config', async () => {
-    let isConfigured = false;
-    const configPostSpy = vi.fn(async (_url, options) => {
-      const parsed = JSON.parse(options.body);
-      expect(parsed.clientId).toBe('123-abc.apps.googleusercontent.com');
-      isConfigured = true;
-      return {
-        ok: true,
-        status: 200,
-        headers: { get: () => 'application/json' },
-        json: async () => ({
-          configured: true,
-          credentialSource: 'settings',
-          electronLoopback: true
-        })
-      };
-    });
-
+  it('shows oauth_not_configured error and developer .env hint without exposing an OAuth credential form', async () => {
     globalThis.fetch = mockFetchHandlers({
       configGet: async () => ({
         ok: true,
         status: 200,
         headers: { get: () => 'application/json' },
         json: async () => ({
-          configured: isConfigured,
-          credentialSource: isConfigured ? 'settings' : 'none',
+          configured: false,
+          credentialSource: 'none',
           electronLoopback: true
         })
-      }),
-      configPost: configPostSpy
+      })
     });
 
-    const user = userEvent.setup();
     renderSignIn('/signin?error=oauth_not_configured');
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(SIGNIN_ERROR_MESSAGES.oauth_not_configured);
-
-    const toggleBtn = screen.getByRole('button', { name: /configure google oauth/i });
-    await user.click(toggleBtn);
-
-    const clientIdInput = screen.getByLabelText(/google client id/i);
-    await user.type(clientIdInput, '123-abc.apps.googleusercontent.com');
-    const clientSecretInput = screen.getByLabelText(/google client secret/i);
-    await user.type(clientSecretInput, 'super-secret-value');
-
-    const saveBtn = screen.getByRole('button', { name: /save credentials/i });
-    await user.click(saveBtn);
-
-    await waitFor(() => {
-      expect(configPostSpy).toHaveBeenCalledTimes(1);
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    });
-
-    // Re-opening form shows clientSecret was cleared
+    expect(alert).toHaveTextContent(/ANTIGRAVITY_GOOGLE_CLIENT_ID/);
+    expect(screen.queryByRole('button', { name: /configure google oauth/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/google client id/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/google client secret/i)).not.toBeInTheDocument();
   });
 

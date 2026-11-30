@@ -16,9 +16,7 @@ vi.mock('../components/ui/toast.jsx', () => ({
 vi.mock('../hooks/useAuth.jsx', () => ({
   useAuth: () => ({
     authConfig: null,
-    isConfigLoading: true,
-    saveOAuthConfig: vi.fn(),
-    clearOAuthConfig: vi.fn()
+    isConfigLoading: true
   })
 }));
 
