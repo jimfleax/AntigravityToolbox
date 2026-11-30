@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { collectGravityElements, MAX_BODIES } from "../lib/gravity/domCollector.js";
+import {
+  collectGravityElements,
+  MAX_BODIES,
+} from "../lib/gravity/domCollector.js";
 
 function mockRect(el, rect) {
   el.getBoundingClientRect = vi.fn(() => ({
@@ -32,6 +35,10 @@ describe("gravity domCollector", () => {
           backgroundColor: "rgb(255, 255, 255)",
           borderTopWidth: "1px",
           borderTopStyle: "solid",
+          borderRightWidth: "1px",
+          borderRightStyle: "solid",
+          borderBottomWidth: "1px",
+          borderBottomStyle: "solid",
           borderLeftWidth: "1px",
           borderLeftStyle: "solid",
           boxShadow: "none",
@@ -53,19 +60,54 @@ describe("gravity domCollector", () => {
     vi.restoreAllMocks();
   });
 
-  it("skips offscreen, tiny, oversized, and hidden elements", () => {
-    const visibleBtn = document.createElement("button");
-    visibleBtn.textContent = "Visible";
-    mockRect(visibleBtn, { left: 20, top: 20, width: 120, height: 36 });
+  it("collects wide cards and small components (badges, headings, kbd, buttons) while skipping hidden/tiny/oversized items", () => {
+    const wideConversationCard = document.createElement("div");
+    wideConversationCard.className = "rounded-xl border bg-card p-5";
+    wideConversationCard.textContent = "Wide conversation card";
+    mockRect(wideConversationCard, {
+      left: 280,
+      top: 220,
+      width: 860,
+      height: 150,
+    });
+
+    const heading = document.createElement("h1");
+    heading.textContent = "Antigravity Toolbox";
+    mockRect(heading, { left: 280, top: 20, width: 260, height: 34 });
+
+    const pillBadge = document.createElement("span");
+    pillBadge.className = "rounded-full border px-2 py-0.5";
+    pillBadge.textContent = "Active";
+    mockRect(pillBadge, { left: 280, top: 70, width: 64, height: 22 });
+    styleMap.set(pillBadge, {
+      display: "inline-flex",
+      visibility: "visible",
+      opacity: "1",
+      backgroundColor: "rgb(230, 244, 234)",
+      borderTopWidth: "1px",
+      borderTopStyle: "solid",
+      borderRightWidth: "1px",
+      borderRightStyle: "solid",
+      borderBottomWidth: "1px",
+      borderBottomStyle: "solid",
+      borderLeftWidth: "1px",
+      borderLeftStyle: "solid",
+      borderRadius: "9999px",
+      borderTopLeftRadius: "9999px",
+    });
+
+    const kbdChip = document.createElement("kbd");
+    kbdChip.textContent = "⌘K";
+    mockRect(kbdChip, { left: 360, top: 70, width: 32, height: 22 });
 
     const offscreenBtn = document.createElement("button");
     mockRect(offscreenBtn, { left: -200, top: 20, width: 100, height: 36 });
 
     const tinyBtn = document.createElement("button");
-    mockRect(tinyBtn, { left: 40, top: 80, width: 8, height: 8 });
+    mockRect(tinyBtn, { left: 40, top: 80, width: 6, height: 6 });
 
     const oversizedPanel = document.createElement("article");
-    mockRect(oversizedPanel, { left: 0, top: 0, width: 1200, height: 700 });
+    mockRect(oversizedPanel, { left: 0, top: 0, width: 1260, height: 760 });
 
     const hiddenBtn = document.createElement("button");
     mockRect(hiddenBtn, { left: 60, top: 120, width: 100, height: 36 });
@@ -84,7 +126,10 @@ describe("gravity domCollector", () => {
     });
 
     root.append(
-      visibleBtn,
+      heading,
+      pillBadge,
+      kbdChip,
+      wideConversationCard,
       offscreenBtn,
       tinyBtn,
       oversizedPanel,
@@ -98,8 +143,44 @@ describe("gravity domCollector", () => {
       viewportHeight: 800,
     });
 
-    expect(items).toHaveLength(1);
-    expect(items[0].el).toBe(visibleBtn);
+    expect(items).toHaveLength(4);
+    expect(items.map((i) => i.el)).toEqual([
+      heading,
+      pillBadge,
+      kbdChip,
+      wideConversationCard,
+    ]);
+    expect(items[1].isRound).toBe(true);
+
+    restore();
+  });
+
+  it("descends into multi-card layout wrappers so every individual card drops", () => {
+    const gridWrapper = document.createElement("div");
+    gridWrapper.className = "rounded-xl border p-4 grid";
+    mockRect(gridWrapper, { left: 260, top: 100, width: 960, height: 380 });
+
+    const card1 = document.createElement("div");
+    card1.className = "rounded-xl border bg-card p-4";
+    card1.textContent = "Card 1";
+    mockRect(card1, { left: 280, top: 120, width: 420, height: 150 });
+
+    const card2 = document.createElement("div");
+    card2.className = "rounded-xl border bg-card p-4";
+    card2.textContent = "Card 2";
+    mockRect(card2, { left: 720, top: 120, width: 420, height: 150 });
+
+    gridWrapper.append(card1, card2);
+    root.appendChild(gridWrapper);
+
+    const { items, restore } = collectGravityElements({
+      root,
+      viewportWidth: 1280,
+      viewportHeight: 800,
+    });
+
+    expect(items).toHaveLength(2);
+    expect(items.map((i) => i.el)).toEqual([card1, card2]);
 
     restore();
   });
@@ -129,22 +210,22 @@ describe("gravity domCollector", () => {
     restore();
   });
 
-  it("enforces MAX_BODIES=55 cap and batches all reads before writes", () => {
+  it("enforces MAX_BODIES=180 cap and batches all reads before writes", () => {
     const callOrder = [];
 
-    for (let i = 0; i < 70; i += 1) {
+    for (let i = 0; i < 200; i += 1) {
       const btn = document.createElement("button");
       btn.id = `btn-${i}`;
       btn.textContent = `Item ${i}`;
       btn.getBoundingClientRect = vi.fn(() => {
         callOrder.push(`read:${i}`);
         return {
-          left: (i % 7) * 140 + 10,
-          top: Math.floor(i / 7) * 50 + 10,
-          width: 110,
-          height: 36,
-          right: (i % 7) * 140 + 120,
-          bottom: Math.floor(i / 7) * 50 + 46,
+          left: (i % 15) * 80 + 10,
+          top: Math.floor(i / 15) * 45 + 10,
+          width: 70,
+          height: 32,
+          right: (i % 15) * 80 + 80,
+          bottom: Math.floor(i / 15) * 45 + 42,
         };
       });
 
@@ -186,7 +267,7 @@ describe("gravity domCollector", () => {
     restore();
   });
 
-  it("sanitizes clones and restores exact pre-trigger inline visibility", () => {
+  it("sanitizes clones for grab interaction while disabling clicks/focus and restores exact styles", () => {
     const card = document.createElement("article");
     card.id = "card-main";
     card.style.visibility = "visible";
@@ -220,20 +301,19 @@ describe("gravity domCollector", () => {
     expect(items).toHaveLength(2);
     expect(fragment.childNodes).toHaveLength(2);
 
-    // Originals hidden during active gravity
     expect(card.style.visibility).toBe("hidden");
     expect(plainBtn.style.visibility).toBe("hidden");
 
-    // Clones stripped of IDs and focusability
     const cardClone = items[0].clone;
     expect(cardClone.hasAttribute("id")).toBe(false);
     expect(cardClone.querySelector("[id]")).toBeNull();
+    expect(cardClone.getAttribute("data-gravity-body")).toBe("true");
     expect(cardClone.tabIndex).toBe(-1);
-    expect(cardClone.style.pointerEvents).toBe("none");
+    expect(cardClone.style.pointerEvents).toBe("auto");
+    expect(cardClone.style.cursor).toBe("grab");
     expect(cardClone.style.position).toBe("fixed");
     expect(items[1].isRound).toBe(true);
 
-    // Restore exact pre-trigger inline styles
     restore();
     expect(card.style.visibility).toBe("visible");
     expect(card.style.willChange).toBe("opacity");

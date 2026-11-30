@@ -1,297 +1,143 @@
-const FIXED_DT = 1 / 60;
+import Matter from "matter-js";
+
+const FIXED_DT_SEC = 1 / 60;
+const FIXED_DT_MS = 1000 / 60;
 const MAX_FRAME_DT = 0.05;
 const MAX_SUBSTEPS = 3;
-const SOLVER_ITERATIONS = 4;
 
-const GRAVITY = 1800;
-const MAX_SPEED = 2400;
-const MAX_OMEGA = 14;
-const AIR_DAMPING = 0.008;
+const DEFAULT_GRAVITY = 1.8;
+const DEFAULT_RESTITUTION = 0.68;
+const PILL_RESTITUTION = 0.78;
+const DEFAULT_FRICTION = 0.55;
+const DEFAULT_FRICTION_STATIC = 0.8;
+const DEFAULT_FRICTION_AIR = 0.012;
+const DEFAULT_SLOP = 0.02;
+const SLEEP_THRESHOLD = 35;
 
-const DEFAULT_DENSITY = 0.001;
-const DEFAULT_RESTITUTION = 0.28;
-const PILL_RESTITUTION = 0.4;
-const DEFAULT_FRICTION = 0.45;
-const RESTITUTION_VEL_THRESHOLD = 45;
-
-const SLOP = 0.5;
-const BAUMGARTE_PERCENT = 0.4;
-
-const SLEEP_LINEAR_SQ = 9;
-const SLEEP_ANGULAR_SQ = 0.002;
-const SLEEP_TIME_THRESHOLD = 0.45;
-const WAKE_IMPACT_SPEED = 18;
-
+const MAX_THROW_SPEED = 2200;
 const WALL_THICKNESS = 2000;
-const CEILING_EXTENSION = 2000;
 
 function clamp(value, min, max) {
   return value < min ? min : value > max ? max : value;
 }
 
-function dot(ax, ay, bx, by) {
-  return ax * bx + ay * by;
-}
-
-function cross(ax, ay, bx, by) {
-  return ax * by - ay * bx;
-}
-
-function getBodyAxes(body) {
-  const cos = Math.cos(body.angle);
-  const sin = Math.sin(body.angle);
-  return {
-    ux: cos,
-    uy: sin,
-    vx: -sin,
-    vy: cos,
-  };
-}
-
-function computeAABB(body) {
-  const { ux, uy, vx, vy } = getBodyAxes(body);
-  const extX = Math.abs(ux) * body.halfW + Math.abs(vx) * body.halfH;
-  const extY = Math.abs(uy) * body.halfW + Math.abs(vy) * body.halfH;
-  return {
-    minX: body.x - extX,
-    minY: body.y - extY,
-    maxX: body.x + extX,
-    maxY: body.y + extY,
-  };
-}
-
-function aabbOverlaps(a, b) {
-  return (
-    a.minX <= b.maxX &&
-    a.maxX >= b.minX &&
-    a.minY <= b.maxY &&
-    a.maxY >= b.minY
-  );
-}
-
-function clipSegmentToPlane(p1, p2, nx, ny, offset) {
-  const out = [];
-  const d1 = dot(nx, ny, p1.x, p1.y) - offset;
-  const d2 = dot(nx, ny, p2.x, p2.y) - offset;
-
-  if (d1 <= 0) out.push(p1);
-  if (d2 <= 0) out.push(p2);
-
-  if (d1 * d2 < 0) {
-    const t = d1 / (d1 - d2);
-    out.push({
-      x: p1.x + (p2.x - p1.x) * t,
-      y: p1.y + (p2.y - p1.y) * t,
-    });
-  }
-
-  return out;
-}
-
-function collideOBB(bodyA, bodyB) {
-  const axesA = getBodyAxes(bodyA);
-  const axesB = getBodyAxes(bodyB);
-
-  const dpx = bodyB.x - bodyA.x;
-  const dpy = bodyB.y - bodyA.y;
-
-  const testAxes = [
-    { x: axesA.ux, y: axesA.uy, owner: "A", axisIndex: 0 },
-    { x: axesA.vx, y: axesA.vy, owner: "A", axisIndex: 1 },
-    { x: axesB.ux, y: axesB.uy, owner: "B", axisIndex: 0 },
-    { x: axesB.vx, y: axesB.vy, owner: "B", axisIndex: 1 },
-  ];
-
-  let minPen = Infinity;
-  let bestAxis = null;
-
-  for (let i = 0; i < testAxes.length; i += 1) {
-    const axis = testAxes[i];
-    const dist = Math.abs(dot(dpx, dpy, axis.x, axis.y));
-    const rA =
-      bodyA.halfW * Math.abs(dot(axesA.ux, axesA.uy, axis.x, axis.y)) +
-      bodyA.halfH * Math.abs(dot(axesA.vx, axesA.vy, axis.x, axis.y));
-    const rB =
-      bodyB.halfW * Math.abs(dot(axesB.ux, axesB.uy, axis.x, axis.y)) +
-      bodyB.halfH * Math.abs(dot(axesB.vx, axesB.vy, axis.x, axis.y));
-
-    const pen = rA + rB - dist;
-    if (pen <= 0) {
-      return null;
-    }
-
-    // Small preference for earlier axes reduces face-flipping jitter
-    if (pen < minPen - 0.001) {
-      minPen = pen;
-      bestAxis = axis;
-    }
-  }
-
-  if (!bestAxis) {
-    return null;
-  }
-
-  // Ensure normal points from bodyA to bodyB
-  let nx = bestAxis.x;
-  let ny = bestAxis.y;
-  if (dot(dpx, dpy, nx, ny) < 0) {
-    nx = -nx;
-    ny = -ny;
-  }
-
-  const refIsA = bestAxis.owner === "A";
-  const refBody = refIsA ? bodyA : bodyB;
-  const incBody = refIsA ? bodyB : bodyA;
-  const incAxes = refIsA ? axesB : axesA;
-
-  // Outward normal of reference face pointing toward incident body
-  const refNx = refIsA ? nx : -nx;
-  const refNy = refIsA ? ny : -ny;
-  const refTx = -refNy;
-  const refTy = refNx;
-
-  const hRefN = bestAxis.axisIndex === 0 ? refBody.halfW : refBody.halfH;
-  const hRefT = bestAxis.axisIndex === 0 ? refBody.halfH : refBody.halfW;
-
-  const faceCenterX = refBody.x + refNx * hRefN;
-  const faceCenterY = refBody.y + refNy * hRefN;
-  const frontOffset = dot(refNx, refNy, faceCenterX, faceCenterY);
-  const centerT = dot(refTx, refTy, refBody.x, refBody.y);
-
-  // Pick incident face most anti-parallel to refNormal
-  const incFaces = [
-    { nx: incAxes.ux, ny: incAxes.uy, tx: incAxes.vx, ty: incAxes.vy, hn: incBody.halfW, ht: incBody.halfH },
-    { nx: -incAxes.ux, ny: -incAxes.uy, tx: incAxes.vx, ty: incAxes.vy, hn: incBody.halfW, ht: incBody.halfH },
-    { nx: incAxes.vx, ny: incAxes.vy, tx: incAxes.ux, ty: incAxes.uy, hn: incBody.halfH, ht: incBody.halfW },
-    { nx: -incAxes.vx, ny: -incAxes.vy, tx: incAxes.ux, ty: incAxes.uy, hn: incBody.halfH, ht: incBody.halfW },
-  ];
-
-  let bestInc = incFaces[0];
-  let minDot = dot(bestInc.nx, bestInc.ny, refNx, refNy);
-  for (let i = 1; i < incFaces.length; i += 1) {
-    const d = dot(incFaces[i].nx, incFaces[i].ny, refNx, refNy);
-    if (d < minDot) {
-      minDot = d;
-      bestInc = incFaces[i];
-    }
-  }
-
-  const incFaceCx = incBody.x + bestInc.nx * bestInc.hn;
-  const incFaceCy = incBody.y + bestInc.ny * bestInc.hn;
-  let clipped = [
-    { x: incFaceCx - bestInc.tx * bestInc.ht, y: incFaceCy - bestInc.ty * bestInc.ht },
-    { x: incFaceCx + bestInc.tx * bestInc.ht, y: incFaceCy + bestInc.ty * bestInc.ht },
-  ];
-
-  // Clip incident segment against both side planes of reference face
-  clipped = clipSegmentToPlane(clipped[0], clipped[1], refTx, refTy, centerT + hRefT);
-  if (clipped.length < 2) {
-    return null;
-  }
-
-  clipped = clipSegmentToPlane(clipped[0], clipped[1], -refTx, -refTy, -centerT + hRefT);
-  if (clipped.length < 2) {
-    return null;
-  }
-
-  const contacts = [];
-  for (let i = 0; i < clipped.length; i += 1) {
-    const cp = clipped[i];
-    const sep = dot(refNx, refNy, cp.x, cp.y) - frontOffset;
-    if (sep <= 0.05) {
-      contacts.push({
-        x: cp.x,
-        y: cp.y,
-        penetration: Math.max(0, -sep),
-        normalImpulse: 0,
-        tangentImpulse: 0,
-        restitutionBias: 0,
-      });
-    }
-  }
-
-  if (contacts.length === 0) {
-    return null;
-  }
-
-  return {
-    bodyA,
-    bodyB,
-    nx,
-    ny,
-    contacts,
-  };
-}
-
-function createStaticWall(id, x, y, w, h) {
-  const wall = {
-    id,
-    x,
-    y,
-    w,
-    h,
-    halfW: w * 0.5,
-    halfH: h * 0.5,
-    angle: 0,
-    vx: 0,
-    vy: 0,
-    omega: 0,
-    mass: 0,
-    invMass: 0,
-    inertia: 0,
-    invInertia: 0,
-    restitution: DEFAULT_RESTITUTION,
-    friction: DEFAULT_FRICTION,
-    isRound: false,
-    isStatic: true,
-    sleeping: true,
-    sleepTimer: 0,
-    aabb: null,
-  };
-  wall.aabb = computeAABB(wall);
-  return wall;
-}
-
-function buildWallBounds(width, height) {
+function buildStaticWalls(width, height) {
   const safeW = Math.max(100, width || 100);
   const safeH = Math.max(100, height || 100);
-  const sideHeight = safeH + CEILING_EXTENSION + WALL_THICKNESS;
-  const sideCenterY = (safeH - CEILING_EXTENSION + WALL_THICKNESS) * 0.5;
+  const sideHeight = safeH + WALL_THICKNESS * 2;
+  const sideCenterY = safeH * 0.5;
+  const horizontalWidth = safeW + WALL_THICKNESS * 2;
 
-  return [
-    createStaticWall(
-      "wall-floor",
+  const wallOptions = {
+    isStatic: true,
+    restitution: 0.3,
+    friction: 0.6,
+    frictionStatic: 0.9,
+    slop: DEFAULT_SLOP,
+  };
+
+  return {
+    floor: Matter.Bodies.rectangle(
       safeW * 0.5,
       safeH + WALL_THICKNESS * 0.5,
-      safeW + WALL_THICKNESS * 2,
+      horizontalWidth,
       WALL_THICKNESS,
+      { ...wallOptions, label: "wall-floor" },
     ),
-    createStaticWall(
-      "wall-left",
+    ceiling: Matter.Bodies.rectangle(
+      safeW * 0.5,
+      -WALL_THICKNESS * 0.5,
+      horizontalWidth,
+      WALL_THICKNESS,
+      { ...wallOptions, label: "wall-ceiling" },
+    ),
+    left: Matter.Bodies.rectangle(
       -WALL_THICKNESS * 0.5,
       sideCenterY,
       WALL_THICKNESS,
       sideHeight,
+      { ...wallOptions, label: "wall-left" },
     ),
-    createStaticWall(
-      "wall-right",
+    right: Matter.Bodies.rectangle(
       safeW + WALL_THICKNESS * 0.5,
       sideCenterY,
       WALL_THICKNESS,
       sideHeight,
+      { ...wallOptions, label: "wall-right" },
     ),
-  ];
+  };
+}
+
+function wrapBody(matterBody, { id, w, h, isRound }) {
+  return {
+    id,
+    w,
+    h,
+    halfW: w * 0.5,
+    halfH: h * 0.5,
+    isRound,
+    _matter: matterBody,
+    get x() {
+      return matterBody.position.x;
+    },
+    get y() {
+      return matterBody.position.y;
+    },
+    get angle() {
+      return matterBody.angle;
+    },
+    get vx() {
+      return matterBody.velocity.x / FIXED_DT_SEC;
+    },
+    get vy() {
+      return matterBody.velocity.y / FIXED_DT_SEC;
+    },
+    get omega() {
+      return matterBody.angularVelocity / FIXED_DT_SEC;
+    },
+    get sleeping() {
+      return matterBody.isSleeping;
+    },
+  };
 }
 
 /**
- * Creates a zero-dependency 2D rigid-body physics world using OBB SAT +
- * 2-point contact manifolds + Sequential Impulse solver.
+ * Creates a Matter.js-backed 2D rigid-body physics world with fixed-timestep
+ * stepping, chamfered card/pill bodies, sleeping idle optimization, and
+ * pointer spring constraint support for grip & throw interactions.
  */
-export function createPhysicsWorld({ width = 1280, height = 800, gravity = GRAVITY } = {}) {
+export function createPhysicsWorld({
+  width = 1280,
+  height = 800,
+  gravity = DEFAULT_GRAVITY,
+} = {}) {
+  let boundsWidth = Math.max(100, width || 100);
+  let boundsHeight = Math.max(100, height || 100);
+
+  const engine = Matter.Engine.create({
+    enableSleeping: true,
+    positionIterations: 10,
+    velocityIterations: 8,
+    constraintIterations: 4,
+  });
+  engine.gravity.x = 0;
+  engine.gravity.y = gravity;
+  engine.gravity.scale = 0.001;
+
+  let walls = buildStaticWalls(boundsWidth, boundsHeight);
+  Matter.Composite.add(engine.world, [
+    walls.floor,
+    walls.ceiling,
+    walls.left,
+    walls.right,
+  ]);
+
   const bodies = [];
-  let walls = buildWallBounds(width, height);
+  const bodyByMatterId = new Map();
+  const bodyById = new Map();
   let accumulator = 0;
   let nextId = 1;
+  let activeGrab = null;
 
   function addBody({
     id,
@@ -304,314 +150,209 @@ export function createPhysicsWorld({ width = 1280, height = 800, gravity = GRAVI
     vy = 0,
     omega = 0,
     isRound = false,
+    borderRadius = 0,
     restitution,
     friction = DEFAULT_FRICTION,
   }) {
-    const safeW = Math.max(1, w);
-    const safeH = Math.max(1, h);
-    const mass = Math.max(0.2, safeW * safeH * DEFAULT_DENSITY);
-    const boxInertia = (mass / 12) * (safeW * safeW + safeH * safeH);
-    const inertia = isRound ? Math.max(4, boxInertia * 0.65) : Math.max(4, boxInertia);
-    const resolvedRestitution =
-      typeof restitution === "number"
-        ? restitution
-        : isRound
-          ? PILL_RESTITUTION
-          : DEFAULT_RESTITUTION;
+    const safeW = Math.max(8, w);
+    const safeH = Math.max(8, h);
+    // Subtle 0.75px inset prevents touching adjacent DOM siblings from popping on frame 1
+    const physW = Math.max(6, safeW - 1.5);
+    const physH = Math.max(6, safeH - 1.5);
 
-    const body = {
-      id: id ?? `body-${nextId++}`,
-      x,
-      y,
+    const maxChamfer = Math.min(physW, physH) * 0.45;
+    const rawRadius = isRound
+      ? maxChamfer
+      : Math.min(Math.max(0, borderRadius), maxChamfer);
+
+    const bodyOptions = {
+      angle,
+      restitution:
+        typeof restitution === "number"
+          ? restitution
+          : isRound
+            ? PILL_RESTITUTION
+            : DEFAULT_RESTITUTION,
+      friction,
+      frictionStatic: DEFAULT_FRICTION_STATIC,
+      frictionAir: DEFAULT_FRICTION_AIR,
+      slop: DEFAULT_SLOP,
+      sleepThreshold: SLEEP_THRESHOLD,
+      density: 0.0015,
+    };
+
+    if (rawRadius >= 2 && physW >= 12 && physH >= 12) {
+      bodyOptions.chamfer = { radius: rawRadius };
+    }
+
+    const matterBody = Matter.Bodies.rectangle(x, y, physW, physH, bodyOptions);
+
+    if (vx !== 0 || vy !== 0) {
+      Matter.Body.setVelocity(matterBody, {
+        x: vx * FIXED_DT_SEC,
+        y: vy * FIXED_DT_SEC,
+      });
+    }
+    if (omega !== 0) {
+      Matter.Body.setAngularVelocity(matterBody, omega * FIXED_DT_SEC);
+    }
+
+    const bodyId = id ?? `body-${nextId++}`;
+    matterBody.label = bodyId;
+
+    Matter.Composite.add(engine.world, matterBody);
+
+    const wrapped = wrapBody(matterBody, {
+      id: bodyId,
       w: safeW,
       h: safeH,
-      halfW: safeW * 0.5,
-      halfH: safeH * 0.5,
-      angle,
-      vx,
-      vy,
-      omega,
-      mass,
-      invMass: 1 / mass,
-      inertia,
-      invInertia: 1 / inertia,
-      restitution: resolvedRestitution,
-      friction,
       isRound,
-      isStatic: false,
-      sleeping: false,
-      sleepTimer: 0,
-      aabb: null,
-    };
-    body.aabb = computeAABB(body);
-    bodies.push(body);
-    return body;
+    });
+    bodies.push(wrapped);
+    bodyByMatterId.set(matterBody.id, wrapped);
+    bodyById.set(bodyId, wrapped);
+    return wrapped;
   }
 
   function wakeBody(body) {
-    if (!body || body.isStatic) return;
-    body.sleeping = false;
-    body.sleepTimer = 0;
+    if (!body?._matter) return;
+    Matter.Sleeping.set(body._matter, false);
   }
 
   function wakeAll() {
     for (let i = 0; i < bodies.length; i += 1) {
-      wakeBody(bodies[i]);
+      Matter.Sleeping.set(bodies[i]._matter, false);
     }
   }
 
   function setBounds(nextWidth, nextHeight) {
-    walls = buildWallBounds(nextWidth, nextHeight);
+    boundsWidth = Math.max(100, nextWidth || 100);
+    boundsHeight = Math.max(100, nextHeight || 100);
+
+    Matter.Composite.remove(engine.world, [
+      walls.floor,
+      walls.ceiling,
+      walls.left,
+      walls.right,
+    ]);
+    walls = buildStaticWalls(boundsWidth, boundsHeight);
+    Matter.Composite.add(engine.world, [
+      walls.floor,
+      walls.ceiling,
+      walls.left,
+      walls.right,
+    ]);
+
+    // Clamp any resting/fallen bodies that fell outside shrunken viewport
+    for (let i = 0; i < bodies.length; i += 1) {
+      const b = bodies[i];
+      const m = b._matter;
+      const clampedX = clamp(
+        m.position.x,
+        b.halfW,
+        Math.max(b.halfW, boundsWidth - b.halfW),
+      );
+      const clampedY = clamp(
+        m.position.y,
+        b.halfH,
+        Math.max(b.halfH, boundsHeight - b.halfH),
+      );
+      if (clampedX !== m.position.x || clampedY !== m.position.y) {
+        Matter.Body.setPosition(m, { x: clampedX, y: clampedY });
+      }
+      Matter.Sleeping.set(m, false);
+    }
+  }
+
+  function findBodyAt(x, y) {
+    const matterBodies = [];
+    for (let i = 0; i < bodies.length; i += 1) {
+      matterBodies.push(bodies[i]._matter);
+    }
+    const hits = Matter.Query.point(matterBodies, { x, y });
+    if (hits.length === 0) return null;
+    // Prefer highest-index (topmost visual) body
+    const topMatter = hits[hits.length - 1];
+    return bodyByMatterId.get(topMatter.id) ?? null;
+  }
+
+  function getBodyById(id) {
+    return bodyById.get(id) ?? null;
+  }
+
+  function startGrab(target, x, y) {
+    releaseGrab(0, 0);
+
+    const body =
+      typeof target === "string"
+        ? getBodyById(target)
+        : target?._matter
+          ? target
+          : null;
+    if (!body) return null;
+
+    wakeAll();
+
+    const m = body._matter;
+    const localPoint = {
+      x: clamp(x - m.position.x, -body.halfW, body.halfW),
+      y: clamp(y - m.position.y, -body.halfH, body.halfH),
+    };
+
+    const constraint = Matter.Constraint.create({
+      pointA: { x, y },
+      bodyB: m,
+      pointB: localPoint,
+      stiffness: 0.24,
+      damping: 0.18,
+      length: 0,
+    });
+
+    Matter.Composite.add(engine.world, constraint);
+    activeGrab = { body, constraint };
+    return body;
+  }
+
+  function updateGrab(x, y) {
+    if (!activeGrab) return;
+    activeGrab.constraint.pointA.x = clamp(x, 0, boundsWidth);
+    activeGrab.constraint.pointA.y = clamp(y, 0, boundsHeight);
+    Matter.Sleeping.set(activeGrab.body._matter, false);
+  }
+
+  function releaseGrab(vxPxPerSec = 0, vyPxPerSec = 0) {
+    if (!activeGrab) return null;
+    const { body, constraint } = activeGrab;
+    activeGrab = null;
+
+    Matter.Composite.remove(engine.world, constraint);
+    Matter.Sleeping.set(body._matter, false);
+
+    const speedSq = vxPxPerSec * vxPxPerSec + vyPxPerSec * vyPxPerSec;
+    if (speedSq > 1) {
+      let clampedVx = vxPxPerSec;
+      let clampedVy = vyPxPerSec;
+      if (speedSq > MAX_THROW_SPEED * MAX_THROW_SPEED) {
+        const scale = MAX_THROW_SPEED / Math.sqrt(speedSq);
+        clampedVx *= scale;
+        clampedVy *= scale;
+      }
+      Matter.Body.setVelocity(body._matter, {
+        x: clampedVx * FIXED_DT_SEC,
+        y: clampedVy * FIXED_DT_SEC,
+      });
+    }
+
+    return body;
   }
 
   function allSleeping() {
+    if (activeGrab) return false;
     if (bodies.length === 0) return true;
     for (let i = 0; i < bodies.length; i += 1) {
-      if (!bodies[i].sleeping) return false;
+      if (!bodies[i]._matter.isSleeping) return false;
     }
     return true;
-  }
-
-  function stepSingleFixed(dt) {
-    const linearDamping = Math.max(0, 1 - AIR_DAMPING);
-
-    // 1. Integrate forces & apply damping for awake dynamic bodies
-    for (let i = 0; i < bodies.length; i += 1) {
-      const b = bodies[i];
-      if (b.sleeping) continue;
-
-      b.vy += gravity * dt;
-      b.vx *= linearDamping;
-      b.vy *= linearDamping;
-      b.omega *= linearDamping;
-
-      const speedSq = b.vx * b.vx + b.vy * b.vy;
-      if (speedSq > MAX_SPEED * MAX_SPEED) {
-        const scale = MAX_SPEED / Math.sqrt(speedSq);
-        b.vx *= scale;
-        b.vy *= scale;
-      }
-      b.omega = clamp(b.omega, -MAX_OMEGA, MAX_OMEGA);
-      b.aabb = computeAABB(b);
-    }
-
-    // 2. Broadphase + Narrowphase manifold generation
-    const manifolds = [];
-    const totalCount = bodies.length;
-
-    for (let i = 0; i < totalCount; i += 1) {
-      const a = bodies[i];
-
-      // Body vs Static Walls
-      if (!a.sleeping) {
-        for (let w = 0; w < walls.length; w += 1) {
-          const wall = walls[w];
-          if (!aabbOverlaps(a.aabb, wall.aabb)) continue;
-          const m = collideOBB(a, wall);
-          if (m) manifolds.push(m);
-        }
-      }
-
-      // Body vs Body
-      for (let j = i + 1; j < totalCount; j += 1) {
-        const b = bodies[j];
-        if (a.sleeping && b.sleeping) continue;
-        if (!aabbOverlaps(a.aabb, b.aabb)) continue;
-
-        const m = collideOBB(a, b);
-        if (!m) continue;
-
-        // Wake sleeping partner on meaningful impact or overlap
-        if (a.sleeping || b.sleeping) {
-          const awake = a.sleeping ? b : a;
-          const sleeper = a.sleeping ? a : b;
-          const awakeSpeedSq = awake.vx * awake.vx + awake.vy * awake.vy;
-          let maxPen = 0;
-          for (let c = 0; c < m.contacts.length; c += 1) {
-            if (m.contacts[c].penetration > maxPen) {
-              maxPen = m.contacts[c].penetration;
-            }
-          }
-          if (awakeSpeedSq > WAKE_IMPACT_SPEED * WAKE_IMPACT_SPEED || maxPen > SLOP * 2) {
-            wakeBody(sleeper);
-          }
-        }
-
-        manifolds.push(m);
-      }
-    }
-
-    // Precompute restitution bias per contact before iterations
-    for (let mIdx = 0; mIdx < manifolds.length; mIdx += 1) {
-      const m = manifolds[mIdx];
-      const { bodyA: a, bodyB: b, nx, ny, contacts } = m;
-      const e = Math.min(a.restitution, b.restitution);
-
-      for (let cIdx = 0; cIdx < contacts.length; cIdx += 1) {
-        const c = contacts[cIdx];
-        const rAx = c.x - a.x;
-        const rAy = c.y - a.y;
-        const rBx = c.x - b.x;
-        const rBy = c.y - b.y;
-
-        const vAx = a.vx - a.omega * rAy;
-        const vAy = a.vy + a.omega * rAx;
-        const vBx = b.vx - b.omega * rBy;
-        const vBy = b.vy + b.omega * rBx;
-
-        const vn = dot(vBx - vAx, vBy - vAy, nx, ny);
-        c.restitutionBias = vn < -RESTITUTION_VEL_THRESHOLD ? -e * vn : 0;
-      }
-    }
-
-    // 3. Sequential Impulse velocity solver
-    for (let iter = 0; iter < SOLVER_ITERATIONS; iter += 1) {
-      for (let mIdx = 0; mIdx < manifolds.length; mIdx += 1) {
-        const m = manifolds[mIdx];
-        const { bodyA: a, bodyB: b, nx, ny, contacts } = m;
-        if (a.sleeping && b.sleeping) continue;
-
-        const tx = -ny;
-        const ty = nx;
-        const mu = Math.sqrt(a.friction * b.friction);
-
-        for (let cIdx = 0; cIdx < contacts.length; cIdx += 1) {
-          const c = contacts[cIdx];
-          const rAx = c.x - a.x;
-          const rAy = c.y - a.y;
-          const rBx = c.x - b.x;
-          const rBy = c.y - b.y;
-
-          // Normal impulse
-          let vAx = a.vx - a.omega * rAy;
-          let vAy = a.vy + a.omega * rAx;
-          let vBx = b.vx - b.omega * rBy;
-          let vBy = b.vy + b.omega * rBx;
-
-          const vn = dot(vBx - vAx, vBy - vAy, nx, ny);
-          const rnA = cross(rAx, rAy, nx, ny);
-          const rnB = cross(rBx, rBy, nx, ny);
-          const kNormal =
-            a.invMass +
-            b.invMass +
-            a.invInertia * rnA * rnA +
-            b.invInertia * rnB * rnB;
-
-          if (kNormal > 0) {
-            let dJn = (-vn + c.restitutionBias) / kNormal;
-            const nextJn = Math.max(c.normalImpulse + dJn, 0);
-            dJn = nextJn - c.normalImpulse;
-            c.normalImpulse = nextJn;
-
-            const pnx = dJn * nx;
-            const pny = dJn * ny;
-
-            if (!a.isStatic) {
-              a.vx -= a.invMass * pnx;
-              a.vy -= a.invMass * pny;
-              a.omega -= a.invInertia * cross(rAx, rAy, pnx, pny);
-            }
-            if (!b.isStatic) {
-              b.vx += b.invMass * pnx;
-              b.vy += b.invMass * pny;
-              b.omega += b.invInertia * cross(rBx, rBy, pnx, pny);
-            }
-          }
-
-          // Friction impulse
-          vAx = a.vx - a.omega * rAy;
-          vAy = a.vy + a.omega * rAx;
-          vBx = b.vx - b.omega * rBy;
-          vBy = b.vy + b.omega * rBx;
-
-          const vt = dot(vBx - vAx, vBy - vAy, tx, ty);
-          const rtA = cross(rAx, rAy, tx, ty);
-          const rtB = cross(rBx, rBy, tx, ty);
-          const kTangent =
-            a.invMass +
-            b.invMass +
-            a.invInertia * rtA * rtA +
-            b.invInertia * rtB * rtB;
-
-          if (kTangent > 0) {
-            let dJt = -vt / kTangent;
-            const maxJt = mu * c.normalImpulse;
-            const nextJt = clamp(c.tangentImpulse + dJt, -maxJt, maxJt);
-            dJt = nextJt - c.tangentImpulse;
-            c.tangentImpulse = nextJt;
-
-            const ptx = dJt * tx;
-            const pty = dJt * ty;
-
-            if (!a.isStatic) {
-              a.vx -= a.invMass * ptx;
-              a.vy -= a.invMass * pty;
-              a.omega -= a.invInertia * cross(rAx, rAy, ptx, pty);
-            }
-            if (!b.isStatic) {
-              b.vx += b.invMass * ptx;
-              b.vy += b.invMass * pty;
-              b.omega += b.invInertia * cross(rBx, rBy, ptx, pty);
-            }
-          }
-        }
-      }
-    }
-
-    // 4. Baumgarte positional slop correction (prevents sinking & jitter)
-    for (let mIdx = 0; mIdx < manifolds.length; mIdx += 1) {
-      const m = manifolds[mIdx];
-      const { bodyA: a, bodyB: b, nx, ny, contacts } = m;
-      const totalInvMass = a.invMass + b.invMass;
-      if (totalInvMass === 0) continue;
-
-      let maxPen = 0;
-      for (let cIdx = 0; cIdx < contacts.length; cIdx += 1) {
-        if (contacts[cIdx].penetration > maxPen) {
-          maxPen = contacts[cIdx].penetration;
-        }
-      }
-
-      const correction =
-        (Math.max(maxPen - SLOP, 0) / totalInvMass) * BAUMGARTE_PERCENT;
-      if (correction <= 0) continue;
-
-      const cx = correction * nx;
-      const cy = correction * ny;
-      if (!a.isStatic) {
-        a.x -= a.invMass * cx;
-        a.y -= a.invMass * cy;
-      }
-      if (!b.isStatic) {
-        b.x += b.invMass * cx;
-        b.y += b.invMass * cy;
-      }
-    }
-
-    // 5. Integrate positions and update sleep states
-    for (let i = 0; i < bodies.length; i += 1) {
-      const b = bodies[i];
-      if (b.sleeping) continue;
-
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      b.angle += b.omega * dt;
-      b.aabb = computeAABB(b);
-
-      const speedSq = b.vx * b.vx + b.vy * b.vy;
-      const omegaSq = b.omega * b.omega;
-      if (speedSq < SLEEP_LINEAR_SQ && omegaSq < SLEEP_ANGULAR_SQ) {
-        b.sleepTimer += dt;
-        if (b.sleepTimer >= SLEEP_TIME_THRESHOLD) {
-          b.sleeping = true;
-          b.vx = 0;
-          b.vy = 0;
-          b.omega = 0;
-        }
-      } else {
-        b.sleepTimer = 0;
-      }
-    }
   }
 
   function step(frameDt) {
@@ -620,16 +361,24 @@ export function createPhysicsWorld({ width = 1280, height = 800, gravity = GRAVI
 
     accumulator += safeDt;
     let substeps = 0;
-    while (accumulator >= FIXED_DT && substeps < MAX_SUBSTEPS) {
-      stepSingleFixed(FIXED_DT);
-      accumulator -= FIXED_DT;
+    while (accumulator >= FIXED_DT_SEC && substeps < MAX_SUBSTEPS) {
+      Matter.Engine.update(engine, FIXED_DT_MS);
+      accumulator -= FIXED_DT_SEC;
       substeps += 1;
     }
 
-    // Prevent runaway backlog if frame rate drops below 20fps
-    if (substeps === MAX_SUBSTEPS && accumulator > FIXED_DT) {
+    if (substeps === MAX_SUBSTEPS && accumulator > FIXED_DT_SEC) {
       accumulator = 0;
     }
+  }
+
+  function destroy() {
+    releaseGrab(0, 0);
+    Matter.Composite.clear(engine.world, false);
+    Matter.Engine.clear(engine);
+    bodies.length = 0;
+    bodyByMatterId.clear();
+    bodyById.clear();
   }
 
   return {
@@ -637,16 +386,23 @@ export function createPhysicsWorld({ width = 1280, height = 800, gravity = GRAVI
     addBody,
     step,
     setBounds,
+    wakeBody,
     wakeAll,
     allSleeping,
+    findBodyAt,
+    getBodyById,
+    startGrab,
+    updateGrab,
+    releaseGrab,
+    destroy,
   };
 }
 
 export const PHYSICS_CONSTANTS = {
-  FIXED_DT,
+  FIXED_DT: FIXED_DT_SEC,
+  FIXED_DT_MS,
   MAX_FRAME_DT,
   MAX_SUBSTEPS,
-  SOLVER_ITERATIONS,
-  GRAVITY,
-  SLEEP_TIME_THRESHOLD,
+  MAX_THROW_SPEED,
+  DEFAULT_GRAVITY,
 };

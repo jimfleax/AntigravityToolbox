@@ -90,6 +90,20 @@ describe("GravityEasterEgg integration", () => {
     vi.restoreAllMocks();
   });
 
+  const flushFrames = (count, startNow = performance.now()) => {
+    let now = startNow;
+    for (let frame = 0; frame < count; frame += 1) {
+      if (rafQueue.size === 0) break;
+      const callbacks = Array.from(rafQueue.entries());
+      rafQueue.clear();
+      now += 16.666;
+      for (const [, cb] of callbacks) {
+        cb(now);
+      }
+    }
+    return now;
+  };
+
   it("stays dormant below 3000ms and activates lazy GravityStage at 3000ms even with e.repeat", async () => {
     const onBtn = vi.fn();
     const onCmdK = vi.fn();
@@ -105,7 +119,6 @@ describe("GravityEasterEgg integration", () => {
       dispatchAltKeyDown();
     });
 
-    // Repeat events must keep the existing 3000ms timer alive without resetting
     await act(async () => {
       vi.advanceTimersByTime(1500);
       dispatchAltKeyDown({ repeat: true });
@@ -120,7 +133,6 @@ describe("GravityEasterEgg integration", () => {
       vi.advanceTimersByTime(1);
     });
 
-    // Flush lazy React.lazy(() => import("./GravityStage.jsx")) module load
     await act(async () => {
       await vi.dynamicImportSettled();
     });
@@ -152,7 +164,11 @@ describe("GravityEasterEgg integration", () => {
       dispatchAltKeyDown();
       vi.advanceTimersByTime(1500);
       window.dispatchEvent(
-        new KeyboardEvent("keyup", { key: "Alt", code: "AltLeft", bubbles: true }),
+        new KeyboardEvent("keyup", {
+          key: "Alt",
+          code: "AltLeft",
+          bubbles: true,
+        }),
       );
     });
     await assertNotActivatedAfterWait();
@@ -229,7 +245,7 @@ describe("GravityEasterEgg integration", () => {
     }
   });
 
-  it("locks underlying UI with inert + event shield and cleanly reverts on Escape", async () => {
+  it("locks underlying UI, prevents clicks on clones, supports grip & throw, and cleanly reverts on Escape", async () => {
     const onBtn = vi.fn();
     const onCmdK = vi.fn();
     const host = createTestHost(onBtn, onCmdK);
@@ -250,6 +266,9 @@ describe("GravityEasterEgg integration", () => {
     const portal = document.querySelector('[data-gravity-portal="true"]');
     expect(portal).toBeInTheDocument();
 
+    const clone = portal.querySelector('[data-gravity-body="true"]');
+    expect(clone).toBeInTheDocument();
+
     // Original UI is hidden & inert; sibling portals are inert; overlay is focused
     expect(host.root.inert).toBe(true);
     expect(host.externalPortal.inert).toBe(true);
@@ -257,9 +276,10 @@ describe("GravityEasterEgg integration", () => {
     expect(document.activeElement).toBe(portal);
     expect(window.requestAnimationFrame).toHaveBeenCalled();
 
-    // Underlying button clicks and Cmd+K shortcut must be blocked while active
+    // Underlying button clicks, cloned button clicks, and Cmd+K shortcut must be blocked while active
     act(() => {
       fireEvent.click(host.button);
+      fireEvent.click(clone);
       window.dispatchEvent(
         new KeyboardEvent("keydown", {
           key: "k",
@@ -271,6 +291,50 @@ describe("GravityEasterEgg integration", () => {
     });
     expect(onBtn).not.toHaveBeenCalled();
     expect(onCmdK).not.toHaveBeenCalled();
+
+    // Step some frames so clone falls, then grip & throw via pointer events
+    const now = flushFrames(30);
+    const transformBeforeGrab = clone.style.transform;
+
+    act(() => {
+      clone.dispatchEvent(
+        new MouseEvent("pointerdown", {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          clientX: 110,
+          clientY: 160,
+        }),
+      );
+    });
+    expect(portal.classList.contains("is-grabbing")).toBe(true);
+    expect(clone.style.zIndex).toBe("20");
+
+    act(() => {
+      window.dispatchEvent(
+        new MouseEvent("pointermove", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 400,
+          clientY: 120,
+        }),
+      );
+    });
+    flushFrames(10, now);
+    expect(clone.style.transform).not.toBe(transformBeforeGrab);
+
+    act(() => {
+      window.dispatchEvent(
+        new MouseEvent("pointerup", {
+          bubbles: true,
+          cancelable: true,
+          clientX: 460,
+          clientY: 90,
+        }),
+      );
+    });
+    expect(portal.classList.contains("is-grabbing")).toBe(false);
+    expect(clone.style.zIndex).toBe("");
 
     // Escape reverts cleanly
     await act(async () => {
@@ -341,17 +405,7 @@ describe("GravityEasterEgg integration", () => {
       document.querySelector('[data-gravity-portal="true"]'),
     ).toBeInTheDocument();
 
-    // Advance rAF frames (~5 seconds at 60Hz) until bodies settle and sleep
-    let now = performance.now();
-    for (let frame = 0; frame < 320; frame += 1) {
-      if (rafQueue.size === 0) break;
-      const callbacks = Array.from(rafQueue.entries());
-      rafQueue.clear();
-      now += 16.666;
-      for (const [, cb] of callbacks) {
-        cb(now);
-      }
-    }
+    flushFrames(360);
 
     // Once allSleeping() === true, rAF stops scheduling new frames (0% idle CPU)
     expect(rafQueue.size).toBe(0);

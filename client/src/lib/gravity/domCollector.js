@@ -1,124 +1,183 @@
-export const MAX_BODIES = 55;
+export const MAX_BODIES = 180;
 
-const MIN_ELEMENT_SIZE = 12;
-const MAX_WIDTH_RATIO = 0.85;
-const MAX_HEIGHT_RATIO = 0.65;
-const MAX_DIV_CARD_WIDTH = 540;
-const MAX_DIV_CARD_HEIGHT = 320;
+const MIN_ELEMENT_SIZE = 10;
+const MAX_WIDTH_RATIO = 0.94;
+const MAX_HEIGHT_RATIO = 0.62;
+const MAX_CARD_HEIGHT = 420;
+const OVERLAP_TOLERANCE_PX = 6;
 
-const EXCLUDED_TAGS = new Set([
-  "HTML",
-  "BODY",
+const SKIP_TAGS = new Set([
   "HEAD",
   "SCRIPT",
   "STYLE",
   "NOSCRIPT",
   "META",
   "LINK",
+  "TEMPLATE",
+  "BR",
+  "WBR",
+]);
+
+const STRUCTURAL_SHELL_TAGS = new Set([
+  "HTML",
+  "BODY",
   "HEADER",
   "ASIDE",
   "MAIN",
   "NAV",
-  "SVG",
-  "PATH",
 ]);
 
-const CANDIDATE_SELECTOR = [
-  "header > div:first-child",
-  "header button",
-  "aside > div:first-child",
-  "aside a",
-  "aside button",
-  'aside [role="status"]',
-  "main h1",
-  "main h2",
-  "main article",
-  "main pre",
-  "main .recharts-wrapper",
-  "main .glass-panel",
-  'main [role="tab"]',
-  "main button",
-  "main a",
-  "main input",
-  "main textarea",
-  "main select",
-  "[data-gravity-target]",
-  ".glass-panel",
-  ".recharts-wrapper",
-  "article",
-  "pre",
-  "h1",
+const ATOMIC_INTERACTIVE_TAGS = new Set([
+  "BUTTON",
+  "A",
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "KBD",
+  "IMG",
+  "PRE",
+]);
+
+const ATOMIC_ROLES = new Set([
   "button",
-  "a",
-  "input",
-  "textarea",
-  "select",
-  '[role="tab"]',
-  '[class*="rounded-"][class*="border"]',
-  '[class*="rounded-"][class*="shadow"]',
-].join(", ");
+  "tab",
+  "switch",
+  "checkbox",
+  "radio",
+  "status",
+]);
+
+const ATOMIC_TEXT_TAGS = new Set(["H1", "H2", "H3", "H4", "P", "LABEL"]);
 
 function isTransparentColor(color) {
   if (!color || color === "transparent") return true;
   if (color === "rgba(0, 0, 0, 0)" || color === "rgba(0,0,0,0)") return true;
-  const rgbaMatch = color.match(/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)/i);
+  const rgbaMatch = color.match(
+    /rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)/i,
+  );
   if (rgbaMatch && Number.parseFloat(rgbaMatch[1]) === 0) return true;
   return false;
 }
 
-function hasVisibleSurface(el, style) {
-  if (
-    el.hasAttribute("data-gravity-target") ||
-    el.classList.contains("glass-panel") ||
-    el.classList.contains("recharts-wrapper") ||
-    el.getAttribute("role") === "status"
-  ) {
-    return true;
-  }
+function hasAllSidesBorder(style) {
+  const sides = [
+    [style.borderTopWidth, style.borderTopStyle],
+    [style.borderRightWidth, style.borderRightStyle],
+    [style.borderBottomWidth, style.borderBottomStyle],
+    [style.borderLeftWidth, style.borderLeftStyle],
+  ];
+  return sides.every(
+    ([w, s]) => (Number.parseFloat(w) || 0) > 0 && s && s !== "none",
+  );
+}
 
-  if (!isTransparentColor(style.backgroundColor)) {
-    return true;
+function parseBorderRadiusPx(rect, style) {
+  const raw = style.borderTopLeftRadius || style.borderRadius || "0";
+  if (!raw) return 0;
+  const minDim = Math.min(rect.width, rect.height);
+  if (raw.trim().endsWith("%")) {
+    return (Number.parseFloat(raw) / 100) * minDim;
   }
-
-  const borderTop = Number.parseFloat(style.borderTopWidth) || 0;
-  const borderLeft = Number.parseFloat(style.borderLeftWidth) || 0;
-  if (
-    (borderTop > 0 && style.borderTopStyle !== "none") ||
-    (borderLeft > 0 && style.borderLeftStyle !== "none")
-  ) {
-    return true;
-  }
-
-  if (style.boxShadow && style.boxShadow !== "none") {
-    return true;
-  }
-
-  // Fallback for card classes in environments without computed CSS stylesheets
-  const className = typeof el.className === "string" ? el.className : "";
-  if (
-    /\bbg-(card|white|accent-|presence-)/.test(className) ||
-    /\bborder\b/.test(className)
-  ) {
-    return true;
-  }
-
-  return false;
+  const px = Number.parseFloat(raw);
+  return Number.isFinite(px) ? Math.min(px, minDim * 0.5) : 0;
 }
 
 function isRoundShape(rect, style) {
-  const rawRadius = style.borderTopLeftRadius || style.borderRadius || "0";
-  if (!rawRadius) return false;
-
   const minDim = Math.min(rect.width, rect.height);
-  if (rawRadius.trim().endsWith("%")) {
-    return Number.parseFloat(rawRadius) >= 45;
-  }
-
-  const px = Number.parseFloat(rawRadius);
-  return Number.isFinite(px) && px >= minDim * 0.5 - 1;
+  const radiusPx = parseBorderRadiusPx(rect, style);
+  return minDim > 0 && radiusPx >= minDim * 0.5 - 1;
 }
 
-function sanitizeClone(clone, rect, style) {
+function hasCardSurface(el, style, rect) {
+  if (
+    el.hasAttribute("data-gravity-target") ||
+    el.tagName === "ARTICLE" ||
+    el.classList.contains("glass-panel") ||
+    el.classList.contains("recharts-wrapper")
+  ) {
+    return true;
+  }
+
+  const className = typeof el.className === "string" ? el.className : "";
+  const radius = parseBorderRadiusPx(rect, style);
+  const hasShadow = Boolean(style.boxShadow && style.boxShadow !== "none");
+  const hasBg = !isTransparentColor(style.backgroundColor);
+  const fullBorder = hasAllSidesBorder(style);
+  const hasRoundedClass = /\brounded-(md|lg|xl|2xl|3xl|full)\b/.test(className);
+  const hasCardClass =
+    /\bbg-(card|white|surface|accent-|presence-)/.test(className) &&
+    (/\bborder\b/.test(className) || hasRoundedClass || hasShadow);
+
+  if (fullBorder && (hasBg || radius >= 4 || hasShadow || hasRoundedClass)) {
+    return true;
+  }
+
+  if (hasBg && (radius >= 6 || hasShadow || hasRoundedClass)) {
+    return true;
+  }
+
+  return hasCardClass;
+}
+
+function isMultiCardContainer(el) {
+  // Avoid grabbing a grid/list wrapper that contains multiple distinct cards
+  const nestedCards = el.querySelectorAll(
+    'article, .glass-panel, [class*="rounded-xl"][class*="border"]',
+  );
+  let directOrSubCards = 0;
+  for (let i = 0; i < nestedCards.length; i += 1) {
+    if (nestedCards[i] !== el) {
+      directOrSubCards += 1;
+      if (directOrSubCards >= 2) return true;
+    }
+  }
+  return false;
+}
+
+function hasDirectText(el) {
+  const nodes = el.childNodes;
+  for (let i = 0; i < nodes.length; i += 1) {
+    if (nodes[i].nodeType === 3 && nodes[i].nodeValue?.trim()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function containsInteractiveElement(el) {
+  return Boolean(
+    el.querySelector(
+      'button, a, input, textarea, select, [role="button"], [role="tab"]',
+    ),
+  );
+}
+
+function isVisibleInViewport(rect, style, vw, vh) {
+  if (style.display === "none" || style.visibility === "hidden") return false;
+  if (style.opacity !== "" && Number.parseFloat(style.opacity) === 0) {
+    return false;
+  }
+  if (rect.width < MIN_ELEMENT_SIZE || rect.height < MIN_ELEMENT_SIZE) {
+    return false;
+  }
+  if (
+    rect.right <= 0 ||
+    rect.left >= vw ||
+    rect.bottom <= 0 ||
+    rect.top >= vh
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function rectsOverlap(a, b, tolerance = OVERLAP_TOLERANCE_PX) {
+  const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+  const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+  return overlapX > tolerance && overlapY > tolerance;
+}
+
+function sanitizeClone(clone, rect, style, gravityId) {
   clone.removeAttribute("id");
   const descendantsWithId = clone.querySelectorAll("[id]");
   for (let i = 0; i < descendantsWithId.length; i += 1) {
@@ -126,6 +185,8 @@ function sanitizeClone(clone, rect, style) {
   }
 
   clone.setAttribute("aria-hidden", "true");
+  clone.setAttribute("data-gravity-body", "true");
+  clone.setAttribute("data-gravity-id", gravityId);
   clone.tabIndex = -1;
   if ("disabled" in clone && typeof clone.disabled === "boolean") {
     clone.disabled = true;
@@ -150,7 +211,10 @@ function sanitizeClone(clone, rect, style) {
   cs.height = `${rect.height}px`;
   cs.margin = "0";
   cs.boxSizing = "border-box";
-  cs.pointerEvents = "none";
+  cs.pointerEvents = "auto";
+  cs.cursor = "grab";
+  cs.touchAction = "none";
+  cs.userSelect = "none";
   cs.transformOrigin = "center center";
   cs.willChange = "transform";
   cs.transition = "none";
@@ -164,8 +228,9 @@ function sanitizeClone(clone, rect, style) {
 }
 
 /**
- * Collects visible, non-overlapping UI elements using strictly batched DOM reads
- * followed by pure JS filtering/deduplication and a single batched write/clone pass.
+ * Collects all visible cards and small UI components using strictly batched
+ * read-only tree traversal followed by overlap deduplication and batched
+ * clone/hide writes.
  *
  * @param {{
  *   root?: Element | null,
@@ -193,68 +258,156 @@ export function collectGravityElements(options = {}) {
   const vh = options.viewportHeight ?? window.innerHeight;
   const maxBodies = options.maxBodies ?? MAX_BODIES;
 
-  // Phase 1: Batched Read Pass (zero DOM writes)
-  const candidates = root.querySelectorAll(CANDIDATE_SELECTOR);
-  const measured = [];
+  // Phase 1: Batched Read-Only Top-Down Tree Walk (zero DOM writes)
+  const measuredCandidates = [];
 
-  for (let i = 0; i < candidates.length; i += 1) {
-    const el = candidates[i];
-    if (EXCLUDED_TAGS.has(el.tagName)) continue;
-    if (el.id === "root" || el.id === "app-main-scroll") continue;
-    if (el.closest?.("[data-gravity-portal]")) continue;
+  const visit = (el) => {
+    if (!el || el.nodeType !== 1) return;
+    const tag = el.tagName;
+    if (SKIP_TAGS.has(tag)) return;
+    if (el.hasAttribute("data-gravity-portal")) return;
+
+    const style = window.getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden") return;
+    if (style.opacity !== "" && Number.parseFloat(style.opacity) === 0) return;
+
+    const isShell =
+      STRUCTURAL_SHELL_TAGS.has(tag) ||
+      el.id === "root" ||
+      el.id === "app-main-scroll";
+
+    if (isShell) {
+      const children = el.children;
+      for (let i = 0; i < children.length; i += 1) {
+        visit(children[i]);
+      }
+      return;
+    }
 
     const rect = el.getBoundingClientRect();
-    const style = window.getComputedStyle(el);
+    const withinMaxBox =
+      rect.width <= vw * MAX_WIDTH_RATIO &&
+      rect.height <= Math.min(vh * MAX_HEIGHT_RATIO, MAX_CARD_HEIGHT);
 
-    measured.push({ el, rect, style });
-  }
+    // 1. Atomic interactive controls, media, code blocks, charts
+    const role = el.getAttribute("role");
+    const isAtomic =
+      ATOMIC_INTERACTIVE_TAGS.has(tag) ||
+      ATOMIC_ROLES.has(role) ||
+      el.classList.contains("recharts-wrapper") ||
+      el.hasAttribute("data-gravity-target");
 
-  // Phase 2: Filter, Ancestor/Descendant Deduplicate, and Cap
+    if (isAtomic) {
+      if (
+        isVisibleInViewport(rect, style, vw, vh) &&
+        rect.width <= vw * MAX_WIDTH_RATIO &&
+        rect.height <= vh * MAX_HEIGHT_RATIO
+      ) {
+        measuredCandidates.push({ el, rect, style });
+        return;
+      }
+      // Oversized wrapper with interactive role: descend instead
+      const children = el.children;
+      for (let i = 0; i < children.length; i += 1) {
+        visit(children[i]);
+      }
+      return;
+    }
+
+    // 2. Standalone SVG icon
+    if (tag === "SVG") {
+      if (isVisibleInViewport(rect, style, vw, vh) && withinMaxBox) {
+        measuredCandidates.push({ el, rect, style });
+      }
+      return;
+    }
+
+    // 3. Headings, paragraphs, standalone labels (only if no nested interactive controls)
+    if (ATOMIC_TEXT_TAGS.has(tag)) {
+      if (
+        !containsInteractiveElement(el) &&
+        isVisibleInViewport(rect, style, vw, vh) &&
+        withinMaxBox &&
+        el.textContent?.trim()
+      ) {
+        measuredCandidates.push({ el, rect, style });
+        return;
+      }
+    }
+
+    // 4. Pill / badge / leaf span or small inline-block chip
+    if (tag === "SPAN" || tag === "SMALL" || tag === "STRONG" || tag === "TIME") {
+      const hasSurface = hasCardSurface(el, style, rect);
+      const isLeaf = el.children.length === 0 || hasSurface;
+      if (
+        isLeaf &&
+        !containsInteractiveElement(el) &&
+        isVisibleInViewport(rect, style, vw, vh) &&
+        rect.width <= 360 &&
+        rect.height <= 96 &&
+        (hasSurface || el.textContent?.trim())
+      ) {
+        measuredCandidates.push({ el, rect, style });
+        return;
+      }
+    }
+
+    // 5. Card / visual surface container (ConversationCard, EntityCard, Settings/Sync cards, etc.)
+    if (
+      withinMaxBox &&
+      isVisibleInViewport(rect, style, vw, vh) &&
+      hasCardSurface(el, style, rect) &&
+      !isMultiCardContainer(el)
+    ) {
+      measuredCandidates.push({ el, rect, style });
+      return;
+    }
+
+    // 6. Leaf div with direct text and no element children (e.g. stat text or empty-state caption)
+    if (
+      el.children.length === 0 &&
+      hasDirectText(el) &&
+      isVisibleInViewport(rect, style, vw, vh) &&
+      withinMaxBox
+    ) {
+      measuredCandidates.push({ el, rect, style });
+      return;
+    }
+
+    // Otherwise, layout wrapper -> descend into children
+    const children = el.children;
+    for (let i = 0; i < children.length; i += 1) {
+      visit(children[i]);
+    }
+  };
+
+  visit(root);
+
+  // Phase 2: Deduplicate ancestor/descendant & overlapping boxes, then cap
   const selected = [];
 
-  for (let i = 0; i < measured.length; i += 1) {
+  for (let i = 0; i < measuredCandidates.length; i += 1) {
     if (selected.length >= maxBodies) break;
 
-    const { el, rect, style } = measured[i];
+    const candidate = measuredCandidates[i];
+    const { el, rect } = candidate;
 
-    if (style.display === "none" || style.visibility === "hidden") continue;
-    if (style.opacity !== "" && Number.parseFloat(style.opacity) === 0) continue;
-
-    if (rect.width < MIN_ELEMENT_SIZE || rect.height < MIN_ELEMENT_SIZE) continue;
-    if (rect.right <= 0 || rect.left >= vw || rect.bottom <= 0 || rect.top >= vh) {
-      continue;
-    }
-    if (rect.width > vw * MAX_WIDTH_RATIO || rect.height > vh * MAX_HEIGHT_RATIO) {
-      continue;
-    }
-
-    if (el.tagName === "DIV") {
-      const isSpecialSurface =
-        el.classList.contains("glass-panel") ||
-        el.classList.contains("recharts-wrapper") ||
-        el.hasAttribute("data-gravity-target");
-
-      if (!isSpecialSurface && (rect.width > MAX_DIV_CARD_WIDTH || rect.height > MAX_DIV_CARD_HEIGHT)) {
-        continue;
-      }
-
-      if (!hasVisibleSurface(el, style)) {
-        continue;
-      }
-    }
-
-    // Strict no-ancestor / no-descendant overlap
-    let overlapsHierarchy = false;
+    let conflicts = false;
     for (let j = 0; j < selected.length; j += 1) {
-      const existing = selected[j].el;
-      if (existing === el || existing.contains(el) || el.contains(existing)) {
-        overlapsHierarchy = true;
+      const existing = selected[j];
+      if (
+        existing.el === el ||
+        existing.el.contains(el) ||
+        el.contains(existing.el) ||
+        rectsOverlap(existing.rect, rect)
+      ) {
+        conflicts = true;
         break;
       }
     }
-    if (overlapsHierarchy) continue;
+    if (conflicts) continue;
 
-    selected.push({ el, rect, style });
+    selected.push(candidate);
   }
 
   // Phase 3: Batched Write & Clone Pass
@@ -264,6 +417,7 @@ export function collectGravityElements(options = {}) {
 
   for (let i = 0; i < selected.length; i += 1) {
     const { el, rect, style } = selected[i];
+    const gravityId = `gravity-body-${i + 1}`;
 
     restorationMap.set(el, {
       visibility: el.style.visibility,
@@ -271,17 +425,19 @@ export function collectGravityElements(options = {}) {
     });
 
     const clone = el.cloneNode(true);
-    sanitizeClone(clone, rect, style);
+    sanitizeClone(clone, rect, style, gravityId);
     el.style.visibility = "hidden";
 
     fragment.appendChild(clone);
 
     items.push({
+      id: gravityId,
       el,
       clone,
       rect,
       initialX: rect.left + rect.width * 0.5,
       initialY: rect.top + rect.height * 0.5,
+      borderRadius: parseBorderRadiusPx(rect, style),
       isRound: isRoundShape(rect, style),
     });
   }
