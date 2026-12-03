@@ -1,0 +1,113 @@
+name: Build Desktop Executables
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional tag/label for artifact bundle"
+        required: false
+        default: "manual"
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  test:
+    name: Test & Lint (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix server ci
+          npm --prefix client ci
+
+      - name: Lint
+        if: matrix.os == 'ubuntu-latest'
+        run: npm run lint
+
+      - name: Run tests
+        run: npm test
+
+  package:
+    name: Package (${{ matrix.platform }})
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-latest
+            script: dist:linux
+          - platform: windows
+            os: windows-latest
+            script: dist:win
+          - platform: macos
+            os: macos-latest
+            script: dist:mac
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Linux packaging tools (rpmbuild, bsdtar)
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm libarchive-tools
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix server ci
+          npm --prefix client ci
+
+      - name: Prune server devDependencies for smaller bundles
+        run: npm --prefix server prune --omit=dev
+
+      - name: Build packed executables
+        env:
+          ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID: ${{ secrets.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID }}
+          ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET: ${{ secrets.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' && 'true' || 'false' }}
+        run: |
+          npm run ${{ matrix.script }}
+          if [ "${{ matrix.platform }}" = "linux" ]; then
+            npm run dist:pacman -- --skip-client-build
+          fi
+
+      - name: Upload packaged artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: antigravity-toolbox-${{ matrix.platform }}
+          path: |
+            dist-electron/*.AppImage
+            dist-electron/*.deb
+            dist-electron/*.rpm
+            dist-electron/*.pacman
+            dist-electron/*.tar.gz
+            dist-electron/*.exe
+            dist-electron/*.zip
+            dist-electron/*.dmg
+            dist-electron/*.blockmap
+            dist-electron/latest*.yml
+          if-no-files-found: error

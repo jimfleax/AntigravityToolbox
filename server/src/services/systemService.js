@@ -296,6 +296,151 @@ export async function getSystemStatus(db, rootDir) {
   };
 }
 
+const VALID_SUMMARIES_PROFILES = new Set(["summaries_v3", "summaries_legacy"]);
+
+const BOOT_FAILURE_CATALOG = Object.freeze({
+  DATA_DIR_MISSING: {
+    severity: "warning",
+    title: "Antigravity workspace data wasn't found",
+    message:
+      "Antigravity Toolbox couldn't locate your local Antigravity data folder on this device. Without workspace data to read from, the dashboard can't open yet.",
+    tip: "Open Antigravity (IDE or CLI) once and start a brief session so it creates your local workspace folder, or point your data folder setting to an existing backup, then check again.",
+  },
+  INDEX_MISSING: {
+    severity: "warning",
+    title: "Session history index is missing",
+    message:
+      "Your Antigravity folder was found, but the session index needed to load conversations and projects isn't there yet. The dashboard needs this index before it can open.",
+    tip: "Launch Antigravity and start or open a session so it builds your conversation index, or restore your data from a backup, then check again.",
+  },
+  INDEX_UNREADABLE: {
+    severity: "error",
+    title: "Session history index couldn't be read",
+    message:
+      "Antigravity Toolbox found your session index file, but couldn't verify or open its contents right now. It may be incomplete, busy, or damaged.",
+    tip: "Close any running Antigravity sessions that might be updating the file and check again. If it still fails, restore from a recent backup or let Antigravity rebuild its index.",
+  },
+  WORKSPACE_DIRS_MISSING: {
+    severity: "warning",
+    title: "Essential workspace folders are missing",
+    message:
+      "Your Antigravity data folder exists, but the folders that store your conversation records and workspace files are missing. Without them, sessions and artifacts can't load.",
+    tip: "Open a session in Antigravity so those workspace folders are created, or restore a complete Antigravity data folder from backup, then check again.",
+  },
+});
+
+function buildMissingLabels(pathCheck, dbInspection) {
+  const labels = [];
+  if (!pathCheck.rootExists || !pathCheck.hasAnySurface) {
+    labels.push("Antigravity data folder");
+  }
+  if (!pathCheck.summariesDbExists) {
+    labels.push("Session history index");
+  } else if (
+    dbInspection &&
+    (!dbInspection.validSqlite ||
+      !VALID_SUMMARIES_PROFILES.has(dbInspection.profile))
+  ) {
+    labels.push("Readable session index");
+  }
+  if (!pathCheck.cliConversationsExists && !pathCheck.ideConversationsExists) {
+    labels.push("Conversation records folder");
+  }
+  if (!pathCheck.cliBrainExists && !pathCheck.ideBrainExists) {
+    labels.push("Workspace artifacts folder");
+  }
+  return labels;
+}
+
+/**
+ * Evaluates whether crucial local Antigravity paths and files are present and readable
+ * before allowing the UI to boot into the dashboard.
+ * Fast, side-effect-free, and exposes only non-sensitive plain-language guidance.
+ *
+ * @param {{ db?: object | null, rootDir?: string }} [options]
+ * @returns {{
+ *   ready: boolean,
+ *   status: 'ready' | 'unready',
+ *   reason: string,
+ *   severity: 'ok' | 'warning' | 'error',
+ *   title: string | null,
+ *   message: string | null,
+ *   tip: string | null,
+ *   missingLabels: string[],
+ *   checkedAt: string,
+ * }}
+ */
+export function evaluateBootReadiness({ db = null, rootDir } = {}) {
+  const checkedAt = new Date().toISOString();
+
+  // Injected test databases (e.g. :memory:) satisfy readiness when valid
+  if (db && typeof db.prepare === "function") {
+    return {
+      ready: true,
+      status: "ready",
+      reason: "READY",
+      severity: "ok",
+      title: null,
+      message: null,
+      tip: null,
+      missingLabels: [],
+      checkedAt,
+    };
+  }
+
+  const paths = getAntigravityPaths(rootDir);
+  const pathCheck = verifyPaths(paths);
+
+  let reason = null;
+  let dbInspection = null;
+
+  if (!pathCheck.rootExists || !pathCheck.hasAnySurface) {
+    reason = "DATA_DIR_MISSING";
+  } else if (!pathCheck.summariesDbExists) {
+    reason = "INDEX_MISSING";
+  } else {
+    dbInspection = inspectSqliteDatabase(paths.cli.summariesDb);
+    if (
+      !dbInspection.validSqlite ||
+      !VALID_SUMMARIES_PROFILES.has(dbInspection.profile)
+    ) {
+      reason = "INDEX_UNREADABLE";
+    } else if (
+      (!pathCheck.cliConversationsExists && !pathCheck.ideConversationsExists) ||
+      (!pathCheck.cliBrainExists && !pathCheck.ideBrainExists)
+    ) {
+      reason = "WORKSPACE_DIRS_MISSING";
+    }
+  }
+
+  if (!reason) {
+    return {
+      ready: true,
+      status: "ready",
+      reason: "READY",
+      severity: "ok",
+      title: null,
+      message: null,
+      tip: null,
+      missingLabels: [],
+      checkedAt,
+    };
+  }
+
+  const descriptor = BOOT_FAILURE_CATALOG[reason];
+  return {
+    ready: false,
+    status: "unready",
+    reason,
+    severity: descriptor.severity,
+    title: descriptor.title,
+    message: descriptor.message,
+    tip: descriptor.tip,
+    missingLabels: buildMissingLabels(pathCheck, dbInspection),
+    checkedAt,
+  };
+}
+
 /**
  * Executes SQLite PRAGMA quick_check to verify database health.
  * @param {object} db

@@ -370,6 +370,13 @@ describe("BootScreen & Sidebar", () => {
     await user.hover(conversationsLink);
     expect(preloadSpy).toHaveBeenCalledWith("/conversations");
 
+    const usageLink = screen.getByRole("link", {
+      name: /usage & quota/i,
+    });
+    expect(usageLink).toHaveAttribute("href", "/usage");
+    await user.hover(usageLink);
+    expect(preloadSpy).toHaveBeenCalledWith("/usage");
+
     const homeLink = screen.getByRole("link", { name: /^home$/i });
     const homeIndicator = homeLink.querySelector('span[aria-hidden="true"]');
     expect(homeIndicator.className).toContain("transition-opacity");

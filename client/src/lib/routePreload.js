@@ -15,6 +15,10 @@ export const routeLoaders = {
     import("../pages/SkillsPage.jsx").then((m) => ({
       default: m.default ?? m.SkillsPage,
     })),
+  "/usage": () =>
+    import("../pages/UsagePage.jsx").then((m) => ({
+      default: m.default ?? m.UsagePage,
+    })),
   "/sync": () =>
     import("../pages/SyncPage.jsx").then((m) => ({
       default: m.default ?? m.SyncPage,

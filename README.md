@@ -174,8 +174,30 @@ Copy `.env.example` to `.env` (or run `./scripts/setup-google-oauth.sh` for guid
 | `npm run electron`                 | Launch desktop Electron app                                                         |
 | `npm run build:electron`           | Run `scripts/build/build-electron.js --dir`                                         |
 | `npm run dist:dir`                 | Package unpacked Linux directory build (`dist-electron/linux-unpacked/`)            |
-| `npm run dist:rpm`                 | Package compressed RPM installer (`dist-electron/*.rpm`)                            |
-| `npm run dist:all`                 | Package both unpacked directory and RPM targets                                     |
+| `npm run dist:appimage`            | Package universal Linux AppImage (`dist-electron/*.AppImage`)                       |
+| `npm run dist:deb`                 | Package Debian/Ubuntu `.deb` (`dist-electron/*.deb`)                                |
+| `npm run dist:rpm`                 | Package Fedora/RHEL/openSUSE `.rpm` (`dist-electron/*.rpm`, requires `rpmbuild`)    |
+| `npm run dist:pacman`              | Package Arch/Manjaro `.pacman` (`dist-electron/*.pacman`, requires `bsdtar`)        |
+| `npm run dist:tar`                 | Package portable Linux `.tar.gz` (`dist-electron/*.tar.gz`)                         |
+| `npm run dist:linux`               | Package Linux `AppImage`, `deb`, `rpm`, and `tar.gz` targets                        |
+| `npm run dist:win`                 | Package Windows `nsis`, `portable`, and `zip` (best run on Windows/CI or with Wine) |
+| `npm run dist:win:cross`           | Cross-build Windows `portable` `.exe` and `zip` from Linux/macOS (no Wine required) |
+| `npm run dist:win:portable`        | Package standalone Windows portable `.exe`                                          |
+| `npm run dist:win:nsis`            | Package Windows NSIS installer `.exe`                                               |
+| `npm run dist:mac`                 | Package macOS `.dmg` and `.zip` for `arm64` & `x64` (must run on macOS)             |
+| `npm run dist:mac:zip`             | Package unsigned macOS `.zip` (`arm64` & `x64`, works on macOS and Linux)           |
+| `npm run dist:all`                 | Cross-build Linux (`AppImage`, `deb`, `rpm`, `tar.gz`), Windows (`portable`, `zip`), and macOS (`zip`) |
+
+### Cross-Platform Packaging Notes
+
+- **Build output**: All packaged binaries and installers are written to `dist-electron/`. Pass `-- --skip-client-build` to skip re-running Vite when `client/dist` is already built.
+- **Linux distros**:
+  - `AppImage` uses `electron-builder` toolset `1.0.3` (static runtime — no host `libfuse2` required on Ubuntu 24.04+/Fedora).
+  - `rpm` requires `rpmbuild` (`dnf install rpm-build` on Fedora, `apt install rpm` on Debian/Ubuntu).
+  - `pacman` requires `bsdtar` (`dnf install bsdtar` on Fedora, `apt install libarchive-tools` on Debian/Ubuntu).
+- **Windows**: `portable` (`.exe`) and `zip` cross-compile cleanly from Linux/macOS without Wine; `nsis` (`Setup.exe`) requires Windows (or a working system `wine` / `electronuserland/builder:wine` Docker container) for the uninstaller stub.
+- **macOS**: `.dmg` requires macOS (`hdiutil`); `.github/workflows/build-executables.yml` automates native `ubuntu-latest`, `windows-latest`, and `macos-latest` builds on tag push or manual dispatch.
+- **SQLite Runtime**: Electron 45 bundles Node v24 with built-in `node:sqlite`, and `server/src/db/connection.js` automatically falls back to `node:sqlite` when `better-sqlite3` is not compiled for the target OS/ABI.
 
 ---
 

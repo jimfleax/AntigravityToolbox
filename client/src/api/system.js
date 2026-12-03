@@ -1,6 +1,17 @@
 import { apiClient } from "./client.js";
 
 /**
+ * Public boot-time readiness check verifying crucial local Antigravity paths and files.
+ */
+export async function fetchSystemPreflight(options = {}) {
+  return apiClient("/api/system/preflight", {
+    skipAuthRedirect: true,
+    timeout: options.timeout ?? 8000,
+    signal: options.signal,
+  });
+}
+
+/**
  * Fetch real-time system diagnostics (driver, database, paths, terminal, system).
  */
 export async function fetchSystemStatus() {

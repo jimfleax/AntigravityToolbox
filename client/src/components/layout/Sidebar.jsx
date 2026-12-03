@@ -17,6 +17,7 @@ import {
   LayoutGrid,
   Radio,
   Cloud,
+  Gauge,
 } from "lucide-react";
 import { cn } from "../../lib/utils.js";
 import { useAuth } from "../../hooks/useAuth.jsx";
@@ -74,6 +75,16 @@ const NAV_ITEMS = [
     activePill: "bg-presence-warning-surface border-presence-warning-border",
     iconColor: "text-presence-warning",
     hoverBg: "hover:bg-presence-warning-surface/50",
+  },
+  {
+    to: "/usage",
+    label: "Usage & Quota",
+    icon: Gauge,
+    badge: null,
+    activeText: "text-accent-blue",
+    activePill: "bg-accent-blue-surface border-accent-blue-border",
+    iconColor: "text-google-blue",
+    hoverBg: "hover:bg-accent-blue-surface/45",
   },
   {
     to: "/sync",

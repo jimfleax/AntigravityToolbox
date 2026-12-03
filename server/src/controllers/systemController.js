@@ -6,6 +6,7 @@ import {
 } from "../db/connection.js";
 import { getAntigravityPaths } from "../config/paths.js";
 import {
+  evaluateBootReadiness,
   getSystemStatus,
   getSystemConfig,
   updateSystemConfig,
@@ -18,6 +19,32 @@ import {
   resolveRequestDb,
   resolveOptionalRequestDb,
 } from "../utils/httpError.js";
+
+/**
+ * Handles public boot-time readiness preflight check for crucial Antigravity paths and files.
+ * GET /api/system/preflight
+ */
+export function getSystemPreflightHandler(req, res, next) {
+  try {
+    res.set("Cache-Control", "no-store, max-age=0");
+    const rootDir = req.app.locals.rootDir;
+    const db = req.app.locals.db || null;
+    const readiness = evaluateBootReadiness({ db, rootDir });
+    if (readiness.ready && typeof req.app.locals.promoteDeferredHubDb === "function") {
+      try {
+        req.app.locals.promoteDeferredHubDb();
+      } catch (promoteErr) {
+        console.warn("[Preflight] Failed to promote deferred hub.db:", promoteErr?.message);
+      }
+    }
+    res.json({
+      success: true,
+      ...readiness,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
 
 /**
  * Handles fetching full diagnostic status for the Antigravity system.

@@ -12,7 +12,10 @@ export function normalizeApiPathname(rawUrl) {
 }
 
 export function isPublicApiPath(normalizedPath) {
-  if (normalizedPath === "/api/health") {
+  if (
+    normalizedPath === "/api/health" ||
+    normalizedPath === "/api/system/preflight"
+  ) {
     return true;
   }
   if (

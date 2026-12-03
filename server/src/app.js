@@ -13,6 +13,7 @@ import { createRestoreRouter } from "./routes/restoreRoutes.js";
 import { createRestorePlanStore } from "./services/restore/restorePlanStore.js";
 import { authMiddleware } from "./middleware/authMiddleware.js";
 import { getHubDb, openHubDb } from "./db/hubConnection.js";
+import { getAntigravityPaths } from "./config/paths.js";
 import { createSecretStore } from "./utils/secretStore.js";
 import { TokenRevokedError, redactSecrets } from "./utils/oauth/google.js";
 import { sendApiError } from "./utils/httpError.js";
@@ -87,6 +88,7 @@ export function createApp(dependencies = {}) {
     "driveAdapter",
     "oauthProvider",
     "electronHooks",
+    "usageService",
     "env",
   ];
   for (const key of diKeys) {
@@ -105,13 +107,73 @@ export function createApp(dependencies = {}) {
       env: app.locals.env || process.env,
     });
   }
+
+  const startSchedulerIfEnabled = () => {
+    if (
+      !isVitest &&
+      dependencies.enableScheduler === true &&
+      !app.locals._schedulerStarted
+    ) {
+      app.locals._schedulerStarted = true;
+      const schedulerAdapter =
+        app.locals.driveAdapter ||
+        createDriveStorageAdapter({
+          credentialProvider: createHubDriveCredentialProvider({
+            hubDb: app.locals.hubDb,
+            secretStore: app.locals.secretStore,
+          }),
+          hubDb: app.locals.hubDb,
+          secretStore: app.locals.secretStore,
+          env: app.locals.env || process.env,
+        });
+      startBackupScheduler({
+        hubDb: app.locals.hubDb,
+        secretStore: app.locals.secretStore,
+        driveAdapter: schedulerAdapter,
+        rootDir: app.locals.rootDir,
+      });
+    }
+  };
+
   if (app.locals.hubDb === undefined) {
     if (isVitest && !app.locals.rootDir && !process.env.ANTIGRAVITY_DATA_DIR) {
       app.locals.hubDb = openHubDb({ path: ":memory:" });
     } else {
-      app.locals.hubDb = getHubDb({ rootDir: app.locals.rootDir });
+      const resolvedPaths = getAntigravityPaths(app.locals.rootDir);
+      if (!fs.existsSync(resolvedPaths.geminiRoot)) {
+        // Defer creating ~/.gemini/antigravity-hub/hub.db until Antigravity's root folder exists
+        app.locals.hubDb = openHubDb({ path: ":memory:" });
+        app.locals._hubDbDeferred = true;
+      } else {
+        try {
+          app.locals.hubDb = getHubDb({ rootDir: app.locals.rootDir });
+        } catch {
+          app.locals.hubDb = openHubDb({ path: ":memory:" });
+          app.locals._hubDbDeferred = true;
+        }
+      }
     }
   }
+
+  app.locals.promoteDeferredHubDb = () => {
+    if (!app.locals._hubDbDeferred) return;
+    const resolvedPaths = getAntigravityPaths(app.locals.rootDir);
+    if (!fs.existsSync(resolvedPaths.geminiRoot)) return;
+    const previousDb = app.locals.hubDb;
+    const realHubDb = getHubDb({ rootDir: app.locals.rootDir });
+    app.locals.hubDb = realHubDb;
+    app.locals._hubDbDeferred = false;
+    app.locals._defaultDriveAdapter = null;
+    app.locals.syncJobManager =
+      dependencies.syncJobManager ||
+      createSyncJobManager({ hubDb: app.locals.hubDb });
+    if (previousDb && typeof previousDb.close === "function") {
+      try {
+        previousDb.close();
+      } catch {}
+    }
+    startSchedulerIfEnabled();
+  };
 
   function resolveDriveAdapter(req) {
     if (req.app.locals.driveAdapter !== undefined) {
@@ -140,24 +202,8 @@ export function createApp(dependencies = {}) {
   app.locals.restorePlanStore =
     dependencies.restorePlanStore || createRestorePlanStore();
 
-  if (!isVitest && dependencies.enableScheduler === true) {
-    const schedulerAdapter =
-      app.locals.driveAdapter ||
-      createDriveStorageAdapter({
-        credentialProvider: createHubDriveCredentialProvider({
-          hubDb: app.locals.hubDb,
-          secretStore: app.locals.secretStore,
-        }),
-        hubDb: app.locals.hubDb,
-        secretStore: app.locals.secretStore,
-        env: app.locals.env || process.env,
-      });
-    startBackupScheduler({
-      hubDb: app.locals.hubDb,
-      secretStore: app.locals.secretStore,
-      driveAdapter: schedulerAdapter,
-      rootDir: app.locals.rootDir,
-    });
+  if (!app.locals._hubDbDeferred) {
+    startSchedulerIfEnabled();
   }
 
   app.use(

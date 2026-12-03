@@ -14,7 +14,7 @@ import { ToastProvider } from "./components/ui/toast.jsx";
 import { ContextMenuProvider } from "./components/ui/context-menu.jsx";
 
 import { AppLayout } from "./components/layout/AppLayout.jsx";
-import { BootScreen } from "./components/layout/BootScreen.jsx";
+import { BootPreflightGate } from "./components/layout/BootPreflightGate.jsx";
 import { GravityEasterEggController } from "./components/easter-egg/GravityEasterEggController.jsx";
 import { ErrorBoundary } from "./components/common/ErrorBoundary.jsx";
 import { PageSkeleton } from "./components/common/PageSkeleton.jsx";
@@ -25,6 +25,7 @@ const HomePage = React.lazy(routeLoaders["/"]);
 const ConversationsPage = React.lazy(routeLoaders["/conversations"]);
 const ArtifactsPage = React.lazy(routeLoaders["/artifacts"]);
 const SkillsPage = React.lazy(routeLoaders["/skills"]);
+const UsagePage = React.lazy(routeLoaders["/usage"]);
 const TranscriptPage = React.lazy(routeLoaders["/transcript"]);
 const SyncPage = React.lazy(routeLoaders["/sync"]);
 const SettingsPage = React.lazy(routeLoaders["/settings"]);
@@ -97,6 +98,7 @@ export function AppRoutes() {
           <Route path="conversations" element={<ConversationsPage />} />
           <Route path="artifacts" element={<ArtifactsPage />} />
           <Route path="skills" element={<SkillsPage />} />
+          <Route path="usage" element={<UsagePage />} />
           <Route path="conversations/:id" element={<TranscriptPage />} />
           <Route path="sync" element={<SyncPage />} />
           <Route path="settings" element={<SettingsPage />} />
@@ -113,13 +115,14 @@ export function App() {
       <AppQueryProvider>
         <ToastProvider>
           <BrowserRouter>
-            <AuthProvider>
-              <ContextMenuProvider>
-                <BootScreen />
-                <AppRoutes />
-                <GravityEasterEggController />
-              </ContextMenuProvider>
-            </AuthProvider>
+            <ContextMenuProvider>
+              <BootPreflightGate>
+                <AuthProvider>
+                  <AppRoutes />
+                  <GravityEasterEggController />
+                </AuthProvider>
+              </BootPreflightGate>
+            </ContextMenuProvider>
           </BrowserRouter>
         </ToastProvider>
       </AppQueryProvider>

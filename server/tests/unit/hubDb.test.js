@@ -27,11 +27,11 @@ describe("hubDb & hubConnection.js", () => {
   });
 
   it.each(["better-sqlite3", "node:sqlite"])(
-    "opens hub.db with WAL, foreign_keys=ON, busy_timeout=5000 and v2 schema using %s",
+    "opens hub.db with WAL, foreign_keys=ON, busy_timeout=5000 and v3 schema using %s",
     (driver) => {
       const db = openHubDb({ rootDir: tmpDir, driver });
       expect(db.driver).toBe(driver);
-      expect(getHubSchemaVersion(db)).toBe(2);
+      expect(getHubSchemaVersion(db)).toBe(3);
 
       const fk = db.pragma("foreign_keys");
       const fkVal = Array.isArray(fk)
@@ -68,6 +68,7 @@ describe("hubDb & hubConnection.js", () => {
         "schema_migrations",
         "sessions",
         "sync_configs",
+        "usage_snapshots",
         "users",
       ]);
 

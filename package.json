@@ -5,6 +5,8 @@
   "productName": "Antigravity Toolbox",
   "desktopName": "com.google.antigravity.conversations",
   "author": "Antigravity Team <antigravity@local>",
+  "homepage": "https://github.com/jimfleax/AntigravityConversations",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "main": "electron/main.js",
@@ -22,8 +24,19 @@
     "build": "npm --prefix client run build",
     "build:electron": "node scripts/build/build-electron.js --dir",
     "dist:dir": "node scripts/build/build-electron.js --linux dir",
+    "dist:appimage": "node scripts/build/build-electron.js --linux AppImage",
+    "dist:deb": "node scripts/build/build-electron.js --linux deb",
     "dist:rpm": "node scripts/build/build-electron.js --linux rpm",
-    "dist:all": "node scripts/build/build-electron.js --linux dir rpm",
+    "dist:pacman": "node scripts/build/build-electron.js --linux pacman",
+    "dist:tar": "node scripts/build/build-electron.js --linux tar.gz",
+    "dist:linux": "node scripts/build/build-electron.js --linux AppImage deb rpm tar.gz",
+    "dist:win": "node scripts/build/build-electron.js --win nsis portable zip",
+    "dist:win:cross": "node scripts/build/build-electron.js --win portable zip",
+    "dist:win:nsis": "node scripts/build/build-electron.js --win nsis",
+    "dist:win:portable": "node scripts/build/build-electron.js --win portable",
+    "dist:mac": "node scripts/build/build-electron.js --mac dmg zip --arm64 --x64",
+    "dist:mac:zip": "node scripts/build/build-electron.js --mac zip --arm64 --x64",
+    "dist:all": "node scripts/build/build-electron.js --linux AppImage deb rpm tar.gz --win portable zip --mac zip",
     "rebuild": "electron-rebuild -m server -w better-sqlite3",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -34,9 +47,17 @@
   "build": {
     "appId": "com.google.antigravity.conversations",
     "productName": "Antigravity Toolbox",
+    "copyright": "Copyright © 2026 Antigravity Team",
     "directories": {
       "output": "dist-electron"
     },
+    "toolsets": {
+      "winCodeSign": "1.1.0",
+      "appimage": "1.0.3",
+      "nsis": "1.2.1",
+      "wine": "1.0.1"
+    },
+    "npmRebuild": false,
     "asar": true,
     "asarUnpack": [
       "**/node_modules/better-sqlite3/**"
@@ -53,8 +74,11 @@
       "maintainer": "Antigravity Team <antigravity@local>",
       "vendor": "Antigravity Team",
       "target": [
-        "dir",
-        "rpm"
+        "AppImage",
+        "deb",
+        "rpm",
+        "pacman",
+        "tar.gz"
       ],
       "category": "Development",
       "packageCategory": "Development",
@@ -64,14 +88,85 @@
       "syncDesktopName": true,
       "icon": "electron/assets/icons"
     },
+    "appImage": {
+      "artifactName": "${name}-${version}-${arch}.${ext}"
+    },
+    "deb": {
+      "packageCategory": "devel",
+      "priority": "optional",
+      "compression": "xz"
+    },
     "rpm": {
       "packageCategory": "Development",
       "vendor": "Antigravity Team",
       "synopsis": "Antigravity Conversation Manager & Transcript Hub",
-      "fpm": [
-        "--rpm-compression",
-        "xz"
+      "compression": "xz"
+    },
+    "pacman": {
+      "packageCategory": "Development",
+      "compression": "zstd"
+    },
+    "win": {
+      "icon": "electron/assets/icon.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
       ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Antigravity Toolbox",
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}-${arch}.${ext}"
+    },
+    "mac": {
+      "icon": "electron/assets/icons",
+      "category": "public.app-category.developer-tools",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "dmg": {
+      "title": "${productName} ${version}",
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
     }
   },
   "devDependencies": {

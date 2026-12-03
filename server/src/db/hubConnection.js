@@ -138,6 +138,20 @@ const MIGRATIONS = [
       );
     },
   },
+  {
+    version: 3,
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS usage_snapshots (
+          cache_key TEXT PRIMARY KEY,
+          payload_json TEXT NOT NULL,
+          source_ide TEXT,
+          fetched_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 export function getHubSchemaVersion(db) {

@@ -31,6 +31,7 @@ import {
   openTerminalDirectoryHandler,
 } from "../controllers/operationsController.js";
 import {
+  getSystemPreflightHandler,
   getSystemStatusHandler,
   getSystemConfigHandler,
   updateSystemConfigHandler,
@@ -39,6 +40,11 @@ import {
   getStorageBreakdownHandler,
   storageCleanHandler,
 } from "../controllers/systemController.js";
+import {
+  getUsageStatusHandler,
+  clearUsageCacheHandler,
+  launchAntigravityHandler,
+} from "../controllers/usageController.js";
 
 const router = Router();
 
@@ -46,6 +52,7 @@ const router = Router();
 router.get("/search", searchConversations);
 
 // System diagnostics, config & maintenance
+router.get("/system/preflight", getSystemPreflightHandler);
 router.get("/system/status", getSystemStatusHandler);
 router.get("/system/config", getSystemConfigHandler);
 router.post("/system/config", updateSystemConfigHandler);
@@ -53,6 +60,11 @@ router.post("/system/check-db", checkDatabaseHandler);
 router.post("/system/refresh-db", refreshDatabaseHandler);
 router.get("/system/storage", getStorageBreakdownHandler);
 router.post("/system/storage/clean", storageCleanHandler);
+
+// Language server usage & quota
+router.get("/usage", getUsageStatusHandler);
+router.delete("/usage/cache", clearUsageCacheHandler);
+router.post("/usage/launch", launchAntigravityHandler);
 
 // Directory operations
 router.post("/operations/open-directory", openDirectoryHandler);
