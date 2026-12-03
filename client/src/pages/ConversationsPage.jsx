@@ -12,7 +12,7 @@ import { ConversationListSkeleton } from "../components/common/Skeletons.jsx";
 import { InfiniteScrollSentinel } from "../components/common/InfiniteScrollSentinel.jsx";
 import { useToast } from "../components/ui/toast.jsx";
 import { useContextMenu } from "../components/ui/context-menu.jsx";
-import { useSettings } from "../hooks/useSettings.js";
+import { useSettings, resolvePollingInterval } from "../hooks/useSettings.js";
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch.js";
 import { useClipboardAction } from "../hooks/useClipboardAction.js";
 import {
@@ -39,6 +39,7 @@ import { cn } from "../lib/utils.js";
 
 function ConversationsFeed({
   filterParams,
+  pollIntervalMs,
   hasActiveFilters,
   clearAllFilters,
   onOpenConversation,
@@ -64,6 +65,8 @@ function ConversationsFeed({
           return pag.page + 1;
         return undefined;
       },
+      refetchInterval: pollIntervalMs,
+      refetchIntervalInBackground: false,
     });
 
   const conversations = React.useMemo(
@@ -148,20 +151,29 @@ export function ConversationsPage() {
   // ----------------------------------------------------
   // CONVERSATIONS VIEW STATE & FILTERS
   // ----------------------------------------------------
+  const defaultNesting =
+    settings?.hideSubagentsByDefault === false ? "all" : "root";
+  const pollIntervalMs = resolvePollingInterval(settings);
   const pageSize =
     Number(searchParams.get("pageSize")) || settings?.pageSize || 15;
   const search = searchParams.get("search") || "";
   const project = searchParams.get("project") || "";
   const source = searchParams.get("source") || "";
   const status = searchParams.get("status") || "";
-  const nesting = searchParams.get("nesting") || "";
+  const nesting = searchParams.get("nesting") || defaultNesting;
   const sort = searchParams.get("sort") || "last_modified_time";
   const order = searchParams.get("order") || "desc";
 
   const setFilter = React.useCallback(
     (key, value) => {
       const next = new URLSearchParams(searchParams);
-      if (value && value !== "all") {
+      if (key === "nesting") {
+        if (value && value !== defaultNesting) {
+          next.set(key, value);
+        } else {
+          next.delete(key);
+        }
+      } else if (value && value !== "all") {
         next.set(key, value);
       } else {
         next.delete(key);
@@ -169,7 +181,7 @@ export function ConversationsPage() {
       next.delete("page");
       setSearchParams(next);
     },
-    [searchParams, setSearchParams],
+    [searchParams, setSearchParams, defaultNesting],
   );
 
   const [searchInput, setSearchInput] = useDebouncedSearch(search, 300, (val) =>
@@ -376,7 +388,7 @@ export function ConversationsPage() {
     (project && project !== "all") ||
     (source && source !== "all") ||
     (status && status !== "all") ||
-    (nesting && nesting !== "all") ||
+    nesting !== defaultNesting ||
     order === "asc" ||
     sort !== "last_modified_time",
   );
@@ -421,11 +433,16 @@ export function ConversationsPage() {
         onRemove: () => setFilter("source", "all"),
       });
     }
-    if (nesting && nesting !== "all") {
+    if (nesting !== defaultNesting) {
+      const labels = {
+        all: "All (incl. Subagents)",
+        root: "Root Only",
+        subagents: "Subagents",
+      };
       chips.push({
         id: "nesting",
-        label: `Structure: ${nesting === "root" ? "Root Only" : "Subagents"}`,
-        onRemove: () => setFilter("nesting", "all"),
+        label: `Structure: ${labels[nesting] || nesting}`,
+        onRemove: () => setFilter("nesting", defaultNesting),
       });
     }
     if (order === "asc") {
@@ -458,6 +475,7 @@ export function ConversationsPage() {
     sort,
     setFilter,
     setSearchInput,
+    defaultNesting,
   ]);
 
   return (
@@ -654,6 +672,7 @@ export function ConversationsPage() {
           >
             <ConversationsFeed
               filterParams={filterParams}
+              pollIntervalMs={pollIntervalMs}
               hasActiveFilters={hasActiveConversationFilters}
               clearAllFilters={clearAllFilters}
               onOpenConversation={handleOpenConversation}

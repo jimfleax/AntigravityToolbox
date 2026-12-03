@@ -28,6 +28,18 @@ export const DEFAULT_CLIENT_SETTINGS = Object.freeze({
 });
 
 /**
+ * Resolves the React Query refetchInterval from client settings.
+ * Returns `false` when polling is disabled (0), otherwise the configured ms (default 5000).
+ * @param {object|null|undefined} settings
+ * @returns {number|false}
+ */
+export function resolvePollingInterval(settings) {
+  return settings?.pollingIntervalMs === 0
+    ? false
+    : (settings?.pollingIntervalMs ?? 5000);
+}
+
+/**
  * Safely reads settings from localStorage merged with defaults.
  * @returns {typeof DEFAULT_CLIENT_SETTINGS}
  */

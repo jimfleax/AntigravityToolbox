@@ -12,7 +12,7 @@ import { useToast } from "../components/ui/toast.jsx";
 import { useContextMenu } from "../components/ui/context-menu.jsx";
 import { ConversationCard } from "../components/conversations/ConversationCard.jsx";
 import { launchConversation } from "../api/operations.js";
-import { useSettings } from "../hooks/useSettings.js";
+import { useSettings, resolvePollingInterval } from "../hooks/useSettings.js";
 import { cn } from "../lib/utils.js";
 import {
   MessageSquare,
@@ -74,7 +74,7 @@ function HomeRecentSkeleton() {
   return <ConversationListSkeleton count={4} />;
 }
 
-function HomeKpiGrid({ animationsEnabled }) {
+function HomeKpiGrid({ animationsEnabled, pollIntervalMs }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { openContextMenu } = useContextMenu();
@@ -82,6 +82,8 @@ function HomeKpiGrid({ animationsEnabled }) {
   const { data: stats } = useSuspenseQuery({
     queryKey: ["stats"],
     queryFn: fetchStats,
+    refetchInterval: pollIntervalMs,
+    refetchIntervalInBackground: false,
   });
 
   const totalSessions = stats?.total_conversations || 0;
@@ -245,6 +247,7 @@ function HomeKpiGrid({ animationsEnabled }) {
 
 function HomeRecentFeed({
   recentNesting,
+  pollIntervalMs,
   showAllRecent,
   onToggleShowAll,
   onOpenConversation,
@@ -264,6 +267,8 @@ function HomeRecentFeed({
         sort: "last_modified_time",
         order: "desc",
       }),
+    refetchInterval: pollIntervalMs,
+    refetchIntervalInBackground: false,
   });
 
   const allConversations = React.useMemo(
@@ -465,6 +470,7 @@ export function HomePage() {
   }, [queryClient]);
 
   const animationsEnabled = settings?.animationsEnabled !== false;
+  const pollIntervalMs = resolvePollingInterval(settings);
 
   return (
     <div className="space-y-6 pb-12">
@@ -524,7 +530,10 @@ export function HomePage() {
         errorTitle="Failed to load dashboard stats"
         fallback={<HomeKpiSkeleton />}
       >
-        <HomeKpiGrid animationsEnabled={animationsEnabled} />
+        <HomeKpiGrid
+          animationsEnabled={animationsEnabled}
+          pollIntervalMs={pollIntervalMs}
+        />
       </AsyncBoundary>
 
       {/* Clean Search Bar with Cmd+K Hint */}
@@ -689,6 +698,7 @@ export function HomePage() {
         >
           <HomeRecentFeed
             recentNesting={recentNesting}
+            pollIntervalMs={pollIntervalMs}
             showAllRecent={showAllRecent}
             onToggleShowAll={handleToggleShowAll}
             onOpenConversation={handleOpenConversation}

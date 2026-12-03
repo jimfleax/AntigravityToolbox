@@ -311,7 +311,8 @@ export function ArtifactsPage() {
   const defaultView =
     settings?.artifactsDefaultView === "grid" ? "grid" : "split";
   const viewParam = searchParams.get("view");
-  const pageSize = Number(searchParams.get("pageSize")) || 24;
+  const pageSize =
+    Number(searchParams.get("pageSize")) || settings?.pageSize || 15;
   const search = searchParams.get("search") || "";
   const project = searchParams.get("project") || "";
   const conversationId = searchParams.get("conversationId") || "";

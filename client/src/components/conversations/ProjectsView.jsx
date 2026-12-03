@@ -10,6 +10,7 @@ import { InfiniteScrollSentinel } from "../common/InfiniteScrollSentinel.jsx";
 import { Button } from "../ui/button.jsx";
 import { useToast } from "../ui/toast.jsx";
 import { useContextMenu } from "../ui/context-menu.jsx";
+import { useSettings } from "../../hooks/useSettings.js";
 import { useDebouncedSearch } from "../../hooks/useDebouncedSearch.js";
 import {
   FolderGit2,
@@ -179,9 +180,12 @@ export function ProjectsView({ onSelectProject }) {
   const queryClient = useQueryClient();
   const { showSuccess, showError } = useToast();
   const { openContextMenu } = useContextMenu();
+  const { settings } = useSettings();
 
   const pPageSize =
-    Number(searchParams.get("pPageSize")) || PROJECTS_BATCH_SIZE;
+    Number(searchParams.get("pPageSize")) ||
+    settings?.pageSize ||
+    PROJECTS_BATCH_SIZE;
   const pSearch = searchParams.get("pSearch") || "";
   const pSort = searchParams.get("pSort") || "conversations";
   const pOrder = searchParams.get("pOrder") || "desc";

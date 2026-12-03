@@ -42,7 +42,7 @@ import {
 } from "../components/ui/tabs.jsx";
 import { useToast } from "../components/ui/toast.jsx";
 import { useContextMenu } from "../components/ui/context-menu.jsx";
-import { useSettings } from "../hooks/useSettings.js";
+import { useSettings, resolvePollingInterval } from "../hooks/useSettings.js";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { DeleteModal } from "../components/modals/DeleteModal.jsx";
 import { ArtifactPreviewModal } from "../components/modals/ArtifactPreviewModal.jsx";
@@ -519,10 +519,7 @@ export function TranscriptPage() {
     setAllActivityExpanded(defaultExpandActivity);
   }, [defaultExpandActivity]);
 
-  const pollIntervalMs =
-    settings?.pollingIntervalMs === 0
-      ? false
-      : (settings?.pollingIntervalMs ?? 5000);
+  const pollIntervalMs = resolvePollingInterval(settings);
 
   // Fetch conversation meta
   const { data: convData, isLoading: convLoading } = useQuery({

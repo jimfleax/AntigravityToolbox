@@ -20,6 +20,7 @@ import { Button } from "../components/ui/button.jsx";
 import { Dialog, DialogContent } from "../components/ui/dialog.jsx";
 import { useToast } from "../components/ui/toast.jsx";
 import { useContextMenu } from "../components/ui/context-menu.jsx";
+import { useSettings } from "../hooks/useSettings.js";
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch.js";
 import { cn } from "../lib/utils.js";
 import {
@@ -256,9 +257,11 @@ export function SkillsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { showSuccess, showError } = useToast();
   const { openContextMenu } = useContextMenu();
+  const { settings } = useSettings();
 
   // State from URL Search Params
-  const pageSize = Number(searchParams.get("pageSize")) || 24;
+  const pageSize =
+    Number(searchParams.get("pageSize")) || settings?.pageSize || 15;
   const search = searchParams.get("search") || "";
   const source = searchParams.get("source") || "all";
   const sort = searchParams.get("sort") || "name";
