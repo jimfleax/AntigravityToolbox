@@ -95,10 +95,17 @@ export async function openDirectoryInFileManager(dirPath) {
 /**
  * Open host directory in configured terminal emulator.
  * @param {string} dirPath
+ * @param {object} [options]
+ * @param {string} [options.terminalCommand]
  */
-export async function openDirectoryInTerminal(dirPath) {
+export async function openDirectoryInTerminal(dirPath, options = {}) {
   return apiClient("/api/operations/open-terminal-directory", {
     method: "POST",
-    body: { path: dirPath },
+    body: {
+      path: dirPath,
+      ...(options.terminalCommand
+        ? { terminalCommand: options.terminalCommand }
+        : {}),
+    },
   });
 }

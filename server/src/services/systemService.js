@@ -26,10 +26,13 @@ export const DEFAULT_CONFIG = Object.freeze({
 export const LINUX_TERMINAL_CANDIDATES = [
   "ptyxis",
   "gnome-terminal",
+  "ghostty",
   "x-terminal-emulator",
   "konsole",
   "kitty",
   "alacritty",
+  "wezterm",
+  "foot",
   "xterm",
 ];
 

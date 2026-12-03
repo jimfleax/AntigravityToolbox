@@ -361,7 +361,16 @@ describe("UX Cleanup & Wired Settings", () => {
       }
       if (urlStr.includes("/api/system/status")) {
         return jsonResp(200, {
+          paths: { geminiRoot: "/tmp/gemini-test" },
           terminal: { detected: "ptyxis", available: ["ptyxis"] },
+        });
+      }
+      if (urlStr.includes("/api/operations/open-terminal-directory")) {
+        return jsonResp(200, {
+          success: true,
+          path: "/tmp/gemini-test",
+          terminal: "ptyxis",
+          pid: 12345,
         });
       }
       if (urlStr.includes("/api/system/storage")) {
@@ -388,6 +397,17 @@ describe("UX Cleanup & Wired Settings", () => {
 
     await screen.findByText("Detected: ptyxis");
     expect(screen.getByText("Valid template")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Test Launcher/i }));
+    await screen.findByText("Terminal Launched");
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining("/api/operations/open-terminal-directory"),
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ path: "/tmp/gemini-test" }),
+      }),
+    );
+
     const templateInput = screen.getByPlaceholderText(
       "agy --conversation {id}",
     );

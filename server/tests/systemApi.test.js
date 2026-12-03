@@ -194,7 +194,7 @@ describe("System API & Terminal Fallback Integration Tests", () => {
       expect(mockSpawn).toHaveBeenCalled();
       const [bin, args] = mockSpawn.mock.calls[0];
       expect(bin).toBe("kitty");
-      expect(args).toEqual(["-e", "agy --conversation conv-root-1"]);
+      expect(args).toEqual(["-e", "agy", "--conversation", "conv-root-1"]);
     });
   });
 });

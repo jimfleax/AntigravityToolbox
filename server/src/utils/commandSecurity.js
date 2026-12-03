@@ -31,6 +31,8 @@ const ALLOWED_TERMINAL_ARGS = new Set([
   "-x",
   "start",
   "--working-directory",
+  "+new-window",
+  "--wait-after-command=true",
 ]);
 
 export const ALLOWED_CLI_BINARIES = new Set(["agy", "antigravity"]);

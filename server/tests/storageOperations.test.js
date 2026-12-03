@@ -83,5 +83,24 @@ describe("Storage Operations - openSystemDirectory & openDirectoryInTerminal", (
       expect(cmd).toBe("kitty");
       expect(opts.cwd).toBe(tempDir);
     });
+
+    it("passes --working-directory=<dir> when opening directory in ghostty", () => {
+      const mockSpawn = vi
+        .fn()
+        .mockReturnValue({ pid: 23456, unref: vi.fn(), on: vi.fn() });
+      const result = openDirectoryInTerminal(tempDir, {
+        rootDir: tempDir,
+        spawnFn: mockSpawn,
+        platform: "linux",
+        terminalCommand: "ghostty",
+      });
+
+      expect(result.success).toBe(true);
+      expect(mockSpawn).toHaveBeenCalled();
+      const [cmd, args, opts] = mockSpawn.mock.calls[0];
+      expect(cmd).toBe("ghostty");
+      expect(args).toEqual([`--working-directory=${tempDir}`]);
+      expect(opts.cwd).toBe(tempDir);
+    });
   });
 });

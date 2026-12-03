@@ -18,7 +18,10 @@ import {
 } from "./projectService.js";
 import { getConversationTranscript } from "./transcriptService.js";
 import { isLockFileHeld } from "./presenceLockService.js";
-import { getSystemConfig } from "./systemService.js";
+import {
+  getSystemConfig,
+  LINUX_TERMINAL_CANDIDATES,
+} from "./systemService.js";
 import { executeWriteTransaction } from "../db/connection.js";
 import {
   assertCanonicalContainment,
@@ -581,23 +584,16 @@ export function deleteConversation(db, conversationId, options = {}) {
   };
 }
 
+const TERMINATOR_ARGS = new Set(["--", "-e", "-x"]);
+
 /**
  * Finds available terminal emulator binary in PATH on Linux.
  */
 function findLinuxTerminal() {
-  const candidates = [
-    "ptyxis",
-    "gnome-terminal",
-    "x-terminal-emulator",
-    "konsole",
-    "kitty",
-    "alacritty",
-    "xterm",
-  ];
   const pathEnv = process.env.PATH || "";
   const pathDirs = pathEnv.split(path.delimiter).filter(Boolean);
 
-  for (const bin of candidates) {
+  for (const bin of LINUX_TERMINAL_CANDIDATES) {
     for (const dir of pathDirs) {
       const fullPath = path.join(dir, bin);
       try {
@@ -608,6 +604,55 @@ function findLinuxTerminal() {
     }
   }
   return null;
+}
+
+/**
+ * Builds native CLI arguments for a given terminal emulator binary.
+ * Ensures commands are passed as discrete argv tokens (required by Ghostty, Kitty, Alacritty, etc.)
+ * and working directories are explicitly forwarded for single-instance terminals like Ghostty.
+ */
+function buildTerminalArgs(
+  bin,
+  { cliTokens = [], directoryPath = "", includeLaunchArgs = false } = {},
+) {
+  if (bin === "ghostty") {
+    const args = [];
+    if (directoryPath) {
+      args.push(`--working-directory=${directoryPath}`);
+    }
+    if (includeLaunchArgs) {
+      args.push("-e", ...cliTokens);
+    }
+    return args;
+  }
+
+  if (bin === "wezterm") {
+    const args = [];
+    if (directoryPath || includeLaunchArgs) {
+      args.push("start");
+      if (directoryPath) {
+        args.push("--cwd", directoryPath);
+      }
+      if (includeLaunchArgs) {
+        args.push("--", ...cliTokens);
+      }
+    }
+    return args;
+  }
+
+  if (!includeLaunchArgs) {
+    return [];
+  }
+
+  if (bin === "ptyxis" || bin === "gnome-terminal") {
+    return ["--", ...cliTokens];
+  }
+
+  if (bin === "xfce4-terminal" || bin === "mate-terminal") {
+    return ["-x", ...cliTokens];
+  }
+
+  return ["-e", ...cliTokens];
 }
 
 /**
@@ -636,12 +681,24 @@ function resolveTerminalInvocation(
 
   if (effectiveTerminalCommand) {
     const validated = validateTerminalCommand(effectiveTerminalCommand);
+    if (validated.args.length === 0) {
+      return {
+        bin: validated.bin,
+        args: buildTerminalArgs(validated.bin, {
+          cliTokens,
+          directoryPath,
+          includeLaunchArgs,
+        }),
+      };
+    }
     const args = [...validated.args];
-    if (
-      includeLaunchArgs &&
-      (args.length === 0 || args[args.length - 1] === "--")
-    ) {
+    if (includeLaunchArgs && TERMINATOR_ARGS.has(args[args.length - 1])) {
       args.push(...cliTokens);
+    } else if (!includeLaunchArgs && TERMINATOR_ARGS.has(args[args.length - 1])) {
+      args.pop();
+      if (validated.bin === "ghostty" && directoryPath) {
+        args.push(`--working-directory=${directoryPath}`);
+      }
     }
     return { bin: validated.bin, args };
   }
@@ -652,12 +709,14 @@ function resolveTerminalInvocation(
     sysConfig.terminal_emulator !== "custom"
   ) {
     const validated = validateTerminalCommand(sysConfig.terminal_emulator);
-    const args = includeLaunchArgs
-      ? validated.bin === "ptyxis"
-        ? ["--", ...cliTokens]
-        : ["-e", command]
-      : [];
-    return { bin: validated.bin, args };
+    return {
+      bin: validated.bin,
+      args: buildTerminalArgs(validated.bin, {
+        cliTokens,
+        directoryPath,
+        includeLaunchArgs,
+      }),
+    };
   }
 
   if (process.env.TERMINAL) {
@@ -666,7 +725,11 @@ function resolveTerminalInvocation(
     });
     return {
       bin: validated.bin,
-      args: includeLaunchArgs ? ["-e", command] : [],
+      args: buildTerminalArgs(validated.bin, {
+        cliTokens,
+        directoryPath,
+        includeLaunchArgs,
+      }),
     };
   }
 
@@ -693,12 +756,14 @@ function resolveTerminalInvocation(
   if (!detected) {
     return { bin: null, args: [] };
   }
-  const args = includeLaunchArgs
-    ? detected === "ptyxis"
-      ? ["--", ...cliTokens]
-      : ["-e", command]
-    : [];
-  return { bin: detected, args };
+  return {
+    bin: detected,
+    args: buildTerminalArgs(detected, {
+      cliTokens,
+      directoryPath,
+      includeLaunchArgs,
+    }),
+  };
 }
 
 /**
@@ -755,12 +820,19 @@ export function launchTerminalSession(conversationId, options = {}) {
     };
   }
 
+  const cwdMode = sysConfig.launch_cwd_mode || "workspace";
+  const launchCwd =
+    cwdMode === "current" || cwdMode === "hub"
+      ? process.cwd()
+      : workspacePath || process.cwd();
+
   const { bin: termBin, args: termArgs } = resolveTerminalInvocation(
     options,
     sysConfig,
     {
       command,
       cliTokens,
+      directoryPath: launchCwd,
       includeLaunchArgs: true,
     },
   );
@@ -775,12 +847,6 @@ export function launchTerminalSession(conversationId, options = {}) {
       message: "Terminal emulator not detected",
     };
   }
-
-  const cwdMode = sysConfig.launch_cwd_mode || "workspace";
-  const launchCwd =
-    cwdMode === "current" || cwdMode === "hub"
-      ? process.cwd()
-      : workspacePath || process.cwd();
 
   try {
     const child = spawnDetachedProcess(spawnFn, termBin, termArgs, {

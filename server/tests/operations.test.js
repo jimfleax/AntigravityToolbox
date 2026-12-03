@@ -479,5 +479,56 @@ describe("Operations Service (server/src/services/operationsService.js)", () => 
       expect(opts.detached).toBe(true);
       expect(opts.cwd).toBe("/projects/test");
     });
+
+    it("spawns ghostty with --working-directory and discrete -e argv tokens", () => {
+      const mockSpawn = vi.fn().mockReturnValue({
+        pid: 88888,
+        unref: vi.fn(),
+      });
+
+      const result = launchTerminalSession("conv-root-1", {
+        terminalCommand: "ghostty",
+        spawnFn: mockSpawn,
+        workspacePath: "/projects/test",
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.spawned).toBe(true);
+      const [cmd, args, opts] = mockSpawn.mock.calls[0];
+      expect(cmd).toBe("ghostty");
+      expect(args).toEqual([
+        "--working-directory=/projects/test",
+        "-e",
+        "agy",
+        "--conversation",
+        "conv-root-1",
+      ]);
+      expect(opts.cwd).toBe("/projects/test");
+    });
+
+    it("appends discrete cliTokens when custom terminalCommand ends with -e", () => {
+      const mockSpawn = vi.fn().mockReturnValue({
+        pid: 77777,
+        unref: vi.fn(),
+      });
+
+      const result = launchTerminalSession("conv-root-1", {
+        terminalCommand: "ghostty +new-window -e",
+        spawnFn: mockSpawn,
+        workspacePath: "/projects/test",
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.spawned).toBe(true);
+      const [cmd, args] = mockSpawn.mock.calls[0];
+      expect(cmd).toBe("ghostty");
+      expect(args).toEqual([
+        "+new-window",
+        "-e",
+        "agy",
+        "--conversation",
+        "conv-root-1",
+      ]);
+    });
   });
 });

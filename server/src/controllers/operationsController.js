@@ -257,7 +257,7 @@ export function prunePresenceLocks(req, res, next) {
 
 function handleDirectoryAction(actionFn, req, res, next) {
   try {
-    const { path: dirPath } = req.body || {};
+    const { path: dirPath, terminalCommand } = req.body || {};
     if (!dirPath || typeof dirPath !== "string") {
       return sendApiError(
         res,
@@ -270,6 +270,9 @@ function handleDirectoryAction(actionFn, req, res, next) {
     const result = actionFn(dirPath, {
       rootDir: req.app.locals.rootDir,
       spawnFn: req.app.locals.spawnFn,
+      ...(typeof terminalCommand === "string" && terminalCommand.trim()
+        ? { terminalCommand: terminalCommand.trim() }
+        : {}),
     });
     res.json(result);
   } catch (err) {
