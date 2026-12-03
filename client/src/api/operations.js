@@ -1,4 +1,4 @@
-import { apiClient } from "./client.js";
+import { apiClient, buildApiUrl } from "./client.js";
 
 /**
  * Launch conversation resume command in terminal or default app.
@@ -34,7 +34,10 @@ export async function deleteConversation(id, force = false) {
  */
 export function getExportUrl(id, format = "markdown") {
   if (!id) return "";
-  return `/api/conversations/${encodeURIComponent(id)}/export?format=${encodeURIComponent(format)}&download=true`;
+  return buildApiUrl(`/api/conversations/${encodeURIComponent(id)}/export`, {
+    format,
+    download: true,
+  });
 }
 
 /**

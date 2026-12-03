@@ -1,20 +1,26 @@
 import path from "node:path";
+import { createHttpError } from "./httpError.js";
 
 export const ALLOWED_TERMINALS = new Set([
+  "xdg-terminal-exec",
   "ptyxis",
   "gnome-terminal",
+  "kgx",
   "x-terminal-emulator",
   "konsole",
   "kitty",
   "alacritty",
   "xterm",
   "wezterm",
+  "wezterm-gui",
   "ghostty",
   "foot",
+  "footclient",
   "terminator",
   "tilix",
   "xfce4-terminal",
   "mate-terminal",
+  "warp-terminal",
   "urxvt",
   "rxvt",
   "st",
@@ -22,6 +28,7 @@ export const ALLOWED_TERMINALS = new Set([
   "cmd.exe",
   "powershell.exe",
   "pwsh",
+  "pwsh.exe",
   "wt.exe",
 ]);
 
@@ -29,22 +36,20 @@ const ALLOWED_TERMINAL_ARGS = new Set([
   "--",
   "-e",
   "-x",
+  "-d",
   "start",
+  "new-tab",
+  "--dir",
+  "--directory",
+  "--workdir",
   "--working-directory",
   "+new-window",
   "--wait-after-command=true",
 ]);
 
-export const ALLOWED_CLI_BINARIES = new Set(["agy", "antigravity"]);
+export const ALLOWED_CLI_BINARIES = new Set(["agy", "antigravity", "gemini"]);
 const CLI_TEMPLATE_ARG_REGEX = /^(\{id\}|\{workspace\}|resume|--[a-z0-9-]+)$/i;
 export const SHELL_METACHARS_REGEX = /[;&|`$<>()\n\r\\'"\0]/;
-
-function createCommandError(code, message) {
-  const error = new Error(message);
-  error.status = 400;
-  error.code = code;
-  return error;
-}
 
 /**
  * Validates a terminal command string against ALLOWED_TERMINALS and ALLOWED_TERMINAL_ARGS.
@@ -58,7 +63,8 @@ export function validateTerminalCommand(
   { allowPathBasename = false } = {},
 ) {
   if (typeof rawCommand !== "string") {
-    throw createCommandError(
+    throw createHttpError(
+      400,
       "INVALID_TERMINAL",
       "Invalid terminal command: must be a string",
     );
@@ -66,7 +72,8 @@ export function validateTerminalCommand(
 
   const trimmed = rawCommand.trim();
   if (!trimmed || SHELL_METACHARS_REGEX.test(trimmed)) {
-    throw createCommandError(
+    throw createHttpError(
+      400,
       "INVALID_TERMINAL",
       `Invalid or unsafe terminal command: "${rawCommand}"`,
     );
@@ -74,7 +81,8 @@ export function validateTerminalCommand(
 
   const [rawBin, ...rawArgs] = trimmed.split(/\s+/);
   if (!allowPathBasename && rawBin.includes("/")) {
-    throw createCommandError(
+    throw createHttpError(
+      400,
       "INVALID_TERMINAL",
       `Invalid terminal executable path: "${rawBin}"`,
     );
@@ -83,7 +91,8 @@ export function validateTerminalCommand(
   const binCandidate = allowPathBasename ? path.posix.basename(rawBin) : rawBin;
   const binLower = binCandidate.toLowerCase();
   if (!ALLOWED_TERMINALS.has(binLower)) {
-    throw createCommandError(
+    throw createHttpError(
+      400,
       "INVALID_TERMINAL",
       `Terminal "${binCandidate}" is not in the allowed terminals list`,
     );
@@ -91,7 +100,8 @@ export function validateTerminalCommand(
 
   for (const arg of rawArgs) {
     if (!ALLOWED_TERMINAL_ARGS.has(arg)) {
-      throw createCommandError(
+      throw createHttpError(
+        400,
         "INVALID_TERMINAL",
         `Disallowed terminal argument: "${arg}"`,
       );
@@ -112,7 +122,8 @@ export function validateTerminalCommand(
  */
 export function validateCliResumeTemplate(rawTemplate) {
   if (typeof rawTemplate !== "string") {
-    throw createCommandError(
+    throw createHttpError(
+      400,
       "INVALID_CLI_RESUME_TEMPLATE",
       "Invalid cli_resume_template: must be a string",
     );
@@ -120,7 +131,8 @@ export function validateCliResumeTemplate(rawTemplate) {
 
   const trimmed = rawTemplate.trim();
   if (!trimmed || SHELL_METACHARS_REGEX.test(trimmed)) {
-    throw createCommandError(
+    throw createHttpError(
+      400,
       "INVALID_CLI_RESUME_TEMPLATE",
       `Invalid or unsafe cli_resume_template: "${rawTemplate}"`,
     );
@@ -128,15 +140,17 @@ export function validateCliResumeTemplate(rawTemplate) {
 
   const [rawBin, ...rawArgs] = trimmed.split(/\s+/);
   if (rawBin.includes("/") || !ALLOWED_CLI_BINARIES.has(rawBin.toLowerCase())) {
-    throw createCommandError(
+    throw createHttpError(
+      400,
       "INVALID_CLI_RESUME_TEMPLATE",
-      `CLI resume binary "${rawBin}" is not allowed (permitted: agy, antigravity)`,
+      `CLI resume binary "${rawBin}" is not allowed (permitted: agy, antigravity, gemini)`,
     );
   }
 
   for (const arg of rawArgs) {
     if (!CLI_TEMPLATE_ARG_REGEX.test(arg)) {
-      throw createCommandError(
+      throw createHttpError(
+        400,
         "INVALID_CLI_RESUME_TEMPLATE",
         `Disallowed cli_resume_template token: "${arg}"`,
       );

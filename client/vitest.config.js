@@ -8,6 +8,7 @@ export default mergeConfig(
       environment: "jsdom",
       setupFiles: ["./src/tests/setup.js"],
       clearMocks: true,
+      maxWorkers: 2,
     },
   }),
 );

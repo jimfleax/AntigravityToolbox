@@ -13,7 +13,11 @@ import {
   getStorageBreakdown,
   executeStorageCleanup,
 } from "../services/systemService.js";
-import { sendApiError, resolveRequestDb } from "../utils/httpError.js";
+import {
+  sendApiError,
+  resolveRequestDb,
+  resolveOptionalRequestDb,
+} from "../utils/httpError.js";
 
 /**
  * Handles fetching full diagnostic status for the Antigravity system.
@@ -22,7 +26,7 @@ import { sendApiError, resolveRequestDb } from "../utils/httpError.js";
 export async function getSystemStatusHandler(req, res, next) {
   try {
     const rootDir = req.app.locals.rootDir;
-    const db = resolveRequestDb(req);
+    const db = resolveOptionalRequestDb(req);
     const status = await getSystemStatus(db, rootDir);
     res.json({
       success: true,

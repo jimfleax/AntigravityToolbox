@@ -2,6 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PATHS, getAntigravityPaths } from "../config/paths.js";
+import {
+  buildRootWorkspaceMap,
+  resolveConversationWorkspace,
+} from "./shared/workspaceResolution.js";
 
 /**
  * Loads projects.json mapping from disk.
@@ -235,25 +239,16 @@ export function getProjectsList(db, projectsJson = null, options = {}) {
     .all();
 
   // Step 1: index root workspaces to resolve subagent worktree paths to main project
-  const rootWorkspaces = new Map();
-  for (const r of rows) {
-    if (r.nesting_depth === 0) {
-      const ws = resolveWorkspacePath(r.workspace_uris);
-      if (ws) rootWorkspaces.set(r.conversation_id, ws);
-    }
-  }
+  const rootWorkspaces = buildRootWorkspaceMap(rows, resolveWorkspacePath);
 
   // Step 2: aggregate projects
   const projectMap = new Map();
   for (const r of rows) {
-    let ws = resolveWorkspacePath(r.workspace_uris);
-    if (
-      (!ws || ws.includes("/worktrees/") || ws.includes("/brain/")) &&
-      r.parent_conversation_id
-    ) {
-      const parentWs = rootWorkspaces.get(r.parent_conversation_id);
-      if (parentWs) ws = parentWs;
-    }
+    const ws = resolveConversationWorkspace(
+      r,
+      rootWorkspaces,
+      resolveWorkspacePath,
+    );
 
     const name = resolveProjectName(ws, r.project_id, json);
 

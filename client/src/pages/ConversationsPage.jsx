@@ -25,7 +25,7 @@ import {
 import { DeleteModal } from "../components/modals/DeleteModal.jsx";
 import { Button } from "../components/ui/button.jsx";
 import { ConversationCard } from "../components/conversations/ConversationCard.jsx";
-import { ProjectsView } from "../components/conversations/ProjectsView.jsx";
+import { ProjectsView } from "../components/projects/ProjectsView.jsx";
 import {
   MessageSquare,
   FolderGit2,
@@ -36,6 +36,7 @@ import {
   Filter,
 } from "lucide-react";
 import { cn } from "../lib/utils.js";
+import { buildChatPreselectToken } from "../lib/preselect.js";
 
 function ConversationsFeed({
   filterParams,
@@ -219,11 +220,8 @@ export function ConversationsPage() {
 
   const handleBackupConversation = React.useCallback(
     (conv) => {
-      const appDir =
-        conv.app_data_dir ||
-        (conv.source === "ide" ? "antigravity" : "antigravity-cli");
       navigate(
-        `/sync?preselect=${encodeURIComponent(`chat:${appDir}:${conv.conversation_id}`)}`,
+        `/sync?preselect=${encodeURIComponent(buildChatPreselectToken(conv))}`,
       );
     },
     [navigate],

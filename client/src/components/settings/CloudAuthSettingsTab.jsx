@@ -145,6 +145,36 @@ export function CloudAuthSettingsTab() {
 
   return (
     <div className="space-y-4">
+      <Card accent="blue">
+        <CardHeader className="pb-3 border-b border-accent-blue-border/55 bg-gradient-to-r from-accent-blue-surface/40 via-white/60 to-transparent mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-sm flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-accent-blue" />
+                Google OAuth Credentials
+              </CardTitle>
+              <CardDescription className="text-xs mt-0.5">
+                Read-only server OAuth configuration used for Google Drive sync
+                and authentication.
+              </CardDescription>
+            </div>
+            <Badge variant={authConfig?.configured ? "success" : "warning"}>
+              Status: {authConfig?.configured ? "Configured" : "Not Configured"}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 py-1">
+            <span className="text-text-muted font-medium">
+              Credential Source:
+            </span>
+            <Badge variant="outline">
+              {authConfig?.credentialSource || "none"}
+            </Badge>
+          </div>
+        </CardContent>
+      </Card>
+
       <Card
         accent="purple"
         onContextMenu={(e) =>

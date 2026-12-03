@@ -3,7 +3,7 @@
 /* Product Sans Typography (Consolidated 4-rule Font Stack) */
 @font-face {
   font-family: "Product Sans";
-  src: url("./assets/fonts/product-sans/product-sans-regular.ttf")
+  src: url("/fonts/product-sans/product-sans-regular.ttf")
     format("truetype");
   font-weight: 400 500;
   font-style: normal;
@@ -12,7 +12,7 @@
 
 @font-face {
   font-family: "Product Sans";
-  src: url("./assets/fonts/product-sans/product-sans-italic.ttf")
+  src: url("/fonts/product-sans/product-sans-italic.ttf")
     format("truetype");
   font-weight: 400 500;
   font-style: italic;
@@ -21,7 +21,7 @@
 
 @font-face {
   font-family: "Product Sans";
-  src: url("./assets/fonts/product-sans/product-sans-bold.ttf")
+  src: url("/fonts/product-sans/product-sans-bold.ttf")
     format("truetype");
   font-weight: 600 800;
   font-style: normal;
@@ -30,7 +30,7 @@
 
 @font-face {
   font-family: "Product Sans";
-  src: url("./assets/fonts/product-sans/product-sans-bold-italic.ttf")
+  src: url("/fonts/product-sans/product-sans-bold-italic.ttf")
     format("truetype");
   font-weight: 600 800;
   font-style: italic;

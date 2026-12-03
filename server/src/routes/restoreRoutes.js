@@ -2,10 +2,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import express from "express";
 import { getAntigravityPaths } from "../config/paths.js";
-import {
-  pruneStaleRollbackDirs,
-  readRollbackRetentionFromDb,
-} from "../db/hubConnection.js";
+import { readRollbackRetentionFromDb } from "../db/hubConnection.js";
+import { pruneStaleRollbackDirs } from "../services/restore/restoreRollback.js";
 import { verifyPassphraseCanary } from "../utils/crypto.js";
 import { createHttpError } from "../utils/httpError.js";
 import {

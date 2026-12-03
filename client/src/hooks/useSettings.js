@@ -1,4 +1,5 @@
 import * as React from "react";
+import { downloadBlobFile } from "../lib/download.js";
 
 export const SETTINGS_STORAGE_KEY = "agy_settings";
 const SETTINGS_CHANGE_EVENT = "agy:settings-changed";
@@ -67,14 +68,10 @@ export function exportSettingsJson(settings) {
   const jsonStr = JSON.stringify(settings, null, 2);
   if (typeof document !== "undefined") {
     const blob = new Blob([jsonStr], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `agy-settings-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    downloadBlobFile(
+      blob,
+      `agy-settings-${new Date().toISOString().slice(0, 10)}.json`,
+    );
   }
   return jsonStr;
 }

@@ -1,4 +1,6 @@
+import fs from "node:fs";
 import { getDb } from "../db/connection.js";
+import { getAntigravityPaths } from "../config/paths.js";
 
 /**
  * Sends a standard backend error envelope response matching 4.6-backend-api-contracts/PRD.md.
@@ -44,6 +46,25 @@ export function resolveRequestDb(req) {
   return (
     req.app.locals.db || getDb(undefined, { rootDir: req.app.locals.rootDir })
   );
+}
+
+/**
+ * Resolves the active SQLite database instance if present, returning null when missing or unreadable.
+ */
+export function resolveOptionalRequestDb(req) {
+  if (req.app.locals.db) {
+    return req.app.locals.db;
+  }
+  const summariesPath = getAntigravityPaths(req.app.locals.rootDir).cli
+    .summariesDb;
+  if (!fs.existsSync(summariesPath)) {
+    return null;
+  }
+  try {
+    return getDb(undefined, { rootDir: req.app.locals.rootDir });
+  } catch {
+    return null;
+  }
 }
 
 /**

@@ -17,10 +17,8 @@ const __dirname = path.dirname(__filename);
 export function initTray(app, mainWindow, options = {}) {
   try {
     const iconCandidates = [
-      path.join(__dirname, "assets", "tray-icon.png"),
       path.join(__dirname, "assets", "icons", "32x32.png"),
       path.join(__dirname, "assets", "icons", "16x16.png"),
-      path.join(__dirname, "assets", "icon.png"),
     ];
 
     let iconPath = iconCandidates.find((p) => fs.existsSync(p));

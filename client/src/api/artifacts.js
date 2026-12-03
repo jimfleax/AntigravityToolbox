@@ -1,4 +1,4 @@
-import { apiClient, buildQueryString } from "./client.js";
+import { apiClient, buildApiUrl } from "./client.js";
 
 /**
  * Fetch global catalog of artifacts with filtering, search, and pagination.
@@ -42,6 +42,5 @@ export async function fetchArtifactContent(conversationId, path) {
  */
 export function getArtifactRawUrl(conversationId, path) {
   if (!conversationId || !path) return "";
-  const query = buildQueryString({ conversationId, path });
-  return `/api/artifacts/raw${query}`;
+  return buildApiUrl("/api/artifacts/raw", { conversationId, path });
 }

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { createHttpError } from "./httpError.js";
 
 export const CONVERSATION_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 const MAX_SYMLINK_DEPTH = 40;
@@ -20,27 +21,13 @@ export function isValidConversationId(id) {
  */
 export function assertValidConversationId(id) {
   if (!isValidConversationId(id)) {
-    throw createPathError(
+    throw createHttpError(
       400,
       "INVALID_CONVERSATION_ID",
       "Invalid conversation ID format",
     );
   }
   return id;
-}
-
-/**
- * Creates a structured HTTP error with status and code.
- * @param {number} status
- * @param {string} code
- * @param {string} message
- * @returns {Error}
- */
-function createPathError(status, code, message) {
-  const err = new Error(message);
-  err.status = status;
-  err.code = code;
-  return err;
 }
 
 /**
@@ -121,7 +108,7 @@ function resolveWithAncestorCheck(
   depth = 0,
 ) {
   if (depth > MAX_SYMLINK_DEPTH) {
-    throw createPathError(
+    throw createHttpError(
       403,
       "PATH_TRAVERSAL",
       "Access denied: symlink resolution exceeded maximum depth",
@@ -146,13 +133,13 @@ function resolveWithAncestorCheck(
         continue;
       }
       if (err && err.code === "ELOOP") {
-        throw createPathError(
+        throw createHttpError(
           403,
           "PATH_TRAVERSAL",
           "Access denied: cyclic symlink detected",
         );
       }
-      throw createPathError(
+      throw createHttpError(
         400,
         "PATH_ACCESS_ERROR",
         `Unable to access path: "${resolvedTarget}"`,
@@ -166,7 +153,7 @@ function resolveWithAncestorCheck(
           ? path.join(realCurrent, ...remaining)
           : realCurrent;
       if (!isPathWithinRoots(combined, canonicalRoots)) {
-        throw createPathError(
+        throw createHttpError(
           403,
           "PATH_TRAVERSAL",
           "Access denied: target path resolves outside allowed directories",
@@ -178,7 +165,7 @@ function resolveWithAncestorCheck(
         throw err;
       }
       if (err && err.code === "ELOOP") {
-        throw createPathError(
+        throw createHttpError(
           403,
           "PATH_TRAVERSAL",
           "Access denied: cyclic symlink detected",
@@ -186,7 +173,7 @@ function resolveWithAncestorCheck(
       }
       if (err && err.code === "ENOENT" && lstat.isSymbolicLink()) {
         if (visited.has(current)) {
-          throw createPathError(
+          throw createHttpError(
             403,
             "PATH_TRAVERSAL",
             "Access denied: cyclic dangling symlink detected",
@@ -216,7 +203,7 @@ function resolveWithAncestorCheck(
             ? path.join(canonicalLinked, ...remaining)
             : canonicalLinked;
         if (!isPathWithinRoots(combined, canonicalRoots)) {
-          throw createPathError(
+          throw createHttpError(
             403,
             "PATH_TRAVERSAL",
             "Access denied: dangling symlink target escapes allowed directories",
@@ -224,7 +211,7 @@ function resolveWithAncestorCheck(
         }
         return { exists: false, resolvedPath: combined };
       }
-      throw createPathError(
+      throw createHttpError(
         400,
         "PATH_ACCESS_ERROR",
         `Unable to resolve path: "${resolvedTarget}"`,
@@ -258,7 +245,7 @@ export function assertCanonicalContainment(
     !targetPath.trim() ||
     targetPath.includes("\0")
   ) {
-    throw createPathError(
+    throw createHttpError(
       400,
       "INVALID_PATH",
       "Path is required and must be a valid non-empty string",
@@ -287,7 +274,7 @@ export function assertCanonicalContainment(
     !isPathWithinRoots(resolvedTarget, resolvedRoots) &&
     !isPathWithinRoots(resolvedTarget, canonicalRoots)
   ) {
-    throw createPathError(403, lexicalErrorCode, lexicalErrorMessage);
+    throw createHttpError(403, lexicalErrorCode, lexicalErrorMessage);
   }
 
   const { exists, resolvedPath } = resolveWithAncestorCheck(
@@ -296,7 +283,7 @@ export function assertCanonicalContainment(
   );
 
   if (!exists && !allowNonExistent) {
-    throw createPathError(404, notFoundCode, notFoundMessage);
+    throw createHttpError(404, notFoundCode, notFoundMessage);
   }
 
   return resolvedPath;

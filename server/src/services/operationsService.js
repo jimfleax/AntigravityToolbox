@@ -18,11 +18,14 @@ import {
 } from "./projectService.js";
 import { getConversationTranscript } from "./transcriptService.js";
 import { isLockFileHeld } from "./presenceLockService.js";
+import { getSystemConfig } from "./systemService.js";
 import {
-  getSystemConfig,
-  LINUX_TERMINAL_CANDIDATES,
-} from "./systemService.js";
+  buildTerminalArgs,
+  detectTerminalsSync,
+  findExecutableInPathSync,
+} from "../config/terminalRegistry.js";
 import { executeWriteTransaction } from "../db/connection.js";
+import { tableExists } from "../db/sqliteHelpers.js";
 import {
   assertCanonicalContainment,
   assertValidConversationId,
@@ -404,20 +407,6 @@ export async function exportConversation(
 }
 
 /**
- * Checks if a table exists in sqlite.
- */
-function tableExists(db, tableName) {
-  try {
-    const row = db
-      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")
-      .get(tableName);
-    return Boolean(row);
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Safely cascades deletion of a conversation across SQLite and filesystem.
  * @param {object} db
  * @param {string} conversationId
@@ -587,75 +576,6 @@ export function deleteConversation(db, conversationId, options = {}) {
 const TERMINATOR_ARGS = new Set(["--", "-e", "-x"]);
 
 /**
- * Finds available terminal emulator binary in PATH on Linux.
- */
-function findLinuxTerminal() {
-  const pathEnv = process.env.PATH || "";
-  const pathDirs = pathEnv.split(path.delimiter).filter(Boolean);
-
-  for (const bin of LINUX_TERMINAL_CANDIDATES) {
-    for (const dir of pathDirs) {
-      const fullPath = path.join(dir, bin);
-      try {
-        if (fs.existsSync(fullPath)) {
-          return bin;
-        }
-      } catch {}
-    }
-  }
-  return null;
-}
-
-/**
- * Builds native CLI arguments for a given terminal emulator binary.
- * Ensures commands are passed as discrete argv tokens (required by Ghostty, Kitty, Alacritty, etc.)
- * and working directories are explicitly forwarded for single-instance terminals like Ghostty.
- */
-function buildTerminalArgs(
-  bin,
-  { cliTokens = [], directoryPath = "", includeLaunchArgs = false } = {},
-) {
-  if (bin === "ghostty") {
-    const args = [];
-    if (directoryPath) {
-      args.push(`--working-directory=${directoryPath}`);
-    }
-    if (includeLaunchArgs) {
-      args.push("-e", ...cliTokens);
-    }
-    return args;
-  }
-
-  if (bin === "wezterm") {
-    const args = [];
-    if (directoryPath || includeLaunchArgs) {
-      args.push("start");
-      if (directoryPath) {
-        args.push("--cwd", directoryPath);
-      }
-      if (includeLaunchArgs) {
-        args.push("--", ...cliTokens);
-      }
-    }
-    return args;
-  }
-
-  if (!includeLaunchArgs) {
-    return [];
-  }
-
-  if (bin === "ptyxis" || bin === "gnome-terminal") {
-    return ["--", ...cliTokens];
-  }
-
-  if (bin === "xfce4-terminal" || bin === "mate-terminal") {
-    return ["-x", ...cliTokens];
-  }
-
-  return ["-e", ...cliTokens];
-}
-
-/**
  * Resolves terminal executable + arguments from options, sysConfig, $TERMINAL, or OS defaults.
  */
 function resolveTerminalInvocation(
@@ -670,6 +590,7 @@ function resolveTerminalInvocation(
   } = {},
 ) {
   const platform = options.platform || process.platform;
+  const env = options.env || process.env;
   let effectiveTerminalCommand = options.terminalCommand;
   if (
     !effectiveTerminalCommand &&
@@ -719,40 +640,64 @@ function resolveTerminalInvocation(
     };
   }
 
-  if (process.env.TERMINAL) {
-    const validated = validateTerminalCommand(process.env.TERMINAL, {
-      allowPathBasename: true,
-    });
-    return {
-      bin: validated.bin,
-      args: buildTerminalArgs(validated.bin, {
-        cliTokens,
-        directoryPath,
-        includeLaunchArgs,
-      }),
-    };
+  if (env.TERMINAL) {
+    try {
+      const validated = validateTerminalCommand(env.TERMINAL, {
+        allowPathBasename: true,
+      });
+      if (findExecutableInPathSync(validated.bin, { platform, env })) {
+        return {
+          bin: validated.bin,
+          args: buildTerminalArgs(validated.bin, {
+            cliTokens,
+            directoryPath,
+            includeLaunchArgs,
+          }),
+        };
+      }
+    } catch {
+      // Ignore invalid $TERMINAL and fall back to host detection
+    }
   }
 
   if (platform === "darwin") {
+    const detectedApp =
+      detectTerminalsSync({ platform, env }).detected || "Terminal";
     return {
       bin: "open",
       args:
         directoryPath && !includeLaunchArgs
-          ? ["-a", "Terminal", directoryPath]
-          : ["-a", "Terminal"],
+          ? ["-a", detectedApp, directoryPath]
+          : ["-a", detectedApp],
     };
   }
 
   if (platform === "win32") {
+    const detectedWin = detectTerminalsSync({ platform, env }).detected;
+    if (detectedWin === "wt.exe") {
+      return {
+        bin: "wt.exe",
+        args: buildTerminalArgs("wt.exe", {
+          cliTokens,
+          directoryPath,
+          includeLaunchArgs,
+        }),
+      };
+    }
+    const startArgs = directoryPath
+      ? ["/c", "start", "", "/D", directoryPath, "cmd.exe"]
+      : ["/c", "start", "cmd.exe"];
+    if (includeLaunchArgs && command) {
+      startArgs.push("/k", command);
+    }
     return {
       bin: "cmd.exe",
-      args: includeLaunchArgs
-        ? ["/c", "start", "cmd.exe", "/k", command]
-        : ["/c", "start", "cmd.exe"],
+      args: startArgs,
     };
   }
 
-  const detected = findLinuxTerminal() || defaultLinuxFallback;
+  const detected =
+    detectTerminalsSync({ platform, env }).detected || defaultLinuxFallback;
   if (!detected) {
     return { bin: null, args: [] };
   }

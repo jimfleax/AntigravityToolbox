@@ -7,6 +7,7 @@ import { useContextMenu } from "../ui/context-menu.jsx";
 import { useToast } from "../ui/toast.jsx";
 import { getArtifactRawUrl } from "../../api/artifacts.js";
 import { formatRelativeTime } from "../../lib/formatters.js";
+import { downloadUrlFile } from "../../lib/download.js";
 import { cn } from "../../lib/utils.js";
 import { MarkdownIcon } from "../ui/MarkdownIcon.jsx";
 import {
@@ -215,14 +216,7 @@ export const ArtifactCard = React.memo(function ArtifactCard({
           id: "art-download",
           label: "Download Raw File",
           icon: Download,
-          onSelect: () => {
-            const a = document.createElement("a");
-            a.href = rawUrl;
-            a.download = artifact.name || "artifact";
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-          },
+          onSelect: () => downloadUrlFile(rawUrl, artifact.name || "artifact"),
         },
         onBackup && {
           id: "art-backup",

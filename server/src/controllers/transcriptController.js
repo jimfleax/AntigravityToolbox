@@ -2,15 +2,7 @@ import { getConversationTranscript } from "../services/transcriptService.js";
 import { getConversationArtifacts } from "../services/artifactService.js";
 import { isValidConversationId } from "../utils/pathSecurity.js";
 import { sendApiError, normalizeQueryString } from "../utils/httpError.js";
-
-const ALLOWED_CATEGORIES = new Set([
-  "all",
-  "plan",
-  "code",
-  "scratch",
-  "image",
-  "document",
-]);
+import { ALLOWED_ARTIFACT_CATEGORIES } from "../config/constants.js";
 
 /**
  * Handles fetching structured turns or raw steps for a conversation transcript.
@@ -104,7 +96,7 @@ export function getArtifacts(req, res, next) {
         ? "all"
         : normalizeQueryString(rawCategory, "category");
 
-    if (!ALLOWED_CATEGORIES.has(category)) {
+    if (!ALLOWED_ARTIFACT_CATEGORIES.has(category)) {
       return sendApiError(
         res,
         400,

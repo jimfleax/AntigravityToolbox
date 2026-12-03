@@ -25,6 +25,7 @@ import {
 import { useToast } from "../ui/toast.jsx";
 import { useContextMenu } from "../ui/context-menu.jsx";
 import { formatFileSize, formatDate } from "../../lib/formatters.js";
+import { downloadBlobFile } from "../../lib/download.js";
 import { cn } from "../../lib/utils.js";
 import { ModernCodeBlock } from "../ui/ModernCodeBlock.jsx";
 
@@ -346,17 +347,13 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
   };
 
   const handleDownload = () => {
-    const element = document.createElement("a");
     const file = new Blob([rawContent], { type: "text/plain;charset=utf-8" });
-    element.href = URL.createObjectURL(file);
-    element.download = activeArtifact.name
+    const filename = activeArtifact.name
       ? activeArtifact.name.endsWith(".md")
         ? activeArtifact.name
         : `${activeArtifact.name}.md`
       : "document.md";
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
+    downloadBlobFile(file, filename);
     showSuccess("Download started", activeArtifact.name);
   };
 

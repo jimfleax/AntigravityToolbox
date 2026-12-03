@@ -11,7 +11,9 @@ import { launchConversation, getExportUrl } from "../api/operations.js";
 import { getArtifactRawUrl } from "../api/artifacts.js";
 import { formatDate } from "../lib/formatters.js";
 import { cn } from "../lib/utils.js";
-import { groupTurnsIntoExchanges } from "../utils/transcriptGrouping.js";
+import { groupTurnsIntoExchanges } from "../lib/transcriptGrouping.js";
+import { downloadUrlFile } from "../lib/download.js";
+import { buildChatPreselectToken } from "../lib/preselect.js";
 
 import { Card } from "../components/ui/card.jsx";
 import { Button } from "../components/ui/button.jsx";
@@ -773,22 +775,16 @@ export function TranscriptPage() {
     }
   };
 
-  const triggerDownload = (url, filename) => {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-  };
-
   const handleHeaderToolbarContextMenu = (e) => {
     const mdUrl =
       conversation.operations?.export_urls?.markdown ||
       getExportUrl(id, "markdown");
     const jsonUrl =
       conversation.operations?.export_urls?.json || getExportUrl(id, "json");
-    const appDir = conversation?.app_data_dir || "antigravity-cli";
+    const preselectToken = buildChatPreselectToken({
+      ...conversation,
+      conversation_id: conversation?.conversation_id || id,
+    });
 
     openContextMenu(
       e,
@@ -855,13 +851,13 @@ export function TranscriptPage() {
               id: "tr-export-md",
               label: "Download Markdown (.md)",
               icon: FileText,
-              onSelect: () => triggerDownload(mdUrl, `${id}.md`),
+              onSelect: () => downloadUrlFile(mdUrl, `${id}.md`),
             },
             {
               id: "tr-export-json",
               label: "Download JSON (.json)",
               icon: Layers,
-              onSelect: () => triggerDownload(jsonUrl, `${id}.json`),
+              onSelect: () => downloadUrlFile(jsonUrl, `${id}.json`),
             },
           ],
         },
@@ -871,7 +867,7 @@ export function TranscriptPage() {
           icon: CloudUpload,
           onSelect: () =>
             navigate(
-              `/sync?preselect=${encodeURIComponent(`chat:${appDir}:${id}`)}`,
+              `/sync?preselect=${encodeURIComponent(preselectToken)}`,
             ),
         },
         { type: "separator" },
@@ -1164,10 +1160,11 @@ export function TranscriptPage() {
               variant="outline"
               size="sm"
               onClick={() => {
-                const appDir = conversation?.app_data_dir || "antigravity-cli";
-                navigate(
-                  `/sync?preselect=${encodeURIComponent(`chat:${appDir}:${id}`)}`,
-                );
+                const token = buildChatPreselectToken({
+                  ...conversation,
+                  conversation_id: conversation?.conversation_id || id,
+                });
+                navigate(`/sync?preselect=${encodeURIComponent(token)}`);
               }}
               className="h-8 text-xs gap-1.5"
             >
@@ -1647,7 +1644,7 @@ export function TranscriptPage() {
                                   label: "Download Raw File",
                                   icon: Download,
                                   onSelect: () =>
-                                    triggerDownload(rawUrl, art.name),
+                                    downloadUrlFile(rawUrl, art.name),
                                 },
                               ],
                               { label: `${art.name} menu` },

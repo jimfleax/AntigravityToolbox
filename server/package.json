@@ -7,8 +7,10 @@
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
     "test": "vitest run",
+    "test:live": "vitest run tests/live",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "verify:contract": "node scripts/verify-frontend-contract.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",

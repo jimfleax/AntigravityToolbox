@@ -77,10 +77,16 @@ function normalizeParams(params) {
 }
 
 export class SqliteDatabaseWrapper {
-  constructor(rawDb, driverName, isReadOnly) {
+  constructor(rawDb, driverName, isReadOnly, dbPath = null) {
     this._db = rawDb;
     this._driver = driverName;
     this._readonly = isReadOnly;
+    this._path =
+      typeof dbPath === "string"
+        ? dbPath === ":memory:"
+          ? ":memory:"
+          : path.resolve(dbPath)
+        : null;
     this._closed = false;
   }
 
@@ -90,6 +96,14 @@ export class SqliteDatabaseWrapper {
 
   get readonly() {
     return this._readonly;
+  }
+
+  get path() {
+    return this._path;
+  }
+
+  get dbPath() {
+    return this._path;
   }
 
   get isOpen() {
@@ -323,7 +337,12 @@ export function createConnection(options = {}) {
     throw new Error(`Unsupported driver: ${selectedDriver}`);
   }
 
-  const wrapper = new SqliteDatabaseWrapper(rawDb, actualDriver, readonly);
+  const wrapper = new SqliteDatabaseWrapper(
+    rawDb,
+    actualDriver,
+    readonly,
+    dbPath,
+  );
   activeConnections.add(wrapper);
   return wrapper;
 }
@@ -586,6 +605,198 @@ export function verifySqliteIntegrity(dbPath, { full = true } = {}) {
       ok: false,
       result: err?.message || "SQLite integrity check failed",
       rows: [],
+    };
+  } finally {
+    if (conn) {
+      try {
+        conn.close();
+      } catch {}
+    }
+  }
+}
+
+const SQLITE_MAGIC_HEADER = "SQLite format 3\0";
+
+function hasSqliteMagicHeader(filePath) {
+  let fd = null;
+  try {
+    fd = fs.openSync(filePath, "r");
+    const buf = Buffer.alloc(16);
+    const bytesRead = fs.readSync(fd, buf, 0, 16, 0);
+    if (bytesRead < 16) return false;
+    return buf.toString("utf8", 0, 16) === SQLITE_MAGIC_HEADER;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {}
+    }
+  }
+}
+
+function classifySqliteTables(tableSet) {
+  if (
+    tableSet.has("conversation_summaries") &&
+    tableSet.has("conversations_fts") &&
+    tableSet.has("conversation_parents")
+  ) {
+    return "summaries_v3";
+  }
+  if (tableSet.has("conversation_summaries")) {
+    return "summaries_legacy";
+  }
+  if (tableSet.has("steps") && tableSet.has("gen_metadata")) {
+    return "conversation_db";
+  }
+  if (
+    tableSet.has("schema_migrations") &&
+    tableSet.has("users") &&
+    tableSet.has("backup_snapshots")
+  ) {
+    return "hub";
+  }
+  if (tableSet.has("ItemTable")) {
+    return "vscdb";
+  }
+  return "unknown";
+}
+
+/**
+ * Safely inspects a SQLite database file on disk without throwing, verifying its header,
+ * sidecar files (-wal/-shm), and schema fingerprint.
+ * @param {string} dbPath
+ * @returns {{
+ *   path: string | null,
+ *   exists: boolean,
+ *   validSqlite: boolean,
+ *   profile: string,
+ *   sizeBytes: number,
+ *   sidecarBytes: number,
+ *   hasWal: boolean,
+ *   hasShm: boolean,
+ *   tables: string[],
+ *   hasAntigravitySyncKeys: boolean,
+ *   error: string | null,
+ * }}
+ */
+export function inspectSqliteDatabase(dbPath) {
+  const emptyResult = {
+    path: dbPath ? path.resolve(dbPath) : null,
+    exists: false,
+    validSqlite: false,
+    profile: "missing",
+    sizeBytes: 0,
+    sidecarBytes: 0,
+    hasWal: false,
+    hasShm: false,
+    tables: [],
+    hasAntigravitySyncKeys: false,
+    error: null,
+  };
+
+  if (!dbPath || typeof dbPath !== "string") {
+    return emptyResult;
+  }
+
+  const resolvedPath = path.resolve(dbPath);
+  let stat;
+  try {
+    stat = fs.statSync(resolvedPath);
+  } catch {
+    return { ...emptyResult, path: resolvedPath };
+  }
+
+  if (!stat.isFile()) {
+    return {
+      ...emptyResult,
+      path: resolvedPath,
+      exists: true,
+      profile: "invalid",
+      error: "Target path is not a regular file",
+    };
+  }
+
+  let hasWal = false;
+  let hasShm = false;
+  let sidecarBytes = 0;
+  for (const [suffix, flag] of [
+    ["-wal", "wal"],
+    ["-shm", "shm"],
+  ]) {
+    try {
+      const s = fs.statSync(`${resolvedPath}${suffix}`);
+      if (s.isFile()) {
+        sidecarBytes += s.size;
+        if (flag === "wal") hasWal = true;
+        else hasShm = true;
+      }
+    } catch {}
+  }
+
+  if (!hasSqliteMagicHeader(resolvedPath)) {
+    return {
+      path: resolvedPath,
+      exists: true,
+      validSqlite: false,
+      profile: "invalid",
+      sizeBytes: stat.size,
+      sidecarBytes,
+      hasWal,
+      hasShm,
+      tables: [],
+      hasAntigravitySyncKeys: false,
+      error: "Invalid or missing SQLite3 file header",
+    };
+  }
+
+  let conn = null;
+  try {
+    conn = createConnection({ path: resolvedPath, readonly: true });
+    const tableRows = conn.all(
+      "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+    );
+    const tables = tableRows.map((r) => r.name).filter(Boolean);
+    const tableSet = new Set(tables);
+    const profile = classifySqliteTables(tableSet);
+
+    let hasAntigravitySyncKeys = false;
+    if (profile === "vscdb") {
+      try {
+        const keyRow = conn.get(
+          "SELECT 1 AS found FROM ItemTable WHERE key LIKE 'antigravityUnifiedStateSync.%' LIMIT 1",
+        );
+        hasAntigravitySyncKeys = Boolean(keyRow);
+      } catch {}
+    }
+
+    return {
+      path: resolvedPath,
+      exists: true,
+      validSqlite: true,
+      profile,
+      sizeBytes: stat.size,
+      sidecarBytes,
+      hasWal,
+      hasShm,
+      tables,
+      hasAntigravitySyncKeys,
+      error: null,
+    };
+  } catch (err) {
+    return {
+      path: resolvedPath,
+      exists: true,
+      validSqlite: false,
+      profile: "invalid",
+      sizeBytes: stat.size,
+      sidecarBytes,
+      hasWal,
+      hasShm,
+      tables: [],
+      hasAntigravitySyncKeys: false,
+      error: err?.message || "Failed to inspect SQLite database",
     };
   } finally {
     if (conn) {

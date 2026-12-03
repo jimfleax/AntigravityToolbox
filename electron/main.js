@@ -193,7 +193,12 @@ async function createMainWindow() {
   const { state, track } = windowStateManager;
 
   const iconPath = path.join(__dirname, "assets", "icons", "512x512.png");
-  const fallbackIconPath = path.join(__dirname, "assets", "icon.png");
+  const fallbackIconPath = path.join(
+    __dirname,
+    "assets",
+    "icons",
+    "192x192.png",
+  );
   const chosenIcon = fs.existsSync(iconPath) ? iconPath : fallbackIconPath;
   const windowIcon = fs.existsSync(chosenIcon)
     ? nativeImage.createFromPath(chosenIcon)

@@ -2,54 +2,150 @@ import path from "node:path";
 import os from "node:os";
 import fs from "node:fs";
 
+function resolveGeminiHomeSubdir(rawHome) {
+  const trimmed = typeof rawHome === "string" ? rawHome.trim() : "";
+  if (!trimmed) return null;
+  const resolved = path.resolve(trimmed);
+  return path.basename(resolved) === ".gemini"
+    ? resolved
+    : path.join(resolved, ".gemini");
+}
+
+function buildIdeStateDbCandidates({
+  platform = process.platform,
+  homeDir = os.homedir(),
+  env = process.env,
+} = {}) {
+  const pathImpl = platform === "win32" ? path.win32 : path;
+  const appNames = ["Antigravity", "Antigravity IDE"];
+
+  if (platform === "win32") {
+    const appData =
+      env.APPDATA || pathImpl.join(homeDir, "AppData", "Roaming");
+    return appNames.map((name) =>
+      pathImpl.join(appData, name, "User", "globalStorage", "state.vscdb"),
+    );
+  }
+
+  if (platform === "darwin") {
+    const appSupport = pathImpl.join(homeDir, "Library", "Application Support");
+    return appNames.map((name) =>
+      pathImpl.join(appSupport, name, "User", "globalStorage", "state.vscdb"),
+    );
+  }
+
+  const xdgConfig = env.XDG_CONFIG_HOME || pathImpl.join(homeDir, ".config");
+  return appNames.map((name) =>
+    pathImpl.join(xdgConfig, name, "User", "globalStorage", "state.vscdb"),
+  );
+}
+
+function resolveGeminiRoot(customRootDir, options = {}) {
+  const env = options.env || process.env;
+  const homeDir = options.homeDir || os.homedir();
+
+  if (customRootDir && typeof customRootDir === "string" && customRootDir.trim()) {
+    return {
+      geminiRoot: path.resolve(customRootDir.trim()),
+      rootSource: "explicit",
+    };
+  }
+  if (env.ANTIGRAVITY_DATA_DIR && env.ANTIGRAVITY_DATA_DIR.trim()) {
+    return {
+      geminiRoot: path.resolve(env.ANTIGRAVITY_DATA_DIR.trim()),
+      rootSource: "env:ANTIGRAVITY_DATA_DIR",
+    };
+  }
+  const fromCliHome = resolveGeminiHomeSubdir(env.GEMINI_CLI_HOME);
+  if (fromCliHome) {
+    return {
+      geminiRoot: fromCliHome,
+      rootSource: "env:GEMINI_CLI_HOME",
+    };
+  }
+  const fromGeminiHome = resolveGeminiHomeSubdir(env.GEMINI_HOME);
+  if (fromGeminiHome) {
+    return {
+      geminiRoot: fromGeminiHome,
+      rootSource: "env:GEMINI_HOME",
+    };
+  }
+  return {
+    geminiRoot: path.resolve(path.join(homeDir, ".gemini")),
+    rootSource: "default-home",
+  };
+}
+
+function buildSurfaceHierarchy(normalizedRoot, dirName) {
+  const root = path.join(normalizedRoot, dirName);
+  return {
+    root,
+    conversationsDir: path.join(root, "conversations"),
+    brainDir: path.join(root, "brain"),
+    annotationsDir: path.join(root, "annotations"),
+    implicitDir: path.join(root, "implicit"),
+    skillsDir: path.join(root, "skills"),
+    knowledgeDir: path.join(root, "knowledge"),
+  };
+}
+
 /**
  * Returns complete path hierarchy for Antigravity storage.
  * @param {string} [customRootDir]
+ * @param {{ env?: NodeJS.ProcessEnv, homeDir?: string, platform?: string }} [options]
  * @returns {object}
  */
-export function getAntigravityPaths(customRootDir) {
-  const root =
-    customRootDir ||
-    process.env.ANTIGRAVITY_DATA_DIR ||
-    path.join(os.homedir(), ".gemini");
-  const normalizedRoot = path.resolve(root);
+export function getAntigravityPaths(customRootDir, options = {}) {
+  const env = options.env || process.env;
+  const homeDir = options.homeDir || os.homedir();
+  const platform = options.platform || process.platform;
+  const { geminiRoot: normalizedRoot, rootSource } = resolveGeminiRoot(
+    customRootDir,
+    { env, homeDir },
+  );
 
   return {
     geminiRoot: normalizedRoot,
+    rootSource,
     projectsJson: path.join(normalizedRoot, "projects.json"),
+    settingsJson: path.join(normalizedRoot, "settings.json"),
+    stateJson: path.join(normalizedRoot, "state.json"),
+    trustedFoldersJson: path.join(normalizedRoot, "trustedFolders.json"),
+    configDir: path.join(normalizedRoot, "config"),
+    historyDir: path.join(normalizedRoot, "history"),
+    tmpDir: path.join(normalizedRoot, "tmp"),
+    skillsDir: path.join(normalizedRoot, "skills"),
+    ideStateDbCandidates: buildIdeStateDbCandidates({
+      platform,
+      homeDir,
+      env,
+    }),
     cli: {
-      root: path.join(normalizedRoot, "antigravity-cli"),
+      ...buildSurfaceHierarchy(normalizedRoot, "antigravity-cli"),
       summariesDb: path.join(
         normalizedRoot,
         "antigravity-cli",
         "conversation_summaries.db",
       ),
-      conversationsDir: path.join(
-        normalizedRoot,
-        "antigravity-cli",
-        "conversations",
-      ),
-      brainDir: path.join(normalizedRoot, "antigravity-cli", "brain"),
-      annotationsDir: path.join(
-        normalizedRoot,
-        "antigravity-cli",
-        "annotations",
-      ),
-      implicitDir: path.join(normalizedRoot, "antigravity-cli", "implicit"),
       presenceDir: path.join(normalizedRoot, "antigravity-cli", "presence"),
-    },
-    ide: {
-      root: path.join(normalizedRoot, "antigravity"),
-      conversationsDir: path.join(
+      worktreesDir: path.join(normalizedRoot, "antigravity-cli", "worktrees"),
+      logDir: path.join(normalizedRoot, "antigravity-cli", "log"),
+      cacheDir: path.join(normalizedRoot, "antigravity-cli", "cache"),
+      crashesDir: path.join(normalizedRoot, "antigravity-cli", "crashes"),
+      historyJsonl: path.join(
         normalizedRoot,
-        "antigravity",
-        "conversations",
+        "antigravity-cli",
+        "history.jsonl",
       ),
-      brainDir: path.join(normalizedRoot, "antigravity", "brain"),
-      annotationsDir: path.join(normalizedRoot, "antigravity", "annotations"),
-      implicitDir: path.join(normalizedRoot, "antigravity", "implicit"),
-      skillsDir: path.join(normalizedRoot, "antigravity", "skills"),
+      hubConfigJson: path.join(
+        normalizedRoot,
+        "antigravity-cli",
+        "hub-config.json",
+      ),
     },
+    ide: buildSurfaceHierarchy(normalizedRoot, "antigravity"),
+    ideLegacy: buildSurfaceHierarchy(normalizedRoot, "antigravity-ide"),
+    backup: buildSurfaceHierarchy(normalizedRoot, "antigravity-backup"),
     hub: {
       root: path.join(normalizedRoot, "antigravity-hub"),
       hubDb: path.join(normalizedRoot, "antigravity-hub", "hub.db"),
@@ -158,6 +254,58 @@ export function verifyPaths(paths = PATHS) {
   const projectsJsonExists = fs.existsSync(paths.projectsJson);
   const cliConvsExists = fs.existsSync(paths.cli.conversationsDir);
   const cliBrainExists = fs.existsSync(paths.cli.brainDir);
+  const cliPresenceExists = fs.existsSync(paths.cli.presenceDir);
+  const ideConvsExists = fs.existsSync(paths.ide.conversationsDir);
+  const ideBrainExists = fs.existsSync(paths.ide.brainDir);
+
+  const surfaces = {
+    cli: {
+      exists: fs.existsSync(paths.cli.root),
+      root: paths.cli.root,
+      summariesDbExists,
+      conversationsExists: cliConvsExists,
+      brainExists: cliBrainExists,
+      presenceExists: cliPresenceExists,
+    },
+    ide: {
+      exists: fs.existsSync(paths.ide.root),
+      root: paths.ide.root,
+      conversationsExists: ideConvsExists,
+      brainExists: ideBrainExists,
+    },
+    ideLegacy: {
+      exists: Boolean(paths.ideLegacy?.root && fs.existsSync(paths.ideLegacy.root)),
+      root: paths.ideLegacy?.root || null,
+    },
+    backup: {
+      exists: Boolean(paths.backup?.root && fs.existsSync(paths.backup.root)),
+      root: paths.backup?.root || null,
+    },
+    hub: {
+      exists: fs.existsSync(paths.hub.root),
+      root: paths.hub.root,
+      hubDbExists: fs.existsSync(paths.hub.hubDb),
+    },
+    config: {
+      exists: Boolean(paths.configDir && fs.existsSync(paths.configDir)),
+      root: paths.configDir || null,
+    },
+    history: {
+      exists: Boolean(paths.historyDir && fs.existsSync(paths.historyDir)),
+      root: paths.historyDir || null,
+    },
+  };
+
+  const hasAnySurface =
+    surfaces.cli.exists ||
+    surfaces.ide.exists ||
+    surfaces.ideLegacy.exists ||
+    surfaces.history.exists;
+
+  const ideStateVscdb =
+    (paths.ideStateDbCandidates || []).find((candidate) =>
+      fs.existsSync(candidate),
+    ) || null;
 
   const missing = [];
   if (!rootExists) missing.push(paths.geminiRoot);
@@ -169,8 +317,17 @@ export function verifyPaths(paths = PATHS) {
   return {
     valid: missing.length === 0,
     rootExists,
+    rootSource: paths.rootSource || "default-home",
     summariesDbExists,
     projectsJsonExists,
+    cliConversationsExists: cliConvsExists,
+    cliBrainExists,
+    cliPresenceExists,
+    ideConversationsExists: ideConvsExists,
+    ideBrainExists,
+    ideStateVscdb,
+    hasAnySurface,
+    surfaces,
     missing,
   };
 }

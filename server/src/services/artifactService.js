@@ -6,6 +6,10 @@ import {
   resolveProjectName,
   loadProjectsJson,
 } from "./projectService.js";
+import {
+  buildRootWorkspaceMap,
+  resolveConversationWorkspace,
+} from "./shared/workspaceResolution.js";
 import { getDb, getSummariesDb } from "../db/connection.js";
 import {
   assertCanonicalContainment,
@@ -573,74 +577,12 @@ export function listAllArtifacts(db, options = {}) {
     // 1. Build conversation lookup map from SQLite
     const paths = getAntigravityPaths(rootDir);
     const projectsJson = loadProjectsJson(paths.projectsJson);
-    const convMap = new Map();
-    const activeDb = getSafeDb(db, rootDir);
-
-    if (activeDb) {
-      try {
-        const rows = activeDb
-          .prepare(
-            `
-          SELECT conversation_id, title, preview, workspace_uris, project_id, app_data_dir, nesting_depth, parent_conversation_id, agent_name
-          FROM conversation_summaries
-        `,
-          )
-          .all();
-
-        const rootWorkspaces = new Map();
-        const rootTitles = new Map();
-
-        for (const r of rows) {
-          if (r.nesting_depth === 0) {
-            const ws = resolveWorkspacePath(r.workspace_uris);
-            if (ws) rootWorkspaces.set(r.conversation_id, ws);
-            if (r.title) rootTitles.set(r.conversation_id, r.title);
-          }
-        }
-
-        for (const r of rows) {
-          let wsPath = resolveWorkspacePath(r.workspace_uris);
-          if (
-            (!wsPath ||
-              wsPath.includes("/worktrees/") ||
-              wsPath.includes("/brain/")) &&
-            r.parent_conversation_id
-          ) {
-            const parentWs = rootWorkspaces.get(r.parent_conversation_id);
-            if (parentWs) wsPath = parentWs;
-          }
-          const projName = resolveProjectName(
-            wsPath,
-            r.project_id,
-            projectsJson,
-          );
-
-          let title = r.title || r.preview;
-          if (!title && r.parent_conversation_id) {
-            const parentTitle = rootTitles.get(r.parent_conversation_id);
-            if (parentTitle) {
-              title = r.agent_name
-                ? `${parentTitle} (${r.agent_name})`
-                : parentTitle;
-            }
-          }
-
-          convMap.set(r.conversation_id, {
-            conversation_id: r.conversation_id,
-            conversation_title: title || "Untitled Conversation",
-            project_name: projName,
-            project_id: r.project_id,
-            workspace_path: wsPath || "",
-            app_data_dir: r.app_data_dir || "antigravity-cli",
-          });
-        }
-      } catch (err) {
-        console.warn(
-          "[artifactService] Failed to query conversation_summaries:",
-          err.message,
-        );
-      }
-    }
+    const { convMap, activeDb } = buildConversationLookupMap(
+      db,
+      rootDir,
+      paths,
+      projectsJson,
+    );
 
     // 2. Scan both CLI and IDE brain directories
     const brainRoots = [
@@ -818,28 +760,21 @@ function buildConversationLookupMap(db, rootDir, paths, projectsJson) {
       )
       .all();
 
-    const rootWorkspaces = new Map();
+    const rootWorkspaces = buildRootWorkspaceMap(rows, resolveWorkspacePath);
     const rootTitles = new Map();
 
     for (const r of rows) {
-      if (r.nesting_depth === 0) {
-        const ws = resolveWorkspacePath(r.workspace_uris);
-        if (ws) rootWorkspaces.set(r.conversation_id, ws);
-        if (r.title) rootTitles.set(r.conversation_id, r.title);
+      if (r.nesting_depth === 0 && r.title) {
+        rootTitles.set(r.conversation_id, r.title);
       }
     }
 
     for (const r of rows) {
-      let wsPath = resolveWorkspacePath(r.workspace_uris);
-      if (
-        (!wsPath ||
-          wsPath.includes("/worktrees/") ||
-          wsPath.includes("/brain/")) &&
-        r.parent_conversation_id
-      ) {
-        const parentWs = rootWorkspaces.get(r.parent_conversation_id);
-        if (parentWs) wsPath = parentWs;
-      }
+      const wsPath = resolveConversationWorkspace(
+        r,
+        rootWorkspaces,
+        resolveWorkspacePath,
+      );
       const projName = resolveProjectName(wsPath, r.project_id, projectsJson);
 
       let title = r.title || r.preview;

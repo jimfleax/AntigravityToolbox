@@ -103,7 +103,7 @@ const REQUIRED_ENDPOINTS = [
     method: "GET",
     apiFile: "api/projects.js",
     apiFunction: "fetchProjects",
-    uiUsages: ["pages/ConversationsPage.jsx"],
+    uiUsages: ["components/projects/ProjectsView.jsx"],
   },
 ];
 

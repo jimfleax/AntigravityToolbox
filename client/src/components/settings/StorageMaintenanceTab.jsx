@@ -123,11 +123,14 @@ export function StorageMaintenanceTab() {
       `- **Database Size**: ${statusData.database?.size_formatted || "0 B"} (${statusData.database?.total_conversations || 0} indexed conversations)`,
       `- **WAL Journal Mode**: ${statusData.database?.wal_mode ? "Enabled" : "Disabled"}`,
       `- **Database Path**: ${statusData.database?.path || "N/A"}`,
-      `- **Gemini Root**: ${statusData.paths?.geminiRoot || "N/A"}`,
+      `- **Database Profile**: ${statusData.database?.profile || "unknown"}`,
+      `- **Gemini Root**: ${statusData.paths?.geminiRoot || "N/A"} (${statusData.paths?.rootSource || "default-home"})`,
+      `- **IDE Global State (state.vscdb)**: ${statusData.paths?.ideStateVscdb || "Not Detected"}`,
       `- **Projects Registry Exists**: ${statusData.paths?.projectsJsonExists ? "Yes" : "No"}`,
       `- **Summaries DB Exists**: ${statusData.paths?.summariesDbExists ? "Yes" : "No"}`,
-      `- **Detected Terminal**: ${statusData.terminal?.detected || "None"}`,
+      `- **Detected Terminal**: ${statusData.terminal?.detected || "None"}${statusData.terminal?.source ? ` (${statusData.terminal.source})` : ""}`,
       `- **Available Terminals**: ${(statusData.terminal?.available || []).join(", ") || "None"}`,
+      `- **CLI Tools**: ${(statusData.cli_tools?.available || []).join(", ") || "None"}`,
     ].join("\n");
 
     try {
@@ -143,14 +146,23 @@ export function StorageMaintenanceTab() {
 
   const paths = statusData?.paths || {};
   const database = statusData?.database || {};
+  const ideStateDb = statusData?.ide_state_db || null;
   const geminiRoot = paths.geminiRoot || "~/.gemini";
+  const brainExists =
+    paths.cliBrainExists !== undefined ? Boolean(paths.cliBrainExists) : Boolean(paths.valid);
+  const presenceExists =
+    paths.cliPresenceExists !== undefined
+      ? Boolean(paths.cliPresenceExists)
+      : Boolean(paths.valid);
 
   const systemPathItems = [
     {
-      label: "Gemini Root Directory",
+      label: paths.rootSource
+        ? `Gemini Root Directory (${paths.rootSource})`
+        : "Gemini Root Directory",
       path: geminiRoot,
-      status: paths.valid ? "Verified" : "Missing",
-      variant: paths.valid ? "success" : "destructive",
+      status: paths.rootExists ? "Verified" : paths.hasAnySurface ? "Partial" : "Missing",
+      variant: paths.rootExists ? "success" : paths.hasAnySurface ? "secondary" : "destructive",
     },
     {
       label: "Projects Registry",
@@ -159,7 +171,9 @@ export function StorageMaintenanceTab() {
       variant: paths.projectsJsonExists ? "success" : "secondary",
     },
     {
-      label: "Conversation Summaries DB",
+      label: database.profile
+        ? `Conversation Summaries DB (${database.profile})`
+        : "Conversation Summaries DB",
       path:
         database.path ||
         `${geminiRoot}/antigravity-cli/conversation_summaries.db`,
@@ -169,15 +183,25 @@ export function StorageMaintenanceTab() {
     {
       label: "Brain Directory (Artifacts)",
       path: `${geminiRoot}/antigravity-cli/brain`,
-      status: "Mounted",
-      variant: "success",
+      status: brainExists ? "Mounted" : "Missing",
+      variant: brainExists ? "success" : "secondary",
     },
     {
       label: "Presence Directory (Locks)",
       path: `${geminiRoot}/antigravity-cli/presence`,
-      status: "Active",
-      variant: "success",
+      status: presenceExists ? "Active" : "Missing",
+      variant: presenceExists ? "success" : "secondary",
     },
+    ...(ideStateDb || paths.ideStateVscdb
+      ? [
+          {
+            label: "IDE Global State (state.vscdb)",
+            path: ideStateDb?.path || paths.ideStateVscdb,
+            status: ideStateDb?.available ? "Connected" : "Detected",
+            variant: ideStateDb?.available ? "success" : "secondary",
+          },
+        ]
+      : []),
   ];
 
   if (isLoading) {

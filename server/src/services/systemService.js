@@ -8,7 +8,14 @@ import {
   validateCliResumeTemplate,
 } from "../utils/commandSecurity.js";
 import { assertCanonicalContainment } from "../utils/pathSecurity.js";
-import { getWritableDb } from "../db/connection.js";
+import { getWritableDb, inspectSqliteDatabase } from "../db/connection.js";
+import {
+  LINUX_TERMINAL_CANDIDATES,
+  detectTerminals,
+  detectCliTools,
+} from "../config/terminalRegistry.js";
+
+export { LINUX_TERMINAL_CANDIDATES, detectTerminals, detectCliTools };
 
 /**
  * Default persistent configuration for Antigravity Hub.
@@ -19,22 +26,6 @@ export const DEFAULT_CONFIG = Object.freeze({
   cli_resume_template: "agy --conversation {id}",
   launch_cwd_mode: "workspace",
 });
-
-/**
- * Candidate Linux terminal emulator binaries to detect.
- */
-export const LINUX_TERMINAL_CANDIDATES = [
-  "ptyxis",
-  "gnome-terminal",
-  "ghostty",
-  "x-terminal-emulator",
-  "konsole",
-  "kitty",
-  "alacritty",
-  "wezterm",
-  "foot",
-  "xterm",
-];
 
 const VALID_LAUNCH_CWD_MODES = new Set(["workspace", "current", "hub"]);
 
@@ -175,10 +166,6 @@ export function formatBytes(bytes) {
   return val + " " + sizes[i];
 }
 
-/**
- * Detects available and preferred terminal emulators for the active host environment.
- * @returns {{ detected: string|null, available: string[] }}
- */
 async function pathExists(targetPath) {
   try {
     await fsp.access(targetPath);
@@ -186,50 +173,6 @@ async function pathExists(targetPath) {
   } catch {
     return false;
   }
-}
-
-/**
- * Detects available terminal emulators on the host operating system.
- * @returns {Promise<{ detected: string|null, available: string[] }>}
- */
-export async function detectTerminals() {
-  const platform = process.platform;
-  if (platform === "darwin") {
-    return {
-      detected: "Terminal",
-      available: ["Terminal"],
-    };
-  }
-  if (platform === "win32") {
-    return {
-      detected: "cmd.exe",
-      available: ["cmd.exe", "powershell.exe"],
-    };
-  }
-
-  const pathEnv = process.env.PATH || "";
-  const pathDirs = pathEnv.split(path.delimiter).filter(Boolean);
-  const available = [];
-
-  for (const bin of LINUX_TERMINAL_CANDIDATES) {
-    for (const dir of pathDirs) {
-      const fullPath = path.join(dir, bin);
-      if (await pathExists(fullPath)) {
-        if (!available.includes(bin)) {
-          available.push(bin);
-        }
-        break;
-      }
-    }
-  }
-
-  const detected =
-    process.env.TERMINAL || (available.length > 0 ? available[0] : null);
-
-  return {
-    detected,
-    available,
-  };
 }
 
 /**
@@ -242,9 +185,14 @@ export async function getSystemStatus(db, rootDir) {
   const paths = getAntigravityPaths(rootDir);
   const pathCheck = verifyPaths(paths);
   const dbPath = db?.dbPath || db?.path || paths.cli.summariesDb;
+  const isInMemoryDb = dbPath === ":memory:";
+  const dbInspection =
+    typeof dbPath === "string" && !isInMemoryDb
+      ? inspectSqliteDatabase(dbPath)
+      : null;
 
-  let sizeBytes = 0;
-  if (typeof dbPath === "string") {
+  let sizeBytes = dbInspection?.sizeBytes || 0;
+  if (!sizeBytes && typeof dbPath === "string" && !isInMemoryDb) {
     try {
       const stat = await fsp.stat(dbPath);
       sizeBytes = stat.size;
@@ -252,43 +200,93 @@ export async function getSystemStatus(db, rootDir) {
   }
 
   let walMode = false;
-  try {
-    const jm = db.prepare("PRAGMA journal_mode;").get();
-    if (jm && typeof jm === "object") {
-      const mode = String(Object.values(jm)[0] || "").toLowerCase();
-      walMode = mode === "wal";
-    }
-  } catch {}
+  if (db) {
+    try {
+      const jm = db.prepare("PRAGMA journal_mode;").get();
+      if (jm && typeof jm === "object") {
+        const mode = String(Object.values(jm)[0] || "").toLowerCase();
+        walMode = mode === "wal";
+      }
+    } catch {}
+  }
 
   let totalConversations = 0;
-  try {
-    const row = db
-      .prepare("SELECT COUNT(*) as count FROM conversation_summaries;")
-      .get();
-    totalConversations = row?.count ?? 0;
-  } catch {}
+  if (db) {
+    try {
+      const row = db
+        .prepare("SELECT COUNT(*) as count FROM conversation_summaries;")
+        .get();
+      totalConversations = row?.count ?? 0;
+    } catch {}
+  }
 
-  const termInfo = await detectTerminals();
+  const ideStateInfo = pathCheck.ideStateVscdb
+    ? inspectSqliteDatabase(pathCheck.ideStateVscdb)
+    : null;
+
+  const [termInfo, cliInfo] = await Promise.all([
+    detectTerminals(),
+    detectCliTools(),
+  ]);
+  const dbAvailable = Boolean(
+    db && (isInMemoryDb || dbInspection?.validSqlite !== false),
+  );
+  const dbProfile = isInMemoryDb
+    ? "summaries_v3"
+    : dbInspection?.profile || (db ? "unknown" : "missing");
 
   return {
     driver: db?.driver || "better-sqlite3",
     database: {
+      available: dbAvailable,
+      profile: dbProfile,
+      valid_sqlite: isInMemoryDb
+        ? Boolean(db)
+        : Boolean(dbInspection?.validSqlite),
       path: dbPath,
       size_bytes: sizeBytes,
       size_formatted: formatBytes(sizeBytes),
+      sidecar_bytes: dbInspection?.sidecarBytes || 0,
+      has_wal_sidecar: Boolean(dbInspection?.hasWal),
+      has_shm_sidecar: Boolean(dbInspection?.hasShm),
       wal_mode: walMode,
       total_conversations: totalConversations,
     },
+    ide_state_db: ideStateInfo
+      ? {
+          path: ideStateInfo.path,
+          available: ideStateInfo.validSqlite,
+          profile: ideStateInfo.profile,
+          has_antigravity_sync_keys: ideStateInfo.hasAntigravitySyncKeys,
+          size_bytes: ideStateInfo.sizeBytes,
+          size_formatted: formatBytes(ideStateInfo.sizeBytes),
+        }
+      : null,
     paths: {
       valid: pathCheck.valid,
+      hasAnySurface: pathCheck.hasAnySurface,
       geminiRoot: paths.geminiRoot,
+      rootSource: pathCheck.rootSource,
       projectsJsonExists: pathCheck.projectsJsonExists,
       summariesDbExists: pathCheck.summariesDbExists,
+      cliConversationsExists: pathCheck.cliConversationsExists,
+      cliBrainExists: pathCheck.cliBrainExists,
+      cliPresenceExists: pathCheck.cliPresenceExists,
+      ideConversationsExists: pathCheck.ideConversationsExists,
+      ideBrainExists: pathCheck.ideBrainExists,
+      ideStateVscdb: pathCheck.ideStateVscdb,
+      surfaces: pathCheck.surfaces,
       missing: pathCheck.missing,
     },
     terminal: {
       detected: termInfo.detected,
+      source: termInfo.source || null,
       available: termInfo.available,
+    },
+    cli_tools: {
+      detected: cliInfo.detected,
+      available: cliInfo.available,
+      paths: cliInfo.paths,
     },
     system: {
       platform: process.platform,
@@ -537,7 +535,10 @@ export async function getStorageBreakdown(rootDir, options = {}) {
             .filter(
               (entry) =>
                 entry.isFile() &&
-                entry.name.startsWith("conversation_summaries.db"),
+                (entry.name.startsWith("conversation_summaries.db") ||
+                  entry.name === "agyhub_summaries_proto.pb" ||
+                  entry.name === "jetbox_summaries_proto.pb" ||
+                  entry.name === "history.jsonl"),
             )
             .map((entry) =>
               addSingleFile(
@@ -547,17 +548,30 @@ export async function getStorageBreakdown(rootDir, options = {}) {
             ),
         );
       } catch {}
+      try {
+        const hubEntries = await fsp.readdir(paths.hub.root, {
+          withFileTypes: true,
+        });
+        await Promise.all(
+          hubEntries
+            .filter(
+              (entry) =>
+                entry.isFile() && entry.name.startsWith("hub.db"),
+            )
+            .map((entry) =>
+              addSingleFile(
+                path.join(paths.hub.root, entry.name),
+                metadataItems,
+              ),
+            ),
+        );
+      } catch {}
       await Promise.all([
         addSingleFile(paths.projectsJson, metadataItems),
-        addSingleFile(
-          path.join(paths.geminiRoot, "settings.json"),
-          metadataItems,
-        ),
-        addSingleFile(path.join(paths.geminiRoot, "state.json"), metadataItems),
-        addSingleFile(
-          path.join(paths.cli.root, "hub-config.json"),
-          metadataItems,
-        ),
+        addSingleFile(paths.settingsJson, metadataItems),
+        addSingleFile(paths.stateJson, metadataItems),
+        addSingleFile(paths.trustedFoldersJson, metadataItems),
+        addSingleFile(paths.cli.hubConfigJson, metadataItems),
       ]);
     };
 
@@ -566,8 +580,9 @@ export async function getStorageBreakdown(rootDir, options = {}) {
       scanBrain(),
       scanDirRecursive(path.join(paths.cli.root, "log"), transcriptItems),
       addSingleFile(path.join(paths.cli.root, "cli.log"), transcriptItems),
-      scanDirRecursive(path.join(paths.geminiRoot, "tmp"), tempItems),
-      scanDirRecursive(path.join(paths.cli.root, "cache"), tempItems),
+      scanDirRecursive(paths.tmpDir, tempItems),
+      scanDirRecursive(paths.cli.cacheDir, tempItems),
+      scanDirRecursive(paths.cli.worktreesDir, tempItems),
       scanDirRecursive(paths.ide.root, ideItems),
       scanDirRecursive(
         path.join(paths.geminiRoot, "skills"),
@@ -651,7 +666,7 @@ export async function getStorageBreakdown(rootDir, options = {}) {
         metadataItems,
         "Global SQLite conversation index, full-text search virtual tables, and project registry metadata.",
         null,
-        true,
+        false,
       ),
     ];
 

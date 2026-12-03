@@ -303,20 +303,26 @@ export async function getSyncInventory({
         ideEntries = [];
       }
       for (const entry of ideEntries) {
-        if (!entry.isFile() || !entry.name.endsWith(".pb")) continue;
+        if (
+          !entry.isFile() ||
+          (!entry.name.endsWith(".pb") && !entry.name.endsWith(".db"))
+        ) {
+          continue;
+        }
         const conversationId = entry.name.slice(0, -3);
         if (!isValidConversationId(conversationId)) continue;
-        const pbPath = path.join(paths.ide.conversationsDir, entry.name);
+        const trajPath = path.join(paths.ide.conversationsDir, entry.name);
         try {
-          assertCanonicalContainment(pbPath, [paths.ide.conversationsDir]);
+          assertCanonicalContainment(trajPath, [paths.ide.conversationsDir]);
         } catch {
           continue;
         }
         const entityKey = `antigravity:${conversationId}`;
         if (seenChatKeys.has(entityKey)) continue;
+        seenChatKeys.add(entityKey);
         let stat;
         try {
-          stat = await fsp.stat(pbPath);
+          stat = await fsp.stat(trajPath);
         } catch {
           continue;
         }

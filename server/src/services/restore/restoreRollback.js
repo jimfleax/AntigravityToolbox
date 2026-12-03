@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  getAntigravityPaths,
   getBackupSkillRoots,
   resolveAnnotationsPath,
   resolveBrainDirPath,
@@ -17,6 +18,7 @@ import {
   onlineBackupSqlite,
   removeWalSidecars,
 } from "../../db/connection.js";
+import { tableExists } from "../../db/sqliteHelpers.js";
 import { sha256Hex } from "../../utils/crypto.js";
 import { createHttpError } from "../../utils/httpError.js";
 import {
@@ -123,17 +125,9 @@ export async function captureRollbackSnapshot({
   }
 
   try {
-    const hasTable = (name) =>
-      Boolean(
-        sdb &&
-        sdb.get(
-          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-          name,
-        ),
-      );
-    const hasSummaries = hasTable("conversation_summaries");
-    const hasFts = hasTable("conversations_fts");
-    const hasParents = hasTable("conversation_parents");
+    const hasSummaries = tableExists(sdb, "conversation_summaries");
+    const hasFts = tableExists(sdb, "conversations_fts");
+    const hasParents = tableExists(sdb, "conversation_parents");
 
     for (const entry of toApply) {
       const { item } = entry;
@@ -402,16 +396,8 @@ export async function replayRollbackSnapshot({
     try {
       executeWriteTransaction(
         () => {
-          const hasFts = Boolean(
-            db.get(
-              "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversations_fts'",
-            ),
-          );
-          const hasParents = Boolean(
-            db.get(
-              "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_parents'",
-            ),
-          );
+          const hasFts = tableExists(db, "conversations_fts");
+          const hasParents = tableExists(db, "conversation_parents");
 
           const upsertStmt = db.prepare(UPSERT_SUMMARY_SQL);
           const delSumStmt = db.prepare(
@@ -529,4 +515,53 @@ export async function replayRollbackSnapshot({
   clearStorageCache(rootDir);
 
   return { restoredFiles, restoredDbRows };
+}
+
+/**
+ * Prunes stale rollback directories older than maxAgeDays while keeping at least keepLastN newest.
+ * @param {{ rootDir?: string, rollbackRoot?: string, maxAgeDays?: number, keepLastN?: number, nowMs?: number }} [options]
+ * @returns {string[]} names of pruned directories
+ */
+export function pruneStaleRollbackDirs(options = {}) {
+  const {
+    rootDir,
+    rollbackRoot = getAntigravityPaths(rootDir).hub.rollbackDir,
+    maxAgeDays = 7,
+    keepLastN = 5,
+    nowMs = Date.now(),
+  } = options;
+
+  if (!fs.existsSync(rollbackRoot)) {
+    return [];
+  }
+
+  const entries = fs
+    .readdirSync(rollbackRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => {
+      const fullPath = path.join(rollbackRoot, entry.name);
+      const stat = fs.statSync(fullPath);
+      return {
+        name: entry.name,
+        fullPath,
+        mtimeMs: stat.mtimeMs,
+      };
+    })
+    .sort((a, b) => b.mtimeMs - a.mtimeMs);
+
+  const maxAgeMs = maxAgeDays * 24 * 3600 * 1000;
+  const pruned = [];
+
+  for (let i = 0; i < entries.length; i += 1) {
+    if (i < keepLastN) {
+      continue;
+    }
+    const entry = entries[i];
+    if (nowMs - entry.mtimeMs > maxAgeMs) {
+      fs.rmSync(entry.fullPath, { recursive: true, force: true });
+      pruned.push(entry.name);
+    }
+  }
+
+  return pruned;
 }

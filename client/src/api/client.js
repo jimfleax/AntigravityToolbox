@@ -70,6 +70,9 @@ const API_BASE_URL = getInitialApiBase();
  * @returns {string}
  */
 export function getApiBaseUrl() {
+  if (typeof window !== "undefined" && window.__API_BASE__) {
+    return window.__API_BASE__;
+  }
   return API_BASE_URL;
 }
 
@@ -80,7 +83,7 @@ export function getApiBaseUrl() {
  * @returns {string}
  */
 export function buildApiUrl(endpoint, params) {
-  return `${API_BASE_URL}${endpoint}${buildQueryString(params)}`;
+  return `${getApiBaseUrl()}${endpoint}${buildQueryString(params)}`;
 }
 
 // Ephemeral in-memory Bearer token (Electron dev cross-origin fallback; never persisted)

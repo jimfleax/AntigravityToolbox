@@ -11,15 +11,7 @@ import {
   validatePaginationQuery,
   normalizeQueryString,
 } from "../utils/httpError.js";
-
-const ALLOWED_CATEGORIES = new Set([
-  "all",
-  "plan",
-  "code",
-  "scratch",
-  "image",
-  "document",
-]);
+import { ALLOWED_ARTIFACT_CATEGORIES } from "../config/constants.js";
 
 /**
  * Handles listing all artifacts across conversation brain directories asynchronously.
@@ -48,7 +40,7 @@ export async function listArtifacts(req, res, next) {
       rootDir: req.app.locals.rootDir,
     };
 
-    if (options.category && !ALLOWED_CATEGORIES.has(options.category)) {
+    if (options.category && !ALLOWED_ARTIFACT_CATEGORIES.has(options.category)) {
       return sendApiError(
         res,
         400,

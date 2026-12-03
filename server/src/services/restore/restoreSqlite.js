@@ -4,6 +4,7 @@ import {
   createConnection,
   executeWriteTransaction,
 } from "../../db/connection.js";
+import { tableExists } from "../../db/sqliteHelpers.js";
 import { createHttpError } from "../../utils/httpError.js";
 import { assertCanonicalContainment } from "../../utils/pathSecurity.js";
 import { parseWorkspaceUris, resolveProjectName } from "../projectService.js";
@@ -72,15 +73,6 @@ export function ensureSummariesSchema(db) {
       prefix = '1 2 3'
     );
   `);
-}
-
-function tableExists(db, tableName) {
-  return Boolean(
-    db.get(
-      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-      tableName,
-    ),
-  );
 }
 
 /**

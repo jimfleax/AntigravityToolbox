@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import os from "node:os";
 import { spawn } from "node:child_process";
 import {
   assertCanonicalContainment,
@@ -8,7 +7,7 @@ import {
 } from "../utils/pathSecurity.js";
 import { createHttpError } from "../utils/httpError.js";
 import { spawnDetachedProcess } from "../utils/commandSecurity.js";
-import { getBackupSkillRoots } from "../config/paths.js";
+import { getAntigravityPaths, getBackupSkillRoots } from "../config/paths.js";
 
 export const ALLOWED_EDITORS = new Set([
   "code",
@@ -84,24 +83,16 @@ export function validateEditorBinary(editorInput) {
 /**
  * Returns the standard Antigravity skill directory hierarchy.
  * @param {string} [customRootDir]
+ * @param {object} [options]
  * @returns {{ geminiRoot: string, user: string[], builtin: string[] }}
  */
-export function getSkillDirectories(customRootDir) {
-  const root =
-    customRootDir ||
-    process.env.ANTIGRAVITY_DATA_DIR ||
-    path.join(os.homedir(), ".gemini");
-  const normalizedRoot = path.resolve(root);
+export function getSkillDirectories(customRootDir, options = {}) {
+  const paths = getAntigravityPaths(customRootDir, options);
 
   return {
-    geminiRoot: normalizedRoot,
-    user: [
-      path.join(normalizedRoot, "config", "skills"),
-      path.join(normalizedRoot, "skills"),
-    ],
-    builtin: [
-      path.join(normalizedRoot, "antigravity-cli", "builtin", "skills"),
-    ],
+    geminiRoot: paths.geminiRoot,
+    user: [paths.configDir ? path.join(paths.configDir, "skills") : path.join(paths.geminiRoot, "config", "skills"), paths.skillsDir],
+    builtin: [path.join(paths.cli.root, "builtin", "skills")],
   };
 }
 

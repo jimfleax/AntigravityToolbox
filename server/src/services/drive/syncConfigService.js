@@ -12,9 +12,9 @@ import {
   ROLLBACK_KEEP_LAST_N_MIN,
   ROLLBACK_MAX_AGE_DAYS_MAX,
   ROLLBACK_MAX_AGE_DAYS_MIN,
-  pruneStaleRollbackDirs,
   readRollbackRetentionFromDb,
 } from "../../db/hubConnection.js";
+import { pruneStaleRollbackDirs } from "../restore/restoreRollback.js";
 
 export { DEFAULT_ROLLBACK_MAX_AGE_DAYS, DEFAULT_ROLLBACK_KEEP_LAST_N };
 export const VALID_SCHEDULE_MODES = new Set([

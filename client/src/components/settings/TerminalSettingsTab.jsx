@@ -32,23 +32,30 @@ import {
 } from "lucide-react";
 
 const COMMON_TERMINALS = [
+  "xdg-terminal-exec",
   "ptyxis",
   "gnome-terminal",
+  "kgx",
   "ghostty",
   "kitty",
   "alacritty",
   "konsole",
   "wezterm",
   "foot",
+  "xfce4-terminal",
+  "mate-terminal",
   "xterm",
 ];
 
 function formatLaunchPreview(emulator, cliCommand) {
-  if (emulator === "ptyxis" || emulator === "gnome-terminal") {
+  if (emulator === "xdg-terminal-exec" || emulator === "kitty") {
+    return `${emulator} ${cliCommand}`;
+  }
+  if (emulator === "ptyxis" || emulator === "gnome-terminal" || emulator === "foot" || emulator === "footclient") {
     return `${emulator} -- ${cliCommand}`;
   }
-  if (emulator === "wezterm") {
-    return `wezterm start -- ${cliCommand}`;
+  if (emulator === "wezterm" || emulator === "wezterm-gui") {
+    return `${emulator} start -- ${cliCommand}`;
   }
   if (emulator === "xfce4-terminal" || emulator === "mate-terminal") {
     return `${emulator} -x ${cliCommand}`;
@@ -202,6 +209,8 @@ export function TerminalSettingsTab() {
 
   // Compile list of available terminal options
   const detectedAvailable = statusData?.terminal?.available || [];
+  const terminalSource = statusData?.terminal?.source || null;
+  const cliAvailable = statusData?.cli_tools?.available || [];
   const allTerminals = Array.from(
     new Set([...COMMON_TERMINALS, ...detectedAvailable]),
   );
@@ -290,7 +299,7 @@ export function TerminalSettingsTab() {
           description={
             statusLoading
               ? "Detecting host terminal emulators..."
-              : `${detectedAvailable.length} installed terminal(s) detected on system.`
+              : `${detectedAvailable.length} installed terminal(s) detected on system${terminalSource ? ` (${terminalSource})` : ""}.`
           }
         >
           <Select
@@ -361,6 +370,11 @@ export function TerminalSettingsTab() {
               >
                 {"{workspace}"}
               </button>
+              {cliAvailable.length > 0 && (
+                <span className="text-[10px] text-text-muted ml-1">
+                  CLI tools: {cliAvailable.join(", ")}
+                </span>
+              )}
             </span>
           }
         >

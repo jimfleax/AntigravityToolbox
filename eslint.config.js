@@ -6,7 +6,7 @@ export default [
     ignores: [
       "**/node_modules/**",
       "**/dist/**",
-      "**/build/**",
+      "build/**",
       "**/coverage/**",
       "**/.system_generated/**",
     ],
@@ -24,6 +24,26 @@ export default [
       sourceType: "module",
       globals: {
         ...globals.node,
+        ...globals.es2024,
+      },
+    },
+    rules: {
+      "no-unused-vars": [
+        "warn",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
+      "no-console": "off",
+      "no-empty": ["error", { allowEmptyCatch: true }],
+    },
+  },
+  {
+    files: ["electron/**/*.cjs"],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "commonjs",
+      globals: {
+        ...globals.node,
+        ...globals.browser,
         ...globals.es2024,
       },
     },

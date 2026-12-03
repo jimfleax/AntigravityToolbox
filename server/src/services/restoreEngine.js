@@ -18,10 +18,7 @@ import {
   removeWalSidecars,
   verifySqliteIntegrity,
 } from "../db/connection.js";
-import {
-  pruneStaleRollbackDirs,
-  readRollbackRetentionFromDb,
-} from "../db/hubConnection.js";
+import { readRollbackRetentionFromDb } from "../db/hubConnection.js";
 import { verifyPassphraseCanary } from "../utils/crypto.js";
 import { createHttpError } from "../utils/httpError.js";
 import { redactSecrets } from "../utils/oauth/google.js";
@@ -47,6 +44,7 @@ import {
 } from "./restore/restoreRemapper.js";
 import {
   captureRollbackSnapshot,
+  pruneStaleRollbackDirs,
   replayRollbackSnapshot,
 } from "./restore/restoreRollback.js";
 import {

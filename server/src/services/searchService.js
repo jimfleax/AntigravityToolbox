@@ -4,6 +4,7 @@ import {
   loadProjectsJson,
 } from "./projectService.js";
 import { getAntigravityPaths } from "../config/paths.js";
+import { tableExists } from "../db/sqliteHelpers.js";
 
 /**
  * Sanitizes user search query into safe SQLite FTS5 syntax with prefix wildcard matching.
@@ -46,16 +47,7 @@ export function sanitizeFtsQuery(rawQuery) {
  * @returns {boolean}
  */
 export function checkFtsTableExists(db) {
-  try {
-    const row = db
-      .prepare(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversations_fts'",
-      )
-      .get();
-    return Boolean(row);
-  } catch {
-    return false;
-  }
+  return tableExists(db, "conversations_fts");
 }
 
 /**

@@ -3,6 +3,7 @@ import { useNavigate, Link, useOutletContext } from "react-router-dom";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchStats, fetchConversations } from "../api/conversations.js";
 import { formatDate, getDynamicGreeting } from "../lib/formatters.js";
+import { buildChatPreselectToken } from "../lib/preselect.js";
 import { Card } from "../components/ui/card.jsx";
 import { Button } from "../components/ui/button.jsx";
 import { Skeleton } from "../components/ui/skeleton.jsx";
@@ -423,11 +424,8 @@ export function HomePage() {
 
   const handleBackupConversation = React.useCallback(
     (conv) => {
-      const appDir =
-        conv.app_data_dir ||
-        (conv.source === "ide" ? "antigravity" : "antigravity-cli");
       navigate(
-        `/sync?preselect=${encodeURIComponent(`chat:${appDir}:${conv.conversation_id}`)}`,
+        `/sync?preselect=${encodeURIComponent(buildChatPreselectToken(conv))}`,
       );
     },
     [navigate],

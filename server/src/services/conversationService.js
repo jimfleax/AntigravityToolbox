@@ -5,6 +5,10 @@ import {
   resolveProjectName,
   loadProjectsJson,
 } from "./projectService.js";
+import {
+  buildRootWorkspaceMap,
+  resolveConversationWorkspace,
+} from "./shared/workspaceResolution.js";
 
 export function getPresenceLocks(
   presenceDir = PATHS.cli.presenceDir,
@@ -233,11 +237,24 @@ export function listConversations(
 }
 
 export function getConversationStats(db, presenceLocks = null, options = {}) {
-  const resolvedPaths = options.rootDir
-    ? getAntigravityPaths(options.rootDir)
+  let resolvedPresenceLocks = presenceLocks;
+  let resolvedOptions = options;
+  if (
+    presenceLocks &&
+    typeof presenceLocks === "object" &&
+    !(presenceLocks instanceof Set) &&
+    typeof presenceLocks.has !== "function" &&
+    typeof presenceLocks.size !== "number"
+  ) {
+    resolvedOptions = presenceLocks;
+    resolvedPresenceLocks = null;
+  }
+
+  const resolvedPaths = resolvedOptions.rootDir
+    ? getAntigravityPaths(resolvedOptions.rootDir)
     : PATHS;
   const locks =
-    presenceLocks || getPresenceLocks(resolvedPaths.cli.presenceDir);
+    resolvedPresenceLocks || getPresenceLocks(resolvedPaths.cli.presenceDir);
   const summary = db
     .prepare(
       `
@@ -258,31 +275,23 @@ export function getConversationStats(db, presenceLocks = null, options = {}) {
     .get();
 
   const projectsJson =
-    options.projectsJson || loadProjectsJson(resolvedPaths.projectsJson);
+    resolvedOptions.projectsJson ||
+    loadProjectsJson(resolvedPaths.projectsJson);
   const rows = db
     .prepare(
-      "SELECT workspace_uris, project_id, nesting_depth, parent_conversation_id FROM conversation_summaries",
+      "SELECT conversation_id, workspace_uris, project_id, nesting_depth, parent_conversation_id FROM conversation_summaries",
     )
     .all();
 
-  const rootWorkspaces = new Map();
-  for (const r of rows) {
-    if (r.nesting_depth === 0) {
-      const ws = resolveWorkspacePath(r.workspace_uris);
-      if (ws) rootWorkspaces.set(r.conversation_id, ws);
-    }
-  }
+  const rootWorkspaces = buildRootWorkspaceMap(rows, resolveWorkspacePath);
 
   const projCounts = new Map();
   for (const r of rows) {
-    let ws = resolveWorkspacePath(r.workspace_uris);
-    if (
-      (!ws || ws.includes("/worktrees/") || ws.includes("/brain/")) &&
-      r.parent_conversation_id
-    ) {
-      const parentWs = rootWorkspaces.get(r.parent_conversation_id);
-      if (parentWs) ws = parentWs;
-    }
+    const ws = resolveConversationWorkspace(
+      r,
+      rootWorkspaces,
+      resolveWorkspacePath,
+    );
     const name = resolveProjectName(ws, r.project_id, projectsJson);
     projCounts.set(name, (projCounts.get(name) || 0) + 1);
   }
@@ -362,7 +371,7 @@ export function getConversationTree(db, conversationId, options = {}) {
   const rootNode = formatNode(root);
   rootNode.children = childrenRows.map((child) => {
     const childNode = formatNode(child);
-    const deeper = getConversationTree(db, child.conversation_id);
+    const deeper = getConversationTree(db, child.conversation_id, options);
     if (deeper && deeper.children) {
       childNode.children = deeper.children;
     }

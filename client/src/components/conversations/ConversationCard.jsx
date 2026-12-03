@@ -4,6 +4,7 @@ import { Button } from "../ui/button.jsx";
 import { useContextMenu } from "../ui/context-menu.jsx";
 import { getExportUrl } from "../../api/operations.js";
 import { formatRelativeTime } from "../../lib/formatters.js";
+import { downloadUrlFile } from "../../lib/download.js";
 import {
   FolderGit2,
   GitBranch,
@@ -86,15 +87,6 @@ export const ConversationCard = React.memo(function ConversationCard({
     onClick?.(conversation);
   };
 
-  const triggerDownload = (url, filename) => {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-  };
-
   const handleCardContextMenu = (e) => {
     const convId = conversation.conversation_id;
     const mdUrl =
@@ -152,13 +144,13 @@ export const ConversationCard = React.memo(function ConversationCard({
               id: "conv-export-md",
               label: "Download Markdown (.md)",
               icon: FileText,
-              onSelect: () => triggerDownload(mdUrl, `${convId}.md`),
+              onSelect: () => downloadUrlFile(mdUrl, `${convId}.md`),
             },
             {
               id: "conv-export-json",
               label: "Download JSON (.json)",
               icon: Layers,
-              onSelect: () => triggerDownload(jsonUrl, `${convId}.json`),
+              onSelect: () => downloadUrlFile(jsonUrl, `${convId}.json`),
             },
           ],
         },

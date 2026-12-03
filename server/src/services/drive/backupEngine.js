@@ -11,6 +11,7 @@ import {
   resolveImplicitPath,
 } from "../../config/paths.js";
 import { createConnection, onlineBackupSqlite } from "../../db/connection.js";
+import { tableExists } from "../../db/sqliteHelpers.js";
 import { categorizeFile } from "../artifactService.js";
 import { loadProjectsMap, parseWorkspaceUris } from "../projectService.js";
 import { parseSkillFrontmatter } from "../skillService.js";
@@ -198,15 +199,7 @@ async function stageChatBundle({
   }
 
   if (db) {
-    const hasTable = (tableName) =>
-      Boolean(
-        db.get(
-          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
-          tableName,
-        ),
-      );
-
-    if (hasTable("conversations_fts")) {
+    if (tableExists(db, "conversations_fts")) {
       const ftsRows = db.all(
         "SELECT * FROM conversations_fts WHERE conversation_id = ? ORDER BY chunk_index ASC",
         conversationId,
@@ -236,7 +229,7 @@ async function stageChatBundle({
       fs.writeFileSync(path.join(stageDir, "fts_chunks.json"), "[]");
     }
 
-    if (hasTable("conversation_parents")) {
+    if (tableExists(db, "conversation_parents")) {
       const parentRow = db.get(
         "SELECT conversation_id, parent_id FROM conversation_parents WHERE conversation_id = ?",
         conversationId,

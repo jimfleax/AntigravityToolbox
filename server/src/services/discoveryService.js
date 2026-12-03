@@ -21,8 +21,14 @@ export async function scanDiskConversations(options = {}) {
         source,
         hasDbFile: false,
         dbPath: null,
+        hasPbFile: false,
+        pbPath: null,
         hasBrainDir: false,
         brainPath: null,
+        hasAnnotations: false,
+        annotationsPath: null,
+        hasImplicit: false,
+        implicitPath: null,
         hasPresenceLock: false,
         lockPath: null,
       });
@@ -34,53 +40,82 @@ export async function scanDiskConversations(options = {}) {
     return entry;
   }
 
-  // 1. Scan CLI conversation dbs
-  try {
-    const cliDbFiles = await fs.readdir(paths.cli.conversationsDir);
-    for (const file of cliDbFiles) {
-      if (file.endsWith(".db")) {
-        const id = file.slice(0, -3);
-        const entry = getOrCreateEntry(id, "antigravity-cli");
-        entry.hasDbFile = true;
-        entry.dbPath = path.join(paths.cli.conversationsDir, file);
+  async function scanSurface(surfacePaths, sourceName) {
+    if (!surfacePaths) return;
+
+    // Conversation DBs (.db) and Protobuf trajectories (.pb)
+    try {
+      const convFiles = await fs.readdir(surfacePaths.conversationsDir);
+      for (const file of convFiles) {
+        if (file.endsWith(".db")) {
+          const id = file.slice(0, -3);
+          const entry = getOrCreateEntry(id, sourceName);
+          entry.hasDbFile = true;
+          entry.dbPath = path.join(surfacePaths.conversationsDir, file);
+        } else if (file.endsWith(".pb")) {
+          const id = file.slice(0, -3);
+          const entry = getOrCreateEntry(id, sourceName);
+          entry.hasPbFile = true;
+          entry.pbPath = path.join(surfacePaths.conversationsDir, file);
+        }
       }
-    }
-  } catch {}
+    } catch {}
 
-  // 2. Scan CLI brain directories
-  try {
-    const cliBrainDirs = await fs.readdir(paths.cli.brainDir);
-    for (const dir of cliBrainDirs) {
-      const entry = getOrCreateEntry(dir, "antigravity-cli");
-      entry.hasBrainDir = true;
-      entry.brainPath = path.join(paths.cli.brainDir, dir);
-    }
-  } catch {}
-
-  // 3. Scan IDE conversation dbs
-  try {
-    const ideDbFiles = await fs.readdir(paths.ide.conversationsDir);
-    for (const file of ideDbFiles) {
-      if (file.endsWith(".db")) {
-        const id = file.slice(0, -3);
-        const entry = getOrCreateEntry(id, "antigravity");
-        entry.hasDbFile = true;
-        entry.dbPath = path.join(paths.ide.conversationsDir, file);
+    // Brain directories
+    try {
+      const brainDirs = await fs.readdir(surfacePaths.brainDir, {
+        withFileTypes: true,
+      });
+      for (const dirEntry of brainDirs) {
+        if (dirEntry.isDirectory() && !dirEntry.name.startsWith(".")) {
+          const entry = getOrCreateEntry(dirEntry.name, sourceName);
+          entry.hasBrainDir = true;
+          entry.brainPath = path.join(surfacePaths.brainDir, dirEntry.name);
+        }
       }
-    }
-  } catch {}
+    } catch {}
 
-  // 4. Scan IDE brain directories
-  try {
-    const ideBrainDirs = await fs.readdir(paths.ide.brainDir);
-    for (const dir of ideBrainDirs) {
-      const entry = getOrCreateEntry(dir, "antigravity");
-      entry.hasBrainDir = true;
-      entry.brainPath = path.join(paths.ide.brainDir, dir);
+    // Annotations (.pbtxt)
+    if (surfacePaths.annotationsDir) {
+      try {
+        const annotFiles = await fs.readdir(surfacePaths.annotationsDir);
+        for (const file of annotFiles) {
+          if (file.endsWith(".pbtxt")) {
+            const id = file.slice(0, -6);
+            const entry = getOrCreateEntry(id, sourceName);
+            entry.hasAnnotations = true;
+            entry.annotationsPath = path.join(
+              surfacePaths.annotationsDir,
+              file,
+            );
+          }
+        }
+      } catch {}
     }
-  } catch {}
 
-  // 5. Scan CLI presence locks
+    // Implicit buffers (.pb)
+    if (surfacePaths.implicitDir) {
+      try {
+        const implicitFiles = await fs.readdir(surfacePaths.implicitDir);
+        for (const file of implicitFiles) {
+          if (file.endsWith(".pb")) {
+            const id = file.slice(0, -3);
+            const entry = getOrCreateEntry(id, sourceName);
+            entry.hasImplicit = true;
+            entry.implicitPath = path.join(surfacePaths.implicitDir, file);
+          }
+        }
+      } catch {}
+    }
+  }
+
+  await scanSurface(paths.cli, "antigravity-cli");
+  await scanSurface(paths.ide, "antigravity");
+  if (paths.ideLegacy) {
+    await scanSurface(paths.ideLegacy, "antigravity-ide");
+  }
+
+  // Scan CLI presence locks
   try {
     const locks = await fs.readdir(paths.cli.presenceDir);
     for (const file of locks) {
@@ -157,7 +192,10 @@ export async function auditConversations(options = {}) {
     dbIds.add(row.conversation_id);
     const diskInfo = diskMap.get(row.conversation_id);
 
-    if (diskInfo && (diskInfo.hasDbFile || diskInfo.hasBrainDir)) {
+    if (
+      diskInfo &&
+      (diskInfo.hasDbFile || diskInfo.hasPbFile || diskInfo.hasBrainDir)
+    ) {
       syncedCount++;
     } else {
       missingOnDisk.push({

@@ -31,6 +31,27 @@ Engineered to integrate seamlessly with Google Antigravity design tokens:
 
 ---
 
+## Directory Layout
+
+The repository uses a three-runtime package layout (`bin/`, `electron/`, `server/`, `client/`). See [docs/architecture/DIRECTORY_STRUCTURE.md](docs/architecture/DIRECTORY_STRUCTURE.md) for the full architectural specification.
+
+```text
+AntigravityConversations/
+├── bin/               # CLI entrypoint (`antigravity-hub`, bound to 127.0.0.1)
+├── electron/          # Desktop shell (main, preload.cjs, tray, securityBridge, assets/icons, smoke tests)
+├── server/            # Express API, SQLite/FTS5 catalog, Google Drive sync & restore engine
+│   ├── src/           # Production server modules only (config, db, middleware, routes, controllers, services, utils)
+│   ├── scripts/       # Contract verification utilities
+│   └── tests/         # Organized into unit/, integration/, live/ (opt-in ~/.gemini), and helpers/
+├── client/            # React 19 + Vite SPA (dev port 3000 -> proxies /api to 3001)
+│   ├── public/        # Static assets and canonical Product Sans fonts
+│   └── src/           # api/, hooks/, lib/, pages/, domain-grouped components/, and tests/ (unit/, components/, integration/)
+├── scripts/           # OAuth setup wizard, Electron build script, and workflow runners
+└── docs/              # architecture/, code-review/, plans/ (mvp/ & features/), research/, workflows/
+```
+
+---
+
 ## Quick Start
 
 ### Installation
@@ -117,22 +138,44 @@ The backend provides a comprehensive JSON REST API mounted at `/api/*`:
 
 ---
 
+## Environment Configuration & Google OAuth
+
+Copy `.env.example` to `.env` (or run `./scripts/setup-google-oauth.sh` for guided Google Cloud setup):
+
+| Variable                           | Default             | Description                                                                                                       |
+| ---------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `PORT`                             | `3001`              | Express API / production hub port (`http://127.0.0.1:3001`). Vite dev server runs on `3000` and proxies `/api`.   |
+| `NODE_ENV`                         | `development`       | Runtime mode (`development`, `production`, `test`).                                                               |
+| `ANTIGRAVITY_DATA_DIR`             | `~/.gemini`         | Optional override for the Antigravity data root directory.                                                        |
+| `ANTIGRAVITY_GOOGLE_CLIENT_ID`     |                     | Google Cloud Desktop App OAuth Client ID (enables Google Drive cloud backup/restore).                             |
+| `ANTIGRAVITY_GOOGLE_CLIENT_SECRET` |                     | Google Cloud Desktop App OAuth Client Secret.                                                                     |
+| `AUTH_SECRET`                      | Derived / generated | Secret for signing local auth sessions (auto-derived from `HUB_ENCRYPTION_KEY` or local key store if omitted).    |
+| `HUB_ENCRYPTION_KEY`               | Auto-managed        | Master encryption key for stored OAuth tokens/secrets. Falls back to Electron `safeStorage` or `master.key`.      |
+
+---
+
 ## Development Commands
 
-| Command                 | Description                                                         |
-| ----------------------- | ------------------------------------------------------------------- |
-| `npm run dev`           | Run both server and client concurrently with hot reloading          |
-| `npm run dev:server`    | Run backend server with nodemon (`server/src/index.js`)             |
-| `npm run dev:client`    | Run Vite frontend development server on port 5173                   |
-| `npm run build`         | Build production frontend bundle (`client/dist`)                    |
-| `npm test`              | Run backend test suites with Vitest (17 suites, 150+ tests)         |
-| `npm run test:coverage` | Run backend tests with code coverage report                         |
-| `npm start`             | Run production CLI hub (`bin/antigravity-hub.js`)                   |
-| `npm run start:prod`    | Build client and run production CLI hub                             |
-| `npm run dev:electron`  | Run fullstack Electron app in dev mode with live reload             |
-| `npm run electron`      | Launch desktop Electron app                                         |
-| `npm run dist:dir`      | Package portable Linux executable (`dist-electron/linux-unpacked/`) |
-| `npm run dist:rpm`      | Package compressed RPM installer (`dist-electron/*.rpm`)            |
+| Command                            | Description                                                                         |
+| ---------------------------------- | ----------------------------------------------------------------------------------- |
+| `npm run dev`                      | Run Express API (`3001`) and Vite client (`3000`) concurrently with hot reloading   |
+| `npm run dev:server`               | Run backend Express API with nodemon on port `3001` (`server/src/index.js`)         |
+| `npm run dev:client`               | Run Vite frontend development server on port `3000` (proxies `/api` to `3001`)     |
+| `npm run build`                    | Build production frontend bundle (`client/dist`)                                    |
+| `npm run lint`                     | Run ESLint across root, `bin/`, `scripts/`, `electron/` (incl. `.cjs`), `server/`, and `client/` |
+| `npm run lint:fix`                 | Auto-fix ESLint issues across the repository                                        |
+| `npm test`                         | Run hermetic server tests, client tests, and Electron smoke tests                   |
+| `npm --prefix server run test:live`| Run opt-in live server integration tests against host `~/.gemini` storage           |
+| `npm run test:electron`            | Run Electron smoke tests (`electron/tests/smoke.test.js`)                           |
+| `npm run test:coverage`            | Run server tests with code coverage report                                          |
+| `npm start`                        | Run production CLI hub (`bin/antigravity-hub.js` on port `3001`)                    |
+| `npm run start:prod`               | Build client and run production CLI hub                                             |
+| `npm run dev:electron`             | Run fullstack Electron app in dev mode against Vite (`3000`) & API (`3001`)        |
+| `npm run electron`                 | Launch desktop Electron app                                                         |
+| `npm run build:electron`           | Run `scripts/build/build-electron.js --dir`                                         |
+| `npm run dist:dir`                 | Package unpacked Linux directory build (`dist-electron/linux-unpacked/`)            |
+| `npm run dist:rpm`                 | Package compressed RPM installer (`dist-electron/*.rpm`)                            |
+| `npm run dist:all`                 | Package both unpacked directory and RPM targets                                     |
 
 ---
 
