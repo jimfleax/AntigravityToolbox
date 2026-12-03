@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { AlertCircle, ExternalLink, Loader2 } from "lucide-react";
+import { AlertCircle, ExternalLink, Loader2, LogIn, X } from "lucide-react";
 import {
   cancelElectronAuthTx,
   claimElectronAuthTx,
@@ -12,6 +12,7 @@ import {
 } from "../api/auth.js";
 import { useAuth } from "../hooks/useAuth.jsx";
 import { TitleBar } from "../components/layout/TitleBar.jsx";
+import { useGlobalContextMenu } from "../components/layout/useGlobalContextMenu.js";
 import { Card } from "../components/ui/card.jsx";
 import { Badge } from "../components/ui/badge.jsx";
 import { Button } from "../components/ui/button.jsx";
@@ -112,25 +113,6 @@ export function SignInPage() {
       clearElectronTimers();
     };
   }, [clearElectronTimers]);
-
-  if (authenticated) {
-    return <Navigate to={safeRedirect} replace />;
-  }
-
-  const activeErrorCode = localErrorCode ?? rawError;
-  const resolvedErrorMessage = localErrorMessage
-    ? localErrorMessage
-    : activeErrorCode
-      ? Object.hasOwn(SIGNIN_ERROR_MESSAGES, activeErrorCode)
-        ? SIGNIN_ERROR_MESSAGES[activeErrorCode]
-        : GENERIC_SIGNIN_ERROR
-      : authConfig?.configured === false
-        ? SIGNIN_ERROR_MESSAGES.oauth_not_configured
-        : "";
-
-  const showOAuthSetupHint =
-    activeErrorCode === "oauth_not_configured" ||
-    authConfig?.configured === false;
 
   const isElectron =
     typeof window !== "undefined" && Boolean(window.electronAPI?.isElectron);
@@ -274,8 +256,61 @@ export function SignInPage() {
     redirectBrowserTo(startUrl);
   };
 
+  const handleSignInContextMenu = useGlobalContextMenu({
+    includeNavigation: false,
+    extraItemsBefore: [
+      {
+        id: "signin-google",
+        label: "Continue with Google",
+        icon: LogIn,
+        variant: "accent",
+        disabled: isBusy,
+        onSelect: handleGoogleSignIn,
+      },
+      ...(electronTx
+        ? [
+            {
+              id: "signin-reopen",
+              label: "Re-open Browser",
+              icon: ExternalLink,
+              onSelect: handleReopenBrowser,
+            },
+            {
+              id: "signin-cancel",
+              label: "Cancel Sign-in",
+              icon: X,
+              variant: "destructive",
+              onSelect: handleCancelElectron,
+            },
+          ]
+        : []),
+    ],
+  });
+
+  if (authenticated) {
+    return <Navigate to={safeRedirect} replace />;
+  }
+
+  const activeErrorCode = localErrorCode ?? rawError;
+  const resolvedErrorMessage = localErrorMessage
+    ? localErrorMessage
+    : activeErrorCode
+      ? Object.hasOwn(SIGNIN_ERROR_MESSAGES, activeErrorCode)
+        ? SIGNIN_ERROR_MESSAGES[activeErrorCode]
+        : GENERIC_SIGNIN_ERROR
+      : authConfig?.configured === false
+        ? SIGNIN_ERROR_MESSAGES.oauth_not_configured
+        : "";
+
+  const showOAuthSetupHint =
+    activeErrorCode === "oauth_not_configured" ||
+    authConfig?.configured === false;
+
   return (
-    <div className="h-screen overflow-hidden flex flex-col bg-canvas text-text-main font-sans">
+    <div
+      onContextMenu={handleSignInContextMenu}
+      className="h-screen overflow-hidden flex flex-col bg-canvas text-text-main font-sans"
+    >
       <TitleBar />
 
       <main className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex items-center justify-center p-4 bg-canvas">

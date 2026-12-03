@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchSystemConfig,
   fetchSystemStatus,
+  openDirectoryInTerminal,
   updateSystemConfig,
 } from "../../api/system.js";
 import { SettingsSection, SettingsRow } from "./SettingsPrimitives.jsx";
@@ -16,6 +17,7 @@ import {
   SelectItem,
 } from "../ui/select.jsx";
 import { useToast } from "../ui/toast.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
 import {
   Terminal,
   Play,
@@ -26,20 +28,38 @@ import {
   FolderGit2,
   Sliders,
   Code2,
+  Copy,
 } from "lucide-react";
 
 const COMMON_TERMINALS = [
   "ptyxis",
   "gnome-terminal",
+  "ghostty",
   "kitty",
   "alacritty",
   "konsole",
+  "wezterm",
+  "foot",
   "xterm",
 ];
+
+function formatLaunchPreview(emulator, cliCommand) {
+  if (emulator === "ptyxis" || emulator === "gnome-terminal") {
+    return `${emulator} -- ${cliCommand}`;
+  }
+  if (emulator === "wezterm") {
+    return `wezterm start -- ${cliCommand}`;
+  }
+  if (emulator === "xfce4-terminal" || emulator === "mate-terminal") {
+    return `${emulator} -x ${cliCommand}`;
+  }
+  return `${emulator} -e ${cliCommand}`;
+}
 
 export function TerminalSettingsTab() {
   const queryClient = useQueryClient();
   const { showSuccess, showError } = useToast();
+  const { openContextMenu } = useContextMenu();
 
   const { data: configData, isLoading: configLoading } = useQuery({
     queryKey: ["systemConfig"],
@@ -125,22 +145,59 @@ export function TerminalSettingsTab() {
     }
   };
 
+  const testLauncherMutation = useMutation({
+    mutationFn: ({ dirPath, terminalCommand }) =>
+      openDirectoryInTerminal(dirPath, { terminalCommand }),
+    onSuccess: (data) => {
+      if (data?.success) {
+        showSuccess(
+          "Terminal Launched",
+          `Opened ${data.terminal || "terminal"} at ${data.path}`,
+        );
+      } else {
+        showError(
+          "Launcher Test Failed",
+          data?.message || "Could not spawn terminal emulator",
+        );
+      }
+    },
+    onError: (err) => {
+      showError(
+        "Launcher Test Failed",
+        err?.message || "Could not spawn terminal emulator",
+      );
+    },
+  });
+
   const handleTestLauncher = () => {
-    const emulatorName =
+    const dirPath = statusData?.paths?.geminiRoot;
+    if (!dirPath) {
+      showError(
+        "Launcher Test Failed",
+        "System root path is not available yet.",
+      );
+      return;
+    }
+
+    if (
+      formState.terminal_emulator === "custom" &&
+      !formState.custom_terminal_command.trim()
+    ) {
+      showError(
+        "Launcher Test Failed",
+        "Please enter a custom terminal command first.",
+      );
+      return;
+    }
+
+    const terminalCommand =
       formState.terminal_emulator === "custom"
-        ? formState.custom_terminal_command || "custom-command"
-        : formState.terminal_emulator === "auto"
-          ? statusData?.terminal?.detected || "auto-detected"
-          : formState.terminal_emulator;
+        ? formState.custom_terminal_command.trim()
+        : formState.terminal_emulator !== "auto"
+          ? formState.terminal_emulator
+          : undefined;
 
-    const sampleCommand = formState.cli_resume_template
-      .replaceAll("{id}", "conv_demo123")
-      .replaceAll("{workspace}", "~/Projects/my-app");
-
-    showSuccess(
-      "Launcher Test Validated",
-      `Target Emulator: ${emulatorName} | Launch Command: ${sampleCommand}`,
-    );
+    testLauncherMutation.mutate({ dirPath, terminalCommand });
   };
 
   // Compile list of available terminal options
@@ -156,13 +213,65 @@ export function TerminalSettingsTab() {
     .replaceAll("{id}", "conv_demo123")
     .replaceAll("{workspace}", "~/Projects/my-app");
 
+  const resolvedEmulator =
+    formState.terminal_emulator === "auto"
+      ? statusData?.terminal?.detected || "x-terminal-emulator"
+      : formState.terminal_emulator;
+
   const previewCommand =
     formState.terminal_emulator === "custom"
-      ? `${formState.custom_terminal_command || "custom-term"} bash -c "${previewCliCommand}; exec bash"`
-      : `${formState.terminal_emulator === "auto" ? statusData?.terminal?.detected || "x-terminal-emulator" : formState.terminal_emulator} -- bash -c "${previewCliCommand}; exec bash"`;
+      ? `${formState.custom_terminal_command || "custom-term -e"} ${previewCliCommand}`
+      : formatLaunchPreview(resolvedEmulator, previewCliCommand);
+
+  const handleTerminalContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        {
+          id: "term-test",
+          label: testLauncherMutation.isPending
+            ? "Launching..."
+            : "Test Terminal Launcher",
+          icon: Play,
+          variant: "accent",
+          disabled: testLauncherMutation.isPending || statusLoading,
+          onSelect: handleTestLauncher,
+        },
+        {
+          id: "term-copy-preview",
+          label: "Copy Command Preview",
+          icon: Copy,
+          onSelect: async () => {
+            try {
+              await navigator.clipboard?.writeText?.(previewCommand);
+              showSuccess("Command copied", previewCommand);
+            } catch {
+              // Ignore clipboard errors
+            }
+          },
+        },
+        { type: "separator" },
+        {
+          id: "term-save",
+          label: updateMutation.isPending ? "Saving..." : "Save Changes",
+          icon: Save,
+          disabled: !isDirty || updateMutation.isPending,
+          onSelect: () => updateMutation.mutate(formState),
+        },
+        {
+          id: "term-reset",
+          label: "Reset Unsaved Changes",
+          icon: RotateCcw,
+          disabled: !isDirty || configLoading,
+          onSelect: handleReset,
+        },
+      ],
+      { label: "Terminal settings menu" },
+    );
+  };
 
   return (
-    <div className="space-y-6">
+    <div onContextMenu={handleTerminalContextMenu} className="space-y-6">
       <SettingsSection
         icon={Terminal}
         iconColor="presence-active"
@@ -223,7 +332,7 @@ export function TerminalSettingsTab() {
               onChange={(e) =>
                 handleChange("custom_terminal_command", e.target.value)
               }
-              placeholder="e.g. wezterm start -- or alacritty -e"
+              placeholder="e.g. ghostty -e, wezterm start --, or alacritty -e"
               className="w-64 font-mono text-xs bg-card"
             />
           </SettingsRow>
@@ -319,10 +428,13 @@ export function TerminalSettingsTab() {
             variant="outline"
             size="sm"
             onClick={handleTestLauncher}
+            disabled={testLauncherMutation.isPending || statusLoading}
             className="gap-1.5 cursor-pointer text-xs"
           >
             <Play className="h-3.5 w-3.5 text-presence-active" />
-            <span>Test Launcher</span>
+            <span>
+              {testLauncherMutation.isPending ? "Launching..." : "Test Launcher"}
+            </span>
           </Button>
 
           <div className="flex items-center gap-2">

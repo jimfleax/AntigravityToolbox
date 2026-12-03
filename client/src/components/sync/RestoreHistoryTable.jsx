@@ -1,5 +1,7 @@
 import * as React from "react";
-import { RotateCcw, Search, X, AlertCircle, RefreshCw } from "lucide-react";
+import { RotateCcw, Search, X, AlertCircle, RefreshCw, Copy, Filter } from "lucide-react";
+import { useContextMenu } from "../ui/context-menu.jsx";
+import { useToast } from "../ui/toast.jsx";
 import { Card, CardContent } from "../ui/card.jsx";
 import { Button } from "../ui/button.jsx";
 import { Badge } from "../ui/badge.jsx";
@@ -25,6 +27,8 @@ export function RestoreHistoryTable({
   onRetry = null,
   onRolledBack,
 }) {
+  const { openContextMenu } = useContextMenu();
+  const { showSuccess } = useToast();
   const [confirmTarget, setConfirmTarget] = React.useState(null);
   const [rollingBack, setRollingBack] = React.useState(false);
   const [rollbackError, setRollbackError] = React.useState(null);
@@ -264,6 +268,71 @@ export function RestoreHistoryTable({
                 {filteredJobs.map((job) => (
                   <tr
                     key={job.restoreId}
+                    onContextMenu={(e) =>
+                      openContextMenu(
+                        e,
+                        [
+                          job.canRollback && {
+                            id: `hist-rollback-${job.restoreId}`,
+                            label: "Rollback Restore",
+                            icon: RotateCcw,
+                            variant: "destructive",
+                            onSelect: () => {
+                              setRollbackError(null);
+                              setConfirmTarget(job);
+                            },
+                          },
+                          job.canRollback && { type: "separator" },
+                          job.restoreId && {
+                            id: `hist-copy-restore-${job.restoreId}`,
+                            label: "Copy Restore ID",
+                            icon: Copy,
+                            onSelect: async () => {
+                              try {
+                                await navigator.clipboard?.writeText?.(
+                                  job.restoreId,
+                                );
+                                showSuccess("Restore ID copied", job.restoreId);
+                              } catch {
+                                // Ignore clipboard errors
+                              }
+                            },
+                          },
+                          job.snapshotId && {
+                            id: `hist-copy-snap-${job.restoreId}`,
+                            label: "Copy Snapshot ID",
+                            icon: Copy,
+                            onSelect: async () => {
+                              try {
+                                await navigator.clipboard?.writeText?.(
+                                  job.snapshotId,
+                                );
+                                showSuccess(
+                                  "Snapshot ID copied",
+                                  job.snapshotId,
+                                );
+                              } catch {
+                                // Ignore clipboard errors
+                              }
+                            },
+                          },
+                          job.conflictPolicy && {
+                            id: `hist-filter-policy-${job.restoreId}`,
+                            label: `Filter Policy: ${job.conflictPolicy}`,
+                            icon: Filter,
+                            onSelect: () =>
+                              setPolicyFilter(job.conflictPolicy),
+                          },
+                          job.status && {
+                            id: `hist-filter-status-${job.restoreId}`,
+                            label: `Filter Status: ${job.status}`,
+                            icon: Filter,
+                            onSelect: () => setStatusFilter(job.status),
+                          },
+                        ],
+                        { label: "Restore job menu" },
+                      )
+                    }
                     className="hover:bg-surface-hover/40 transition-colors"
                   >
                     <td className="py-2.5 pl-4 pr-3 text-text-muted whitespace-nowrap">

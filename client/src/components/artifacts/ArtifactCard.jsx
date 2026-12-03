@@ -1,8 +1,11 @@
 import * as React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { EntityCard } from "../ui/EntityCard.jsx";
 import { Badge } from "../ui/badge.jsx";
 import { Button } from "../ui/button.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
+import { useToast } from "../ui/toast.jsx";
+import { getArtifactRawUrl } from "../../api/artifacts.js";
 import { formatRelativeTime } from "../../lib/formatters.js";
 import { cn } from "../../lib/utils.js";
 import { MarkdownIcon } from "../ui/MarkdownIcon.jsx";
@@ -13,6 +16,11 @@ import {
   Image as ImageIcon,
   Copy,
   CloudUpload,
+  ExternalLink,
+  MessageSquare,
+  FolderGit2,
+  Download,
+  Eye,
 } from "lucide-react";
 
 const CATEGORY_CONFIG = {
@@ -78,9 +86,15 @@ export const ArtifactCard = React.memo(function ArtifactCard({
   onCopyPath,
   onBackup,
   onFilterProject,
+  onFilterConversation,
   _onFilterConversation,
 }) {
+  const navigate = useNavigate();
+  const { openContextMenu } = useContextMenu();
+  const { showSuccess } = useToast();
   if (!artifact) return null;
+  const filterConversationHandler =
+    onFilterConversation || _onFilterConversation;
 
   const categoryConfig =
     CATEGORY_CONFIG[artifact.category] || CATEGORY_CONFIG.document;
@@ -128,11 +142,105 @@ export const ArtifactCard = React.memo(function ArtifactCard({
     </span>,
   ];
 
+  const handleContextMenu = (e) => {
+    const filePath = artifact.path || artifact.relative_path;
+    const rawUrl =
+      artifact.conversation_id && (artifact.relative_path || artifact.name)
+        ? getArtifactRawUrl(
+            artifact.conversation_id,
+            artifact.relative_path || artifact.name,
+          )
+        : "";
+
+    openContextMenu(
+      e,
+      [
+        onSelect && {
+          id: "art-preview",
+          label: "Preview Artifact",
+          icon: Eye,
+          variant: "accent",
+          onSelect: () => onSelect(artifact),
+        },
+        artifact.conversation_id && {
+          id: "art-open-conv",
+          label: "Open Source Conversation",
+          icon: ExternalLink,
+          onSelect: () =>
+            navigate(`/conversations/${artifact.conversation_id}`),
+        },
+        { type: "separator" },
+        hasValidProject &&
+          onFilterProject && {
+            id: "art-filter-proj",
+            label: `Filter by Project: ${artifact.project_name}`,
+            icon: FolderGit2,
+            onSelect: () => onFilterProject(artifact.project_name),
+          },
+        filterConversationHandler &&
+          artifact.conversation_id && {
+            id: "art-filter-conv",
+            label: "Filter by This Conversation",
+            icon: MessageSquare,
+            onSelect: () => filterConversationHandler(artifact.conversation_id),
+          },
+        { type: "separator" },
+        filePath && {
+          id: "art-copy-path",
+          label: "Copy File Path",
+          icon: Copy,
+          onSelect: () => {
+            if (onCopyPath) {
+              onCopyPath(filePath, e);
+            } else {
+              navigator.clipboard?.writeText?.(filePath);
+              showSuccess("Path copied", filePath);
+            }
+          },
+        },
+        artifact.name && {
+          id: "art-copy-name",
+          label: "Copy Filename",
+          icon: Copy,
+          onSelect: async () => {
+            try {
+              await navigator.clipboard?.writeText?.(artifact.name);
+              showSuccess("Filename copied", artifact.name);
+            } catch {
+              // Ignore clipboard errors
+            }
+          },
+        },
+        rawUrl && {
+          id: "art-download",
+          label: "Download Raw File",
+          icon: Download,
+          onSelect: () => {
+            const a = document.createElement("a");
+            a.href = rawUrl;
+            a.download = artifact.name || "artifact";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+          },
+        },
+        onBackup && {
+          id: "art-backup",
+          label: "Back up to Drive",
+          icon: CloudUpload,
+          onSelect: () => onBackup(artifact, e),
+        },
+      ],
+      { label: "Artifact actions" },
+    );
+  };
+
   return (
     <EntityCard
       accent={categoryConfig.accent}
       isSelected={isSelected}
       onClick={() => onSelect && onSelect(artifact)}
+      onContextMenu={handleContextMenu}
     >
       <div className="space-y-1.5">
         <EntityCard.Header

@@ -1,7 +1,8 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
-import { Minus, Square, Copy, X, RotateCw, Info } from "lucide-react";
+import { Minus, Square, Copy, X, RotateCw, RefreshCw, Info } from "lucide-react";
 import { AboutModal } from "../modals/AboutModal.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
 
 const LONG_PRESS_MS = 600;
 const MIN_SPIN_MS = 500;
@@ -9,6 +10,7 @@ const HARD_RELOAD_FALLBACK_MS = 2000;
 
 export function TitleBar() {
   const queryClient = useContext(QueryClientContext);
+  const { openContextMenu } = useContextMenu();
   const [isElectron, setIsElectron] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
   const [appVersion, setAppVersion] = useState("");
@@ -131,9 +133,60 @@ export function TitleBar() {
     window.electronAPI?.close();
   };
 
+  const handleTitleBarContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        {
+          id: "tb-refresh",
+          label: "Refresh Data",
+          icon: RefreshCw,
+          onSelect: handleSoftRefresh,
+        },
+        {
+          id: "tb-reload",
+          label: "Reload Window",
+          icon: RotateCw,
+          shortcut: "Ctrl+R",
+          onSelect: handleHardReload,
+        },
+        { type: "separator" },
+        {
+          id: "tb-minimize",
+          label: "Minimize",
+          icon: Minus,
+          onSelect: handleMinimize,
+        },
+        {
+          id: "tb-maximize",
+          label: isMaximized ? "Restore Window" : "Maximize Window",
+          icon: isMaximized ? Copy : Square,
+          onSelect: handleMaximize,
+        },
+        { type: "separator" },
+        {
+          id: "tb-about",
+          label: "About Antigravity Toolbox",
+          icon: Info,
+          onSelect: () => setIsAboutOpen(true),
+        },
+        { type: "separator" },
+        {
+          id: "tb-close",
+          label: "Close Window",
+          icon: X,
+          variant: "destructive",
+          onSelect: handleClose,
+        },
+      ],
+      { label: "Window menu" },
+    );
+  };
+
   return (
     <>
       <header
+        onContextMenu={handleTitleBarContextMenu}
         className="h-9 w-full bg-card border-b border-border-subtle select-none flex items-center justify-between px-3 text-xs text-text-muted z-50 shrink-0 [contain:layout_style_paint]"
         style={{ WebkitAppRegion: "drag" }}
       >

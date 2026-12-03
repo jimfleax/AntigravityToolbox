@@ -14,7 +14,10 @@ import { searchConversations } from "../../api/search.js";
 import { formatRelativeTime } from "../../lib/formatters.js";
 import { cn } from "../../lib/utils.js";
 import { useSettings } from "../../hooks/useSettings.js";
+import { useContextMenu } from "../ui/context-menu.jsx";
+import { useToast } from "../ui/toast.jsx";
 import { InfiniteScrollSentinel } from "../common/InfiniteScrollSentinel.jsx";
+import { Copy, ExternalLink, Terminal } from "lucide-react";
 
 const SEARCH_PAGE_SIZE = 15;
 
@@ -39,7 +42,13 @@ function sanitizeFtsSnippet(rawSnippet) {
     .join("");
 }
 
-const SearchHitRow = React.memo(function SearchHitRow({ hit, onSelect }) {
+const SearchHitRow = React.memo(function SearchHitRow({
+  hit,
+  onSelect,
+  onSearchInConversations,
+}) {
+  const { openContextMenu } = useContextMenu();
+  const { showSuccess } = useToast();
   const safeSnippetHtml = React.useMemo(
     () => sanitizeFtsSnippet(hit.snippet),
     [hit.snippet],
@@ -50,10 +59,61 @@ const SearchHitRow = React.memo(function SearchHitRow({ hit, onSelect }) {
     [hit.last_modified_time],
   );
 
+  const handleContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        {
+          id: "hit-open",
+          label: "Open Conversation",
+          icon: ExternalLink,
+          variant: "accent",
+          onSelect: () => onSelect(hit.conversation_id),
+        },
+        onSearchInConversations && {
+          id: "hit-filter-convs",
+          label: "View Query in Conversations Page",
+          icon: Search,
+          onSelect: () => onSearchInConversations(),
+        },
+        { type: "separator" },
+        {
+          id: "hit-copy-id",
+          label: "Copy Conversation ID",
+          icon: Copy,
+          onSelect: async () => {
+            try {
+              await navigator.clipboard?.writeText?.(hit.conversation_id);
+              showSuccess("Copied", hit.conversation_id);
+            } catch {
+              // Ignore clipboard errors
+            }
+          },
+        },
+        {
+          id: "hit-copy-resume",
+          label: "Copy CLI Resume Command",
+          icon: Terminal,
+          onSelect: async () => {
+            const cmd = `agy --conversation ${hit.conversation_id}`;
+            try {
+              await navigator.clipboard?.writeText?.(cmd);
+              showSuccess("Resume command copied", cmd);
+            } catch {
+              // Ignore clipboard errors
+            }
+          },
+        },
+      ],
+      { label: "Search result menu" },
+    );
+  };
+
   return (
     <button
       type="button"
       onClick={() => onSelect(hit.conversation_id)}
+      onContextMenu={handleContextMenu}
       className="w-full text-left p-3.5 hover:bg-surface-hover focus-visible:outline-none focus-visible:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-blue transition-colors cursor-pointer rounded-lg text-xs space-y-1.5 group block"
     >
       <div className="flex items-center justify-between gap-2">
@@ -293,6 +353,16 @@ export function SearchModal({ isOpen, onClose }) {
                   key={hit.conversation_id}
                   hit={hit}
                   onSelect={handleSelect}
+                  onSearchInConversations={
+                    debouncedQuery
+                      ? () => {
+                          onClose();
+                          navigate(
+                            `/conversations?search=${encodeURIComponent(debouncedQuery)}`,
+                          );
+                        }
+                      : undefined
+                  }
                 />
               ))}
               <InfiniteScrollSentinel

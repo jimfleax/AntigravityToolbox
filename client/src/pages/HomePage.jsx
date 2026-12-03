@@ -9,7 +9,9 @@ import { Skeleton } from "../components/ui/skeleton.jsx";
 import { ConversationListSkeleton } from "../components/common/Skeletons.jsx";
 import { AsyncBoundary } from "../components/common/AsyncBoundary.jsx";
 import { useToast } from "../components/ui/toast.jsx";
+import { useContextMenu } from "../components/ui/context-menu.jsx";
 import { ConversationCard } from "../components/conversations/ConversationCard.jsx";
+import { launchConversation } from "../api/operations.js";
 import { useSettings } from "../hooks/useSettings.js";
 import { cn } from "../lib/utils.js";
 import {
@@ -24,6 +26,9 @@ import {
   GitBranch,
   Search,
   X,
+  RefreshCw,
+  Copy,
+  ExternalLink,
 } from "lucide-react";
 
 const LazyDeleteModal = React.lazy(() =>
@@ -70,6 +75,10 @@ function HomeRecentSkeleton() {
 }
 
 function HomeKpiGrid({ animationsEnabled }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { openContextMenu } = useContextMenu();
+  const { showSuccess } = useToast();
   const { data: stats } = useSuspenseQuery({
     queryKey: ["stats"],
     queryFn: fetchStats,
@@ -149,6 +158,44 @@ function HomeKpiGrid({ animationsEnabled }) {
             key={card.id}
             to={card.to}
             aria-label={card.ariaLabel}
+            onContextMenu={(e) =>
+              openContextMenu(
+                e,
+                [
+                  {
+                    id: `kpi-open-${card.id}`,
+                    label: `Open ${card.title}`,
+                    icon: ExternalLink,
+                    variant: "accent",
+                    onSelect: () => navigate(card.to),
+                  },
+                  {
+                    id: `kpi-copy-${card.id}`,
+                    label: `Copy Value (${card.value.toLocaleString()})`,
+                    icon: Copy,
+                    onSelect: async () => {
+                      try {
+                        await navigator.clipboard?.writeText?.(
+                          String(card.value),
+                        );
+                        showSuccess("Copied", `${card.title}: ${card.value}`);
+                      } catch {
+                        // Ignore clipboard errors
+                      }
+                    },
+                  },
+                  { type: "separator" },
+                  {
+                    id: "kpi-refresh",
+                    label: "Refresh Dashboard Stats",
+                    icon: RefreshCw,
+                    onSelect: () =>
+                      queryClient.invalidateQueries({ queryKey: ["stats"] }),
+                  },
+                ],
+                { label: `${card.title} menu` },
+              )
+            }
             style={{ backgroundColor: card.brandColor }}
             className={cn(
               "group relative rounded-xl border border-black/10 p-4 sm:p-5 flex items-center justify-between gap-4 min-h-[105px] shadow-xs hover:shadow-md transition-shadow duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
@@ -203,6 +250,8 @@ function HomeRecentFeed({
   onOpenConversation,
   onCopyId,
   onCopyResume,
+  onLaunchTerminal,
+  onBackup,
   onDelete,
   onCountChange,
 }) {
@@ -270,6 +319,8 @@ function HomeRecentFeed({
           onClick={onOpenConversation}
           onCopyId={onCopyId}
           onCopyResume={onCopyResume}
+          onLaunchTerminal={onLaunchTerminal}
+          onBackup={onBackup}
           onDelete={onDelete}
         />
       ))}
@@ -303,7 +354,8 @@ export function HomePage() {
   const navigate = useNavigate();
   const outletContext = useOutletContext() || {};
   const queryClient = useQueryClient();
-  const { showSuccess } = useToast();
+  const { showSuccess, showError } = useToast();
+  const { openContextMenu } = useContextMenu();
   const { settings } = useSettings();
   const defaultNesting =
     settings?.hideSubagentsByDefault === false ? "all" : "root";
@@ -323,7 +375,7 @@ export function HomePage() {
 
   const handleCopyId = React.useCallback(
     async (id, e) => {
-      e.stopPropagation();
+      e?.stopPropagation?.();
       try {
         await navigator.clipboard.writeText(id);
         showSuccess("Copied to clipboard", `ID ${id.slice(0, 8)}... copied`);
@@ -336,7 +388,7 @@ export function HomePage() {
 
   const handleCopyResume = React.useCallback(
     async (id, e) => {
-      e.stopPropagation();
+      e?.stopPropagation?.();
       const cmd = `agy --conversation ${id}`;
       try {
         await navigator.clipboard.writeText(cmd);
@@ -346,6 +398,34 @@ export function HomePage() {
       }
     },
     [showSuccess],
+  );
+
+  const handleLaunchTerminal = React.useCallback(
+    async (id, e) => {
+      e?.stopPropagation?.();
+      try {
+        await launchConversation(id);
+        showSuccess(
+          "Launched session in terminal",
+          `Conversation: ${id.slice(0, 8)}...`,
+        );
+      } catch (err) {
+        showError("Failed to launch terminal", err.message);
+      }
+    },
+    [showSuccess, showError],
+  );
+
+  const handleBackupConversation = React.useCallback(
+    (conv) => {
+      const appDir =
+        conv.app_data_dir ||
+        (conv.source === "ide" ? "antigravity" : "antigravity-cli");
+      navigate(
+        `/sync?preselect=${encodeURIComponent(`chat:${appDir}:${conv.conversation_id}`)}`,
+      );
+    },
+    [navigate],
   );
 
   const handleHeroSubmit = React.useCallback(
@@ -391,7 +471,34 @@ export function HomePage() {
       {/* Compact Utilitarian Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
         <div className="min-w-0">
-          <div className="flex items-center gap-3 flex-wrap">
+          <div
+            onContextMenu={(e) =>
+              openContextMenu(
+                e,
+                [
+                  { type: "label", label: "Recent Activity Scope" },
+                  ...NESTING_FILTERS.map((item) => ({
+                    id: `home-nesting-${item.id}`,
+                    label: item.label,
+                    checked: recentNesting === item.id,
+                    onSelect: () => setRecentNesting(item.id),
+                  })),
+                  { type: "separator" },
+                  {
+                    id: "home-recent-refresh",
+                    label: "Refresh Recent Activity",
+                    icon: RefreshCw,
+                    onSelect: () =>
+                      queryClient.invalidateQueries({
+                        queryKey: ["recentConversations"],
+                      }),
+                  },
+                ],
+                { label: "Recent activity filter menu" },
+              )
+            }
+            className="flex items-center gap-3 flex-wrap"
+          >
             <h1 className="text-2xl font-bold tracking-tight text-text-main">
               {greeting}
             </h1>
@@ -421,7 +528,41 @@ export function HomePage() {
       </AsyncBoundary>
 
       {/* Clean Search Bar with Cmd+K Hint */}
-      <form onSubmit={handleHeroSubmit} className="w-full">
+      <form
+        onSubmit={handleHeroSubmit}
+        onContextMenu={(e) =>
+          openContextMenu(
+            e,
+            [
+              heroSearch.trim() && {
+                id: "home-search-submit",
+                label: `Search "${heroSearch.trim()}" in Conversations`,
+                icon: Search,
+                variant: "accent",
+                onSelect: () =>
+                  navigate(
+                    `/conversations?search=${encodeURIComponent(heroSearch.trim())}`,
+                  ),
+              },
+              {
+                id: "home-open-global-search",
+                label: "Open Global Full-Text Search",
+                icon: Search,
+                shortcut: "⌘K",
+                onSelect: handleOpenSearchModal,
+              },
+              heroSearch && {
+                id: "home-clear-search",
+                label: "Clear Search",
+                icon: X,
+                onSelect: () => setHeroSearch(""),
+              },
+            ],
+            { label: "Home search menu" },
+          )
+        }
+        className="w-full"
+      >
         <div className="relative flex items-center rounded-xl bg-card border border-border-subtle shadow-xs hover:border-google-blue/60 focus-within:border-google-blue focus-within:ring-2 focus-within:ring-google-blue/25 transition-colors px-3.5 h-11">
           <Search
             className="h-4 w-4 text-accent-blue shrink-0 mr-2.5"
@@ -469,7 +610,34 @@ export function HomePage() {
             </span>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
+          <div
+            onContextMenu={(e) =>
+              openContextMenu(
+                e,
+                [
+                  { type: "label", label: "Recent Activity Scope" },
+                  ...NESTING_FILTERS.map((item) => ({
+                    id: `home-nesting-${item.id}`,
+                    label: item.label,
+                    checked: recentNesting === item.id,
+                    onSelect: () => setRecentNesting(item.id),
+                  })),
+                  { type: "separator" },
+                  {
+                    id: "home-recent-refresh",
+                    label: "Refresh Recent Activity",
+                    icon: RefreshCw,
+                    onSelect: () =>
+                      queryClient.invalidateQueries({
+                        queryKey: ["recentConversations"],
+                      }),
+                  },
+                ],
+                { label: "Recent activity filter menu" },
+              )
+            }
+            className="flex items-center gap-3 flex-wrap"
+          >
             <div className="inline-flex p-0.5 rounded-lg bg-accent-blue-surface/65 border border-accent-blue-border/85 text-xs">
               {NESTING_FILTERS.map((item) => {
                 const isActive = recentNesting === item.id;
@@ -526,6 +694,8 @@ export function HomePage() {
             onOpenConversation={handleOpenConversation}
             onCopyId={handleCopyId}
             onCopyResume={handleCopyResume}
+            onLaunchTerminal={handleLaunchTerminal}
+            onBackup={handleBackupConversation}
             onDelete={setDeleteTarget}
             onCountChange={setRecentLoadedCount}
           />

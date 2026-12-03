@@ -2,6 +2,7 @@ import * as React from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Brain, ChevronDown, Copy, Check, Cpu, Clock } from "lucide-react";
 import { useSettings } from "../../hooks/useSettings.js";
+import { useContextMenu } from "../ui/context-menu.jsx";
 import { cn } from "../../lib/utils.js";
 
 /**
@@ -27,6 +28,7 @@ export const ThoughtLine = React.memo(function ThoughtLine({
   className,
 }) {
   const { settings } = useSettings();
+  const { openContextMenu } = useContextMenu();
   const prefersReducedMotion = useReducedMotion();
   const disableMotion =
     prefersReducedMotion || settings?.animationsEnabled === false;
@@ -58,7 +60,7 @@ export const ThoughtLine = React.memo(function ThoughtLine({
   if (!fullThoughtText) return null;
 
   const handleCopy = async (e) => {
-    e.stopPropagation();
+    e?.stopPropagation?.();
     try {
       await navigator.clipboard.writeText(fullThoughtText);
       setCopied(true);
@@ -68,8 +70,31 @@ export const ThoughtLine = React.memo(function ThoughtLine({
     }
   };
 
+  const handleContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        {
+          id: "thought-toggle",
+          label: isExpanded ? "Collapse Reasoning" : "Expand Reasoning",
+          icon: ChevronDown,
+          variant: "accent",
+          onSelect: handleToggle,
+        },
+        {
+          id: "thought-copy",
+          label: "Copy Thinking Trace",
+          icon: Copy,
+          onSelect: () => handleCopy(e),
+        },
+      ],
+      { label: "Reasoning menu" },
+    );
+  };
+
   return (
     <div
+      onContextMenu={handleContextMenu}
       className={cn(
         "rounded-lg border border-presence-warning-border bg-presence-warning-surface/40 overflow-hidden transition-all",
         className,
@@ -155,7 +180,7 @@ export const ThoughtLine = React.memo(function ThoughtLine({
               </button>
             </div>
 
-            <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+            <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1 select-text">
               {thoughtsArray.map((thought, idx) => (
                 <div
                   key={idx}

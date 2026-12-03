@@ -1,8 +1,23 @@
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { EntityCard } from "../ui/EntityCard.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
+import { useToast } from "../ui/toast.jsx";
+import {
+  openDirectoryInFileManager,
+  openDirectoryInTerminal,
+} from "../../api/system.js";
 import { formatRelativeTime } from "../../lib/formatters.js";
 import { cn } from "../../lib/utils.js";
-import { FolderGit2, MessageSquare, ArrowRight, Copy } from "lucide-react";
+import {
+  FolderGit2,
+  MessageSquare,
+  ArrowRight,
+  Copy,
+  Layers,
+  FolderOpen,
+  Terminal,
+} from "lucide-react";
 
 const PROJECT_PALETTE = [
   {
@@ -55,6 +70,9 @@ export const ProjectCard = React.memo(function ProjectCard({
   onSelectProject,
   onCopyPath,
 }) {
+  const navigate = useNavigate();
+  const { openContextMenu } = useContextMenu();
+  const { showSuccess, showError } = useToast();
   if (!project) return null;
 
   const conversationCount = project.conversation_count || 0;
@@ -78,10 +96,90 @@ export const ProjectCard = React.memo(function ProjectCard({
     "Global Workspace"
   );
 
+  const handleContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        onSelectProject && {
+          id: "proj-open-convs",
+          label: "View Project Conversations",
+          icon: MessageSquare,
+          variant: "accent",
+          onSelect: () => onSelectProject(project.name),
+        },
+        {
+          id: "proj-open-artifacts",
+          label: "View Project Artifacts",
+          icon: Layers,
+          onSelect: () =>
+            navigate(
+              `/artifacts?project=${encodeURIComponent(project.name)}`,
+            ),
+        },
+        { type: "separator" },
+        {
+          id: "proj-copy-name",
+          label: "Copy Project Name",
+          icon: Copy,
+          onSelect: async () => {
+            try {
+              await navigator.clipboard?.writeText?.(project.name);
+              showSuccess("Project name copied", project.name);
+            } catch {
+              // Ignore clipboard errors
+            }
+          },
+        },
+        project.workspace_path && {
+          id: "proj-copy-path",
+          label: "Copy Workspace Path",
+          icon: Copy,
+          onSelect: () => {
+            if (onCopyPath) {
+              onCopyPath(project.workspace_path, e);
+            } else {
+              navigator.clipboard?.writeText?.(project.workspace_path);
+              showSuccess("Workspace path copied", project.workspace_path);
+            }
+          },
+        },
+        project.workspace_path && { type: "separator" },
+        project.workspace_path && {
+          id: "proj-open-fm",
+          label: "Open in File Manager",
+          icon: FolderOpen,
+          onSelect: async () => {
+            try {
+              await openDirectoryInFileManager(project.workspace_path);
+              showSuccess("File Manager Launched", project.workspace_path);
+            } catch (err) {
+              showError("Failed to open folder", err.message);
+            }
+          },
+        },
+        project.workspace_path && {
+          id: "proj-open-term",
+          label: "Open in Terminal",
+          icon: Terminal,
+          onSelect: async () => {
+            try {
+              await openDirectoryInTerminal(project.workspace_path);
+              showSuccess("Terminal Launched", project.workspace_path);
+            } catch (err) {
+              showError("Failed to launch terminal", err.message);
+            }
+          },
+        },
+      ],
+      { label: "Project actions" },
+    );
+  };
+
   return (
     <EntityCard
       accent={theme.accent}
       onClick={() => onSelectProject(project.name)}
+      onContextMenu={handleContextMenu}
     >
       <EntityCard.Header
         icon={FolderGit2}

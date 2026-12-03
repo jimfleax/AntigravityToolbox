@@ -12,6 +12,7 @@ import { Button } from "../ui/button.jsx";
 import { Badge } from "../ui/badge.jsx";
 import { Input } from "../ui/input.jsx";
 import { useToast } from "../ui/toast.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
 import { useAuth } from "../../hooks/useAuth.jsx";
 import { CloudAuthSettingsSkeleton } from "./SettingsSkeletons.jsx";
 import {
@@ -23,6 +24,7 @@ import {
 export function CloudAuthSettingsTab() {
   const { authConfig, isConfigLoading } = useAuth();
   const { showSuccess, showError } = useToast();
+  const { openContextMenu } = useContextMenu();
   const queryClient = useQueryClient();
 
   const syncConfigQuery = useQuery({
@@ -143,7 +145,33 @@ export function CloudAuthSettingsTab() {
 
   return (
     <div className="space-y-4">
-      <Card accent="purple">
+      <Card
+        accent="purple"
+        onContextMenu={(e) =>
+          openContextMenu(
+            e,
+            [
+              {
+                id: "cloud-prune-now",
+                label: pruning
+                  ? "Pruning..."
+                  : "Prune Stale Rollbacks Now",
+                icon: Trash2,
+                variant: "destructive",
+                disabled: pruning,
+                onSelect: handlePruneNow,
+              },
+              {
+                id: "cloud-refresh-cfg",
+                label: "Refresh Sync Config",
+                icon: RefreshCw,
+                onSelect: () => syncConfigQuery.refetch(),
+              },
+            ],
+            { label: "Cloud & retention menu" },
+          )
+        }
+      >
         <CardHeader className="pb-3 border-b border-accent-purple-border/55 bg-gradient-to-r from-accent-purple-surface/40 via-white/60 to-transparent mb-4">
           <CardTitle className="text-sm flex items-center gap-2">
             <Cloud className="h-4 w-4 text-accent-purple" />

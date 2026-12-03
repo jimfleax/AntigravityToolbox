@@ -11,6 +11,7 @@ import { AsyncBoundary } from "../components/common/AsyncBoundary.jsx";
 import { ConversationListSkeleton } from "../components/common/Skeletons.jsx";
 import { InfiniteScrollSentinel } from "../components/common/InfiniteScrollSentinel.jsx";
 import { useToast } from "../components/ui/toast.jsx";
+import { useContextMenu } from "../components/ui/context-menu.jsx";
 import { useSettings } from "../hooks/useSettings.js";
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch.js";
 import { useClipboardAction } from "../hooks/useClipboardAction.js";
@@ -25,7 +26,15 @@ import { DeleteModal } from "../components/modals/DeleteModal.jsx";
 import { Button } from "../components/ui/button.jsx";
 import { ConversationCard } from "../components/conversations/ConversationCard.jsx";
 import { ProjectsView } from "../components/conversations/ProjectsView.jsx";
-import { MessageSquare, FolderGit2, GitBranch, RotateCcw } from "lucide-react";
+import {
+  MessageSquare,
+  FolderGit2,
+  GitBranch,
+  RotateCcw,
+  RefreshCw,
+  ArrowUpDown,
+  Filter,
+} from "lucide-react";
 import { cn } from "../lib/utils.js";
 
 function ConversationsFeed({
@@ -36,6 +45,7 @@ function ConversationsFeed({
   onCopyId,
   onCopyResume,
   onLaunchTerminal,
+  onFilterProject,
   onBackupConversation,
   onDeleteConversation,
   launchingId,
@@ -95,6 +105,7 @@ function ConversationsFeed({
             onCopyId={onCopyId}
             onCopyResume={onCopyResume}
             onLaunchTerminal={onLaunchTerminal}
+            onFilterProject={onFilterProject}
             onBackup={onBackupConversation}
             onDelete={onDeleteConversation}
             launching={launchingId === conv.conversation_id}
@@ -119,6 +130,7 @@ export function ConversationsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { showSuccess, showError } = useToast();
+  const { openContextMenu } = useContextMenu();
   const copyToClipboard = useClipboardAction();
 
   const [deleteTarget, setDeleteTarget] = React.useState(null);
@@ -239,6 +251,125 @@ export function ConversationsPage() {
       copyToClipboard(`agy --conversation ${id}`, "Resume command copied"),
     [copyToClipboard],
   );
+
+  const handleFilterProject = React.useCallback(
+    (projName) => setFilter("project", projName),
+    [setFilter],
+  );
+
+  const handleToolbarContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        {
+          id: "convs-view-projects",
+          label: "Switch to Projects Directory",
+          icon: FolderGit2,
+          onSelect: () => {
+            const next = new URLSearchParams(searchParams);
+            next.set("view", "projects");
+            setSearchParams(next);
+          },
+        },
+        {
+          id: "convs-refresh",
+          label: "Refresh Conversations",
+          icon: RefreshCw,
+          onSelect: () =>
+            queryClient.invalidateQueries({ queryKey: ["conversations"] }),
+        },
+        { type: "separator" },
+        {
+          id: "convs-status-sub",
+          type: "submenu",
+          label: "Filter by Status",
+          icon: Filter,
+          items: [
+            { id: "st-all", label: "All", value: "all" },
+            { id: "st-running", label: "Running", value: "running" },
+            { id: "st-active", label: "Active", value: "active" },
+            { id: "st-idle", label: "Idle", value: "idle" },
+            { id: "st-completed", label: "Completed", value: "completed" },
+          ].map((opt) => ({
+            id: opt.id,
+            label: opt.label,
+            checked: (status || "all") === opt.value,
+            onSelect: () => setFilter("status", opt.value),
+          })),
+        },
+        {
+          id: "convs-structure-sub",
+          type: "submenu",
+          label: "Filter by Structure",
+          icon: GitBranch,
+          items: [
+            { id: "str-all", label: "All", value: "all" },
+            { id: "str-root", label: "Root Sessions", value: "root" },
+            { id: "str-sub", label: "Subagents", value: "subagents" },
+          ].map((opt) => ({
+            id: opt.id,
+            label: opt.label,
+            checked: (nesting || "all") === opt.value,
+            onSelect: () => setFilter("nesting", opt.value),
+          })),
+        },
+        {
+          id: "convs-source-sub",
+          type: "submenu",
+          label: "Filter by Source",
+          icon: MessageSquare,
+          items: [
+            { id: "src-all", label: "All Sources", value: "all" },
+            { id: "src-cli", label: "Antigravity CLI", value: "cli" },
+            { id: "src-ide", label: "Antigravity IDE", value: "ide" },
+          ].map((opt) => ({
+            id: opt.id,
+            label: opt.label,
+            checked: (source || "all") === opt.value,
+            onSelect: () => setFilter("source", opt.value),
+          })),
+        },
+        {
+          id: "convs-sort-sub",
+          type: "submenu",
+          label: "Sort Conversations",
+          icon: ArrowUpDown,
+          items: [
+            ...[
+              { value: "last_modified_time", label: "Last Active" },
+              { value: "step_count", label: "Turn Count" },
+              { value: "title", label: "Title (A-Z)" },
+              { value: "last_user_input_time", label: "User Input Time" },
+            ].map((opt) => ({
+              id: `sort-${opt.value}`,
+              label: opt.label,
+              checked: sort === opt.value,
+              onSelect: () => setFilter("sort", opt.value),
+            })),
+            { type: "separator" },
+            {
+              id: "sort-order-toggle",
+              label:
+                order === "desc"
+                  ? "Order: Ascending"
+                  : "Order: Descending",
+              onSelect: () =>
+                setFilter("order", order === "desc" ? "asc" : "desc"),
+            },
+          ],
+        },
+        hasActiveConversationFilters && { type: "separator" },
+        hasActiveConversationFilters && {
+          id: "convs-reset",
+          label: "Reset All Filters",
+          icon: RotateCcw,
+          variant: "destructive",
+          onSelect: clearAllFilters,
+        },
+      ],
+      { label: "Conversations filter menu" },
+    );
+  };
 
   const hasActiveConversationFilters = Boolean(
     search ||
@@ -367,7 +498,7 @@ export function ConversationsPage() {
       {viewMode === "conversations" ? (
         <>
           {/* CONVERSATIONS CONTROL PANEL */}
-          <PageLayout.Toolbar>
+          <PageLayout.Toolbar onContextMenu={handleToolbarContextMenu}>
             {/* Row 1: Search & Sort Controls */}
             <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
               <PageLayout.SearchInput
@@ -529,6 +660,7 @@ export function ConversationsPage() {
               onCopyId={handleCopyId}
               onCopyResume={handleCopyResume}
               onLaunchTerminal={handleLaunchTerminal}
+              onFilterProject={handleFilterProject}
               onBackupConversation={handleBackupConversation}
               onDeleteConversation={handleDeleteConversation}
               launchingId={launchingId}

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useQuery, useSuspenseInfiniteQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import {
   fetchSkills,
   fetchSkillContent,
@@ -19,9 +19,18 @@ import { PageLayout } from "../components/layout/PageLayout.jsx";
 import { Button } from "../components/ui/button.jsx";
 import { Dialog, DialogContent } from "../components/ui/dialog.jsx";
 import { useToast } from "../components/ui/toast.jsx";
+import { useContextMenu } from "../components/ui/context-menu.jsx";
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch.js";
 import { cn } from "../lib/utils.js";
-import { Sparkles, RotateCcw, LayoutGrid, Columns2 } from "lucide-react";
+import {
+  Sparkles,
+  RotateCcw,
+  LayoutGrid,
+  Columns2,
+  RefreshCw,
+  Filter,
+  ArrowUpDown,
+} from "lucide-react";
 
 const SOURCE_TABS = [
   {
@@ -243,8 +252,10 @@ function SkillsBody({
 
 export function SkillsPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const { showSuccess, showError } = useToast();
+  const { openContextMenu } = useContextMenu();
 
   // State from URL Search Params
   const pageSize = Number(searchParams.get("pageSize")) || 24;
@@ -461,6 +472,79 @@ export function SkillsPage() {
     [stats],
   );
 
+  const handleToolbarContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        {
+          id: "skills-view-toggle",
+          label:
+            viewMode === "split"
+              ? "Switch to Grid View"
+              : "Switch to Split View",
+          icon: viewMode === "split" ? LayoutGrid : Columns2,
+          onSelect: () =>
+            setFilter("view", viewMode === "split" ? "grid" : "split"),
+        },
+        {
+          id: "skills-refresh",
+          label: "Refresh Skills",
+          icon: RefreshCw,
+          onSelect: () =>
+            queryClient.invalidateQueries({ queryKey: ["skills"] }),
+        },
+        { type: "separator" },
+        {
+          id: "skills-source-sub",
+          type: "submenu",
+          label: "Filter by Source",
+          icon: Filter,
+          items: SOURCE_TABS.map((tab) => ({
+            id: `skills-src-${tab.id}`,
+            label: tab.label,
+            checked: source === tab.id,
+            onSelect: () => setFilter("source", tab.id),
+          })),
+        },
+        {
+          id: "skills-sort-sub",
+          type: "submenu",
+          label: "Sort Skills",
+          icon: ArrowUpDown,
+          items: [
+            ...[
+              { value: "name", label: "Name (A-Z)" },
+              { value: "modified_at", label: "Last Modified" },
+              { value: "size", label: "File Size" },
+            ].map((opt) => ({
+              id: `skills-sort-${opt.value}`,
+              label: opt.label,
+              checked: sort === opt.value,
+              onSelect: () => setFilter("sort", opt.value),
+            })),
+            { type: "separator" },
+            {
+              id: "skills-order-toggle",
+              label:
+                order === "desc" ? "Order: Ascending" : "Order: Descending",
+              onSelect: () =>
+                setFilter("order", order === "desc" ? "asc" : "desc"),
+            },
+          ],
+        },
+        hasActiveFilters && { type: "separator" },
+        hasActiveFilters && {
+          id: "skills-reset",
+          label: "Reset All Filters",
+          icon: RotateCcw,
+          variant: "destructive",
+          onSelect: clearAllFilters,
+        },
+      ],
+      { label: "Skills filter menu" },
+    );
+  };
+
   return (
     <PageLayout size="default">
       {/* ---------------- 1. Header with View Switcher ---------------- */}
@@ -497,10 +581,11 @@ export function SkillsPage() {
         items={filterPillItems}
         activeId={source}
         onChange={(id) => setFilter("source", id)}
+        onContextMenu={handleToolbarContextMenu}
       />
 
       {/* ---------------- 3. Controls & Filter Panel ---------------- */}
-      <PageLayout.Toolbar>
+      <PageLayout.Toolbar onContextMenu={handleToolbarContextMenu}>
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           <PageLayout.SearchInput
             placeholder="Search skills by name or description..."

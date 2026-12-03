@@ -40,6 +40,9 @@ import {
   formatRelativeTime,
 } from "../../lib/formatters.js";
 import { cn } from "../../lib/utils.js";
+import { useContextMenu } from "../ui/context-menu.jsx";
+import { useToast } from "../ui/toast.jsx";
+import { Copy, Filter } from "lucide-react";
 import {
   SKILL_ROOT_LABELS,
   SYNC_STATUS_META,
@@ -97,8 +100,32 @@ const GroupHeaderRow = React.memo(function GroupHeaderRow({
   onToggleCollapse,
   onToggleGroupSelect,
 }) {
+  const { openContextMenu } = useContextMenu();
   return (
     <div
+      onContextMenu={(e) =>
+        openContextMenu(
+          e,
+          [
+            {
+              id: `grp-sel-${group.id}`,
+              label: allSelected
+                ? `Deselect Group (${group.items.length})`
+                : `Select Group (${group.items.length})`,
+              icon: Check,
+              variant: "accent",
+              onSelect: () => onToggleGroupSelect(group),
+            },
+            {
+              id: `grp-col-${group.id}`,
+              label: isCollapsed ? "Expand Group" : "Collapse Group",
+              icon: isCollapsed ? ChevronRight : ChevronDown,
+              onSelect: () => onToggleCollapse(group.id),
+            },
+          ],
+          { label: `${group.label} group menu` },
+        )
+      }
       className={cn(
         "flex items-center justify-between gap-2 px-3 py-2 border-y border-border-subtle/70 text-xs select-none",
         group.headerClass,
@@ -151,7 +178,10 @@ const InventoryTableRow = React.memo(function InventoryTableRow({
   density,
   visibleCols,
   onToggleItem,
+  onFilterProject,
 }) {
+  const { openContextMenu } = useContextMenu();
+  const { showSuccess } = useToast();
   const isCompact = density === "compact";
   const ariaPrefix =
     item.entityType === "chat"
@@ -166,6 +196,42 @@ const InventoryTableRow = React.memo(function InventoryTableRow({
         if (e.target.closest('button, [role="checkbox"]')) return;
         onToggleItem(item);
       }}
+      onContextMenu={(e) =>
+        openContextMenu(
+          e,
+          [
+            {
+              id: `inv-toggle-${item.entityKey}`,
+              label: isSelected ? "Deselect Item" : "Select Item for Backup",
+              icon: Check,
+              variant: "accent",
+              onSelect: () => onToggleItem(item),
+            },
+            item.projectName &&
+              onFilterProject && {
+                id: `inv-proj-${item.entityKey}`,
+                label: `Filter by Project: ${item.projectName}`,
+                icon: Filter,
+                onSelect: () => onFilterProject(item.projectName),
+              },
+            { type: "separator" },
+            {
+              id: `inv-copy-key-${item.entityKey}`,
+              label: "Copy Entity Key",
+              icon: Copy,
+              onSelect: async () => {
+                try {
+                  await navigator.clipboard?.writeText?.(item.entityKey);
+                  showSuccess("Entity key copied", item.entityKey);
+                } catch {
+                  // Ignore clipboard errors
+                }
+              },
+            },
+          ],
+          { label: "Inventory item menu" },
+        )
+      }
       className={cn(
         "grid grid-cols-12 items-center gap-2 px-3 border-b border-border-subtle/60 hover:bg-surface-hover/55 transition-colors cursor-pointer text-xs",
         isCompact ? "py-1.5" : "py-2.5",
@@ -272,6 +338,7 @@ export function SelectiveBackupPicker({
   isStarting,
   disabled,
 }) {
+  const { openContextMenu } = useContextMenu();
   const [activeTab, setActiveTab] = React.useState("all");
   const [filters, setFilters] = React.useState(DEFAULT_INVENTORY_FILTERS);
   const [groupBy, setGroupBy] = React.useState("status");
@@ -664,7 +731,80 @@ export function SelectiveBackupPicker({
       </div>
 
       {/* Row 2: Unified Search + Group / Sort / View / Filter / Subagents + Bulk Bar */}
-      <div className="rounded-xl border border-accent-blue-border/85 bg-gradient-to-r from-white via-white to-accent-blue-surface/25 p-2.5 shadow-xs space-y-2.5">
+      <div
+        onContextMenu={(e) =>
+          openContextMenu(
+            e,
+            [
+              {
+                id: "picker-sel-all",
+                label: "Select All Items",
+                icon: Check,
+                onSelect: handleSelectAll,
+              },
+              {
+                id: "picker-sel-match",
+                label: "Select Matching Filter",
+                icon: Check,
+                onSelect: handleSelectMatching,
+              },
+              {
+                id: "picker-clear-sel",
+                label: "Clear Selection",
+                icon: X,
+                onSelect: handleClear,
+              },
+              { type: "separator" },
+              {
+                id: "picker-group-sub",
+                type: "submenu",
+                label: "Group By",
+                icon: Layers,
+                items: Object.entries(GROUP_BY_LABELS).map(([key, label]) => ({
+                  id: `picker-grp-${key}`,
+                  label,
+                  checked: groupBy === key,
+                  onSelect: () => setGroupBy(key),
+                })),
+              },
+              {
+                id: "picker-sort-sub",
+                type: "submenu",
+                label: "Sort By",
+                icon: ArrowUpDown,
+                items: Object.entries(SORT_LABELS).map(([key, label]) => ({
+                  id: `picker-sort-${key}`,
+                  label,
+                  checked: sortBy === key,
+                  onSelect: () => setSortBy(key),
+                })),
+              },
+              {
+                id: "picker-density-toggle",
+                label:
+                  density === "compact"
+                    ? "Switch to Comfortable Rows"
+                    : "Switch to Compact Rows",
+                icon: LayoutList,
+                onSelect: () =>
+                  setDensity((prev) =>
+                    prev === "compact" ? "comfortable" : "compact",
+                  ),
+              },
+              hasAnyFilterOrSearch && { type: "separator" },
+              hasAnyFilterOrSearch && {
+                id: "picker-reset-filters",
+                label: "Reset All Filters",
+                icon: RotateCcw,
+                variant: "destructive",
+                onSelect: () => setFilters(DEFAULT_INVENTORY_FILTERS),
+              },
+            ],
+            { label: "Backup picker menu" },
+          )
+        }
+        className="rounded-xl border border-accent-blue-border/85 bg-gradient-to-r from-white via-white to-accent-blue-surface/25 p-2.5 shadow-xs space-y-2.5"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-accent-blue" />
@@ -1462,6 +1602,13 @@ export function SelectiveBackupPicker({
                       density={density}
                       visibleCols={visibleCols}
                       onToggleItem={toggleItem}
+                      onFilterProject={(proj) =>
+                        setFilters((p) =>
+                          p.projects.includes(proj)
+                            ? p
+                            : { ...p, projects: [...p.projects, proj] },
+                        )
+                      }
                     />
                   ),
                 )}
@@ -1512,6 +1659,13 @@ export function SelectiveBackupPicker({
                         density={density}
                         visibleCols={visibleCols}
                         onToggleItem={toggleItem}
+                        onFilterProject={(proj) =>
+                          setFilters((p) =>
+                            p.projects.includes(proj)
+                              ? p
+                              : { ...p, projects: [...p.projects, proj] },
+                          )
+                        }
                       />
                     )}
                   </div>

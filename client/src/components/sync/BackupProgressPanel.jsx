@@ -1,5 +1,7 @@
 import * as React from "react";
-import { CheckCircle2, Loader2, RotateCcw, XCircle } from "lucide-react";
+import { CheckCircle2, Loader2, RotateCcw, XCircle, Copy } from "lucide-react";
+import { useContextMenu } from "../ui/context-menu.jsx";
+import { useToast } from "../ui/toast.jsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card.jsx";
 import { Badge } from "../ui/badge.jsx";
 import { Button } from "../ui/button.jsx";
@@ -30,6 +32,8 @@ export function BackupProgressPanel({
   isCancelling,
   onRollback,
 }) {
+  const { openContextMenu } = useContextMenu();
+  const { showSuccess } = useToast();
   const startedAtRef = React.useRef(null);
   if (job?.jobId && !startedAtRef.current) {
     startedAtRef.current = Date.now();
@@ -67,6 +71,45 @@ export function BackupProgressPanel({
   return (
     <Card
       accent={isRunning ? "blue" : job.status === "completed" ? "green" : "red"}
+      onContextMenu={(e) =>
+        openContextMenu(
+          e,
+          [
+            isRunning &&
+              onCancel && {
+                id: "job-cancel",
+                label: isCancelling ? "Cancelling..." : "Cancel Safely",
+                icon: XCircle,
+                variant: "destructive",
+                disabled: isCancelling,
+                onSelect: () => onCancel(job.jobId),
+              },
+            isRestoreComplete &&
+              onRollback &&
+              job.restoreId && {
+                id: "job-rollback",
+                label: "Rollback This Restore",
+                icon: RotateCcw,
+                variant: "destructive",
+                onSelect: () => onRollback(job.restoreId),
+              },
+            job.jobId && {
+              id: "job-copy-id",
+              label: "Copy Job ID",
+              icon: Copy,
+              onSelect: async () => {
+                try {
+                  await navigator.clipboard?.writeText?.(job.jobId);
+                  showSuccess("Job ID copied", job.jobId);
+                } catch {
+                  // Ignore clipboard errors
+                }
+              },
+            },
+          ],
+          { label: "Sync job menu" },
+        )
+      }
     >
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-center justify-between gap-2">

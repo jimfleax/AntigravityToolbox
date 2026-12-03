@@ -1,5 +1,5 @@
 import * as React from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   MessageSquare,
@@ -10,12 +10,21 @@ import {
   Search,
   LogOut,
   WifiOff,
+  Copy,
+  ExternalLink,
+  FolderGit2,
+  Columns2,
+  LayoutGrid,
+  Radio,
+  Cloud,
 } from "lucide-react";
 import { cn } from "../../lib/utils.js";
 import { useAuth } from "../../hooks/useAuth.jsx";
 import { useSettings } from "../../hooks/useSettings.js";
 import { preloadRoute } from "../../lib/routePreload.js";
 import { Button } from "../ui/button.jsx";
+import { useToast } from "../ui/toast.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
 import {
   Dialog,
   DialogContent,
@@ -98,6 +107,9 @@ function getInitials(name, email) {
 }
 
 export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
+  const navigate = useNavigate();
+  const { openContextMenu } = useContextMenu();
+  const { showSuccess } = useToast();
   const { user, driveConnected, offlineGrace, hasActiveSyncJob, signOut } =
     useAuth();
   const { settings } = useSettings();
@@ -139,6 +151,89 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
 
   const displayName = user?.name || user?.email || "Signed-in User";
 
+  const handleCopyText = React.useCallback(
+    async (text, title) => {
+      try {
+        await navigator.clipboard?.writeText?.(text);
+        showSuccess(title, text);
+      } catch {
+        // Ignore clipboard errors
+      }
+    },
+    [showSuccess],
+  );
+
+  const getNavQuickActions = React.useCallback(
+    (item) => {
+      if (item.to === "/conversations") {
+        return [
+          {
+            id: "nav-conv-active",
+            label: "Active Sessions Only",
+            icon: Radio,
+            onSelect: () => navigate("/conversations?status=active"),
+          },
+          {
+            id: "nav-conv-projects",
+            label: "Projects Directory",
+            icon: FolderGit2,
+            onSelect: () => navigate("/conversations?view=projects"),
+          },
+        ];
+      }
+      if (item.to === "/artifacts") {
+        return [
+          {
+            id: "nav-art-split",
+            label: "Split Reader View",
+            icon: Columns2,
+            onSelect: () => navigate("/artifacts?view=split"),
+          },
+          {
+            id: "nav-art-grid",
+            label: "Grid View",
+            icon: LayoutGrid,
+            onSelect: () => navigate("/artifacts?view=grid"),
+          },
+        ];
+      }
+      if (item.to === "/skills") {
+        return [
+          {
+            id: "nav-skills-user",
+            label: "User Skills Only",
+            icon: Sparkles,
+            onSelect: () => navigate("/skills?source=user"),
+          },
+          {
+            id: "nav-skills-builtin",
+            label: "Built-in Skills Only",
+            icon: Sparkles,
+            onSelect: () => navigate("/skills?source=builtin"),
+          },
+        ];
+      }
+      if (item.to === "/settings") {
+        return [
+          {
+            id: "nav-set-storage",
+            label: "Storage Breakdown",
+            icon: Settings,
+            onSelect: () => navigate("/settings?tab=storage"),
+          },
+          {
+            id: "nav-set-db",
+            label: "Database & Maintenance",
+            icon: Settings,
+            onSelect: () => navigate("/settings?tab=database"),
+          },
+        ];
+      }
+      return [];
+    },
+    [navigate],
+  );
+
   return (
     <aside className="w-64 border-r border-border-subtle bg-card flex flex-col shrink-0 h-full overflow-hidden select-none shadow-2xs [contain:layout_style_paint]">
       {/* Navigation */}
@@ -147,6 +242,28 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
           <button
             type="button"
             onClick={onOpenSearch}
+            onContextMenu={(e) =>
+              openContextMenu(
+                e,
+                [
+                  {
+                    id: "sidebar-open-search",
+                    label: "Open Global Search",
+                    icon: Search,
+                    shortcut: "⌘K",
+                    variant: "accent",
+                    onSelect: onOpenSearch,
+                  },
+                  {
+                    id: "sidebar-browse-convs",
+                    label: "Browse Conversations",
+                    icon: MessageSquare,
+                    onSelect: () => navigate("/conversations"),
+                  },
+                ],
+                { label: "Search menu" },
+              )
+            }
             className="w-full flex items-center justify-between px-3 py-2 mb-2 rounded-lg text-sm font-medium transition-colors bg-accent-blue-surface/50 border border-accent-blue-border/70 text-accent-blue hover:bg-accent-blue-surface group cursor-pointer shadow-2xs"
           >
             <div className="flex items-center gap-3">
@@ -175,6 +292,36 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
               state={item.to === "/" ? { explicitHome: true } : undefined}
               onMouseEnter={() => preloadRoute(item.to)}
               onFocus={() => preloadRoute(item.to)}
+              onContextMenu={(e) =>
+                openContextMenu(
+                  e,
+                  [
+                    {
+                      id: `nav-open-${item.to}`,
+                      label: `Open ${item.label}`,
+                      icon: ExternalLink,
+                      variant: "accent",
+                      onSelect: () =>
+                        navigate(
+                          item.to,
+                          item.to === "/"
+                            ? { state: { explicitHome: true } }
+                            : undefined,
+                        ),
+                    },
+                    ...getNavQuickActions(item),
+                    { type: "separator" },
+                    {
+                      id: `nav-copy-${item.to}`,
+                      label: "Copy Route Path",
+                      icon: Copy,
+                      onSelect: () =>
+                        handleCopyText(item.to, "Route path copied"),
+                    },
+                  ],
+                  { label: `${item.label} navigation menu` },
+                )
+              }
               className={({ isActive }) =>
                 cn(
                   "relative flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors group",
@@ -245,7 +392,49 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
         )}
 
         {user ? (
-          <div className="space-y-2 rounded-xl border border-accent-blue-border/65 bg-accent-blue-surface/30 p-2.5">
+          <div
+            onContextMenu={(e) =>
+              openContextMenu(
+                e,
+                [
+                  {
+                    id: "sidebar-user-sync",
+                    label: "Open Cloud Sync",
+                    icon: Cloud,
+                    onSelect: () => navigate("/sync"),
+                  },
+                  {
+                    id: "sidebar-user-settings",
+                    label: "Cloud & Auth Settings",
+                    icon: Settings,
+                    onSelect: () => navigate("/settings?tab=cloud"),
+                  },
+                  ...(user.email
+                    ? [
+                        {
+                          id: "sidebar-copy-email",
+                          label: "Copy Account Email",
+                          icon: Copy,
+                          onSelect: () =>
+                            handleCopyText(user.email, "Email copied"),
+                        },
+                      ]
+                    : []),
+                  { type: "separator" },
+                  {
+                    id: "sidebar-sign-out",
+                    label: "Sign Out",
+                    icon: LogOut,
+                    variant: "destructive",
+                    disabled: isSigningOut,
+                    onSelect: handleSignOutClick,
+                  },
+                ],
+                { label: "Account menu" },
+              )
+            }
+            className="space-y-2 rounded-xl border border-accent-blue-border/65 bg-accent-blue-surface/30 p-2.5"
+          >
             <div className="flex items-center gap-2.5 px-1">
               {user.picture && !avatarError ? (
                 <img

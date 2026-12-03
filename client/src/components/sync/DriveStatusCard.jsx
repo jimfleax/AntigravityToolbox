@@ -2,11 +2,14 @@ import * as React from "react";
 import {
   Cloud,
   CloudOff,
+  Copy,
   ExternalLink,
   RefreshCw,
   ShieldAlert,
   Unplug,
 } from "lucide-react";
+import { useContextMenu } from "../ui/context-menu.jsx";
+import { useToast } from "../ui/toast.jsx";
 import { Card, CardContent } from "../ui/card.jsx";
 import { Button } from "../ui/button.jsx";
 import { Skeleton } from "../ui/skeleton.jsx";
@@ -89,6 +92,8 @@ export function DriveStatusCard({
   onConnected,
   onDisconnected,
 }) {
+  const { openContextMenu } = useContextMenu();
+  const { showSuccess } = useToast();
   const [connecting, setConnecting] = React.useState(false);
   const [electronTx, setElectronTx] = React.useState(null);
   const [connectError, setConnectError] = React.useState(null);
@@ -194,9 +199,75 @@ export function DriveStatusCard({
     ? Math.min(100, Math.round((quota.usedInDrive / quota.limit) * 100))
     : 0;
 
+  const handleContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        !connected && {
+          id: "drive-connect",
+          label: integrationRevoked
+            ? "Reconnect Google Drive"
+            : "Connect Google Drive",
+          icon: Cloud,
+          variant: "accent",
+          disabled: connecting || isLoading,
+          onSelect: handleConnect,
+        },
+        connected &&
+          isSafeDriveFolderUrl(driveStatus?.folderUrl) && {
+            id: "drive-open-folder",
+            label: "Open Drive Folder",
+            icon: ExternalLink,
+            variant: "accent",
+            onSelect: () => {
+              if (window.electronAPI?.openExternal) {
+                window.electronAPI.openExternal(driveStatus.folderUrl);
+              } else {
+                window.open(
+                  driveStatus.folderUrl,
+                  "_blank",
+                  "noopener,noreferrer",
+                );
+              }
+            },
+          },
+        connected && {
+          id: "drive-refresh-quota",
+          label: "Refresh Drive Quota",
+          icon: RefreshCw,
+          disabled: isLoading,
+          onSelect: () => onRefreshStatus?.(),
+        },
+        user?.email && {
+          id: "drive-copy-email",
+          label: "Copy Connected Email",
+          icon: Copy,
+          onSelect: async () => {
+            try {
+              await navigator.clipboard?.writeText?.(user.email);
+              showSuccess("Email copied", user.email);
+            } catch {
+              // Ignore clipboard errors
+            }
+          },
+        },
+        connected && { type: "separator" },
+        connected && {
+          id: "drive-disconnect",
+          label: "Disconnect Google Drive",
+          icon: Unplug,
+          variant: "destructive",
+          onSelect: () => setDisconnectOpen(true),
+        },
+      ],
+      { label: "Google Drive status menu" },
+    );
+  };
+
   return (
     <Card
       accent={integrationRevoked ? "red" : connected ? "green" : "blue"}
+      onContextMenu={handleContextMenu}
       className="shadow-xs"
     >
       <CardContent className="p-3.5 sm:px-4 sm:py-3 space-y-3">

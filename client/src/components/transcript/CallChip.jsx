@@ -16,6 +16,7 @@ import {
   Clock,
 } from "lucide-react";
 import { useSettings } from "../../hooks/useSettings.js";
+import { useContextMenu } from "../ui/context-menu.jsx";
 import { cn } from "../../lib/utils.js";
 
 /**
@@ -51,6 +52,7 @@ export const CallChip = React.memo(function CallChip({
   className,
 }) {
   const { settings } = useSettings();
+  const { openContextMenu } = useContextMenu();
   const prefersReducedMotion = useReducedMotion();
   const disableMotion =
     prefersReducedMotion || settings?.animationsEnabled === false;
@@ -88,7 +90,7 @@ export const CallChip = React.memo(function CallChip({
   const hasOutput = Boolean(outputFormatted && outputFormatted.trim());
 
   const handleCopyArgs = async (e) => {
-    e.stopPropagation();
+    e?.stopPropagation?.();
     try {
       await navigator.clipboard.writeText(argsFormatted);
       setCopiedArgs(true);
@@ -99,7 +101,7 @@ export const CallChip = React.memo(function CallChip({
   };
 
   const handleCopyOutput = async (e) => {
-    e.stopPropagation();
+    e?.stopPropagation?.();
     try {
       await navigator.clipboard.writeText(outputFormatted);
       setCopiedOutput(true);
@@ -109,8 +111,44 @@ export const CallChip = React.memo(function CallChip({
     }
   };
 
+  const handleContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        {
+          id: "tool-toggle",
+          label: isExpanded ? "Collapse Tool Details" : "Expand Tool Details",
+          icon: ChevronDown,
+          variant: "accent",
+          onSelect: () => setIsExpanded((prev) => !prev),
+        },
+        { type: "separator" },
+        {
+          id: "tool-copy-name",
+          label: "Copy Tool Name",
+          icon: Wrench,
+          onSelect: () => navigator.clipboard?.writeText?.(toolName),
+        },
+        hasArgs && {
+          id: "tool-copy-args",
+          label: "Copy Input Arguments",
+          icon: Copy,
+          onSelect: () => handleCopyArgs(e),
+        },
+        hasOutput && {
+          id: "tool-copy-output",
+          label: "Copy Output Result",
+          icon: Copy,
+          onSelect: () => handleCopyOutput(e),
+        },
+      ],
+      { label: `${toolName} menu` },
+    );
+  };
+
   return (
     <div
+      onContextMenu={handleContextMenu}
       className={cn(
         "rounded-lg border transition-all overflow-hidden",
         isFailed
@@ -211,7 +249,7 @@ export const CallChip = React.memo(function CallChip({
                       <span>{copiedArgs ? "Copied" : "Copy"}</span>
                     </button>
                   </div>
-                  <pre className="p-2.5 rounded-md bg-white border border-accent-blue-border/70 text-[11px] font-mono text-text-main overflow-x-auto leading-relaxed max-h-48 overflow-y-auto">
+                  <pre className="p-2.5 rounded-md bg-white border border-accent-blue-border/70 text-[11px] font-mono text-text-main overflow-x-auto leading-relaxed max-h-48 overflow-y-auto select-text">
                     <code>{argsFormatted}</code>
                   </pre>
                 </div>
@@ -239,7 +277,7 @@ export const CallChip = React.memo(function CallChip({
                       <span>{copiedOutput ? "Copied" : "Copy"}</span>
                     </button>
                   </div>
-                  <pre className="p-2.5 rounded-md bg-white border border-presence-active-border/80 text-[11px] font-mono text-text-main overflow-x-auto leading-relaxed max-h-64 overflow-y-auto">
+                  <pre className="p-2.5 rounded-md bg-white border border-presence-active-border/80 text-[11px] font-mono text-text-main overflow-x-auto leading-relaxed max-h-64 overflow-y-auto select-text">
                     <code>{outputFormatted}</code>
                   </pre>
                 </div>

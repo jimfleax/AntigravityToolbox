@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useQuery, useSuspenseInfiniteQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchArtifacts } from "../api/artifacts.js";
 import { fetchProjects } from "../api/projects.js";
 import { fetchConversations } from "../api/conversations.js";
@@ -16,6 +16,7 @@ import { PageLayout } from "../components/layout/PageLayout.jsx";
 import { Button } from "../components/ui/button.jsx";
 import { Dialog, DialogContent } from "../components/ui/dialog.jsx";
 import { useToast } from "../components/ui/toast.jsx";
+import { useContextMenu } from "../components/ui/context-menu.jsx";
 import { useSettings } from "../hooks/useSettings.js";
 import { useDebouncedSearch } from "../hooks/useDebouncedSearch.js";
 import { cn } from "../lib/utils.js";
@@ -39,6 +40,9 @@ import {
   RotateCcw,
   LayoutGrid,
   Columns2,
+  RefreshCw,
+  Filter,
+  ArrowUpDown,
 } from "lucide-react";
 
 const CATEGORY_TABS = [
@@ -295,8 +299,10 @@ function ArtifactsBody({
 
 export function ArtifactsPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const { showSuccess } = useToast();
+  const { openContextMenu } = useContextMenu();
   const { settings } = useSettings();
   const defaultNesting =
     settings?.hideSubagentsByDefault === false ? "all" : "root";
@@ -502,6 +508,79 @@ export function ArtifactsPage() {
     setSelectedArtifact(null);
   }, [filterParams]);
 
+  const handleToolbarContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        {
+          id: "art-view-toggle",
+          label:
+            viewMode === "split"
+              ? "Switch to Grid View"
+              : "Switch to Split View",
+          icon: viewMode === "split" ? LayoutGrid : Columns2,
+          onSelect: () =>
+            setFilter("view", viewMode === "split" ? "grid" : "split"),
+        },
+        {
+          id: "art-refresh",
+          label: "Refresh Artifacts",
+          icon: RefreshCw,
+          onSelect: () =>
+            queryClient.invalidateQueries({ queryKey: ["artifacts"] }),
+        },
+        { type: "separator" },
+        {
+          id: "art-cat-sub",
+          type: "submenu",
+          label: "Filter by Category",
+          icon: Filter,
+          items: CATEGORY_TABS.map((tab) => ({
+            id: `art-cat-${tab.id}`,
+            label: tab.label,
+            checked: category === tab.id,
+            onSelect: () => setFilter("category", tab.id),
+          })),
+        },
+        {
+          id: "art-sort-sub",
+          type: "submenu",
+          label: "Sort Artifacts",
+          icon: ArrowUpDown,
+          items: [
+            ...[
+              { value: "modified_at", label: "Last Modified" },
+              { value: "size", label: "File Size" },
+              { value: "name", label: "Name (A-Z)" },
+            ].map((opt) => ({
+              id: `art-sort-${opt.value}`,
+              label: opt.label,
+              checked: sort === opt.value,
+              onSelect: () => setFilter("sort", opt.value),
+            })),
+            { type: "separator" },
+            {
+              id: "art-order-toggle",
+              label:
+                order === "desc" ? "Order: Ascending" : "Order: Descending",
+              onSelect: () =>
+                setFilter("order", order === "desc" ? "asc" : "desc"),
+            },
+          ],
+        },
+        hasActiveFilters && { type: "separator" },
+        hasActiveFilters && {
+          id: "art-reset",
+          label: "Reset All Filters",
+          icon: RotateCcw,
+          variant: "destructive",
+          onSelect: clearAllFilters,
+        },
+      ],
+      { label: "Artifacts filter menu" },
+    );
+  };
+
   return (
     <PageLayout size="default">
       {/* ---------------- 1. Title & Header with View Switcher ---------------- */}
@@ -537,10 +616,11 @@ export function ArtifactsPage() {
         items={filterPillItems}
         activeId={category}
         onChange={(id) => setFilter("category", id)}
+        onContextMenu={handleToolbarContextMenu}
       />
 
       {/* ---------------- 3. Controls & Filter Panel ---------------- */}
-      <PageLayout.Toolbar>
+      <PageLayout.Toolbar onContextMenu={handleToolbarContextMenu}>
         {/* Row 1: Search, Project Filter, Conversation Filter, Sort & Direction */}
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           <PageLayout.SearchInput

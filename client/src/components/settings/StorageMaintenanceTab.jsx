@@ -16,6 +16,7 @@ import {
 import { Button } from "../ui/button.jsx";
 import { Card, CardContent } from "../ui/card.jsx";
 import { useToast } from "../ui/toast.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
 import { Skeleton } from "../ui/skeleton.jsx";
 import { StorageMaintenanceSkeleton } from "./SettingsSkeletons.jsx";
 import {
@@ -33,6 +34,7 @@ import {
 export function StorageMaintenanceTab() {
   const queryClient = useQueryClient();
   const { showSuccess, showError } = useToast();
+  const { openContextMenu } = useContextMenu();
 
   const [integrityState, setIntegrityState] = React.useState(null);
 
@@ -276,12 +278,51 @@ export function StorageMaintenanceTab() {
       </SettingsSection>
 
       {/* 3. Interactive Maintenance Actions Section */}
-      <SettingsSection
-        icon={ShieldCheck}
-        iconColor="accent-purple"
-        title="Database & Cache Maintenance"
-        description="Run diagnostics, prune dead agent locks, and refresh SQLite connection pools."
+      <div
+        onContextMenu={(e) =>
+          openContextMenu(
+            e,
+            [
+              {
+                id: "maint-prune",
+                label: "Prune Stale Presence Locks",
+                icon: Trash2,
+                disabled: pruneMutation.isPending,
+                onSelect: () => pruneMutation.mutate({ dryRun: false }),
+              },
+              {
+                id: "maint-check",
+                label: "Run SQLite Quick Check",
+                icon: ShieldCheck,
+                disabled: integrityMutation.isPending,
+                onSelect: () => integrityMutation.mutate(),
+              },
+              {
+                id: "maint-refresh-db",
+                label: "Refresh Database Cache",
+                icon: RefreshCw,
+                disabled: refreshDbMutation.isPending,
+                onSelect: () => refreshDbMutation.mutate(),
+              },
+              { type: "separator" },
+              {
+                id: "maint-copy-diag",
+                label: "Copy System Diagnostics Report",
+                icon: Copy,
+                variant: "accent",
+                onSelect: handleCopyDiagnostics,
+              },
+            ],
+            { label: "Database maintenance menu" },
+          )
+        }
       >
+        <SettingsSection
+          icon={ShieldCheck}
+          iconColor="accent-purple"
+          title="Database & Cache Maintenance"
+          description="Run diagnostics, prune dead agent locks, and refresh SQLite connection pools."
+        >
         <div className="divide-y divide-border-subtle/50">
           {/* Prune Locks */}
           <SettingsActionRow
@@ -387,6 +428,7 @@ export function StorageMaintenanceTab() {
           />
         </div>
       </SettingsSection>
+      </div>
     </div>
   );
 }

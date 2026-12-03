@@ -11,6 +11,7 @@ import { useSettings } from "./hooks/useSettings.js";
 import { AuthProvider } from "./hooks/useAuth.jsx";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute.jsx";
 import { ToastProvider } from "./components/ui/toast.jsx";
+import { ContextMenuProvider } from "./components/ui/context-menu.jsx";
 
 import { AppLayout } from "./components/layout/AppLayout.jsx";
 import { BootScreen } from "./components/layout/BootScreen.jsx";
@@ -113,9 +114,11 @@ export function App() {
         <ToastProvider>
           <BrowserRouter>
             <AuthProvider>
-              <BootScreen />
-              <AppRoutes />
-              <GravityEasterEggController />
+              <ContextMenuProvider>
+                <BootScreen />
+                <AppRoutes />
+                <GravityEasterEggController />
+              </ContextMenuProvider>
             </AuthProvider>
           </BrowserRouter>
         </ToastProvider>

@@ -7,6 +7,7 @@ import "prismjs/components/prism-bash.js";
 import "prismjs/components/prism-markdown.js";
 import { Copy, Check, ChevronDown, ChevronUp, FileCode } from "lucide-react";
 import { cn } from "../../lib/utils.js";
+import { useContextMenu } from "./context-menu.jsx";
 
 /**
  * ModernCodeBlock: Aceternity & Prism inspired syntax-highlighted
@@ -31,6 +32,7 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
   collapsible = true,
   className,
 }) {
+  const { openContextMenu } = useContextMenu();
   const [copied, setCopied] = React.useState(false);
   const [isExpanded, setIsExpanded] = React.useState(false);
   const codeRef = React.useRef(null);
@@ -93,8 +95,49 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
     }
   }, [cleanCode]);
 
+  const handleCopyMarkdownFence = React.useCallback(async () => {
+    const fenced = `\`\`\`${language || ""}\n${cleanCode}\n\`\`\``;
+    try {
+      await navigator.clipboard.writeText(fenced);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error("Failed to copy markdown code block:", err);
+    }
+  }, [cleanCode, language]);
+
+  const handleContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        {
+          id: "code-copy",
+          label: "Copy Code",
+          icon: Copy,
+          variant: "accent",
+          onSelect: handleCopy,
+        },
+        {
+          id: "code-copy-fence",
+          label: "Copy as Markdown Block",
+          icon: FileCode,
+          onSelect: handleCopyMarkdownFence,
+        },
+        needsCollapse && { type: "separator" },
+        needsCollapse && {
+          id: "code-toggle-expand",
+          label: isExpanded ? "Collapse Code" : "Expand Code",
+          icon: isExpanded ? ChevronUp : ChevronDown,
+          onSelect: () => setIsExpanded((prev) => !prev),
+        },
+      ],
+      { label: "Code block menu" },
+    );
+  };
+
   return (
     <div
+      onContextMenu={handleContextMenu}
       className={cn(
         "relative my-3 rounded-xl border border-accent-blue-border/85 bg-gradient-to-b from-accent-blue-surface/20 to-white overflow-hidden shadow-xs group",
         className,
@@ -137,7 +180,7 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
             maxHeight:
               needsCollapse && !isExpanded ? `${maxHeight}px` : undefined,
           }}
-          className="p-4 overflow-x-auto text-xs font-mono leading-relaxed transition-all duration-200"
+          className="p-4 overflow-x-auto text-xs font-mono leading-relaxed transition-all duration-200 select-text"
         >
           <code
             ref={codeRef}

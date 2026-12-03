@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
-import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
+import { useSuspenseInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchProjects } from "../../api/projects.js";
 import { PageLayout } from "../layout/PageLayout.jsx";
 import { ProjectCard } from "../projects/ProjectCard.jsx";
@@ -9,8 +9,17 @@ import { ProjectGridSkeleton } from "../common/Skeletons.jsx";
 import { InfiniteScrollSentinel } from "../common/InfiniteScrollSentinel.jsx";
 import { Button } from "../ui/button.jsx";
 import { useToast } from "../ui/toast.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
 import { useDebouncedSearch } from "../../hooks/useDebouncedSearch.js";
-import { FolderGit2, GitBranch, RotateCcw } from "lucide-react";
+import {
+  FolderGit2,
+  GitBranch,
+  RotateCcw,
+  RefreshCw,
+  Filter,
+  ArrowUpDown,
+  MessageSquare,
+} from "lucide-react";
 import { cn } from "../../lib/utils.js";
 
 const PROJECTS_BATCH_SIZE = 12;
@@ -167,7 +176,9 @@ function ProjectsFeed({
 
 export function ProjectsView({ onSelectProject }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const { showSuccess, showError } = useToast();
+  const { openContextMenu } = useContextMenu();
 
   const pPageSize =
     Number(searchParams.get("pPageSize")) || PROJECTS_BATCH_SIZE;
@@ -309,9 +320,108 @@ export function ProjectsView({ onSelectProject }) {
     setProjectSearchInput,
   ]);
 
+  const handleProjectsToolbarContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        {
+          id: "proj-view-convs",
+          label: "Switch to Conversations Feed",
+          icon: MessageSquare,
+          onSelect: () => {
+            const next = new URLSearchParams(searchParams);
+            next.set("view", "conversations");
+            setSearchParams(next);
+          },
+        },
+        {
+          id: "proj-refresh",
+          label: "Refresh Projects",
+          icon: RefreshCw,
+          onSelect: () =>
+            queryClient.invalidateQueries({ queryKey: ["projects"] }),
+        },
+        { type: "separator" },
+        {
+          id: "proj-activity-sub",
+          type: "submenu",
+          label: "Filter by Activity",
+          icon: Filter,
+          items: [
+            { id: "act-all", label: "All", value: "all" },
+            { id: "act-7d", label: "Past 7 Days", value: "active7d" },
+            { id: "act-30d", label: "Past 30 Days", value: "active30d" },
+            { id: "act-high", label: "10+ Chats", value: "highVolume" },
+          ].map((opt) => ({
+            id: opt.id,
+            label: opt.label,
+            checked: (pActivity || "all") === opt.value,
+            onSelect: () => setProjectFilter("pActivity", opt.value),
+          })),
+        },
+        {
+          id: "proj-type-sub",
+          type: "submenu",
+          label: "Filter by Type",
+          icon: GitBranch,
+          items: [
+            { id: "type-all", label: "All", value: "all" },
+            { id: "type-local", label: "Local Repos", value: "local" },
+            { id: "type-sub", label: "With Subagents", value: "subagents" },
+            { id: "type-roots", label: "Root Only", value: "roots" },
+          ].map((opt) => ({
+            id: opt.id,
+            label: opt.label,
+            checked: (pType || "all") === opt.value,
+            onSelect: () => setProjectFilter("pType", opt.value),
+          })),
+        },
+        {
+          id: "proj-sort-sub",
+          type: "submenu",
+          label: "Sort Projects",
+          icon: ArrowUpDown,
+          items: [
+            ...[
+              { value: "conversations", label: "Total Conversations" },
+              { value: "last_activity", label: "Last Active Date" },
+              { value: "name", label: "Project Name (A-Z)" },
+              { value: "root_count", label: "Root Sessions" },
+              { value: "subagent_count", label: "Subagents Count" },
+            ].map((opt) => ({
+              id: `psort-${opt.value}`,
+              label: opt.label,
+              checked: pSort === opt.value,
+              onSelect: () => setProjectFilter("pSort", opt.value),
+            })),
+            { type: "separator" },
+            {
+              id: "psort-order-toggle",
+              label:
+                pOrder === "desc"
+                  ? "Order: Ascending"
+                  : "Order: Descending",
+              onSelect: () =>
+                setProjectFilter("pOrder", pOrder === "desc" ? "asc" : "desc"),
+            },
+          ],
+        },
+        hasActiveProjectFilters && { type: "separator" },
+        hasActiveProjectFilters && {
+          id: "proj-reset",
+          label: "Reset All Project Filters",
+          icon: RotateCcw,
+          variant: "destructive",
+          onSelect: clearAllProjectFilters,
+        },
+      ],
+      { label: "Projects filter menu" },
+    );
+  };
+
   return (
     <>
-      <PageLayout.Toolbar>
+      <PageLayout.Toolbar onContextMenu={handleProjectsToolbarContextMenu}>
         <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
           <PageLayout.SearchInput
             placeholder="Search projects by name, directory path, or repository..."

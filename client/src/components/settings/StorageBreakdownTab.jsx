@@ -28,6 +28,7 @@ import { Button } from "../ui/button.jsx";
 import { Badge } from "../ui/badge.jsx";
 import { Skeleton } from "../ui/skeleton.jsx";
 import { useToast } from "../ui/toast.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
 import { cn } from "../../lib/utils.js";
 import {
   HardDrive,
@@ -95,6 +96,7 @@ export function StorageBreakdownTab() {
   const [copiedItemPath, setCopiedItemPath] = React.useState(null);
   const forceRefreshRef = React.useRef(false);
   const { showSuccess, showError } = useToast();
+  const { openContextMenu } = useContextMenu();
 
   const {
     data: storageData,
@@ -222,7 +224,47 @@ export function StorageBreakdownTab() {
   return (
     <div className="space-y-6">
       {/* 1. Quick Storage Actions Toolbar */}
-      <Card accent="green" className="shadow-xs">
+      <Card
+        accent="green"
+        className="shadow-xs"
+        onContextMenu={(e) =>
+          openContextMenu(
+            e,
+            [
+              {
+                id: "stor-rescan",
+                label: isFetching ? "Scanning..." : "Re-scan Storage",
+                icon: RefreshCw,
+                disabled: isFetching,
+                onSelect: handleRescan,
+              },
+              { type: "separator" },
+              {
+                id: "stor-clean-tmp",
+                label: tempSizeFormatted
+                  ? `Clear Temp (${tempSizeFormatted})`
+                  : "Clear Temp",
+                icon: Trash2,
+                variant: "destructive",
+                onSelect: () => setCleanModalTarget("tmp"),
+              },
+              {
+                id: "stor-clean-scratches",
+                label: "Purge Scratches",
+                icon: FileSpreadsheet,
+                onSelect: () => setCleanModalTarget("scratches"),
+              },
+              {
+                id: "stor-vacuum",
+                label: "VACUUM SQLite DB",
+                icon: Database,
+                onSelect: () => setCleanModalTarget("vacuum"),
+              },
+            ],
+            { label: "Storage reclamation menu" },
+          )
+        }
+      >
         <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-presence-active-surface border border-presence-active-border">
@@ -416,6 +458,52 @@ export function StorageBreakdownTab() {
                       key={cat.id}
                       type="button"
                       onClick={() => setSelectedId(cat.id)}
+                      onContextMenu={(e) =>
+                        openContextMenu(
+                          e,
+                          [
+                            {
+                              id: `stor-cat-sel-${cat.id}`,
+                              label: `Inspect ${cat.name}`,
+                              icon: HardDrive,
+                              variant: "accent",
+                              onSelect: () => setSelectedId(cat.id),
+                            },
+                            cat.path && {
+                              id: `stor-cat-copy-${cat.id}`,
+                              label: "Copy Directory Path",
+                              icon: Copy,
+                              onSelect: () => handleCopyItemPath(cat.path),
+                            },
+                            cat.path && {
+                              id: `stor-cat-fm-${cat.id}`,
+                              label: "Open in File Manager",
+                              icon: FolderOpen,
+                              onSelect: () =>
+                                openFileManagerMutation.mutate(cat.path),
+                            },
+                            cat.path && {
+                              id: `stor-cat-term-${cat.id}`,
+                              label: "Open in Terminal",
+                              icon: Terminal,
+                              onSelect: () =>
+                                openTerminalMutation.mutate(cat.path),
+                            },
+                            cat.cleanable && { type: "separator" },
+                            cat.cleanable && {
+                              id: `stor-cat-clean-${cat.id}`,
+                              label: `Clean ${cat.name}`,
+                              icon: Trash2,
+                              variant: "destructive",
+                              onSelect: () =>
+                                setCleanModalTarget(
+                                  cat.id === "temp_cache" ? "tmp" : cat.id,
+                                ),
+                            },
+                          ],
+                          { label: `${cat.name} menu` },
+                        )
+                      }
                       style={
                         isCatActive
                           ? {
@@ -649,6 +737,43 @@ export function StorageBreakdownTab() {
                             return (
                               <div
                                 key={idx}
+                                onContextMenu={(e) => {
+                                  const parentDir = item.path
+                                    ? item.path.replace(/\/[^/]+$/, "")
+                                    : activeCategory?.path;
+                                  openContextMenu(
+                                    e,
+                                    [
+                                      item.path && {
+                                        id: `top-copy-${idx}`,
+                                        label: "Copy Item Path",
+                                        icon: Copy,
+                                        variant: "accent",
+                                        onSelect: () =>
+                                          handleCopyItemPath(item.path),
+                                      },
+                                      parentDir && {
+                                        id: `top-open-dir-${idx}`,
+                                        label: "Open Parent Folder",
+                                        icon: FolderOpen,
+                                        onSelect: () =>
+                                          openFileManagerMutation.mutate(
+                                            parentDir,
+                                          ),
+                                      },
+                                      parentDir && {
+                                        id: `top-open-term-${idx}`,
+                                        label: "Open Folder in Terminal",
+                                        icon: Terminal,
+                                        onSelect: () =>
+                                          openTerminalMutation.mutate(
+                                            parentDir,
+                                          ),
+                                      },
+                                    ],
+                                    { label: `${item.name} menu` },
+                                  );
+                                }}
                                 className="flex items-center justify-between py-2 group hover:text-text-main transition-colors"
                               >
                                 <div className="min-w-0 pr-3">

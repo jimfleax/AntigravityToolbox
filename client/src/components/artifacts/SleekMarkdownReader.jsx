@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -23,6 +23,7 @@ import {
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu.jsx";
 import { useToast } from "../ui/toast.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
 import { formatFileSize, formatDate } from "../../lib/formatters.js";
 import { cn } from "../../lib/utils.js";
 import { ModernCodeBlock } from "../ui/ModernCodeBlock.jsx";
@@ -250,6 +251,8 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
   onOpenEditor,
   onRevealFolder,
 }) {
+  const navigate = useNavigate();
+  const { openContextMenu } = useContextMenu();
   const { showSuccess } = useToast();
   const [activeTab, setActiveTab] = React.useState("preview");
   const [copied, setCopied] = React.useState(false);
@@ -394,8 +397,120 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
     : activeArtifact.category ||
       (activeArtifact.extension ? `.${activeArtifact.extension}` : null);
 
+  const handleReaderContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        {
+          id: "reader-tab-sub",
+          type: "submenu",
+          label: "Switch Reader Tab",
+          icon: FileText,
+          items: [
+            {
+              id: "reader-tab-preview",
+              label: "Preview",
+              checked: effectiveTab === "preview",
+              onSelect: () => setActiveTab("preview"),
+            },
+            !isImage && {
+              id: "reader-tab-raw",
+              label: "Raw Source",
+              checked: effectiveTab === "raw",
+              onSelect: () => setActiveTab("raw"),
+            },
+            !isImage &&
+              outline.length > 0 && {
+                id: "reader-tab-outline",
+                label: `Outline (${outline.length})`,
+                checked: effectiveTab === "outline",
+                onSelect: () => setActiveTab("outline"),
+              },
+            {
+              id: "reader-tab-info",
+              label: "Info & Properties",
+              checked: effectiveTab === "info",
+              onSelect: () => setActiveTab("info"),
+            },
+          ],
+        },
+        { type: "separator" },
+        !isImage &&
+          rawContent && {
+            id: "reader-copy-content",
+            label: "Copy Content",
+            icon: Copy,
+            variant: "accent",
+            onSelect: handleCopyContent,
+          },
+        displayPath && {
+          id: "reader-copy-path",
+          label: "Copy File Path",
+          icon: Copy,
+          onSelect: handleCopyPath,
+        },
+        activeArtifact.name && {
+          id: "reader-copy-name",
+          label: "Copy Filename",
+          icon: Copy,
+          onSelect: async () => {
+            try {
+              await navigator.clipboard?.writeText?.(activeArtifact.name);
+              showSuccess("Filename copied", activeArtifact.name);
+            } catch {
+              // Ignore clipboard errors
+            }
+          },
+        },
+        (onOpenEditor || onRevealFolder || !isImage) && { type: "separator" },
+        onOpenEditor && {
+          id: "reader-open-editor",
+          label: "Open in Code Editor",
+          icon: FileCode,
+          onSelect: () => onOpenEditor(activeArtifact),
+        },
+        onRevealFolder && {
+          id: "reader-reveal-folder",
+          label: "Reveal in Folder",
+          icon: FolderOpen,
+          onSelect: () => onRevealFolder(activeArtifact),
+        },
+        !isImage && {
+          id: "reader-download",
+          label: "Download File",
+          icon: Download,
+          onSelect: handleDownload,
+        },
+        activeArtifact.conversation_id && {
+          id: "reader-open-conv",
+          label: "Open Source Conversation",
+          icon: ExternalLink,
+          onSelect: () =>
+            navigate(`/conversations/${activeArtifact.conversation_id}`),
+        },
+        (onToggleExpand || onClose) && { type: "separator" },
+        onToggleExpand && {
+          id: "reader-toggle-expand",
+          label: isExpanded ? "Collapse Reader" : "Expand Reader",
+          icon: isExpanded ? Minimize2 : Maximize2,
+          onSelect: onToggleExpand,
+        },
+        onClose && {
+          id: "reader-close",
+          label: "Close Reader",
+          icon: X,
+          onSelect: onClose,
+        },
+      ],
+      { label: "Reader menu" },
+    );
+  };
+
   return (
-    <div className="h-full flex flex-col bg-card rounded-2xl border border-accent-blue-border/85 shadow-[0_4px_20px_-6px_rgba(66,133,244,0.16)] overflow-hidden select-text">
+    <div
+      onContextMenu={handleReaderContextMenu}
+      className="h-full flex flex-col bg-card rounded-2xl border border-accent-blue-border/85 shadow-[0_4px_20px_-6px_rgba(66,133,244,0.16)] overflow-hidden select-text"
+    >
       {/* ---------------- Compact Reader Header Bar ---------------- */}
       <div className="px-3.5 py-2.5 border-b border-accent-blue-border/75 bg-gradient-to-r from-accent-blue-surface/45 via-white to-accent-purple-surface/25 backdrop-blur-md space-y-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
@@ -806,6 +921,37 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
                     setActiveTab("preview");
                     setTimeout(() => scrollToSection(item.id), 100);
                   }}
+                  onContextMenu={(e) =>
+                    openContextMenu(
+                      e,
+                      [
+                        {
+                          id: `outline-jump-${idx}`,
+                          label: "Jump to Section",
+                          icon: ListTree,
+                          variant: "accent",
+                          onSelect: () => {
+                            setActiveTab("preview");
+                            setTimeout(() => scrollToSection(item.id), 100);
+                          },
+                        },
+                        {
+                          id: `outline-copy-${idx}`,
+                          label: "Copy Heading Text",
+                          icon: Copy,
+                          onSelect: async () => {
+                            try {
+                              await navigator.clipboard?.writeText?.(item.text);
+                              showSuccess("Heading copied", item.text);
+                            } catch {
+                              // Ignore clipboard errors
+                            }
+                          },
+                        },
+                      ],
+                      { label: "Outline item menu" },
+                    )
+                  }
                   className={cn(
                     "block text-left text-xs transition-colors hover:text-accent-blue hover:underline cursor-pointer py-1 truncate w-full",
                     item.level === 1 && "font-bold text-text-main text-sm",

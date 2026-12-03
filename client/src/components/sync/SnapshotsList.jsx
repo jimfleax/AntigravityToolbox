@@ -13,7 +13,11 @@ import {
   X,
   RotateCcw,
   AlertCircle,
+  Copy,
+  DownloadCloud,
 } from "lucide-react";
+import { useContextMenu } from "../ui/context-menu.jsx";
+import { useToast } from "../ui/toast.jsx";
 import { Card, CardContent } from "../ui/card.jsx";
 import { TableRowsSkeleton } from "../common/Skeletons.jsx";
 import { Button } from "../ui/button.jsx";
@@ -46,6 +50,8 @@ export function SnapshotsList({
   onRestoreSnapshot,
   onDeleted,
 }) {
+  const { openContextMenu } = useContextMenu();
+  const { showSuccess } = useToast();
   const [expandedId, setExpandedId] = React.useState(null);
   const [detailById, setDetailById] = React.useState({});
   const [selectedKeysById, setSelectedKeysById] = React.useState({});
@@ -394,6 +400,69 @@ export function SnapshotsList({
               return (
                 <div
                   key={snap.snapshotId}
+                  onContextMenu={(e) =>
+                    openContextMenu(
+                      e,
+                      [
+                        {
+                          id: `snap-inspect-${snap.snapshotId}`,
+                          label: isExpanded
+                            ? "Collapse Manifest"
+                            : "Inspect Manifest",
+                          icon: isExpanded ? ChevronDown : ChevronRight,
+                          onSelect: () => handleToggleExpand(snap.snapshotId),
+                        },
+                        {
+                          id: `snap-verify-${snap.snapshotId}`,
+                          label: "Verify Checksums",
+                          icon: ShieldCheck,
+                          disabled:
+                            verifyingId === snap.snapshotId || !networkOnline,
+                          onSelect: () => handleVerify(snap.snapshotId),
+                        },
+                        {
+                          id: `snap-restore-${snap.snapshotId}`,
+                          label: "Restore Entire Snapshot",
+                          icon: DownloadCloud,
+                          variant: "accent",
+                          disabled: !networkOnline,
+                          onSelect: () =>
+                            onRestoreSnapshot?.(snap, {
+                              selectionMode: "all",
+                              entityKeys: [],
+                            }),
+                        },
+                        { type: "separator" },
+                        {
+                          id: `snap-copy-id-${snap.snapshotId}`,
+                          label: "Copy Snapshot ID",
+                          icon: Copy,
+                          onSelect: async () => {
+                            try {
+                              await navigator.clipboard?.writeText?.(
+                                snap.snapshotId,
+                              );
+                              showSuccess(
+                                "Snapshot ID copied",
+                                snap.snapshotId,
+                              );
+                            } catch {
+                              // Ignore clipboard errors
+                            }
+                          },
+                        },
+                        { type: "separator" },
+                        {
+                          id: `snap-delete-${snap.snapshotId}`,
+                          label: "Delete Snapshot",
+                          icon: Trash2,
+                          variant: "destructive",
+                          onSelect: () => setDeleteTarget(snap),
+                        },
+                      ],
+                      { label: `Snapshot ${snap.snapshotId} menu` },
+                    )
+                  }
                   className="transition-colors hover:bg-surface-hover/35"
                 >
                   <div className="grid grid-cols-1 md:grid-cols-12 items-center gap-3 px-4 py-3">
@@ -570,6 +639,43 @@ export function SnapshotsList({
                               .map((item) => (
                                 <div
                                   key={item.entityKey}
+                                  onContextMenu={(e) =>
+                                    openContextMenu(
+                                      e,
+                                      [
+                                        {
+                                          id: `snap-item-toggle-${item.entityKey}`,
+                                          label: selectedSet.has(item.entityKey)
+                                            ? "Deselect Item"
+                                            : "Select Item for Restore",
+                                          onSelect: () =>
+                                            toggleEntityKey(
+                                              snap.snapshotId,
+                                              item.entityKey,
+                                            ),
+                                        },
+                                        {
+                                          id: `snap-item-copy-${item.entityKey}`,
+                                          label: "Copy Entity Key",
+                                          icon: Copy,
+                                          onSelect: async () => {
+                                            try {
+                                              await navigator.clipboard?.writeText?.(
+                                                item.entityKey,
+                                              );
+                                              showSuccess(
+                                                "Entity key copied",
+                                                item.entityKey,
+                                              );
+                                            } catch {
+                                              // Ignore clipboard errors
+                                            }
+                                          },
+                                        },
+                                      ],
+                                      { label: "Manifest item menu" },
+                                    )
+                                  }
                                   className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
                                 >
                                   <div className="flex items-center gap-2 min-w-0">

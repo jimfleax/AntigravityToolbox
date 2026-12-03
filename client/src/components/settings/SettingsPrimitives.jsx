@@ -8,8 +8,13 @@ import {
 } from "../ui/card.jsx";
 import { Badge } from "../ui/badge.jsx";
 import { useToast } from "../ui/toast.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
+import {
+  openDirectoryInFileManager,
+  openDirectoryInTerminal,
+} from "../../api/system.js";
 import { cn } from "../../lib/utils.js";
-import { Copy, Check } from "lucide-react";
+import { Copy, Check, FolderOpen, Terminal } from "lucide-react";
 
 const SECTION_ACCENT_MAP = {
   "accent-blue": {
@@ -170,6 +175,7 @@ export function SettingsPathRow({
 }) {
   const [copied, setCopied] = React.useState(false);
   const { showSuccess, showError } = useToast();
+  const { openContextMenu } = useContextMenu();
 
   const handleCopy = async () => {
     if (!filePath) return;
@@ -183,8 +189,56 @@ export function SettingsPathRow({
     }
   };
 
+  const handleOpenFolder = async () => {
+    if (!filePath) return;
+    try {
+      await openDirectoryInFileManager(filePath);
+      showSuccess("File Manager Launched", filePath);
+    } catch (err) {
+      showError("Launch Failed", err?.message || "Could not open directory");
+    }
+  };
+
+  const handleOpenTerminal = async () => {
+    if (!filePath) return;
+    try {
+      await openDirectoryInTerminal(filePath);
+      showSuccess("Terminal Launched", filePath);
+    } catch (err) {
+      showError("Launch Failed", err?.message || "Could not launch terminal");
+    }
+  };
+
   return (
     <div
+      onContextMenu={(e) => {
+        if (!filePath) return;
+        openContextMenu(
+          e,
+          [
+            {
+              id: "path-copy",
+              label: "Copy Path",
+              icon: Copy,
+              variant: "accent",
+              onSelect: handleCopy,
+            },
+            {
+              id: "path-open-fm",
+              label: "Open in File Manager",
+              icon: FolderOpen,
+              onSelect: handleOpenFolder,
+            },
+            {
+              id: "path-open-term",
+              label: "Open in Terminal",
+              icon: Terminal,
+              onSelect: handleOpenTerminal,
+            },
+          ],
+          { label: label ? `${label} menu` : "Path menu" },
+        );
+      }}
       className={cn(
         "flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2.5 border-b border-border-subtle/50 last:border-b-0 text-xs first:pt-1 last:pb-1",
         className,

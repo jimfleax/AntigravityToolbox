@@ -24,6 +24,7 @@ import { Button } from "../components/ui/button.jsx";
 import { Card } from "../components/ui/card.jsx";
 import { Skeleton } from "../components/ui/skeleton.jsx";
 import { useToast } from "../components/ui/toast.jsx";
+import { useContextMenu } from "../components/ui/context-menu.jsx";
 import { useSettings } from "../hooks/useSettings.js";
 import { cn } from "../lib/utils.js";
 
@@ -118,6 +119,7 @@ export function SettingsPage() {
   const disableMotion =
     prefersReducedMotion || settings?.animationsEnabled === false;
   const { showSuccess, showError } = useToast();
+  const { openContextMenu } = useContextMenu();
   const fileInputRef = React.useRef(null);
 
   const handleResetDefaults = () => {
@@ -167,6 +169,44 @@ export function SettingsPage() {
     e.target.value = "";
   };
 
+  const handleSettingsMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        { type: "label", label: "Settings Sections" },
+        ...SETTINGS_TABS.map((tab) => ({
+          id: `set-tab-${tab.id}`,
+          label: tab.label,
+          icon: tab.icon,
+          checked: activeTab === tab.id,
+          onSelect: () => setActiveTab(tab.id),
+        })),
+        { type: "separator" },
+        {
+          id: "set-export",
+          label: "Export Settings JSON",
+          icon: Download,
+          onSelect: handleExport,
+        },
+        {
+          id: "set-import",
+          label: "Import Settings JSON",
+          icon: Upload,
+          onSelect: () => fileInputRef.current?.click(),
+        },
+        { type: "separator" },
+        {
+          id: "set-reset",
+          label: "Reset All Defaults",
+          icon: RotateCcw,
+          variant: "destructive",
+          onSelect: handleResetDefaults,
+        },
+      ],
+      { label: "Settings menu" },
+    );
+  };
+
   return (
     <PageLayout size="narrow">
       {/* 1. Header with unified icon and description */}
@@ -177,7 +217,10 @@ export function SettingsPage() {
       />
 
       {/* 2. Standardized Category Sliding Pill Bar */}
-      <div className="relative flex p-1 rounded-xl bg-accent-blue-surface/65 border border-accent-blue-border/85 shadow-xs w-full overflow-x-auto scrollbar-none">
+      <div
+        onContextMenu={handleSettingsMenu}
+        className="relative flex p-1 rounded-xl bg-accent-blue-surface/65 border border-accent-blue-border/85 shadow-xs w-full overflow-x-auto scrollbar-none"
+      >
         {SETTINGS_TABS.map((tab) => {
           const isActive = activeTab === tab.id;
           const Icon = tab.icon;
@@ -250,7 +293,10 @@ export function SettingsPage() {
       </div>
 
       {/* 4. Bottom Global Actions Footer */}
-      <div className="p-4 rounded-xl bg-card border border-border-subtle shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+      <div
+        onContextMenu={handleSettingsMenu}
+        className="p-4 rounded-xl bg-card border border-border-subtle shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs"
+      >
         <Button
           type="button"
           variant="outline"

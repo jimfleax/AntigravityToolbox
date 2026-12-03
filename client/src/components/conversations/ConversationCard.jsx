@@ -1,6 +1,8 @@
 import * as React from "react";
 import { Card } from "../ui/card.jsx";
 import { Button } from "../ui/button.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
+import { getExportUrl } from "../../api/operations.js";
 import { formatRelativeTime } from "../../lib/formatters.js";
 import {
   FolderGit2,
@@ -11,6 +13,10 @@ import {
   Trash2,
   ArrowRight,
   CloudUpload,
+  ExternalLink,
+  Download,
+  FileText,
+  Layers,
 } from "lucide-react";
 import { cn } from "../../lib/utils.js";
 
@@ -51,12 +57,14 @@ export const ConversationCard = React.memo(function ConversationCard({
   onCopyId,
   onCopyResume,
   onLaunchTerminal,
+  onFilterProject,
   onDelete,
   onBackup,
   launching = false,
   showOpenArrow = true,
   className,
 }) {
+  const { openContextMenu } = useContextMenu();
   if (!conversation) return null;
 
   const isLocked = Boolean(
@@ -78,10 +86,106 @@ export const ConversationCard = React.memo(function ConversationCard({
     onClick?.(conversation);
   };
 
+  const triggerDownload = (url, filename) => {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  const handleCardContextMenu = (e) => {
+    const convId = conversation.conversation_id;
+    const mdUrl =
+      conversation.operations?.export_urls?.markdown ||
+      getExportUrl(convId, "markdown");
+    const jsonUrl =
+      conversation.operations?.export_urls?.json ||
+      getExportUrl(convId, "json");
+
+    openContextMenu(
+      e,
+      [
+        onClick && {
+          id: "conv-open",
+          label: "Open Transcript",
+          icon: ExternalLink,
+          variant: "accent",
+          onSelect: () => onClick(conversation),
+        },
+        onLaunchTerminal && {
+          id: "conv-launch",
+          label: launching ? "Launching..." : "Resume in Terminal",
+          icon: Play,
+          disabled: launching,
+          onSelect: () => onLaunchTerminal(convId, e),
+        },
+        { type: "separator" },
+        onCopyId && {
+          id: "conv-copy-id",
+          label: "Copy Conversation ID",
+          icon: Copy,
+          onSelect: () => onCopyId(convId, e),
+        },
+        onCopyResume && {
+          id: "conv-copy-resume",
+          label: "Copy CLI Resume Command",
+          icon: Terminal,
+          onSelect: () => onCopyResume(convId, e),
+        },
+        onFilterProject &&
+          conversation.project_name && {
+            id: "conv-filter-project",
+            label: `Filter by Project: ${conversation.project_name}`,
+            icon: FolderGit2,
+            onSelect: () => onFilterProject(conversation.project_name),
+          },
+        { type: "separator" },
+        {
+          id: "conv-export-sub",
+          type: "submenu",
+          label: "Export Transcript",
+          icon: Download,
+          items: [
+            {
+              id: "conv-export-md",
+              label: "Download Markdown (.md)",
+              icon: FileText,
+              onSelect: () => triggerDownload(mdUrl, `${convId}.md`),
+            },
+            {
+              id: "conv-export-json",
+              label: "Download JSON (.json)",
+              icon: Layers,
+              onSelect: () => triggerDownload(jsonUrl, `${convId}.json`),
+            },
+          ],
+        },
+        onBackup && {
+          id: "conv-backup",
+          label: "Back up to Drive",
+          icon: CloudUpload,
+          onSelect: () => onBackup(conversation, e),
+        },
+        onDelete && { type: "separator" },
+        onDelete && {
+          id: "conv-delete",
+          label: "Delete Session",
+          icon: Trash2,
+          variant: "destructive",
+          onSelect: () => onDelete(conversation, e),
+        },
+      ],
+      { label: "Conversation actions" },
+    );
+  };
+
   return (
     <Card
       accent="none"
       onClick={handleCardClick}
+      onContextMenu={handleCardContextMenu}
       className={cn(
         "p-5 transition-all cursor-pointer group border select-none focus-within:ring-2 focus-within:ring-accent-blue/35",
         accentTheme.card,

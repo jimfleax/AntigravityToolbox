@@ -10,11 +10,16 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
+  Copy,
+  FileText,
+  Hash,
 } from "lucide-react";
 import { formatDate } from "../../lib/formatters.js";
 import { CallChip } from "./CallChip.jsx";
 import { ThoughtLine } from "./ThoughtLine.jsx";
 import { MarkdownCodeBlock } from "../ui/ModernCodeBlock.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
+import { useToast } from "../ui/toast.jsx";
 import { cn } from "../../lib/utils.js";
 
 const STATIC_MARKDOWN_COMPONENTS = {
@@ -80,6 +85,8 @@ export const ExchangeCard = React.memo(function ExchangeCard({
   CodeBlock,
   className,
 }) {
+  const { openContextMenu } = useContextMenu();
+  const { showSuccess } = useToast();
   if (!exchange) return null;
 
   const {
@@ -113,9 +120,71 @@ export const ExchangeCard = React.memo(function ExchangeCard({
     [CodeBlock],
   );
 
+  const copyText = async (text, label) => {
+    try {
+      await navigator.clipboard?.writeText?.(text);
+      showSuccess("Copied to clipboard", label);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
+
+  const handleContextMenu = (e) => {
+    const anchor = `#${id || `exchange-${exchange_index}`}`;
+    const mdParts = [];
+    if (hasPrompt) mdParts.push(`### User\n${promptText}`);
+    if (assistantResponse?.trim()) {
+      mdParts.push(`### Assistant\n${assistantResponse}`);
+    }
+    const fullMd = mdParts.join("\n\n");
+
+    openContextMenu(
+      e,
+      [
+        hasActivity &&
+          onToggleExpand && {
+            id: "ex-toggle-activity",
+            label: isExpanded ? "Hide Agent Activity" : "Show Agent Activity",
+            icon: isExpanded ? ChevronUp : ChevronDown,
+            onSelect: () => onToggleExpand(id),
+          },
+        hasActivity && onToggleExpand && { type: "separator" },
+        hasPrompt && {
+          id: "ex-copy-prompt",
+          label: "Copy User Prompt",
+          icon: Copy,
+          onSelect: () => copyText(promptText, "User prompt copied"),
+        },
+        assistantResponse?.trim() && {
+          id: "ex-copy-response",
+          label: "Copy Assistant Response",
+          icon: Copy,
+          onSelect: () =>
+            copyText(assistantResponse, "Assistant response copied"),
+        },
+        fullMd && {
+          id: "ex-copy-markdown",
+          label: "Copy Full Exchange (Markdown)",
+          icon: FileText,
+          variant: "accent",
+          onSelect: () =>
+            copyText(fullMd, `Exchange #${exchange_index} copied`),
+        },
+        {
+          id: "ex-copy-anchor",
+          label: `Copy Anchor (${anchor})`,
+          icon: Hash,
+          onSelect: () => copyText(anchor, `Anchor ${anchor} copied`),
+        },
+      ],
+      { label: `Exchange #${exchange_index} menu` },
+    );
+  };
+
   return (
     <div
       id={id || `exchange-${exchange_index}`}
+      onContextMenu={handleContextMenu}
       className={cn(
         "rounded-xl border border-accent-blue-border/85 bg-card shadow-[0_3px_14px_-5px_rgba(66,133,244,0.14)] overflow-hidden transition-all scroll-mt-6",
         className,
@@ -175,7 +244,7 @@ export const ExchangeCard = React.memo(function ExchangeCard({
                 </span>
               )}
             </div>
-            <div className="whitespace-pre-wrap font-sans text-sm text-text-main leading-relaxed">
+            <div className="whitespace-pre-wrap font-sans text-sm text-text-main leading-relaxed select-text">
               {promptText}
             </div>
           </div>
@@ -250,7 +319,7 @@ export const ExchangeCard = React.memo(function ExchangeCard({
 
         {/* Assistant Response Section */}
         {assistantResponse && assistantResponse.trim() ? (
-          <div className="pt-2 text-sm leading-relaxed text-text-main space-y-3 prose max-w-none">
+          <div className="pt-2 text-sm leading-relaxed text-text-main space-y-3 prose max-w-none select-text">
             <div className="flex items-center gap-2 text-xs font-semibold text-presence-active uppercase tracking-wider mb-1">
               <span className="h-2 w-2 rounded-full bg-presence-active"></span>
               <span>Assistant Response</span>

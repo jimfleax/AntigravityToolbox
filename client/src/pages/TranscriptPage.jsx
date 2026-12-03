@@ -8,6 +8,7 @@ import remarkGfm from "remark-gfm";
 import { fetchConversation, fetchTree } from "../api/conversations.js";
 import { fetchTranscript, fetchArtifacts } from "../api/transcript.js";
 import { launchConversation, getExportUrl } from "../api/operations.js";
+import { getArtifactRawUrl } from "../api/artifacts.js";
 import { formatDate } from "../lib/formatters.js";
 import { cn } from "../lib/utils.js";
 import { groupTurnsIntoExchanges } from "../utils/transcriptGrouping.js";
@@ -40,6 +41,7 @@ import {
   TabsContent,
 } from "../components/ui/tabs.jsx";
 import { useToast } from "../components/ui/toast.jsx";
+import { useContextMenu } from "../components/ui/context-menu.jsx";
 import { useSettings } from "../hooks/useSettings.js";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { DeleteModal } from "../components/modals/DeleteModal.jsx";
@@ -72,6 +74,10 @@ import {
   MessageSquare,
   Search,
   X,
+  CloudUpload,
+  Eye,
+  Hash,
+  Code2,
 } from "lucide-react";
 
 const TRANSCRIPT_BATCH_SIZE = 50;
@@ -133,10 +139,46 @@ const RAW_MARKDOWN_COMPONENTS = {
 
 // Recursive Tree Node Renderer for Subagents
 const TreeNode = React.memo(function TreeNode({ node, currentId }) {
+  const navigate = useNavigate();
+  const { openContextMenu } = useContextMenu();
+  const { showSuccess } = useToast();
   const isCurrent = node.conversation_id === currentId;
+
+  const handleContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        !isCurrent && {
+          id: `tree-open-${node.conversation_id}`,
+          label: "Open Subagent Transcript",
+          icon: ExternalLink,
+          variant: "accent",
+          onSelect: () => navigate(`/conversations/${node.conversation_id}`),
+        },
+        {
+          id: `tree-copy-${node.conversation_id}`,
+          label: "Copy Conversation ID",
+          icon: Copy,
+          onSelect: async () => {
+            try {
+              await navigator.clipboard?.writeText?.(node.conversation_id);
+              showSuccess("Copied", node.conversation_id);
+            } catch {
+              // Ignore clipboard errors
+            }
+          },
+        },
+      ],
+      { label: "Subagent node menu" },
+    );
+  };
+
   return (
     <div className="space-y-1 pl-3 border-l border-border-subtle my-1">
-      <div className="flex items-center gap-2 py-1">
+      <div
+        onContextMenu={handleContextMenu}
+        className="flex items-center gap-2 py-1 rounded px-1 hover:bg-surface-hover/50"
+      >
         <GitBranch className="h-3.5 w-3.5 text-accent-purple shrink-0" />
         {isCurrent ? (
           <span className="font-semibold text-xs text-accent-blue truncate">
@@ -168,6 +210,8 @@ const TreeNode = React.memo(function TreeNode({ node, currentId }) {
 });
 
 const RawTurnCard = React.memo(function RawTurnCard({ turn, index }) {
+  const { openContextMenu } = useContextMenu();
+  const { showSuccess } = useToast();
   const turnNum =
     turn.turn_number ??
     (turn.step_index !== undefined ? turn.step_index + 1 : index + 1);
@@ -202,9 +246,59 @@ const RawTurnCard = React.memo(function RawTurnCard({ turn, index }) {
     turn.assistant_response ||
     (!isUser && !isSystem ? turn.content : "");
 
+  const copyTurnText = async (text, label) => {
+    try {
+      await navigator.clipboard?.writeText?.(text);
+      showSuccess("Copied to clipboard", label);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
+
+  const handleTurnContextMenu = (e) => {
+    const anchor = `#turn-${turnNum}`;
+    openContextMenu(
+      e,
+      [
+        userPrompt && {
+          id: `turn-copy-prompt-${turnNum}`,
+          label: "Copy User Prompt",
+          icon: Copy,
+          onSelect: () => copyTurnText(userPrompt, "User prompt copied"),
+        },
+        assistantResponse && {
+          id: `turn-copy-resp-${turnNum}`,
+          label: "Copy Assistant Response",
+          icon: Copy,
+          onSelect: () =>
+            copyTurnText(assistantResponse, "Assistant response copied"),
+        },
+        {
+          id: `turn-copy-json-${turnNum}`,
+          label: "Copy Raw Turn JSON",
+          icon: Code2,
+          variant: "accent",
+          onSelect: () =>
+            copyTurnText(
+              JSON.stringify(turn, null, 2),
+              `Turn #${turnNum} JSON copied`,
+            ),
+        },
+        {
+          id: `turn-copy-anchor-${turnNum}`,
+          label: `Copy Anchor (${anchor})`,
+          icon: Hash,
+          onSelect: () => copyTurnText(anchor, `Anchor ${anchor} copied`),
+        },
+      ],
+      { label: `Turn #${turnNum} menu` },
+    );
+  };
+
   return (
     <div
       id={`turn-${turnNum}`}
+      onContextMenu={handleTurnContextMenu}
       className={cn(
         "rounded-xl border bg-card shadow-sm overflow-hidden transition-all scroll-mt-4",
         isUser
@@ -267,7 +361,7 @@ const RawTurnCard = React.memo(function RawTurnCard({ turn, index }) {
         </div>
       </div>
 
-      <div className="p-5 space-y-4">
+      <div className="p-5 space-y-4 select-text">
         {/* User Prompt Box */}
         {userPrompt && (
           <div className="rounded-lg border border-accent-blue-border bg-accent-blue-surface p-4 text-sm text-text-main leading-relaxed shadow-xs">
@@ -403,6 +497,7 @@ export function TranscriptPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { showSuccess, showError } = useToast();
+  const { openContextMenu } = useContextMenu();
   const { settings } = useSettings();
 
   const [activeArtifact, setActiveArtifact] = React.useState(null);
@@ -681,6 +776,133 @@ export function TranscriptPage() {
     }
   };
 
+  const triggerDownload = (url, filename) => {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  const handleHeaderToolbarContextMenu = (e) => {
+    const mdUrl =
+      conversation.operations?.export_urls?.markdown ||
+      getExportUrl(id, "markdown");
+    const jsonUrl =
+      conversation.operations?.export_urls?.json || getExportUrl(id, "json");
+    const appDir = conversation?.app_data_dir || "antigravity-cli";
+
+    openContextMenu(
+      e,
+      [
+        {
+          id: "tr-back",
+          label: "Back to Conversations",
+          icon: ArrowLeft,
+          onSelect: () => navigate("/conversations"),
+        },
+        {
+          id: "tr-view-toggle",
+          label:
+            viewMode === "conversational"
+              ? "Switch to Raw Steps View"
+              : "Switch to Conversational View",
+          icon: viewMode === "conversational" ? Layers : MessageSquare,
+          onSelect: () =>
+            setViewMode(
+              viewMode === "conversational" ? "raw" : "conversational",
+            ),
+        },
+        viewMode === "conversational" && {
+          id: "tr-expand-all",
+          label: allActivityExpanded
+            ? "Collapse All Activity"
+            : "Expand All Activity",
+          icon: allActivityExpanded ? ChevronUp : ChevronDown,
+          onSelect: handleToggleAllActivity,
+        },
+        {
+          id: "tr-toggle-drawer",
+          label: drawerOpen ? "Hide Inspector Drawer" : "Show Inspector Drawer",
+          icon: FolderOpen,
+          onSelect: () => setDrawerOpen((prev) => !prev),
+        },
+        { type: "separator" },
+        {
+          id: "tr-copy-id",
+          label: "Copy Conversation ID",
+          icon: Copy,
+          onSelect: handleCopyId,
+        },
+        {
+          id: "tr-copy-resume",
+          label: "Copy CLI Resume Command",
+          icon: Terminal,
+          onSelect: handleCopyResume,
+        },
+        {
+          id: "tr-launch",
+          label: "Resume in Terminal",
+          icon: Play,
+          onSelect: handleLaunch,
+        },
+        { type: "separator" },
+        {
+          id: "tr-export-sub",
+          type: "submenu",
+          label: "Export Transcript",
+          icon: Download,
+          items: [
+            {
+              id: "tr-export-md",
+              label: "Download Markdown (.md)",
+              icon: FileText,
+              onSelect: () => triggerDownload(mdUrl, `${id}.md`),
+            },
+            {
+              id: "tr-export-json",
+              label: "Download JSON (.json)",
+              icon: Layers,
+              onSelect: () => triggerDownload(jsonUrl, `${id}.json`),
+            },
+          ],
+        },
+        {
+          id: "tr-backup",
+          label: "Back up to Drive",
+          icon: CloudUpload,
+          onSelect: () =>
+            navigate(
+              `/sync?preselect=${encodeURIComponent(`chat:${appDir}:${id}`)}`,
+            ),
+        },
+        { type: "separator" },
+        {
+          id: "tr-scroll-top",
+          label: "Scroll to Top",
+          icon: ArrowUp,
+          onSelect: scrollToTop,
+        },
+        {
+          id: "tr-scroll-bottom",
+          label: "Scroll to Bottom",
+          icon: ArrowDown,
+          onSelect: scrollToBottom,
+        },
+        { type: "separator" },
+        {
+          id: "tr-delete",
+          label: "Delete Session",
+          icon: Trash2,
+          variant: "destructive",
+          onSelect: () => setDeleteOpen(true),
+        },
+      ],
+      { label: "Transcript actions" },
+    );
+  };
+
   if (convLoading && !convData) {
     return (
       <PageLayout size="default">
@@ -704,7 +926,10 @@ export function TranscriptPage() {
   return (
     <PageLayout size="default">
       {/* Top Header / Action Bar */}
-      <div className="rounded-xl border border-border-subtle bg-card p-5 shadow-xs space-y-4">
+      <div
+        onContextMenu={handleHeaderToolbarContextMenu}
+        className="rounded-xl border border-border-subtle bg-card p-5 shadow-xs space-y-4"
+      >
         {/* Navigation row */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <Button
@@ -775,7 +1000,7 @@ export function TranscriptPage() {
               </>
             )}
             <span>•</span>
-            <span className="font-mono">UUID: {id}</span>
+            <span className="font-mono select-text">UUID: {id}</span>
             {lastActive && (
               <>
                 <span>•</span>
@@ -786,7 +1011,7 @@ export function TranscriptPage() {
               <>
                 <span>•</span>
                 <span
-                  className="truncate max-w-xs font-mono"
+                  className="truncate max-w-xs font-mono select-text"
                   title={workspacePath}
                 >
                   {workspacePath}
@@ -967,7 +1192,10 @@ export function TranscriptPage() {
       </div>
 
       {/* Sticky View Mode, Filter & Navigation Toolbar */}
-      <div className="sticky top-4 z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3 rounded-xl border border-border-subtle bg-card shadow-sm">
+      <div
+        onContextMenu={handleHeaderToolbarContextMenu}
+        className="sticky top-4 z-20 flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3 rounded-xl border border-border-subtle bg-card shadow-sm"
+      >
         {/* Left: View Mode Toggle Tabs */}
         <div className="flex items-center gap-1.5 bg-accent-blue-surface/60 p-1 rounded-lg border border-accent-blue-border/80 self-start">
           <button
@@ -1370,6 +1598,64 @@ export function TranscriptPage() {
                           onClick={() =>
                             setActiveArtifact({ ...art, conversation_id: id })
                           }
+                          onContextMenu={(e) => {
+                            const artRel = art.relative_path || art.name;
+                            const rawUrl = getArtifactRawUrl(id, artRel);
+                            openContextMenu(
+                              e,
+                              [
+                                {
+                                  id: `tr-art-preview-${idx}`,
+                                  label: "Preview Artifact",
+                                  icon: Eye,
+                                  variant: "accent",
+                                  onSelect: () =>
+                                    setActiveArtifact({
+                                      ...art,
+                                      conversation_id: id,
+                                    }),
+                                },
+                                {
+                                  id: `tr-art-copy-name-${idx}`,
+                                  label: "Copy Filename",
+                                  icon: Copy,
+                                  onSelect: async () => {
+                                    try {
+                                      await navigator.clipboard?.writeText?.(
+                                        art.name,
+                                      );
+                                      showSuccess("Filename copied", art.name);
+                                    } catch {
+                                      // Ignore clipboard errors
+                                    }
+                                  },
+                                },
+                                artRel && {
+                                  id: `tr-art-copy-path-${idx}`,
+                                  label: "Copy Relative Path",
+                                  icon: Copy,
+                                  onSelect: async () => {
+                                    try {
+                                      await navigator.clipboard?.writeText?.(
+                                        artRel,
+                                      );
+                                      showSuccess("Path copied", artRel);
+                                    } catch {
+                                      // Ignore clipboard errors
+                                    }
+                                  },
+                                },
+                                rawUrl && {
+                                  id: `tr-art-download-${idx}`,
+                                  label: "Download Raw File",
+                                  icon: Download,
+                                  onSelect: () =>
+                                    triggerDownload(rawUrl, art.name),
+                                },
+                              ],
+                              { label: `${art.name} menu` },
+                            );
+                          }}
                           className="w-full text-left flex items-center justify-between p-2.5 rounded-lg border border-accent-blue-border/75 bg-accent-blue-surface/25 hover:bg-accent-blue-surface/55 hover:border-google-blue/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue transition-all cursor-pointer text-xs group"
                         >
                           <div className="min-w-0 flex-1 pr-2">

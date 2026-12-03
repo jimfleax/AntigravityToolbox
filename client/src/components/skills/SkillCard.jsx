@@ -9,6 +9,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "../ui/dropdown-menu.jsx";
+import { useContextMenu } from "../ui/context-menu.jsx";
 import { formatRelativeTime } from "../../lib/formatters.js";
 import { cn } from "../../lib/utils.js";
 import {
@@ -20,6 +21,7 @@ import {
   Terminal,
   MoreVertical,
   CloudUpload,
+  Eye,
 } from "lucide-react";
 
 /**
@@ -35,6 +37,7 @@ export const SkillCard = React.memo(function SkillCard({
   onCopyPath,
   onBackup,
 }) {
+  const { openContextMenu } = useContextMenu();
   const [copiedTrigger, setCopiedTrigger] = React.useState(false);
   const [copiedPath, setCopiedPath] = React.useState(false);
 
@@ -42,7 +45,7 @@ export const SkillCard = React.memo(function SkillCard({
   const isBuiltin = skill.source === "builtin";
 
   const handleCopyTrigger = async (e) => {
-    e.stopPropagation();
+    e?.stopPropagation?.();
     const triggerText = `/${skill.name}`;
     try {
       await navigator.clipboard.writeText(triggerText);
@@ -55,7 +58,7 @@ export const SkillCard = React.memo(function SkillCard({
   };
 
   const handleCopyPath = async (e) => {
-    e.stopPropagation();
+    e?.stopPropagation?.();
     try {
       await navigator.clipboard.writeText(skill.path);
       setCopiedPath(true);
@@ -66,11 +69,61 @@ export const SkillCard = React.memo(function SkillCard({
     }
   };
 
+  const handleContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        onSelect && {
+          id: "skill-preview",
+          label: "Preview Skill Documentation",
+          icon: Eye,
+          variant: "accent",
+          onSelect: () => onSelect(skill),
+        },
+        onOpenEditor && {
+          id: "skill-open-editor",
+          label: "Open in Code Editor",
+          icon: FileCode,
+          onSelect: () => onOpenEditor(skill),
+        },
+        onRevealFolder && {
+          id: "skill-reveal",
+          label: "Reveal in Folder",
+          icon: FolderOpen,
+          onSelect: () => onRevealFolder(skill),
+        },
+        { type: "separator" },
+        {
+          id: "skill-copy-trigger",
+          label: `Copy "/${skill.name}"`,
+          icon: Terminal,
+          onSelect: () => handleCopyTrigger(e),
+        },
+        {
+          id: "skill-copy-path",
+          label: "Copy SKILL.md Path",
+          icon: Copy,
+          onSelect: () => handleCopyPath(e),
+        },
+        onBackup && !isBuiltin && { type: "separator" },
+        onBackup &&
+          !isBuiltin && {
+            id: "skill-backup",
+            label: "Back up to Drive",
+            icon: CloudUpload,
+            onSelect: () => onBackup(skill),
+          },
+      ],
+      { label: "Skill actions" },
+    );
+  };
+
   return (
     <EntityCard
       accent={isBuiltin ? "green" : "purple"}
       isSelected={isSelected}
       onClick={() => onSelect && onSelect(skill)}
+      onContextMenu={handleContextMenu}
     >
       <div className="space-y-1.5">
         <EntityCard.Header

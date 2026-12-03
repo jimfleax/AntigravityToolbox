@@ -32,6 +32,7 @@ import {
 } from "../components/ui/dialog.jsx";
 import { formatFileSize } from "../lib/formatters.js";
 import { useToast } from "../components/ui/toast.jsx";
+import { useContextMenu } from "../components/ui/context-menu.jsx";
 import { useAuth } from "../hooks/useAuth.jsx";
 import { useSettings } from "../hooks/useSettings.js";
 import { useSyncJobProgress } from "../hooks/useSyncJobProgress.js";
@@ -101,6 +102,7 @@ export function SyncPage() {
   const { user } = useAuth();
   const { settings } = useSettings();
   const { showSuccess, showError } = useToast();
+  const { openContextMenu } = useContextMenu();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const prefersReducedMotion = useReducedMotion();
@@ -524,6 +526,56 @@ export function SyncPage() {
     }
   }
 
+  const handleModeStripContextMenu = (e) => {
+    openContextMenu(
+      e,
+      [
+        { type: "label", label: "Sync Mode" },
+        ...MODE_TABS.map((tab) => ({
+          id: `sync-mode-${tab.id}`,
+          label: tab.label,
+          icon: tab.icon,
+          checked: mode === tab.id,
+          onSelect: () => setMode(tab.id),
+        })),
+        ...(mode === "backup"
+          ? [
+              { type: "separator" },
+              {
+                id: "sync-sel-all",
+                label: "Backup Everything",
+                checked: selectionMode === "all",
+                onSelect: () => setSelectionMode("all"),
+              },
+              {
+                id: "sync-sel-custom",
+                label: "Custom Selection",
+                checked: selectionMode === "custom",
+                onSelect: () => setSelectionMode("custom"),
+              },
+            ]
+          : []),
+        { type: "separator" },
+        {
+          id: "sync-toggle-enc",
+          label: syncConfig.encryptionEnabled
+            ? "Disable Backup Encryption"
+            : "Enable Backup Encryption",
+          icon: Lock,
+          onSelect: () =>
+            handleEncryptionToggle(!syncConfig.encryptionEnabled),
+        },
+        syncConfig.encryptionEnabled && {
+          id: "sync-change-pass",
+          label: "Change Encryption Passphrase",
+          icon: Lock,
+          onSelect: () => setPassphraseDialogMode("setup"),
+        },
+      ],
+      { label: "Cloud sync controls menu" },
+    );
+  };
+
   return (
     <PageLayout size="default">
       <PageLayout.Header
@@ -576,7 +628,10 @@ export function SyncPage() {
       )}
 
       {/* Unified Mode & Sync Controls Header Strip */}
-      <div className="rounded-xl border border-border-subtle bg-card p-2 sm:px-3 sm:py-2.5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div
+        onContextMenu={handleModeStripContextMenu}
+        className="rounded-xl border border-border-subtle bg-card p-2 sm:px-3 sm:py-2.5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3"
+      >
         <div className="flex flex-wrap items-center gap-3">
           {/* Segmented Mode Pill */}
           <div className="inline-flex rounded-lg border border-accent-blue-border/80 bg-accent-blue-surface/60 p-1">
@@ -701,7 +756,39 @@ export function SyncPage() {
       {mode === "backup" && (
         <div className="space-y-4">
           {selectionMode === "all" ? (
-            <Card accent="blue" className="shadow-xs">
+            <Card
+              accent="blue"
+              className="shadow-xs"
+              onContextMenu={(e) =>
+                openContextMenu(
+                  e,
+                  [
+                    {
+                      id: "full-backup-start",
+                      label: startingBackup ? "Starting..." : "Start Backup",
+                      icon: UploadCloud,
+                      variant: "accent",
+                      disabled: !isConnected || startingBackup,
+                      onSelect: handleStartBackupClick,
+                    },
+                    {
+                      id: "full-backup-custom",
+                      label: "Switch to Custom Selection",
+                      onSelect: () => {
+                        setPickerPreset(null);
+                        setSelectionMode("custom");
+                      },
+                    },
+                    {
+                      id: "full-backup-rescan",
+                      label: "Rescan Workspace Inventory",
+                      onSelect: () => inventoryQuery.refetch(),
+                    },
+                  ],
+                  { label: "Full backup menu" },
+                )
+              }
+            >
               <CardContent className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
