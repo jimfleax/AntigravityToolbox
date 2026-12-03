@@ -11,7 +11,6 @@ import {
   Cloud,
   RotateCcw,
   Download,
-  Upload,
 } from "lucide-react";
 import { PageLayout } from "../components/layout/PageLayout.jsx";
 import { AsyncBoundary } from "../components/common/AsyncBoundary.jsx";
@@ -113,14 +112,12 @@ export function SettingsPage() {
       ? initialTabParam
       : "terminal",
   );
-  const { settings, resetDefaults, exportSettingsJson, importSettingsJson } =
-    useSettings();
+  const { settings, resetDefaults, exportSettingsJson } = useSettings();
   const prefersReducedMotion = useReducedMotion();
   const disableMotion =
     prefersReducedMotion || settings?.animationsEnabled === false;
   const { showSuccess, showError } = useToast();
   const { openContextMenu } = useContextMenu();
-  const fileInputRef = React.useRef(null);
 
   const handleResetDefaults = () => {
     resetDefaults();
@@ -137,36 +134,6 @@ export function SettingsPage() {
     } catch {
       showError("Export Failed", "Unable to generate settings JSON file");
     }
-  };
-
-  const handleImportFile = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result;
-      if (typeof content === "string") {
-        const res = importSettingsJson(content);
-        if (res.success) {
-          showSuccess(
-            "Settings Imported",
-            "Client preferences updated successfully",
-          );
-        } else {
-          showError(
-            "Import Error",
-            res.error || "Failed to parse settings JSON",
-          );
-        }
-      }
-    };
-    reader.onerror = () => {
-      showError("File Read Error", "Could not read chosen file");
-    };
-    reader.readAsText(file);
-    // Reset file input so same file can be selected again
-    e.target.value = "";
   };
 
   const handleSettingsMenu = (e) => {
@@ -187,12 +154,6 @@ export function SettingsPage() {
           label: "Export Settings JSON",
           icon: Download,
           onSelect: handleExport,
-        },
-        {
-          id: "set-import",
-          label: "Import Settings JSON",
-          icon: Upload,
-          onSelect: () => fileInputRef.current?.click(),
         },
         { type: "separator" },
         {
@@ -309,26 +270,6 @@ export function SettingsPage() {
         </Button>
 
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-          {/* Hidden File Input for Settings Import */}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleImportFile}
-            className="hidden"
-          />
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => fileInputRef.current?.click()}
-            className="gap-1.5 cursor-pointer flex-1 sm:flex-initial"
-          >
-            <Upload className="h-3.5 w-3.5 text-accent-purple" />
-            <span>Import JSON</span>
-          </Button>
-
           <Button
             type="button"
             variant="outline"
