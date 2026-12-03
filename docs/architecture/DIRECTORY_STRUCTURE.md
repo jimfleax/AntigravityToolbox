@@ -301,12 +301,10 @@ AntigravityConversations/
 └── docs/
     ├── architecture/
     │   └── DIRECTORY_STRUCTURE.md    # This document
-    ├── code-review/
-    ├── plans/
-    │   ├── mvp/                      # phase-1..6-plan.md, PHASE_CHECKLIST.md
-    │   └── features/                 # Dated & feature design/implementation plans
     ├── research/
+    │   └── antigravity-storage-and-architecture.md
     └── workflows/
+        └── prd-execution-workflow.md
 ```
 
 ---

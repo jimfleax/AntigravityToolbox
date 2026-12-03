@@ -47,7 +47,7 @@ AntigravityConversations/
 │   ├── public/        # Static assets and canonical Product Sans fonts
 │   └── src/           # api/, hooks/, lib/, pages/, domain-grouped components/, and tests/ (unit/, components/, integration/)
 ├── scripts/           # OAuth setup wizard, Electron build script, and workflow runners
-└── docs/              # architecture/, code-review/, plans/ (mvp/ & features/), research/, workflows/
+└── docs/              # architecture/, research/, workflows/ (stale plans/reviews archived in gitignored scratch/)
 ```
 
 ---

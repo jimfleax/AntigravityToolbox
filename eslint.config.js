@@ -9,6 +9,7 @@ export default [
       "build/**",
       "**/coverage/**",
       "**/.system_generated/**",
+      "scratch/**",
     ],
   },
   js.configs.recommended,
