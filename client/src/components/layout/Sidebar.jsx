@@ -141,28 +141,6 @@ export const Sidebar = React.memo(function Sidebar({ onOpenSearch }) {
 
   return (
     <aside className="w-64 border-r border-border-subtle bg-card flex flex-col shrink-0 h-full overflow-hidden select-none shadow-2xs [contain:layout_style_paint]">
-      {/* Brand Header */}
-      <div className="h-16 shrink-0 flex items-center gap-3 px-5 border-b border-border-subtle bg-card">
-        <div className="relative">
-          <img
-            src="/icon-192x192.png"
-            alt="Antigravity Logo"
-            width={32}
-            height={32}
-            decoding="async"
-            className="h-8 w-8 object-contain rounded-md"
-          />
-        </div>
-        <div>
-          <div className="flex items-center gap-1.5">
-            <span className="font-semibold text-sm tracking-tight text-text-main">
-              Antigravity Toolbox
-            </span>
-          </div>
-          <p className="text-[11px] text-accent-blue font-medium">v1</p>
-        </div>
-      </div>
-
       {/* Navigation */}
       <div className="flex-1 min-h-0 py-4 px-3 space-y-1 overflow-y-auto">
         {onOpenSearch && (

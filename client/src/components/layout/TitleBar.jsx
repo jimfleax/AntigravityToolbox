@@ -147,6 +147,7 @@ export function TitleBar() {
           <span className="font-semibold text-text-main tracking-tight font-sans text-[13px]">
             Antigravity Toolbox
           </span>
+          <p className="text-[11px] text-accent-blue font-medium">v1</p>
         </div>
 
         {/* Draggable spacer */}
