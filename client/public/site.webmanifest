@@ -1,7 +1,7 @@
 {
   "name": "Antigravity Toolbox",
   "short_name": "Antigravity Toolbox",
-  "description": "Antigravity Conversation Manager - Catalog, search, view, and organize agent conversations across all workspaces",
+  "description": "Antigravity Toolbox - Catalog, search, view, and organize agent conversations across all workspaces",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

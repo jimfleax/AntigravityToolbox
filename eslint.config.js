@@ -58,7 +58,7 @@ export default [
     },
   },
   {
-    files: ["client/**/*.{js,jsx}"],
+    files: ["client/**/*.{js,jsx}", "showcase/**/*.{js,jsx}"],
     languageOptions: {
       ecmaVersion: "latest",
       sourceType: "module",
@@ -82,7 +82,7 @@ export default [
     },
   },
   {
-    files: ["client/src/tests/**/*.{js,jsx}"],
+    files: ["client/src/tests/**/*.{js,jsx}", "showcase/src/tests/**/*.{js,jsx}"],
     languageOptions: {
       globals: {
         ...globals.browser,

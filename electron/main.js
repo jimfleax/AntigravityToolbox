@@ -39,7 +39,7 @@ const isSmokeTest =
 // Set application identity for Linux desktop and window manager grouping
 app.setName("Antigravity Toolbox");
 if (process.platform === "linux") {
-  app.setDesktopName("com.google.antigravity.conversations.desktop");
+  app.setDesktopName("com.google.antigravity.toolbox.desktop");
 }
 
 // Single instance lock to prevent multi-instance conflicts

@@ -11,7 +11,7 @@ describe("Server Health API", () => {
     expect(res.body).toHaveProperty("status", "ok");
     expect(res.body).toHaveProperty(
       "service",
-      "antigravity-conversations-server",
+      "antigravity-toolbox-server",
     );
     expect(res.body).toHaveProperty("timestamp");
   });

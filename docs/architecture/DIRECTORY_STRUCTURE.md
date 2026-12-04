@@ -1,4 +1,4 @@
-# Antigravity Conversations — Directory Structure Audit & Target Architecture
+# Antigravity Toolbox — Directory Structure Audit & Target Architecture
 
 > **Status:** Proposed -> Target for Refactoring  
 > **Scope:** Full repository (`root`, `bin/`, `electron/`, `server/`, `client/`, `scripts/`, `docs/`)  
@@ -77,7 +77,7 @@ Given `kaizen` (incremental, no over-engineering) and `codebase-design` (deep mo
 ## 3. Exact Target Directory Structure
 
 ```text
-AntigravityConversations/
+AntigravityToolbox/
 ├── .env.example                      # Updated with PORT, NODE_ENV, Google OAuth, encryption vars
 ├── .gitignore                        # Clean ignores (no dead /build/ workaround needed)
 ├── README.md                         # Accurate ports (3000/3001), test scripts, layout & OAuth docs

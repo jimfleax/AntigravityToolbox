@@ -1,7 +1,7 @@
 """
 Autonomous PRD Execution Orchestrator for `run_workflow`.
 
-Executes Phases 0-5 of `/run/media/jimfleax/DEV/Projects/AntigravityConversations/prd/`
+Executes Phases 0-5 of `/run/media/jimfleax/DEV/Projects/AntigravityToolbox/prd/`
 with deterministic shell gates, bounded self-healing retries (max 3),
 parallel disjoint `workspace="share"` tracks (Phase 2 || Phase 3),
 3-angle read-only skeptical critics, and a final global verification gate.
@@ -404,7 +404,7 @@ async def execute_phase(phase_id: int, state: dict, workspace_mode: str = "inher
     else:
         # Step A: Planner
         planner_prompt = (
-            f"You are the Phase {phase_id} Planner for AntigravityConversations.\n"
+            f"You are the Phase {phase_id} Planner for AntigravityToolbox.\n"
             f"Read the PRD specifications at these absolute paths:\n{prd_list}\n"
             "Inspect existing relevant files in the repository and produce a concise, concrete, file-by-file "
             f"implementation plan at `{plan_file}` covering exact schemas, API contracts, edge cases, and TDD test cases.\n"

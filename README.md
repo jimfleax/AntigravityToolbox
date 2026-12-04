@@ -36,7 +36,7 @@ Engineered to integrate seamlessly with Google Antigravity design tokens:
 The repository uses a three-runtime package layout (`bin/`, `electron/`, `server/`, `client/`). See [docs/architecture/DIRECTORY_STRUCTURE.md](docs/architecture/DIRECTORY_STRUCTURE.md) for the full architectural specification.
 
 ```text
-AntigravityConversations/
+AntigravityToolbox/
 ├── bin/               # CLI entrypoint (`antigravity-hub`, bound to 127.0.0.1)
 ├── electron/          # Desktop shell (main, preload.cjs, tray, securityBridge, assets/icons, smoke tests)
 ├── server/            # Express API, SQLite/FTS5 catalog, Google Drive sync & restore engine
@@ -57,8 +57,8 @@ AntigravityConversations/
 ### Installation
 
 ```bash
-git clone https://github.com/jimfleax/AntigravityConversations.git
-cd AntigravityConversations
+git clone https://github.com/jimfleax/AntigravityToolbox.git
+cd AntigravityToolbox
 
 # Install root, server, and client dependencies
 npm install

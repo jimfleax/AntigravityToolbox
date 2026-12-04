@@ -1,11 +1,11 @@
 {
-  "name": "antigravity-conversations",
+  "name": "antigravity-toolbox",
   "version": "1.0.0",
-  "description": "Antigravity Conversation Manager - Catalog, search, view, and organize agent conversations across all workspaces",
+  "description": "Antigravity Toolbox - Catalog, search, view, and organize agent conversations across all workspaces",
   "productName": "Antigravity Toolbox",
-  "desktopName": "com.google.antigravity.conversations",
+  "desktopName": "com.google.antigravity.toolbox",
   "author": "Antigravity Team <antigravity@local>",
-  "homepage": "https://github.com/jimfleax/AntigravityConversations",
+  "homepage": "https://github.com/jimfleax/AntigravityToolbox",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -45,7 +45,7 @@
     "test:coverage": "npm --prefix server run test:coverage"
   },
   "build": {
-    "appId": "com.google.antigravity.conversations",
+    "appId": "com.google.antigravity.toolbox",
     "productName": "Antigravity Toolbox",
     "copyright": "Copyright © 2026 Antigravity Team",
     "directories": {
@@ -82,9 +82,9 @@
       ],
       "category": "Development",
       "packageCategory": "Development",
-      "synopsis": "Antigravity Conversation Manager & Transcript Hub",
+      "synopsis": "Antigravity Toolbox - Agent Conversation Manager & Transcript Hub",
       "description": "Local management hub, catalog, search engine, and dashboard for Google Antigravity agent conversations across all workspaces.",
-      "executableName": "antigravity-conversations",
+      "executableName": "antigravity-toolbox",
       "syncDesktopName": true,
       "icon": "electron/assets/icons"
     },
@@ -99,7 +99,7 @@
     "rpm": {
       "packageCategory": "Development",
       "vendor": "Antigravity Team",
-      "synopsis": "Antigravity Conversation Manager & Transcript Hub",
+      "synopsis": "Antigravity Toolbox - Agent Conversation Manager & Transcript Hub",
       "compression": "xz"
     },
     "pacman": {

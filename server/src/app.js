@@ -251,7 +251,7 @@ export function createApp(dependencies = {}) {
     res.json({
       status: "ok",
       timestamp: new Date().toISOString(),
-      service: "antigravity-conversations-server",
+      service: "antigravity-toolbox-server",
     });
   });
 

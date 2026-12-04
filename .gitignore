@@ -7,6 +7,7 @@ node_modules/
 dist/
 /build/
 dist-electron/
+showcase/public/downloads/
 server/src/config/builtinOAuth.generated.json
 
 # Environment variables
