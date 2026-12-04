@@ -1,0 +1,308 @@
+@import "tailwindcss";
+
+/* Product Sans Typography (matching Antigravity Toolbox contract) */
+@font-face {
+  font-family: "Product Sans";
+  src: url("/fonts/product-sans/product-sans-regular.ttf")
+    format("truetype");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Product Sans";
+  src: url("/fonts/product-sans/product-sans-italic.ttf")
+    format("truetype");
+  font-weight: 400 500;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Product Sans";
+  src: url("/fonts/product-sans/product-sans-bold.ttf")
+    format("truetype");
+  font-weight: 600 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Product Sans";
+  src: url("/fonts/product-sans/product-sans-bold-italic.ttf")
+    format("truetype");
+  font-weight: 600 800;
+  font-style: italic;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans:
+    "Product Sans", "Open Sans", system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  /* Theme Canvas & Surfaces */
+  --color-canvas: #f5f8fe;
+  --color-card: #ffffff;
+  --color-surface-hover: #edf3fe;
+  --color-border-subtle: #d5e1f5;
+  --color-border: #c2d4f0;
+
+  /* Typography */
+  --color-text-main: #202124;
+  --color-text-muted: #5f6368;
+
+  /* Google Core Brand Colors */
+  --color-google-blue: #4285f4;
+  --color-google-red: #ea4335;
+  --color-google-yellow: #fbbc05;
+  --color-google-green: #34a853;
+
+  /* Interactive Accent Colors */
+  --color-accent-blue: #1a73e8;
+  --color-accent-blue-hover: #1557b0;
+  --color-accent-blue-surface: #e8f0fe;
+  --color-accent-blue-border: #d2e3fc;
+
+  --color-accent-purple: #8430ce;
+  --color-accent-purple-surface: #f3e8fd;
+  --color-accent-purple-border: #e9d2fd;
+
+  /* Semantic Presence Tokens */
+  --color-presence-active: #137333;
+  --color-presence-active-surface: #e6f4ea;
+  --color-presence-active-border: #ceead6;
+
+  --color-presence-warning: #b06000;
+  --color-presence-warning-surface: #fef7e0;
+  --color-presence-warning-border: #feefc3;
+
+  --color-presence-destructive: #c5221f;
+  --color-presence-destructive-surface: #fce8e6;
+  --color-presence-destructive-border: #fad2cf;
+
+  /* Showcase Animations */
+  --animate-marquee: marquee var(--duration, 30s) linear infinite;
+  --animate-marquee-vertical: marquee-vertical var(--duration, 30s) linear infinite;
+  --animate-shiny-text: shiny-text 6s infinite;
+  --animate-border-beam: border-beam calc(var(--duration) * 1s) infinite linear;
+  --animate-aurora-drift: aurora-drift 28s ease-in-out infinite alternate;
+}
+
+@keyframes aurora-drift {
+  0% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, 2%, 0) scale(1.04);
+  }
+  100% {
+    transform: translate3d(-2%, 3%, 0) scale(1.01);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-aurora-drift,
+  .animate-shiny-text,
+  .animate-border-beam::after,
+  .animate-marquee {
+    animation: none !important;
+  }
+}
+
+.animation-paused,
+.animation-paused::before,
+.animation-paused::after {
+  animation-play-state: paused !important;
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-100% - var(--gap, 1rem)));
+  }
+}
+
+@keyframes marquee-vertical {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(-100% - var(--gap, 1rem)));
+  }
+}
+
+@keyframes shiny-text {
+  0%,
+  90%,
+  100% {
+    background-position: calc(-100% - var(--shiny-width, 140px)) 0;
+  }
+  30%,
+  60% {
+    background-position: calc(100% + var(--shiny-width, 140px)) 0;
+  }
+}
+
+@keyframes border-beam {
+  100% {
+    offset-distance: 100%;
+  }
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border-subtle);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-snap-type: y proximity;
+  }
+
+  html[data-rail-dragging="true"] {
+    scroll-snap-type: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  @media (min-width: 768px) {
+    html:not([data-page="legal"]) {
+      scroll-snap-type: y mandatory;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    html:not([data-page="legal"])::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  html[data-page="legal"] {
+    scroll-snap-type: none;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-text-main);
+    font-family: var(--font-sans);
+    margin: 0;
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: "JetBrains Mono", Consolas, Monaco, monospace;
+  }
+}
+
+/* Custom light slick scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c2d4f0;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9bb8ea;
+}
+
+/* Surface helpers from existing frontend contract */
+.glass-panel {
+  background-color: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: 0 2px 10px -3px rgba(15, 23, 42, 0.08);
+}
+
+.glass-dropdown {
+  background-color: var(--color-card);
+  border: 1px solid var(--color-border-subtle);
+  box-shadow:
+    0 8px 20px -4px rgba(15, 23, 42, 0.12),
+    0 2px 6px -2px rgba(15, 23, 42, 0.06);
+}
+
+/* Prism light syntax theme matching existing frontend contract */
+code[class*="language-"],
+pre[class*="language-"] {
+  color: #24292e;
+  text-shadow: none;
+  font-family: "JetBrains Mono", Consolas, Monaco, monospace;
+  direction: ltr;
+  text-align: left;
+  white-space: pre-wrap;
+  word-spacing: normal;
+  word-break: normal;
+  line-height: 1.55;
+  tab-size: 2;
+  hyphens: none;
+}
+
+.token.comment,
+.token.prolog,
+.token.doctype,
+.token.cdata {
+  color: #57606a;
+  font-style: italic;
+}
+
+.token.punctuation {
+  color: #4b5563;
+}
+
+.token.property,
+.token.tag,
+.token.boolean,
+.token.number,
+.token.constant,
+.token.symbol,
+.token.deleted {
+  color: #cf222e;
+}
+
+.token.selector,
+.token.attr-name,
+.token.string,
+.token.char,
+.token.builtin,
+.token.inserted {
+  color: #1a7f37;
+}
+
+.token.operator,
+.token.entity,
+.token.url,
+.token.variable {
+  color: #0550ae;
+}
+
+.token.atrule,
+.token.attr-value,
+.token.function,
+.token.class-name {
+  color: #8250df;
+}
+
+.token.keyword {
+  color: #cf222e;
+}
