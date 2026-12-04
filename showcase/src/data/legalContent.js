@@ -98,7 +98,7 @@ export const PRIVACY_SECTIONS = [
     bullets: [
       "Zero first-party or third-party tracking cookies on the showcase site.",
       "Zero behavioral telemetry, fingerprinting, or advertising beacons.",
-      "Installer packages under /downloads and repository links are fetched only when you click to download or open them.",
+      "Installer packages on GitHub Releases and repository links are fetched only when you click to download or open them.",
     ],
   },
   {

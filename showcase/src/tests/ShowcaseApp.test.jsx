@@ -546,7 +546,7 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
     expect(screen.getByTestId("choreographed-emblem")).toHaveAttribute("data-active-step", "2");
   });
 
-  it("opens large targeted-OS download modal with minimal sleek cards linked to public installer files", async () => {
+  it("opens large targeted-OS download modal with minimal sleek cards linked to GitHub Release installer files", async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -555,22 +555,24 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
     const modal = screen.getByTestId("download-files-modal");
     expect(within(modal).getByText("Download for Linux")).toBeInTheDocument();
 
+    const releaseBase =
+      "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.0.0";
     const linuxExpected = [
       {
         filename: "antigravity-toolbox-1.0.0-x86_64.AppImage",
-        href: "/downloads/antigravity-toolbox-1.0.0-x86_64.AppImage",
+        href: `${releaseBase}/antigravity-toolbox-1.0.0-x86_64.AppImage`,
       },
       {
         filename: "antigravity-toolbox_1.0.0_amd64.deb",
-        href: "/downloads/antigravity-toolbox_1.0.0_amd64.deb",
+        href: `${releaseBase}/antigravity-toolbox_1.0.0_amd64.deb`,
       },
       {
         filename: "antigravity-toolbox-1.0.0.x86_64.rpm",
-        href: "/downloads/antigravity-toolbox-1.0.0.x86_64.rpm",
+        href: `${releaseBase}/antigravity-toolbox-1.0.0.x86_64.rpm`,
       },
       {
         filename: "antigravity-toolbox-1.0.0.tar.gz",
-        href: "/downloads/antigravity-toolbox-1.0.0.tar.gz",
+        href: `${releaseBase}/antigravity-toolbox-1.0.0.tar.gz`,
       },
     ];
     for (const item of linuxExpected) {
@@ -591,7 +593,7 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
       }),
     ).toHaveAttribute(
       "href",
-      "/downloads/Antigravity%20Toolbox-1.0.0-arm64-mac.zip",
+      `${releaseBase}/Antigravity.Toolbox-1.0.0-arm64-mac.zip`,
     );
     expect(
       within(modal).getByRole("link", {
@@ -599,7 +601,7 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
       }),
     ).toHaveAttribute(
       "href",
-      "/downloads/Antigravity%20Toolbox-1.0.0-mac.zip",
+      `${releaseBase}/Antigravity.Toolbox-1.0.0-mac.zip`,
     );
 
     // Switch to Windows tab inside modal
@@ -613,7 +615,7 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
       }),
     ).toHaveAttribute(
       "href",
-      "/downloads/Antigravity%20Toolbox-Portable-1.0.0-x64.exe",
+      `${releaseBase}/Antigravity.Toolbox-Portable-1.0.0-x64.exe`,
     );
     expect(
       within(modal).getByRole("link", {
@@ -621,7 +623,7 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
       }),
     ).toHaveAttribute(
       "href",
-      "/downloads/Antigravity%20Toolbox-1.0.0-win.zip",
+      `${releaseBase}/Antigravity.Toolbox-1.0.0-win.zip`,
     );
 
     // Close modal cleanly, then open directly via Windows card
@@ -722,7 +724,6 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
       expect(href).not.toMatch(FORBIDDEN_INTERNAL_ROUTE_RE);
       expect(
         href.startsWith("#") ||
-          href.startsWith("/downloads/") ||
           href === "/privacy" ||
           href === "/terms" ||
           href === "https://jimfleax.in" ||

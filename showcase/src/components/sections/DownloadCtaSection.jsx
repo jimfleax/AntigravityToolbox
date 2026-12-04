@@ -25,12 +25,13 @@ import { EASE_OUT_EXPO, ZERO_DURATION } from "../../lib/motion.js";
 
 const RELEASES_URL =
   "https://github.com/jimfleax/AntigravityToolbox/releases";
+const RELEASE_DOWNLOAD_BASE_URL = `${RELEASES_URL}/download/v1.0.0`;
 const REPO_URL = "https://github.com/jimfleax/AntigravityToolbox";
 const DEVELOPER_PORTFOLIO_URL = "https://jimfleax.in";
 const DEVELOPER_GITHUB_URL = "https://github.com/jimfleax";
 
 function buildDownloadHref(filename) {
-  return `/downloads/${encodeURIComponent(filename)}`;
+  return `${RELEASE_DOWNLOAD_BASE_URL}/${encodeURIComponent(filename.replace(/\s+/g, "."))}`;
 }
 
 const OS_DOWNLOADS = [
@@ -521,7 +522,7 @@ export const DownloadCtaSection = React.memo(function DownloadCtaSection() {
 
           <div className="px-6 py-3.5 border-t border-border-subtle/75 bg-white flex flex-wrap items-center justify-between gap-3 text-xs text-text-muted shrink-0">
             <span className="font-mono text-[11px]">
-              Direct packages served from /downloads
+              Direct packages hosted on GitHub Releases (v1.0.0)
             </span>
             <a
               href={RELEASES_URL}
