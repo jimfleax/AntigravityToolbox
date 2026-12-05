@@ -141,9 +141,12 @@ describe("crypto.js & secretStore.js", () => {
       // Wrong key returns null
       expect(unsealCookieValue(sealed, wrongSecretBytes)).toBeNull();
 
-      // Tampering returns null
-      const tampered = `${sealed.slice(0, -1)}${sealed.endsWith("A") ? "B" : "A"}`;
-      expect(unsealCookieValue(tampered, secretBytes)).toBeNull();
+      // Tampering (both ciphertext/tag bytes and trailing base64url bits) returns null
+      const tamperedLast = `${sealed.slice(0, -1)}${sealed.endsWith("A") ? "B" : "A"}`;
+      expect(unsealCookieValue(tamperedLast, secretBytes)).toBeNull();
+      const midIdx = "enc.v1.".length + 4;
+      const tamperedMid = `${sealed.slice(0, midIdx)}${sealed[midIdx] === "A" ? "B" : "A"}${sealed.slice(midIdx + 1)}`;
+      expect(unsealCookieValue(tamperedMid, secretBytes)).toBeNull();
 
       // Non-prefixed, empty, or truncated inputs return null
       expect(unsealCookieValue(jwt, secretBytes)).toBeNull();

@@ -301,6 +301,9 @@ export function unsealCookieValue(sealed, secretBytes) {
   }
 
   const data = Buffer.from(encoded, "base64url");
+  if (data.toString("base64url") !== encoded) {
+    return null;
+  }
   const minLength = COOKIE_IV_LENGTH + TAG_LENGTH;
   if (data.length < minLength) {
     return null;
