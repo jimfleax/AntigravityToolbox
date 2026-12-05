@@ -34,6 +34,7 @@ import {
   ALLOWED_TERMINALS,
   ALLOWED_CLI_BINARIES,
   SHELL_METACHARS_REGEX,
+  assertSafeWin32CmdValue,
   validateTerminalCommand,
   validateCliResumeTemplate,
   spawnDetachedProcess,
@@ -684,11 +685,14 @@ function resolveTerminalInvocation(
         }),
       };
     }
-    const startArgs = directoryPath
-      ? ["/c", "start", "", "/D", directoryPath, "cmd.exe"]
+    const safeDir = directoryPath
+      ? assertSafeWin32CmdValue(directoryPath, "directory path")
+      : "";
+    const startArgs = safeDir
+      ? ["/c", "start", "", "/D", safeDir, "cmd.exe"]
       : ["/c", "start", "cmd.exe"];
     if (includeLaunchArgs && command) {
-      startArgs.push("/k", command);
+      startArgs.push("/k", assertSafeWin32CmdValue(command, "launch command"));
     }
     return {
       bin: "cmd.exe",

@@ -33,8 +33,8 @@ function run(cmd, args, options = {}) {
   const result = spawnSync(cmd, args, {
     cwd: ROOT_DIR,
     stdio: "inherit",
-    shell: false,
     ...options,
+    shell: false,
   });
   if (result.error) {
     throw result.error;
@@ -45,8 +45,14 @@ function run(cmd, args, options = {}) {
 }
 
 function runNpm(args) {
-  if (process.env.npm_execpath && fs.existsSync(process.env.npm_execpath)) {
-    run(process.execPath, [process.env.npm_execpath, ...args]);
+  const npmExecPath = process.env.npm_execpath;
+  if (
+    typeof npmExecPath === "string" &&
+    path.isAbsolute(npmExecPath) &&
+    (npmExecPath.endsWith(".js") || npmExecPath.endsWith(".cjs")) &&
+    fs.existsSync(npmExecPath)
+  ) {
+    run(process.execPath, [npmExecPath, ...args]);
     return;
   }
   if (process.platform === "win32") {

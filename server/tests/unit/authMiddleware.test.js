@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import { SignJWT } from "jose";
 import { createApp } from "../../src/app.js";
+import { extractRequestToken } from "../../src/middleware/authMiddleware.js";
 import {
   createTestHubDb,
   createTestSecretStore,
@@ -219,5 +220,21 @@ describe("authMiddleware.js", () => {
 
     expect(res.status).toBe(500);
     expect(res.body.error.code).toBe("INSECURE_KEYFILE_PERMISSIONS");
+  });
+
+  it("handles pathological whitespace in Authorization Bearer header in linear time without ReDoS", async () => {
+    const start = performance.now();
+    const extracted = extractRequestToken({
+      headers: { authorization: `Bearer ${" ".repeat(50000)}\n` },
+    });
+    const elapsedMs = performance.now() - start;
+
+    expect(extracted).toBeNull();
+    expect(elapsedMs).toBeLessThan(25);
+
+    const res = await request(app)
+      .get("/api/conversations")
+      .set("Authorization", `Bearer ${" ".repeat(8000)} token`);
+    expect(res.status).toBe(401);
   });
 });

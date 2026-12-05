@@ -32,10 +32,10 @@ export function isPublicApiPath(normalizedPath) {
 
 export function extractRequestToken(req) {
   const authHeader = req.headers?.authorization;
-  if (typeof authHeader === "string") {
-    const match = authHeader.match(/^Bearer\s+(.+)$/i);
-    if (match && match[1].trim()) {
-      return match[1].trim();
+  if (typeof authHeader === "string" && /^bearer\s/i.test(authHeader)) {
+    const token = authHeader.slice(6).trim();
+    if (token) {
+      return token;
     }
   }
   const cookieToken = req.cookies?.[SESSION_COOKIE_NAME];

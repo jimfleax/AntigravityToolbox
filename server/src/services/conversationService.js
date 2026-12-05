@@ -10,6 +10,25 @@ import {
   resolveConversationWorkspace,
 } from "./shared/workspaceResolution.js";
 
+const ORDER_BY_CLAUSES = Object.freeze({
+  last_modified_time: Object.freeze({
+    ASC: "ORDER BY c.last_modified_time ASC",
+    DESC: "ORDER BY c.last_modified_time DESC",
+  }),
+  step_count: Object.freeze({
+    ASC: "ORDER BY c.step_count ASC",
+    DESC: "ORDER BY c.step_count DESC",
+  }),
+  last_user_input_time: Object.freeze({
+    ASC: "ORDER BY c.last_user_input_time ASC",
+    DESC: "ORDER BY c.last_user_input_time DESC",
+  }),
+  title: Object.freeze({
+    ASC: "ORDER BY c.title ASC",
+    DESC: "ORDER BY c.title DESC",
+  }),
+});
+
 export function getPresenceLocks(
   presenceDir = PATHS.cli.presenceDir,
   options = {},
@@ -39,19 +58,16 @@ export function listConversations(
   );
   const offset = (page - 1) * pageSize;
 
-  const validSortColumns = [
-    "last_modified_time",
-    "step_count",
-    "last_user_input_time",
-    "title",
-  ];
-  const sort = validSortColumns.includes(filters.sort || pagination.sort)
-    ? filters.sort || pagination.sort
+  const rawSort = filters.sort || pagination.sort;
+  const sort = Object.prototype.hasOwnProperty.call(ORDER_BY_CLAUSES, rawSort)
+    ? rawSort
     : "last_modified_time";
   const order =
     (filters.order || pagination.order || "desc").toLowerCase() === "asc"
       ? "ASC"
       : "DESC";
+  const orderByClause =
+    ORDER_BY_CLAUSES[sort][order] || ORDER_BY_CLAUSES.last_modified_time.DESC;
 
   const whereClauses = [];
   const params = [];
@@ -190,7 +206,7 @@ export function listConversations(
       GROUP BY parent_conversation_id
     ) cc ON c.conversation_id = cc.parent_conversation_id
     ${whereSql}
-    ORDER BY c.${sort} ${order}
+    ${orderByClause}
     LIMIT ? OFFSET ?
   `;
 

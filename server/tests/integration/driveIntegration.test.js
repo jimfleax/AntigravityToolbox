@@ -350,4 +350,36 @@ describe("Google Drive Integration Routes (/api/integrations/google-drive*)", ()
     expect(cbRes.status).toBe(302);
     expect(cbRes.headers.location).toContain("drive_error=drive_failed_state");
   });
+
+  it("blocks open-redirect payloads on /api/integrations/google-drive when OAuth is unconfigured", async () => {
+    const unconfiguredApp = createApp({
+      hubDb,
+      secretStore,
+      driveAdapter: fakeDrive,
+      oauthProvider,
+      electronHooks,
+      env: {},
+      serveStatic: false,
+    });
+    const auth = await createAuthenticatedSession(hubDb, secretStore, {
+      ownerId: "owner-redir-1",
+    });
+    const agent = createAuthedAgent(unconfiguredApp, auth);
+
+    for (const badTarget of ["//evil.example/phish", "https://evil.example", "\\\\evil"]) {
+      const res = await agent.get(
+        `/api/integrations/google-drive?redirectTo=${encodeURIComponent(badTarget)}`,
+      );
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe("/?drive_error=oauth_not_configured");
+    }
+
+    const okRes = await agent.get(
+      "/api/integrations/google-drive?redirectTo=%2Fsync%3Ftab%3Dbackup",
+    );
+    expect(okRes.status).toBe(302);
+    expect(okRes.headers.location).toBe(
+      "/sync?tab=backup&drive_error=oauth_not_configured",
+    );
+  });
 });

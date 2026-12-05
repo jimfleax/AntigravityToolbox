@@ -12,6 +12,7 @@ import {
   createDefaultOAuthProvider,
   renderElectronOAuthHtml,
 } from "../utils/oauth/google.js";
+import { sanitizeRedirectTo } from "../services/authService.js";
 
 function renderElectronDriveCallbackHtml({ success, user, errorCode }) {
   const title = success
@@ -80,7 +81,13 @@ export function createIntegrationRouter({ resolveDriveAdapter } = {}) {
             },
           });
         }
-        return res.redirect(302, result.redirectUrl);
+        const safePath = sanitizeRedirectTo(result.redirectUrl);
+        return res.redirect(
+          302,
+          safePath.startsWith("/") && !safePath.startsWith("//")
+            ? safePath
+            : "/sync?drive_error=oauth_not_configured",
+        );
       }
 
       res.cookie(INTEGRATION_STATE_COOKIE_NAME, result.nonce, {

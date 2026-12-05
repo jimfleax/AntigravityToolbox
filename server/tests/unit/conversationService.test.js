@@ -125,6 +125,19 @@ describe("Conversation Service", () => {
     );
   });
 
+  it("ignores untrusted SQL sort/order expressions and falls back to safe defaults", () => {
+    const injected = listConversations(
+      db,
+      { sort: "step_count; DROP TABLE conversation_summaries;--", order: "DESC; SELECT 1" },
+      {},
+      mockPresenceLocks,
+    );
+    const baseline = listConversations(db, {}, {}, mockPresenceLocks);
+    expect(injected.data.map((c) => c.conversation_id)).toEqual(
+      baseline.data.map((c) => c.conversation_id),
+    );
+  });
+
   it("computes stats accurately", () => {
     const stats = getConversationStats(db, mockPresenceLocks);
     expect(stats.total_conversations).toBe(4);

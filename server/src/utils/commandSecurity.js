@@ -50,6 +50,24 @@ const ALLOWED_TERMINAL_ARGS = new Set([
 export const ALLOWED_CLI_BINARIES = new Set(["agy", "antigravity", "gemini"]);
 const CLI_TEMPLATE_ARG_REGEX = /^(\{id\}|\{workspace\}|resume|--[a-z0-9-]+)$/i;
 export const SHELL_METACHARS_REGEX = /[;&|`$<>()\n\r\\'"\0]/;
+export const WIN32_CMD_METACHARS_REGEX = /[;&|`$<>()%^!"'\r\n\0]/;
+
+/**
+ * Rejects cmd.exe metacharacters (% ^ ! & | < > etc.) when passing paths or arguments on Windows.
+ * @param {unknown} value
+ * @param {string} [label="argument"]
+ * @returns {string}
+ */
+export function assertSafeWin32CmdValue(value, label = "argument") {
+  if (typeof value !== "string" || WIN32_CMD_METACHARS_REGEX.test(value)) {
+    throw createHttpError(
+      400,
+      "INVALID_PATH",
+      `Unsafe characters in Windows cmd ${label}`,
+    );
+  }
+  return value;
+}
 
 /**
  * Validates a terminal command string against ALLOWED_TERMINALS and ALLOWED_TERMINAL_ARGS.
@@ -172,10 +190,18 @@ export function validateCliResumeTemplate(rawTemplate) {
  * @returns {object}
  */
 export function spawnDetachedProcess(spawnFn, bin, args, spawnOptions = {}) {
-  const child = spawnFn(bin, args, {
+  const safeArgs = Array.isArray(args) ? args.map(String) : [];
+  if (String(bin).toLowerCase().endsWith("cmd.exe")) {
+    for (const arg of safeArgs) {
+      assertSafeWin32CmdValue(arg, "command argument");
+    }
+  }
+
+  const child = spawnFn(bin, safeArgs, {
+    ...spawnOptions,
     detached: true,
     stdio: "ignore",
-    ...spawnOptions,
+    shell: false,
   });
 
   if (child && child.on) {

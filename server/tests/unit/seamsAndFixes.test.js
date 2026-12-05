@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -7,7 +7,14 @@ import {
   getConversationStats,
   getConversationTree,
 } from "../../src/services/conversationService.js";
-import { validateCliResumeTemplate } from "../../src/utils/commandSecurity.js";
+import {
+  validateCliResumeTemplate,
+  spawnDetachedProcess,
+} from "../../src/utils/commandSecurity.js";
+import {
+  launchTerminalSession,
+  openDirectoryInTerminal,
+} from "../../src/services/operationsService.js";
 import { tableExists } from "../../src/db/sqliteHelpers.js";
 import { ALLOWED_ARTIFACT_CATEGORIES } from "../../src/config/constants.js";
 import {
@@ -202,5 +209,49 @@ describe("Server Structural Seams & Bugfixes", () => {
     });
     expect(pruned.sort()).toEqual(["rb-old-1", "rb-old-2"]);
     expect(fs.existsSync(path.join(rbRoot, "rb-new"))).toBe(true);
+  });
+
+  it("spawnDetachedProcess locks shell: false even when callers pass shell: true", () => {
+    const mockSpawn = vi.fn(() => ({ unref: vi.fn(), on: vi.fn(), pid: 123 }));
+    spawnDetachedProcess(mockSpawn, "kitty", ["--directory", "/tmp"], {
+      shell: true,
+    });
+    expect(mockSpawn).toHaveBeenCalledTimes(1);
+    expect(mockSpawn.mock.calls[0][2]).toMatchObject({
+      detached: true,
+      stdio: "ignore",
+      shell: false,
+    });
+  });
+
+  it("win32 cmd.exe terminal launch rejects %/^/!/&/| metacharacters in workspacePath and dirPath", () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "agy-win-cmd-"));
+    tempDirs.push(tmpRoot);
+    const mockSpawn = vi.fn(() => ({ unref: vi.fn(), on: vi.fn(), pid: 456 }));
+
+    expect(() =>
+      launchTerminalSession("conv-win-1", {
+        platform: "win32",
+        rootDir: tmpRoot,
+        workspacePath: "C:\\work%COMSPEC%&calc",
+        env: {},
+        spawnFn: mockSpawn,
+      }),
+    ).toThrow(/unsafe/i);
+
+    const badDir = path.join(os.tmpdir(), `agy-bad-%TEMP%-^dir-${Date.now()}`);
+    fs.mkdirSync(badDir, { recursive: true });
+    tempDirs.push(badDir);
+
+    expect(() =>
+      openDirectoryInTerminal(badDir, {
+        platform: "win32",
+        rootDir: tmpRoot,
+        env: {},
+        spawnFn: mockSpawn,
+      }),
+    ).toThrow(/unsafe/i);
+
+    expect(mockSpawn).not.toHaveBeenCalled();
   });
 });
