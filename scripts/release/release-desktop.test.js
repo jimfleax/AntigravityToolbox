@@ -300,3 +300,105 @@ test("CLI --dry-run --json outputs valid machine-readable JSON without mutating 
   assert.equal(parsed.dryRun, true);
   assert.ok(parsed.tag.startsWith("v"));
 });
+
+test("runRelease creates draft, uploads assets sequentially with retry, and publishes", () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "agy-rel-retry-"));
+  try {
+    fs.mkdirSync(path.join(tmpRoot, "dist-electron"), { recursive: true });
+    fs.mkdirSync(path.join(tmpRoot, "showcase/src/data"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpRoot, "package.json"),
+      JSON.stringify({
+        name: "antigravity-toolbox",
+        productName: "Antigravity Toolbox",
+        version: "1.1.1",
+        homepage: "https://github.com/jimfleax/AntigravityToolbox",
+      }),
+    );
+    fs.copyFileSync(
+      path.join(projectRoot, "showcase/src/data/releaseDownloads.json"),
+      path.join(tmpRoot, "showcase/src/data/releaseDownloads.json"),
+    );
+    fs.writeFileSync(
+      path.join(tmpRoot, "dist-electron/antigravity-toolbox-1.1.1-x86_64.AppImage"),
+      Buffer.alloc(1024 * 1024),
+    );
+    fs.writeFileSync(
+      path.join(tmpRoot, "dist-electron/Antigravity Toolbox-Portable-1.1.1-x64.exe"),
+      Buffer.alloc(1024 * 1024),
+    );
+
+    const calls = [];
+    let firstUploadFailed = false;
+    const mockRun = (cmd, args) => {
+      calls.push([cmd, ...args]);
+      if (cmd === "git" && args[0] === "status") {
+        return { status: 0, stdout: "", stderr: "" };
+      }
+      if (cmd === "gh" && args[0] === "auth") {
+        return { status: 0, stdout: "Logged in", stderr: "" };
+      }
+      if (cmd === "gh" && args[0] === "release" && args[1] === "view") {
+        const viewCount = calls.filter(
+          (c) => c[0] === "gh" && c[1] === "release" && c[2] === "view",
+        ).length;
+        if (viewCount === 1) {
+          return { status: 1, stdout: "", stderr: "release not found" };
+        }
+        return {
+          status: 0,
+          stdout: JSON.stringify({
+            tagName: "v1.1.1",
+            url: "https://github.com/jimfleax/AntigravityToolbox/releases/tag/v1.1.1",
+            assets: [],
+          }),
+          stderr: "",
+        };
+      }
+      if (cmd === "gh" && args[0] === "release" && args[1] === "upload") {
+        if (!firstUploadFailed) {
+          firstUploadFailed = true;
+          return { status: 1, stdout: "", stderr: "HTTP 408: Upload body timed out" };
+        }
+      }
+      return { status: 0, stdout: "", stderr: "" };
+    };
+
+    const report = runRelease(
+      {
+        tag: "v1.1.1",
+        platforms: ["linux", "win"],
+        skipBuild: true,
+        skipShowcaseVerify: true,
+        json: true,
+      },
+      { rootDir: tmpRoot, execFn: mockRun },
+    );
+
+    assert.equal(report.ok, true);
+    const uploadCalls = calls.filter(
+      (c) => c[0] === "gh" && c[1] === "release" && c[2] === "upload",
+    );
+    assert.equal(uploadCalls.length, 3);
+    assert.ok(
+      calls.some(
+        (c) =>
+          c[0] === "gh" &&
+          c[1] === "release" &&
+          c[2] === "create" &&
+          c.includes("--draft"),
+      ),
+    );
+    assert.ok(
+      calls.some(
+        (c) =>
+          c[0] === "gh" &&
+          c[1] === "release" &&
+          c[2] === "edit" &&
+          c.includes("--draft=false"),
+      ),
+    );
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});

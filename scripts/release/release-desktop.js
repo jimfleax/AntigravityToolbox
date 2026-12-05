@@ -492,21 +492,21 @@ export function runRelease(options, deps = {}) {
   if (!options.skipUpload && !options.dryRun) {
     const viewExisting = execFn(
       "gh",
-      ["release", "view", tag, "--repo", repoSlug, "--json", "tagName,url"],
+      ["release", "view", tag, "--repo", repoSlug, "--json", "tagName,url,isDraft"],
       { cwd: rootDir, quiet: true },
     );
 
-    const filePaths = discovered.uploadFiles.map((f) => f.path);
+    let existingIsDraft;
     if (viewExisting.status !== 0) {
       const createArgs = [
         "release",
         "create",
         tag,
-        ...filePaths,
         "--repo",
         repoSlug,
         "--title",
         `${pkg.productName || "Antigravity Toolbox"} ${tag}`,
+        "--draft",
       ];
       if (options.notesFile) {
         createArgs.push("--notes-file", options.notesFile);
@@ -516,25 +516,57 @@ export function runRelease(options, deps = {}) {
         createArgs.push("--generate-notes");
       }
       if (options.prerelease) createArgs.push("--prerelease");
-      if (options.draft) createArgs.push("--draft");
 
-      log(`[release] Creating GitHub Release ${tag} with ${filePaths.length} asset(s)...`);
+      log(`[release] Creating draft GitHub Release ${tag} before uploading ${discovered.uploadFiles.length} asset(s)...`);
       assertCommandOk(
         execFn("gh", createArgs, { cwd: rootDir, quiet: true }),
         "RELEASE_CREATE_FAILED",
         `Failed to create GitHub release ${tag}`,
         "upload",
       );
+      existingIsDraft = true;
     } else {
-      log(`[release] Uploading ${filePaths.length} asset(s) to existing release ${tag} (--clobber)...`);
+      try {
+        existingIsDraft = Boolean(JSON.parse(viewExisting.stdout || "{}").isDraft);
+      } catch {
+        existingIsDraft = false;
+      }
+    }
+
+    // Upload one asset at a time with retries to avoid concurrent uplink saturation and HTTP 408 timeouts
+    const maxUploadAttempts = 3;
+    for (let idx = 0; idx < discovered.uploadFiles.length; idx += 1) {
+      const file = discovered.uploadFiles[idx];
+      let uploadRes;
+      for (let attempt = 1; attempt <= maxUploadAttempts; attempt += 1) {
+        log(
+          `[release] Uploading asset ${idx + 1}/${discovered.uploadFiles.length}: ${file.filename} (${file.size}, attempt ${attempt}/${maxUploadAttempts})...`,
+        );
+        uploadRes = execFn(
+          "gh",
+          ["release", "upload", tag, file.path, "--repo", repoSlug, "--clobber"],
+          { cwd: rootDir, quiet: true },
+        );
+        if (uploadRes.status === 0) break;
+      }
+      assertCommandOk(
+        uploadRes,
+        "RELEASE_UPLOAD_FAILED",
+        `Failed to upload asset "${file.filename}" to GitHub release ${tag}`,
+        "upload",
+      );
+    }
+
+    if (!options.draft && existingIsDraft) {
+      log(`[release] Publishing GitHub Release ${tag}...`);
       assertCommandOk(
         execFn(
           "gh",
-          ["release", "upload", tag, ...filePaths, "--repo", repoSlug, "--clobber"],
+          ["release", "edit", tag, "--repo", repoSlug, "--draft=false"],
           { cwd: rootDir, quiet: true },
         ),
-        "RELEASE_UPLOAD_FAILED",
-        `Failed to upload assets to GitHub release ${tag}`,
+        "RELEASE_PUBLISH_FAILED",
+        `Failed to publish GitHub release ${tag}`,
         "upload",
       );
     }

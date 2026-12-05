@@ -3,10 +3,25 @@ name: Build Desktop Executables
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: "Optional tag/label for artifact bundle"
+      version:
+        description: "Release semver X.Y.Z (defaults to package.json version)"
         required: false
-        default: "manual"
+        default: ""
+      publish_release:
+        description: "Publish GitHub Release and update showcase links"
+        type: boolean
+        required: false
+        default: false
+      prerelease:
+        description: "Mark GitHub Release as pre-release"
+        type: boolean
+        required: false
+        default: false
+      draft:
+        description: "Create GitHub Release as draft (skips committing showcase manifest)"
+        type: boolean
+        required: false
+        default: false
   push:
     branches:
       - "main"
@@ -86,6 +101,37 @@ jobs:
             server/package-lock.json
             client/package-lock.json
 
+      - name: Sync version for build
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const eventName = process.env.EVENT_NAME;
+            const refName = process.env.REF_NAME || "";
+            const inputVersion = (process.env.INPUT_VERSION || "").trim();
+            let targetVersion = "";
+            if (refName.startsWith("v")) {
+              targetVersion = refName.slice(1);
+            } else if (eventName === "workflow_dispatch" && inputVersion) {
+              targetVersion = inputVersion;
+            }
+            if (targetVersion) {
+              if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(targetVersion)) {
+                throw new Error("Invalid semver version: " + targetVersion);
+              }
+              const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+              if (pkg.version !== targetVersion) {
+                pkg.version = targetVersion;
+                fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+                console.log("Synced package.json version to " + targetVersion);
+              }
+            }
+          '
+
       - name: Install Linux packaging tools (rpmbuild, bsdtar)
         if: matrix.platform == 'linux'
         run: sudo apt-get update && sudo apt-get install -y rpm libarchive-tools
@@ -131,3 +177,106 @@ jobs:
             dist-electron/*.blockmap
             dist-electron/latest*.yml
           if-no-files-found: error
+
+  release:
+    name: Publish Release & Update Showcase
+    needs: package
+    if: >-
+      !cancelled() &&
+      needs.package.result == 'success' &&
+      (startsWith(github.ref, 'refs/tags/v') ||
+       (github.event_name == 'workflow_dispatch' && inputs.publish_release == true))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            package-lock.json
+            showcase/package-lock.json
+
+      - name: Install showcase dependencies
+        run: npm --prefix showcase ci
+
+      - name: Download packaged artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: antigravity-toolbox-*
+          path: dist-electron
+          merge-multiple: true
+
+      - name: Publish GitHub Release & verify showcase
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+        run: |
+          args=(
+            "scripts/release/release-desktop.js"
+            "--json"
+            "--skip-build"
+            "--allow-dirty"
+          )
+
+          target_version=""
+          if [[ "$REF_NAME" == v* ]]; then
+            target_version="${REF_NAME#v}"
+            args+=("--tag" "$REF_NAME" "--version" "$target_version")
+          elif [[ "$EVENT_NAME" == "workflow_dispatch" && -n "${INPUT_VERSION// /}" ]]; then
+            target_version="${INPUT_VERSION// /}"
+            args+=("--version" "$target_version" "--tag" "v$target_version")
+          fi
+
+          if [[ "$INPUT_PRERELEASE" == "true" ]]; then
+            args+=("--prerelease")
+          fi
+          if [[ "$INPUT_DRAFT" == "true" ]]; then
+            args+=("--draft")
+          fi
+
+          node "${args[@]}"
+
+      - name: Commit and push updated release metadata to main
+        if: inputs.draft != true
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ -z "$(git status --porcelain package.json showcase/src/data/releaseDownloads.json)" ]]; then
+            echo "No release metadata changes to commit."
+            exit 0
+          fi
+
+          tmp_dir="$(mktemp -d)"
+          cp package.json "$tmp_dir/package.json"
+          cp showcase/src/data/releaseDownloads.json "$tmp_dir/releaseDownloads.json"
+
+          git fetch origin "$DEFAULT_BRANCH"
+          git checkout -B "$DEFAULT_BRANCH" "origin/$DEFAULT_BRANCH"
+
+          cp "$tmp_dir/package.json" package.json
+          cp "$tmp_dir/releaseDownloads.json" showcase/src/data/releaseDownloads.json
+          rm -rf "$tmp_dir"
+
+          if [[ -z "$(git status --porcelain package.json showcase/src/data/releaseDownloads.json)" ]]; then
+            echo "Release metadata already matches $DEFAULT_BRANCH."
+            exit 0
+          fi
+
+          version="$(node -p 'JSON.parse(require("fs").readFileSync("package.json", "utf8")).version')"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json showcase/src/data/releaseDownloads.json
+          git commit -m "chore(release): bump v${version} and update showcase download links"
+          git push origin "$DEFAULT_BRANCH"
