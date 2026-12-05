@@ -183,8 +183,17 @@ export function normalizeUserStatusResponse(raw = {}) {
 
 /**
  * Calls the Language Server `GetUserStatus` Connect-RPC endpoint on 127.0.0.1.
- * Scopes `rejectUnauthorized: false` strictly to this loopback request.
- * @param {{ port: number, csrfToken: string, protocol?: 'https'|'http', timeoutMs?: number }} options
+ * Scopes `rejectUnauthorized: false` strictly to this loopback request,
+ * validates the target port fail-closed, and pins/reports the peer SHA-256
+ * certificate fingerprint on `secureConnect`.
+ * @param {{
+ *   port: number,
+ *   csrfToken: string,
+ *   protocol?: 'https'|'http',
+ *   timeoutMs?: number,
+ *   expectedFingerprint256?: string | null,
+ *   onPeerCertificate?: ((fingerprint256: string) => void) | null,
+ * }} options
  * @returns {Promise<object>}
  */
 export function callGetUserStatus({
@@ -192,8 +201,35 @@ export function callGetUserStatus({
   csrfToken,
   protocol = "https",
   timeoutMs = DEFAULT_RPC_TIMEOUT_MS,
+  expectedFingerprint256 = null,
+  onPeerCertificate = null,
 }) {
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    const err = new Error(`Invalid Language Server port: ${String(port)}`);
+    err.code = "ERR_INVALID_PORT";
+    return Promise.reject(err);
+  }
+  if (protocol !== "http" && protocol !== "https") {
+    const err = new Error(
+      `Unsupported Language Server protocol: ${String(protocol)}`,
+    );
+    err.code = "ERR_INVALID_PROTOCOL";
+    return Promise.reject(err);
+  }
+
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const settleResolve = (value) => {
+      if (settled) return;
+      settled = true;
+      resolve(value);
+    };
+    const settleReject = (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
     const transport = protocol === "http" ? http : https;
     const bodyStr = JSON.stringify({
       metadata: {
@@ -209,37 +245,106 @@ export function callGetUserStatus({
       path: GET_USER_STATUS_PATH,
       method: "POST",
       timeout: timeoutMs,
+      // Disable connection pooling so each RPC performs a fresh handshake and pin verification.
+      agent: false,
       headers: {
         "Content-Type": "application/json",
         "Connect-Protocol-Version": "1",
         "X-Codeium-Csrf-Token": csrfToken,
         "Content-Length": Buffer.byteLength(bodyStr),
       },
+      // Ephemeral loopback server uses an in-memory self-signed cert; pinned via fingerprint256 below.
       ...(protocol === "https" ? { rejectUnauthorized: false } : {}),
     };
+
+    let peerFingerprint256 = null;
+    let pinVerified = protocol !== "https";
 
     const req = transport.request(reqOptions, (res) => {
       const chunks = [];
       res.on("data", (chunk) => chunks.push(chunk));
       res.on("end", () => {
+        if (protocol === "https" && !pinVerified) {
+          const err = new Error(
+            "TLS peer certificate was not verified before response completed",
+          );
+          err.code = "ERR_TLS_CERT_PIN_MISMATCH";
+          return settleReject(err);
+        }
         const rawText = Buffer.concat(chunks).toString("utf8");
         if (res.statusCode && res.statusCode >= 400) {
           const err = new Error(
             `Language Server returned HTTP ${res.statusCode}`,
           );
           err.statusCode = res.statusCode;
-          return reject(err);
+          return settleReject(err);
         }
         try {
           const parsed = rawText ? JSON.parse(rawText) : {};
-          return resolve(parsed);
+          if (peerFingerprint256 && parsed && typeof parsed === "object") {
+            Object.defineProperty(parsed, "peerFingerprint256", {
+              value: peerFingerprint256,
+              enumerable: false,
+              configurable: true,
+            });
+          }
+          return settleResolve(parsed);
         } catch (parseErr) {
-          return reject(
+          return settleReject(
             new Error(`Invalid JSON from GetUserStatus: ${parseErr.message}`),
           );
         }
       });
     });
+
+    if (protocol === "https") {
+      req.on("socket", (socket) => {
+        const verifyPeerCertificate = () => {
+          const peerCert =
+            typeof socket.getPeerCertificate === "function"
+              ? socket.getPeerCertificate(true)
+              : null;
+          const fingerprint = peerCert?.fingerprint256 || null;
+
+          if (!fingerprint) {
+            const err = new Error(
+              "Language Server TLS peer certificate fingerprint256 is missing",
+            );
+            err.code = "ERR_TLS_CERT_MISSING";
+            req.destroy(err);
+            settleReject(err);
+            return;
+          }
+
+          if (expectedFingerprint256 && fingerprint !== expectedFingerprint256) {
+            const err = new Error(
+              "TLS certificate fingerprint mismatch for Language Server",
+            );
+            err.code = "ERR_TLS_CERT_PIN_MISMATCH";
+            err.status = 502;
+            req.destroy(err);
+            settleReject(err);
+            return;
+          }
+
+          peerFingerprint256 = fingerprint;
+          pinVerified = true;
+          if (typeof onPeerCertificate === "function") {
+            onPeerCertificate(fingerprint);
+          }
+        };
+
+        if (
+          socket.connecting ||
+          !socket.encrypted ||
+          !socket.getPeerCertificate?.(true)?.fingerprint256
+        ) {
+          socket.once("secureConnect", verifyPeerCertificate);
+        } else {
+          verifyPeerCertificate();
+        }
+      });
+    }
 
     req.on("timeout", () => {
       const err = new Error("Language Server GetUserStatus request timed out");
@@ -247,7 +352,7 @@ export function callGetUserStatus({
       req.destroy(err);
     });
 
-    req.on("error", (err) => reject(err));
+    req.on("error", (err) => settleReject(err));
     req.write(bodyStr);
     req.end();
   });
@@ -357,6 +462,9 @@ async function fetchUsageInternal({
         port: cachedEndpoint.port,
         csrfToken: cachedEndpoint.csrfToken,
         protocol: cachedEndpoint.protocol,
+        ...(cachedEndpoint.protocol === "https" && cachedEndpoint.fingerprint256
+          ? { expectedFingerprint256: cachedEndpoint.fingerprint256 }
+          : {}),
       });
       const data = normalizeUserStatusResponse(raw);
       const fetchedAt = new Date().toISOString();
@@ -381,8 +489,11 @@ async function fetchUsageInternal({
           cachedEndpointReused: true,
         },
       };
-    } catch {
+    } catch (err) {
       cachedEndpoint = null;
+      if (err?.code === "ERR_TLS_CERT_PIN_MISMATCH") {
+        throw err;
+      }
     }
   }
 
@@ -392,11 +503,23 @@ async function fetchUsageInternal({
     const probes = buildPortProbeOrder(instance);
     for (const probe of probes) {
       try {
+        let peerFingerprint256 = null;
         const raw = await rpcCallFn({
           port: probe.port,
           csrfToken: instance.csrfToken,
           protocol: probe.protocol,
+          ...(probe.protocol === "https"
+            ? {
+                onPeerCertificate: (fp) => {
+                  peerFingerprint256 = fp;
+                },
+              }
+            : {}),
         });
+        const resolvedFingerprint256 =
+          probe.protocol === "https"
+            ? peerFingerprint256 || raw?.peerFingerprint256 || null
+            : null;
         const data = normalizeUserStatusResponse(raw);
         const fetchedAt = new Date().toISOString();
         cachedEndpoint = {
@@ -405,6 +528,9 @@ async function fetchUsageInternal({
           protocol: probe.protocol,
           csrfToken: instance.csrfToken,
           ideName: instance.ideName,
+          ...(resolvedFingerprint256
+            ? { fingerprint256: resolvedFingerprint256 }
+            : {}),
         };
         const snapshot = {
           data,
