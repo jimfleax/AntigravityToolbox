@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
+import { pathToFileURL } from "node:url";
 import request from "supertest";
 import Database from "better-sqlite3";
 import { createApp } from "../../src/app.js";
@@ -653,7 +654,7 @@ describe("Phase 4 Restoration Engine, Routes & Security Guards", () => {
       expect(row.group_id).toBe("grp-1");
       expect(Buffer.compare(Buffer.from(row.raw_summary), rawBlob)).toBe(0);
       expect(JSON.parse(row.workspace_uris)).toEqual([
-        `file://${path.join(localAppDir, "app-a")}`,
+        pathToFileURL(path.join(localAppDir, "app-a")).href,
       ]);
 
       const parentRow = restoredDb
