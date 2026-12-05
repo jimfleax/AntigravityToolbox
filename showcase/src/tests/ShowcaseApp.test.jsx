@@ -12,6 +12,7 @@ import App from "../App.jsx";
 import RotatingText from "../components/ui/rotating-text.jsx";
 import { AntigravityIconBurst } from "../components/ui/antigravity-icon-burst.jsx";
 import { mapRailRatioToRealRatio } from "../components/ui/magnetic-metro-rail.jsx";
+import releaseDownloads from "../data/releaseDownloads.json";
 
 const FORBIDDEN_INTERNAL_ROUTE_RE =
   /^(\/(conversations|artifacts|skills|usage|sync|settings|signin)|https?:\/\/localhost:(3000|3001))/i;
@@ -705,24 +706,26 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
     const modal = screen.getByTestId("download-files-modal");
     expect(within(modal).getByText("Download for Linux")).toBeInTheDocument();
 
-    const releaseBase =
-      "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.0.0";
+    const tag = releaseDownloads.releaseTag;
+    expect(tag).toMatch(/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
+    const ver = tag.replace(/^v/, "");
+    const releaseBase = `https://github.com/jimfleax/AntigravityToolbox/releases/download/${tag}`;
     const linuxExpected = [
       {
-        filename: "antigravity-toolbox-1.0.0-x86_64.AppImage",
-        href: `${releaseBase}/antigravity-toolbox-1.0.0-x86_64.AppImage`,
+        filename: `antigravity-toolbox-${ver}-x86_64.AppImage`,
+        href: `${releaseBase}/antigravity-toolbox-${ver}-x86_64.AppImage`,
       },
       {
-        filename: "antigravity-toolbox_1.0.0_amd64.deb",
-        href: `${releaseBase}/antigravity-toolbox_1.0.0_amd64.deb`,
+        filename: `antigravity-toolbox_${ver}_amd64.deb`,
+        href: `${releaseBase}/antigravity-toolbox_${ver}_amd64.deb`,
       },
       {
-        filename: "antigravity-toolbox-1.0.0.x86_64.rpm",
-        href: `${releaseBase}/antigravity-toolbox-1.0.0.x86_64.rpm`,
+        filename: `antigravity-toolbox-${ver}.x86_64.rpm`,
+        href: `${releaseBase}/antigravity-toolbox-${ver}.x86_64.rpm`,
       },
       {
-        filename: "antigravity-toolbox-1.0.0.tar.gz",
-        href: `${releaseBase}/antigravity-toolbox-1.0.0.tar.gz`,
+        filename: `antigravity-toolbox-${ver}.tar.gz`,
+        href: `${releaseBase}/antigravity-toolbox-${ver}.tar.gz`,
       },
     ];
     for (const item of linuxExpected) {
@@ -739,19 +742,19 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
     expect(within(modal).getByText("Download for macOS")).toBeInTheDocument();
     expect(
       within(modal).getByRole("link", {
-        name: "Download Antigravity Toolbox-1.0.0-arm64-mac.zip",
+        name: `Download Antigravity Toolbox-${ver}-arm64-mac.zip`,
       }),
     ).toHaveAttribute(
       "href",
-      `${releaseBase}/Antigravity.Toolbox-1.0.0-arm64-mac.zip`,
+      `${releaseBase}/Antigravity.Toolbox-${ver}-arm64-mac.zip`,
     );
     expect(
       within(modal).getByRole("link", {
-        name: "Download Antigravity Toolbox-1.0.0-mac.zip",
+        name: `Download Antigravity Toolbox-${ver}-mac.zip`,
       }),
     ).toHaveAttribute(
       "href",
-      `${releaseBase}/Antigravity.Toolbox-1.0.0-mac.zip`,
+      `${releaseBase}/Antigravity.Toolbox-${ver}-mac.zip`,
     );
 
     // Switch to Windows tab inside modal
@@ -761,19 +764,19 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
     ).toBeInTheDocument();
     expect(
       within(modal).getByRole("link", {
-        name: "Download Antigravity Toolbox-Portable-1.0.0-x64.exe",
+        name: `Download Antigravity Toolbox-Portable-${ver}-x64.exe`,
       }),
     ).toHaveAttribute(
       "href",
-      `${releaseBase}/Antigravity.Toolbox-Portable-1.0.0-x64.exe`,
+      `${releaseBase}/Antigravity.Toolbox-Portable-${ver}-x64.exe`,
     );
     expect(
       within(modal).getByRole("link", {
-        name: "Download Antigravity Toolbox-1.0.0-win.zip",
+        name: `Download Antigravity Toolbox-${ver}-win.zip`,
       }),
     ).toHaveAttribute(
       "href",
-      `${releaseBase}/Antigravity.Toolbox-1.0.0-win.zip`,
+      `${releaseBase}/Antigravity.Toolbox-${ver}-win.zip`,
     );
 
     // Close modal cleanly, then open directly via Windows card

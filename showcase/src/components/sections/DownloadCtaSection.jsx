@@ -22,120 +22,21 @@ import { SectionReveal } from "../ui/section-reveal.jsx";
 import { cn } from "../../lib/utils.js";
 import { ROUTES, ShowcaseLink } from "../../lib/router.jsx";
 import { EASE_OUT_EXPO, ZERO_DURATION } from "../../lib/motion.js";
+import releaseDownloads from "../../data/releaseDownloads.json";
 
-const RELEASES_URL =
-  "https://github.com/jimfleax/AntigravityToolbox/releases";
-const RELEASE_DOWNLOAD_BASE_URL = `${RELEASES_URL}/download/v1.0.0`;
+const RELEASE_TAG = releaseDownloads.releaseTag;
+const RELEASES_URL = releaseDownloads.releasesUrl;
+const RELEASE_DOWNLOAD_BASE_URL = releaseDownloads.downloadBaseUrl;
 const REPO_URL = "https://github.com/jimfleax/AntigravityToolbox";
 const DEVELOPER_PORTFOLIO_URL = "https://jimfleax.in";
 const DEVELOPER_GITHUB_URL = "https://github.com/jimfleax";
 
-function buildDownloadHref(filename) {
-  return `${RELEASE_DOWNLOAD_BASE_URL}/${encodeURIComponent(filename.replace(/\s+/g, "."))}`;
+function buildDownloadHref(file) {
+  if (file.url) return file.url;
+  return `${RELEASE_DOWNLOAD_BASE_URL}/${encodeURIComponent(file.filename.replace(/\s+/g, "."))}`;
 }
 
-const OS_DOWNLOADS = [
-  {
-    id: "linux",
-    os: "Linux",
-    formats: "AppImage · .deb · .rpm · .tar.gz",
-    description: "x86_64 & amd64 packages ready for every major distribution.",
-    files: [
-      {
-        id: "linux-appimage",
-        format: "AppImage",
-        title: "Portable AppImage",
-        filename: "antigravity-toolbox-1.0.0-x86_64.AppImage",
-        arch: "x86_64",
-        size: "140.0 MB",
-        note: "Single executable binary — run directly with chmod +x.",
-        recommended: true,
-      },
-      {
-        id: "linux-deb",
-        format: ".deb",
-        title: "Debian / Ubuntu Package",
-        filename: "antigravity-toolbox_1.0.0_amd64.deb",
-        arch: "amd64",
-        size: "114.9 MB",
-        note: "Install via apt or dpkg on Debian, Ubuntu, and Pop!_OS.",
-      },
-      {
-        id: "linux-rpm",
-        format: ".rpm",
-        title: "Fedora / RHEL Package",
-        filename: "antigravity-toolbox-1.0.0.x86_64.rpm",
-        arch: "x86_64",
-        size: "101.9 MB",
-        note: "Install via dnf or rpm on Fedora, RHEL, and openSUSE.",
-      },
-      {
-        id: "linux-targz",
-        format: ".tar.gz",
-        title: "Compressed Archive",
-        filename: "antigravity-toolbox-1.0.0.tar.gz",
-        arch: "x86_64",
-        size: "143.3 MB",
-        note: "Portable tarball archive for custom installs and scripts.",
-      },
-    ],
-  },
-  {
-    id: "macos",
-    os: "macOS",
-    formats: "App Bundle · arm64 & x64 .zip",
-    description:
-      "Pre-packaged macOS desktop application archives for Apple Silicon and Intel.",
-    files: [
-      {
-        id: "macos-arm64-zip",
-        format: ".zip",
-        title: "Apple Silicon Application Bundle",
-        filename: "Antigravity Toolbox-1.0.0-arm64-mac.zip",
-        arch: "arm64",
-        size: "141.3 MB",
-        note: "For M-series Macs — unzip and drag Antigravity Toolbox.app into Applications.",
-        recommended: true,
-      },
-      {
-        id: "macos-zip",
-        format: ".zip",
-        title: "Intel Application Bundle",
-        filename: "Antigravity Toolbox-1.0.0-mac.zip",
-        arch: "x64",
-        size: "145.2 MB",
-        note: "For Intel Macs — unzip and drag Antigravity Toolbox.app into Applications.",
-      },
-    ],
-  },
-  {
-    id: "windows",
-    os: "Windows",
-    formats: "Portable .exe · .zip",
-    description: "64-bit standalone executable and unpacked archive builds.",
-    files: [
-      {
-        id: "windows-exe",
-        format: ".exe",
-        title: "Portable Executable",
-        filename: "Antigravity Toolbox-Portable-1.0.0-x64.exe",
-        arch: "x64",
-        size: "120.6 MB",
-        note: "Zero-install executable — launch directly from anywhere.",
-        recommended: true,
-      },
-      {
-        id: "windows-zip",
-        format: ".zip",
-        title: "Windows Archive",
-        filename: "Antigravity Toolbox-1.0.0-win.zip",
-        arch: "x64",
-        size: "175.4 MB",
-        note: "Extracted application directory packaged as a zip archive.",
-      },
-    ],
-  },
-];
+const OS_DOWNLOADS = releaseDownloads.groups;
 
 const OS_TABS = [
   { id: "linux", label: "Linux" },
@@ -394,7 +295,7 @@ export const DownloadCtaSection = React.memo(function DownloadCtaSection() {
             <div className="flex items-center gap-2 text-[11px] font-mono text-accent-blue">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-blue/10 border border-accent-blue-border/70 px-2.5 py-0.5 font-semibold">
                 <Monitor className="h-3 w-3" />
-                <span>v1.0.0 · Desktop Builds</span>
+                <span>{RELEASE_TAG} · Desktop Builds</span>
               </span>
             </div>
 
@@ -496,7 +397,7 @@ export const DownloadCtaSection = React.memo(function DownloadCtaSection() {
 
                   <div className="pt-3 border-t border-border-subtle/65">
                     <a
-                      href={buildDownloadHref(file.filename)}
+                      href={buildDownloadHref(file)}
                       download={file.filename}
                       aria-label={`Download ${file.filename}`}
                       className={cn(
@@ -522,7 +423,7 @@ export const DownloadCtaSection = React.memo(function DownloadCtaSection() {
 
           <div className="px-6 py-3.5 border-t border-border-subtle/75 bg-white flex flex-wrap items-center justify-between gap-3 text-xs text-text-muted shrink-0">
             <span className="font-mono text-[11px]">
-              Direct packages hosted on GitHub Releases (v1.0.0)
+              Direct packages hosted on GitHub Releases ({RELEASE_TAG})
             </span>
             <a
               href={RELEASES_URL}

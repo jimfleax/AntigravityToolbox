@@ -1,0 +1,114 @@
+{
+  "releaseTag": "v1.0.0",
+  "releasesUrl": "https://github.com/jimfleax/AntigravityToolbox/releases",
+  "downloadBaseUrl": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.0.0",
+  "groups": [
+    {
+      "id": "linux",
+      "os": "Linux",
+      "formats": "AppImage · .deb · .rpm · .tar.gz",
+      "description": "x86_64 & amd64 packages ready for every major distribution.",
+      "files": [
+        {
+          "id": "linux-appimage",
+          "format": "AppImage",
+          "title": "Portable AppImage",
+          "filename": "antigravity-toolbox-1.0.0-x86_64.AppImage",
+          "arch": "x86_64",
+          "size": "140.0 MB",
+          "note": "Single executable binary — run directly with chmod +x.",
+          "recommended": true,
+          "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.0.0/antigravity-toolbox-1.0.0-x86_64.AppImage"
+        },
+        {
+          "id": "linux-deb",
+          "format": ".deb",
+          "title": "Debian / Ubuntu Package",
+          "filename": "antigravity-toolbox_1.0.0_amd64.deb",
+          "arch": "amd64",
+          "size": "114.9 MB",
+          "note": "Install via apt or dpkg on Debian, Ubuntu, and Pop!_OS.",
+          "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.0.0/antigravity-toolbox_1.0.0_amd64.deb"
+        },
+        {
+          "id": "linux-rpm",
+          "format": ".rpm",
+          "title": "Fedora / RHEL Package",
+          "filename": "antigravity-toolbox-1.0.0.x86_64.rpm",
+          "arch": "x86_64",
+          "size": "101.9 MB",
+          "note": "Install via dnf or rpm on Fedora, RHEL, and openSUSE.",
+          "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.0.0/antigravity-toolbox-1.0.0.x86_64.rpm"
+        },
+        {
+          "id": "linux-targz",
+          "format": ".tar.gz",
+          "title": "Compressed Archive",
+          "filename": "antigravity-toolbox-1.0.0.tar.gz",
+          "arch": "x86_64",
+          "size": "143.3 MB",
+          "note": "Portable tarball archive for custom installs and scripts.",
+          "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.0.0/antigravity-toolbox-1.0.0.tar.gz"
+        }
+      ]
+    },
+    {
+      "id": "macos",
+      "os": "macOS",
+      "formats": "App Bundle · arm64 & x64 .zip",
+      "description": "Pre-packaged macOS desktop application archives for Apple Silicon and Intel.",
+      "files": [
+        {
+          "id": "macos-arm64-zip",
+          "format": ".zip",
+          "title": "Apple Silicon Application Bundle",
+          "filename": "Antigravity Toolbox-1.0.0-arm64-mac.zip",
+          "arch": "arm64",
+          "size": "141.3 MB",
+          "note": "For M-series Macs — unzip and drag Antigravity Toolbox.app into Applications.",
+          "recommended": true,
+          "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.0.0/Antigravity.Toolbox-1.0.0-arm64-mac.zip"
+        },
+        {
+          "id": "macos-zip",
+          "format": ".zip",
+          "title": "Intel Application Bundle",
+          "filename": "Antigravity Toolbox-1.0.0-mac.zip",
+          "arch": "x64",
+          "size": "145.2 MB",
+          "note": "For Intel Macs — unzip and drag Antigravity Toolbox.app into Applications.",
+          "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.0.0/Antigravity.Toolbox-1.0.0-mac.zip"
+        }
+      ]
+    },
+    {
+      "id": "windows",
+      "os": "Windows",
+      "formats": "Portable .exe · .zip",
+      "description": "64-bit standalone executable and unpacked archive builds.",
+      "files": [
+        {
+          "id": "windows-exe",
+          "format": ".exe",
+          "title": "Portable Executable",
+          "filename": "Antigravity Toolbox-Portable-1.0.0-x64.exe",
+          "arch": "x64",
+          "size": "120.6 MB",
+          "note": "Zero-install executable — launch directly from anywhere.",
+          "recommended": true,
+          "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.0.0/Antigravity.Toolbox-Portable-1.0.0-x64.exe"
+        },
+        {
+          "id": "windows-zip",
+          "format": ".zip",
+          "title": "Windows Archive",
+          "filename": "Antigravity Toolbox-1.0.0-win.zip",
+          "arch": "x64",
+          "size": "175.4 MB",
+          "note": "Extracted application directory packaged as a zip archive.",
+          "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.0.0/Antigravity.Toolbox-1.0.0-win.zip"
+        }
+      ]
+    }
+  ]
+}

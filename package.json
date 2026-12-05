@@ -37,11 +37,13 @@
     "dist:mac": "node scripts/build/build-electron.js --mac dmg zip --arm64 --x64",
     "dist:mac:zip": "node scripts/build/build-electron.js --mac zip --arm64 --x64",
     "dist:all": "node scripts/build/build-electron.js --linux AppImage deb rpm tar.gz --win portable zip --mac zip",
+    "release:desktop": "node scripts/release/release-desktop.js",
     "rebuild": "electron-rebuild -m server -w better-sqlite3",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "test": "npm --prefix server test && npm --prefix client test && npm run test:electron",
+    "test": "npm --prefix server test && npm --prefix client test && npm run test:electron && npm run test:scripts",
     "test:electron": "node --test electron/tests/smoke.test.js electron/tests/dependencySecurity.test.js",
+    "test:scripts": "node --test scripts/release/release-desktop.test.js",
     "test:coverage": "npm --prefix server run test:coverage"
   },
   "build": {
