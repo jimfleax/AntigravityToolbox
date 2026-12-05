@@ -5,6 +5,7 @@ import {
   decrypt,
   sha256Hex,
   timingSafeEqualStrings,
+  unsealCookieValue,
 } from "../../utils/crypto.js";
 import { createHttpError } from "../../utils/httpError.js";
 import {
@@ -103,7 +104,7 @@ export async function initiateWebDriveConnect({
       tx_id, tx_secret_hash, flow, mode, owner_id, state, code_verifier_enc, redirect_to, status, expires_at, created_at
     ) VALUES (?, ?, 'drive', 'web', ?, ?, ?, ?, 'pending', ?, ?)`,
     txId,
-    sha256Hex(nonce),
+    crypto.randomBytes(32).toString("hex"),
     ownerId,
     nonce,
     encrypt(codeVerifier, secretStore.getMasterKey()),
@@ -243,7 +244,11 @@ export async function handleDriveCallback({
 
   const isElectron = claims.mode === "electron";
   if (!isElectron) {
-    const cookieNonce = req.cookies?.[INTEGRATION_STATE_COOKIE_NAME];
+    const rawCookieNonce = req.cookies?.[INTEGRATION_STATE_COOKIE_NAME];
+    const cookieNonce = unsealCookieValue(
+      rawCookieNonce,
+      secretStore.getAuthSecretBytes(),
+    );
     if (!timingSafeEqualStrings(cookieNonce, claims.nonce)) {
       return {
         kind: "redirect",

@@ -11,6 +11,8 @@ import {
   decrypt,
   sha256Hex,
   timingSafeEqualStrings,
+  sealCookieValue,
+  unsealCookieValue,
 } from "../../src/utils/crypto.js";
 import { createSecretStore } from "../../src/utils/secretStore.js";
 
@@ -120,6 +122,38 @@ describe("crypto.js & secretStore.js", () => {
       expect(timingSafeEqualStrings("abc123", "abc124")).toBe(false);
       expect(timingSafeEqualStrings("short", "much-longer-string")).toBe(false);
       expect(timingSafeEqualStrings(null, "abc")).toBe(false);
+    });
+
+    it("seals and unseals cookie values with enc.v1 AEAD and fails closed on tampering or wrong key", () => {
+      const secretBytes = Buffer.from("0123456789abcdef0123456789abcdef", "utf8");
+      const wrongSecretBytes = Buffer.from("fedcba9876543210fedcba9876543210", "utf8");
+      const jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signature";
+
+      const sealed = sealCookieValue(jwt, secretBytes);
+      expect(sealed.startsWith("enc.v1.")).toBe(true);
+      expect(sealed).not.toContain("eyJ");
+      expect(unsealCookieValue(sealed, secretBytes)).toBe(jwt);
+
+      // Distinct IVs produce distinct sealed cookies
+      const sealed2 = sealCookieValue(jwt, secretBytes);
+      expect(sealed2).not.toBe(sealed);
+
+      // Wrong key returns null
+      expect(unsealCookieValue(sealed, wrongSecretBytes)).toBeNull();
+
+      // Tampering returns null
+      const tampered = `${sealed.slice(0, -1)}${sealed.endsWith("A") ? "B" : "A"}`;
+      expect(unsealCookieValue(tampered, secretBytes)).toBeNull();
+
+      // Non-prefixed, empty, or truncated inputs return null
+      expect(unsealCookieValue(jwt, secretBytes)).toBeNull();
+      expect(unsealCookieValue("enc.v1.", secretBytes)).toBeNull();
+      expect(unsealCookieValue("enc.v1.AAAA", secretBytes)).toBeNull();
+      expect(unsealCookieValue(null, secretBytes)).toBeNull();
+
+      // Missing/empty secretBytes fails closed
+      expect(() => sealCookieValue(jwt, Buffer.alloc(0))).toThrowError(/CRYPTO_KEY_MISSING/);
+      expect(() => unsealCookieValue(sealed, null)).toThrowError(/CRYPTO_KEY_MISSING/);
     });
   });
 

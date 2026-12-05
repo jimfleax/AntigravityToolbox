@@ -470,6 +470,11 @@ describe("Phase 5 Real-HTTP Simulated E2E Flow", () => {
     expect(sessionRes.body.authenticated).toBe(true);
     expect(sessionRes.body.user.email).toBe("e2e@example.com");
 
+    const csrfRes = await agent.get("/api/auth/csrf");
+    expect(csrfRes.status).toBe(200);
+    const csrfToken = csrfRes.body.csrfToken;
+    expect(csrfToken).toBeTruthy();
+
     // Verify master.key 0600 permissions on POSIX filesystems
     const keyStat = fs.statSync(
       path.join(tmpRoot, "antigravity-hub", "master.key"),
@@ -554,22 +559,28 @@ describe("Phase 5 Real-HTTP Simulated E2E Flow", () => {
     expect(skillItem.size).toBeGreaterThan(0);
 
     // 7. Configure encryption & retention, then start encrypted backup + real SSE stream
-    const cfgRes = await agent.patch("/api/sync/config").send({
-      encryptionEnabled: true,
-      passphrase: "StrongE2EPassphrase!99",
-      rememberPassphrase: false,
-      rollbackMaxAgeDays: 14,
-      rollbackKeepLastN: 3,
-    });
+    const cfgRes = await agent
+      .patch("/api/sync/config")
+      .set("X-CSRF-Token", csrfToken)
+      .send({
+        encryptionEnabled: true,
+        passphrase: "StrongE2EPassphrase!99",
+        rememberPassphrase: false,
+        rollbackMaxAgeDays: 14,
+        rollbackKeepLastN: 3,
+      });
     expect(cfgRes.status).toBe(200);
     expect(cfgRes.body.rollbackMaxAgeDays).toBe(14);
     expect(cfgRes.body.rollbackKeepLastN).toBe(3);
 
-    const backupStart = await agent.post("/api/backups").send({
-      selectionMode: "all",
-      includeSubagents: true,
-      passphrase: "StrongE2EPassphrase!99",
-    });
+    const backupStart = await agent
+      .post("/api/backups")
+      .set("X-CSRF-Token", csrfToken)
+      .send({
+        selectionMode: "all",
+        includeSubagents: true,
+        passphrase: "StrongE2EPassphrase!99",
+      });
     expect(backupStart.status).toBe(202);
     const { jobId } = backupStart.body;
 
@@ -630,36 +641,45 @@ describe("Phase 5 Real-HTTP Simulated E2E Flow", () => {
     getSummariesDb({ refresh: true, rootDir: tmpRoot });
 
     // 9. Dry-run preview: invalid passphrase first, then valid passphrase
-    const badPreview = await agent.post("/api/restore/preview").send({
-      snapshotId: snapshot.snapshotId,
-      selectionMode: "all",
-      passphrase: "wrong-password",
-    });
+    const badPreview = await agent
+      .post("/api/restore/preview")
+      .set("X-CSRF-Token", csrfToken)
+      .send({
+        snapshotId: snapshot.snapshotId,
+        selectionMode: "all",
+        passphrase: "wrong-password",
+      });
     expect(badPreview.status).toBe(400);
     expect(badPreview.body.error.code).toBe("INVALID_PASSPHRASE");
 
-    const previewRes = await agent.post("/api/restore/preview").send({
-      snapshotId: snapshot.snapshotId,
-      selectionMode: "all",
-      passphrase: "StrongE2EPassphrase!99",
-    });
+    const previewRes = await agent
+      .post("/api/restore/preview")
+      .set("X-CSRF-Token", csrfToken)
+      .send({
+        snapshotId: snapshot.snapshotId,
+        selectionMode: "all",
+        passphrase: "StrongE2EPassphrase!99",
+      });
     expect(previewRes.status).toBe(200);
     expect(previewRes.body.unmappedPrefixes).toContain("/foreign/machine");
 
     // 10. Execute restore with pathRemaps
     const localProjectDir = path.join(tmpRoot, "local-work", "project-alpha");
     fs.mkdirSync(localProjectDir, { recursive: true });
-    const execRes = await agent.post("/api/restore/execute").send({
-      planId: previewRes.body.planId,
-      conflictPolicy: "overwrite_newer",
-      pathRemaps: [
-        {
-          fromPrefix: "/foreign/machine",
-          toPrefix: path.join(tmpRoot, "local-work"),
-        },
-      ],
-      passphrase: "StrongE2EPassphrase!99",
-    });
+    const execRes = await agent
+      .post("/api/restore/execute")
+      .set("X-CSRF-Token", csrfToken)
+      .send({
+        planId: previewRes.body.planId,
+        conflictPolicy: "overwrite_newer",
+        pathRemaps: [
+          {
+            fromPrefix: "/foreign/machine",
+            toPrefix: path.join(tmpRoot, "local-work"),
+          },
+        ],
+        passphrase: "StrongE2EPassphrase!99",
+      });
     expect(execRes.status).toBe(202);
     const restoreSse = await readSseEvents(
       `${baseUrl}/api/sync/jobs/${execRes.body.jobId}/events`,
@@ -708,25 +728,35 @@ describe("Phase 5 Real-HTTP Simulated E2E Flow", () => {
     // 12. Manual rollback + manual prune + Drive disconnect + Sign-Out
     const rbRes = await agent
       .post(`/api/restore/jobs/${execRes.body.restoreId}/rollback`)
+      .set("X-CSRF-Token", csrfToken)
       .send({});
     expect(rbRes.status).toBe(200);
     expect(rbRes.body.status).toBe("rolled_back");
 
-    const pruneRes = await agent.post("/api/restore/rollback-prune").send({});
+    const pruneRes = await agent
+      .post("/api/restore/rollback-prune")
+      .set("X-CSRF-Token", csrfToken)
+      .send({});
     expect(pruneRes.status).toBe(200);
     expect(Array.isArray(pruneRes.body.pruned)).toBe(true);
 
     const discRes = await agent
       .post("/api/integrations/google-drive/disconnect")
+      .set("X-CSRF-Token", csrfToken)
       .send({});
     expect(discRes.status).toBe(200);
     expect(discRes.body.connected).toBe(false);
     expect(mockGoogle.revokedTokens).toContain("secret-drive-refresh-token");
 
-    const delCfg = await agent.delete("/api/auth/config");
+    const delCfg = await agent
+      .delete("/api/auth/config")
+      .set("X-CSRF-Token", csrfToken);
     expect(delCfg.status).toBe(404);
 
-    const signOutRes = await agent.post("/api/auth/signout").send({});
+    const signOutRes = await agent
+      .post("/api/auth/signout")
+      .set("X-CSRF-Token", csrfToken)
+      .send({});
     expect(signOutRes.status).toBe(200);
     const afterSignOut = await agent.get("/api/conversations");
     expect(afterSignOut.status).toBe(401);

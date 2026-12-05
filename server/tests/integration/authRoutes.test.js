@@ -216,6 +216,9 @@ describe("authRoutes.js", () => {
       const cookies = startRes.headers["set-cookie"];
       const stateCookie = cookies.find((c) => c.startsWith("agy_oauth_state="));
       expect(stateCookie).toBeTruthy();
+      const stateCookieVal = stateCookie.split(";")[0].slice("agy_oauth_state=".length);
+      expect(stateCookieVal.startsWith("enc.v1.")).toBe(true);
+      expect(stateCookieVal).not.toBe(state);
 
       const cbRes = await request(app)
         .get(
@@ -231,6 +234,8 @@ describe("authRoutes.js", () => {
       const cbCookies = cbRes.headers["set-cookie"];
       const sessionCookie = cbCookies.find((c) => c.startsWith("agy_session="));
       expect(sessionCookie).toBeTruthy();
+      expect(sessionCookie).toContain("enc.v1.");
+      expect(sessionCookie).not.toContain("eyJ");
       expect(sessionCookie).toContain("HttpOnly");
       expect(sessionCookie).toContain("Max-Age=2592000");
 
@@ -416,9 +421,13 @@ describe("authRoutes.js", () => {
       expect(claimOk.status).toBe(200);
       expect(claimOk.body.user.email).toBe("alice@example.com");
       expect(claimOk.body.sessionToken).toBeTruthy();
-      expect(
-        claimOk.headers["set-cookie"].some((c) => c.startsWith("agy_session=")),
-      ).toBe(true);
+      expect(claimOk.body.sessionToken.startsWith("eyJ")).toBe(true);
+      const claimSessionCookie = claimOk.headers["set-cookie"].find((c) =>
+        c.startsWith("agy_session="),
+      );
+      expect(claimSessionCookie).toBeTruthy();
+      expect(claimSessionCookie).toContain("enc.v1.");
+      expect(claimSessionCookie).not.toContain("eyJ");
 
       // Second claim -> 409 TX_ALREADY_CLAIMED
       const claimReplay = await request(app)
@@ -524,6 +533,27 @@ describe("authRoutes.js", () => {
         "https://www.googleapis.com/oauth2/v3/userinfo",
         expect.objectContaining({ headers: { Authorization: "Bearer at-1" } }),
       );
+    });
+  });
+
+  describe("GET /api/auth/csrf", () => {
+    it("issues a double-submit CSRF token and HttpOnly agy_csrf cookie", async () => {
+      const app = createApp({
+        hubDb,
+        secretStore,
+        env: {},
+        serveStatic: false,
+      });
+
+      const res = await request(app).get("/api/auth/csrf");
+      expect(res.status).toBe(200);
+      expect(typeof res.body.csrfToken).toBe("string");
+      expect(res.body.csrfToken.length).toBeGreaterThan(10);
+      const csrfCookie = (res.headers["set-cookie"] || []).find((c) =>
+        c.startsWith("agy_csrf="),
+      );
+      expect(csrfCookie).toBeTruthy();
+      expect(csrfCookie).toContain("HttpOnly");
     });
   });
 });

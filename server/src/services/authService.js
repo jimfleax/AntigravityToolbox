@@ -5,6 +5,7 @@ import {
   decrypt,
   sha256Hex,
   timingSafeEqualStrings,
+  unsealCookieValue,
 } from "../utils/crypto.js";
 import { createHttpError } from "../utils/httpError.js";
 import {
@@ -155,9 +156,17 @@ export async function verifyRequestSession({ token, hubDb, secretStore }) {
   // Resolve key outside jwtVerify catch so key-custody errors propagate fail-closed
   const authSecretBytes = secretStore.getAuthSecretBytes();
 
+  let resolvedToken = token;
+  if (resolvedToken.startsWith("enc.v1.")) {
+    resolvedToken = unsealCookieValue(resolvedToken, authSecretBytes);
+    if (!resolvedToken) {
+      return null;
+    }
+  }
+
   let payload;
   try {
-    const verified = await jwtVerify(token, authSecretBytes, {
+    const verified = await jwtVerify(resolvedToken, authSecretBytes, {
       algorithms: ["HS256"],
       clockTolerance: SESSION_CLOCK_TOLERANCE_SECONDS,
     });
@@ -186,7 +195,7 @@ export async function verifyRequestSession({ token, hubDb, secretStore }) {
     return null;
   }
 
-  const tokenHash = sha256Hex(token);
+  const tokenHash = sha256Hex(resolvedToken);
   if (!timingSafeEqualStrings(row.token_hash, tokenHash)) {
     return null;
   }
@@ -496,7 +505,11 @@ export async function handleGoogleCallback({
   }
 
   if (txRow.mode === "web") {
-    const stateCookie = req.cookies?.[OAUTH_STATE_COOKIE_NAME];
+    const rawStateCookie = req.cookies?.[OAUTH_STATE_COOKIE_NAME];
+    const stateCookie = unsealCookieValue(
+      rawStateCookie,
+      secretStore.getAuthSecretBytes(),
+    );
     if (!timingSafeEqualStrings(stateCookie, state)) {
       return {
         kind: "redirect",

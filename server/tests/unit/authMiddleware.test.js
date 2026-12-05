@@ -3,6 +3,7 @@ import request from "supertest";
 import { SignJWT } from "jose";
 import { createApp } from "../../src/app.js";
 import { extractRequestToken } from "../../src/middleware/authMiddleware.js";
+import { sealCookieValue } from "../../src/utils/crypto.js";
 import {
   createTestHubDb,
   createTestSecretStore,
@@ -236,5 +237,30 @@ describe("authMiddleware.js", () => {
       .get("/api/conversations")
       .set("Authorization", `Bearer ${" ".repeat(8000)} token`);
     expect(res.status).toBe(401);
+  });
+
+  it("authenticates sealed enc.v1 agy_session cookies and rejects tampered sealed cookies", async () => {
+    const session = await createAuthenticatedSession(hubDb, secretStore, {
+      ownerId: "owner-sealed",
+      email: "sealed@example.com",
+    });
+    const sealedCookie = sealCookieValue(
+      session.token,
+      secretStore.getAuthSecretBytes(),
+    );
+    expect(sealedCookie.startsWith("enc.v1.")).toBe(true);
+
+    const resOk = await request(app)
+      .get("/api/auth/session")
+      .set("Cookie", `agy_session=${sealedCookie}`);
+    expect(resOk.status).toBe(200);
+    expect(resOk.body.authenticated).toBe(true);
+    expect(resOk.body.user.ownerId).toBe("owner-sealed");
+
+    const tampered = `${sealedCookie.slice(0, -1)}${sealedCookie.endsWith("a") ? "b" : "a"}`;
+    const resTampered = await request(app)
+      .get("/api/conversations")
+      .set("Cookie", `agy_session=${tampered}`);
+    expect(resTampered.status).toBe(401);
   });
 });

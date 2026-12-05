@@ -1,5 +1,8 @@
 import express from "express";
-import { isHttpsRequest } from "../services/authService.js";
+import {
+  isHttpsRequest,
+  sanitizeRedirectTo,
+} from "../services/authService.js";
 import {
   INTEGRATION_STATE_COOKIE_NAME,
   initiateWebDriveConnect,
@@ -12,7 +15,41 @@ import {
   createDefaultOAuthProvider,
   renderElectronOAuthHtml,
 } from "../utils/oauth/google.js";
-import { sanitizeRedirectTo } from "../services/authService.js";
+import { sealCookieValue } from "../utils/crypto.js";
+import { createRateLimiter } from "../middleware/rateLimitMiddleware.js";
+
+const ALLOWED_INTEGRATION_REDIRECT_PATHS = new Map([
+  ["/", "/"],
+  ["/sync", "/sync"],
+  ["/settings", "/settings"],
+  ["/conversations", "/conversations"],
+  ["/artifacts", "/artifacts"],
+  ["/skills", "/skills"],
+  ["/usage", "/usage"],
+  ["/signin", "/signin"],
+]);
+
+function resolveSafeIntegrationRedirect(rawRedirectUrl) {
+  const fallback = "/?drive_error=oauth_not_configured";
+  const safePath = sanitizeRedirectTo(rawRedirectUrl);
+  let parsed;
+  try {
+    parsed = new URL(safePath, "http://127.0.0.1");
+  } catch {
+    return fallback;
+  }
+  if (parsed.origin !== "http://127.0.0.1") {
+    return fallback;
+  }
+  const allowedPathname =
+    ALLOWED_INTEGRATION_REDIRECT_PATHS.get(parsed.pathname) ?? "/";
+  const safeParams = new URLSearchParams();
+  for (const [key, value] of parsed.searchParams.entries()) {
+    safeParams.append(key, value);
+  }
+  const queryString = safeParams.toString();
+  return queryString ? `${allowedPathname}?${queryString}` : allowedPathname;
+}
 
 function renderElectronDriveCallbackHtml({ success, user, errorCode }) {
   const title = success
@@ -37,8 +74,24 @@ function renderElectronDriveCallbackHtml({ success, user, errorCode }) {
   });
 }
 
-export function createIntegrationRouter({ resolveDriveAdapter } = {}) {
+export function createIntegrationRouter({
+  resolveDriveAdapter,
+  rateLimiter,
+} = {}) {
   const router = express.Router();
+  const limiter =
+    rateLimiter ||
+    createRateLimiter({
+      limit: 120,
+      skip: (req) => req.path === "/google-drive/callback",
+    });
+
+  router.use((req, res, next) => {
+    if (req.path === "/google-drive/callback") {
+      return next();
+    }
+    return limiter(req, res, next);
+  });
 
   router.use((_req, res, next) => {
     res.set("Cache-Control", "no-store, max-age=0");
@@ -81,16 +134,17 @@ export function createIntegrationRouter({ resolveDriveAdapter } = {}) {
             },
           });
         }
-        const safePath = sanitizeRedirectTo(result.redirectUrl);
         return res.redirect(
           302,
-          safePath.startsWith("/") && !safePath.startsWith("//")
-            ? safePath
-            : "/sync?drive_error=oauth_not_configured",
+          resolveSafeIntegrationRedirect(result.redirectUrl),
         );
       }
 
-      res.cookie(INTEGRATION_STATE_COOKIE_NAME, result.nonce, {
+      const sealedNonce = sealCookieValue(
+        result.nonce,
+        secretStore.getAuthSecretBytes(),
+      );
+      res.cookie(INTEGRATION_STATE_COOKIE_NAME, sealedNonce, {
         httpOnly: true,
         sameSite: "lax",
         secure: isHttpsRequest(req),

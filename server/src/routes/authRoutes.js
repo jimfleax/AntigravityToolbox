@@ -26,6 +26,21 @@ import {
   createDefaultOAuthProvider,
   renderElectronOAuthHtml,
 } from "../utils/oauth/google.js";
+import { sealCookieValue } from "../utils/crypto.js";
+
+function setSealedSessionCookie(res, req, sessionToken, secretStore) {
+  const sealedSessionToken = sealCookieValue(
+    sessionToken,
+    secretStore.getAuthSecretBytes(),
+  );
+  res.cookie(SESSION_COOKIE_NAME, sealedSessionToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isHttpsRequest(req),
+    path: "/",
+    maxAge: SESSION_TTL_SECONDS * 1000,
+  });
+}
 
 function renderElectronCallbackHtml({ success, user, errorCode }) {
   const title = success ? "Sign-in Complete" : "Sign-in Failed";
@@ -91,6 +106,13 @@ export function createAuthRouter({ rateLimiter, txPollLimiter } = {}) {
     });
   });
 
+  router.get("/csrf", (req, res) => {
+    const csrfToken = req.csrfToken?.({
+      cookieOptions: { secure: isHttpsRequest(req) },
+    });
+    return res.json({ csrfToken: csrfToken || null });
+  });
+
   router.get("/session", async (req, res, next) => {
     try {
       const { hubDb, secretStore } = getContext(req);
@@ -124,7 +146,11 @@ export function createAuthRouter({ rateLimiter, txPollLimiter } = {}) {
       return res.redirect(302, result.redirectUrl);
     }
 
-    res.cookie(OAUTH_STATE_COOKIE_NAME, result.state, {
+    const sealedState = sealCookieValue(
+      result.state,
+      secretStore.getAuthSecretBytes(),
+    );
+    res.cookie(OAUTH_STATE_COOKIE_NAME, sealedState, {
       httpOnly: true,
       sameSite: "lax",
       secure: isHttpsRequest(req),
@@ -165,13 +191,7 @@ export function createAuthRouter({ rateLimiter, txPollLimiter } = {}) {
         txSecret: req.body?.txSecret,
       });
 
-      res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: isHttpsRequest(req),
-        path: "/",
-        maxAge: SESSION_TTL_SECONDS * 1000,
-      });
+      setSealedSessionCookie(res, req, result.sessionToken, secretStore);
 
       return res.json(result);
     } catch (err) {
@@ -228,13 +248,7 @@ export function createAuthRouter({ rateLimiter, txPollLimiter } = {}) {
       }
 
       if (result.sessionToken) {
-        res.cookie(SESSION_COOKIE_NAME, result.sessionToken, {
-          httpOnly: true,
-          sameSite: "lax",
-          secure: isHttpsRequest(req),
-          path: "/",
-          maxAge: SESSION_TTL_SECONDS * 1000,
-        });
+        setSealedSessionCookie(res, req, result.sessionToken, secretStore);
       }
 
       return res.redirect(302, result.location);

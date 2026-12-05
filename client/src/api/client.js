@@ -88,6 +88,10 @@ export function buildApiUrl(endpoint, params) {
 
 // Ephemeral in-memory Bearer token (Electron dev cross-origin fallback; never persisted)
 let inMemoryAuthToken = null;
+// Ephemeral in-memory double-submit CSRF token for cookie-authenticated web sessions
+let inMemoryCsrfToken = null;
+let inFlightCsrfPromise = null;
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export function setAuthToken(token) {
   inMemoryAuthToken =
@@ -100,6 +104,57 @@ export function getAuthToken() {
 
 export function clearAuthToken() {
   inMemoryAuthToken = null;
+}
+
+/**
+ * Sets the cached in-memory CSRF token used for cookie-authenticated mutations.
+ * @param {string | null} token
+ */
+export function setCsrfToken(token) {
+  inMemoryCsrfToken =
+    typeof token === "string" && token.length > 0 ? token : null;
+}
+
+/**
+ * Returns the currently cached in-memory CSRF token, or null if unset.
+ * @returns {string | null}
+ */
+export function getCsrfToken() {
+  return inMemoryCsrfToken;
+}
+
+/**
+ * Clears the cached in-memory CSRF token.
+ */
+export function clearCsrfToken() {
+  inMemoryCsrfToken = null;
+}
+
+function fetchFreshCsrfToken(credentials, signal) {
+  if (!inFlightCsrfPromise) {
+    inFlightCsrfPromise = (async () => {
+      const csrfRes = await fetch(buildApiUrl("/api/auth/csrf"), {
+        credentials,
+        ...(signal ? { signal } : {}),
+      });
+      if (!csrfRes.ok) {
+        return null;
+      }
+      const csrfData = await csrfRes.json();
+      if (
+        csrfData &&
+        typeof csrfData.csrfToken === "string" &&
+        csrfData.csrfToken
+      ) {
+        setCsrfToken(csrfData.csrfToken);
+        return csrfData.csrfToken;
+      }
+      return null;
+    })().finally(() => {
+      inFlightCsrfPromise = null;
+    });
+  }
+  return inFlightCsrfPromise;
 }
 
 const AUTH_REDIRECT_COOLDOWN_MS = 3000;
@@ -133,6 +188,8 @@ export function registerAuthHandlers(handlers = {}) {
  */
 export function resetAuthClientState() {
   clearAuthToken();
+  clearCsrfToken();
+  inFlightCsrfPromise = null;
   isRedirectingToSignin = false;
   if (redirectResetTimer) {
     clearTimeout(redirectResetTimer);
@@ -154,6 +211,7 @@ function shouldHandleUnauthorized(endpoint, skipAuthRedirect) {
 
 function handleUnauthorizedResponse(endpoint) {
   clearAuthToken();
+  clearCsrfToken();
   if (typeof window === "undefined") return;
 
   const currentPath = authHandlers.getCurrentPath
@@ -205,9 +263,11 @@ export async function apiClient(endpoint, options = {}) {
     headers = {},
     timeout = 30000,
     skipAuthRedirect = false,
+    _isCsrfRetry = false,
     ...customConfig
   } = options;
   const url = buildApiUrl(endpoint, params);
+  const method = String(customConfig.method || "GET").toUpperCase();
 
   const mergedHeaders = {
     Accept: "application/json, text/plain, */*",
@@ -222,10 +282,28 @@ export async function apiClient(endpoint, options = {}) {
     mergedHeaders.Authorization = `Bearer ${inMemoryAuthToken}`;
   }
 
+  if (_isCsrfRetry) {
+    delete mergedHeaders["X-CSRF-Token"];
+    delete mergedHeaders["x-csrf-token"];
+  }
+
+  const hasBearerHeader = Boolean(
+    mergedHeaders.Authorization || mergedHeaders.authorization,
+  );
+  if (
+    MUTATING_METHODS.has(method) &&
+    !hasBearerHeader &&
+    inMemoryCsrfToken &&
+    !mergedHeaders["X-CSRF-Token"] &&
+    !mergedHeaders["x-csrf-token"]
+  ) {
+    mergedHeaders["X-CSRF-Token"] = inMemoryCsrfToken;
+  }
+
   const config = {
-    method: customConfig.method || "GET",
     credentials: customConfig.credentials ?? "include",
     ...customConfig,
+    method,
     headers: mergedHeaders,
   };
 
@@ -296,6 +374,33 @@ export async function apiClient(endpoint, options = {}) {
     }
 
     if (
+      response.status === 403 &&
+      code === "CSRF_TOKEN_INVALID" &&
+      !hasBearerHeader &&
+      !_isCsrfRetry
+    ) {
+      clearCsrfToken();
+      try {
+        const refreshedToken = await fetchFreshCsrfToken(
+          customConfig.credentials ?? "include",
+          customConfig.signal,
+        );
+        if (refreshedToken) {
+          return apiClient(endpoint, { ...options, _isCsrfRetry: true });
+        }
+      } catch {
+        // Fall through and throw the original CSRF error
+      }
+    }
+
+    if (
+      typeof endpoint === "string" &&
+      endpoint.replace(/^\/+/, "/").startsWith("/api/auth/signout")
+    ) {
+      clearCsrfToken();
+    }
+
+    if (
       response.status === 401 &&
       code !== "INTEGRATION_ERROR" &&
       shouldHandleUnauthorized(endpoint, skipAuthRedirect)
@@ -304,6 +409,21 @@ export async function apiClient(endpoint, options = {}) {
     }
 
     throw new ApiError(message, response.status, code, data);
+  }
+
+  if (
+    data &&
+    typeof data === "object" &&
+    typeof data.csrfToken === "string" &&
+    data.csrfToken
+  ) {
+    setCsrfToken(data.csrfToken);
+  }
+  if (
+    typeof endpoint === "string" &&
+    endpoint.replace(/^\/+/, "/").startsWith("/api/auth/signout")
+  ) {
+    clearCsrfToken();
   }
 
   return data;

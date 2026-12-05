@@ -1644,5 +1644,109 @@ describe("Phase 0 Security, Presence Lock & Symlink Hardening", () => {
       expect(b3.status).toBe(429);
       expect(b3.body.error.code).toBe("RATE_LIMIT_EXCEEDED");
     });
+
+    it("applies sensitiveLimit to /api/integrations/* while skipping /google-drive/callback", async () => {
+      const intApp = createApp({
+        db,
+        rootDir: tempDir,
+        serveStatic: false,
+        rateLimit: { apiLimit: 20, authLimit: 20, sensitiveLimit: 2 },
+      });
+      const auth = await createAuthenticatedSession(
+        intApp.locals.hubDb,
+        intApp.locals.secretStore,
+        { ownerId: "owner-int-rl" },
+      );
+
+      // Callback path must skip sensitiveLimiter
+      for (let i = 0; i < 4; i += 1) {
+        const cb = await request(intApp).get(
+          "/api/integrations/google-drive/callback",
+        );
+        expect(cb.status).not.toBe(429);
+      }
+
+      const s1 = await request(intApp)
+        .get("/api/integrations/google-drive/status")
+        .set("Authorization", `Bearer ${auth.token}`);
+      const s2 = await request(intApp)
+        .get("/api/integrations/google-drive/status")
+        .set("Authorization", `Bearer ${auth.token}`);
+      const s3 = await request(intApp)
+        .get("/api/integrations/google-drive/status")
+        .set("Authorization", `Bearer ${auth.token}`);
+
+      expect(s1.status).toBe(200);
+      expect(s2.status).toBe(200);
+      expect(s3.status).toBe(429);
+      expect(s3.body.error.code).toBe("RATE_LIMIT_EXCEEDED");
+    });
+  });
+
+  describe("16. Scoped Double-Submit CSRF Protection", () => {
+    it("enforces X-CSRF-Token on cookie-authenticated mutations while allowing Bearer and unauthenticated requests", async () => {
+      const csrfApp = createApp({
+        db,
+        rootDir: tempDir,
+        serveStatic: false,
+        env: {
+          ...process.env,
+          ANTIGRAVITY_GOOGLE_CLIENT_ID: "cid",
+          ANTIGRAVITY_GOOGLE_CLIENT_SECRET: "csec",
+        },
+      });
+      const auth = await createAuthenticatedSession(
+        csrfApp.locals.hubDb,
+        csrfApp.locals.secretStore,
+        { ownerId: "owner-csrf-1" },
+      );
+
+      // 1. Cookie-authenticated POST without X-CSRF-Token -> 403 CSRF_TOKEN_INVALID
+      const noCsrf = await request(csrfApp)
+        .post("/api/system/config")
+        .set("Cookie", auth.cookieHeader)
+        .send({ launch_cwd_mode: "workspace" });
+      expect(noCsrf.status).toBe(403);
+      expect(noCsrf.body.error.code).toBe("CSRF_TOKEN_INVALID");
+
+      // 2. Fetch CSRF token bound to session cookie
+      const agent = request.agent(csrfApp);
+      const csrfRes = await agent
+        .get("/api/auth/csrf")
+        .set("Cookie", auth.cookieHeader);
+      expect(csrfRes.status).toBe(200);
+      const csrfToken = csrfRes.body.csrfToken;
+      expect(csrfToken).toBeTruthy();
+
+      // 3. Cookie-authenticated POST with mismatched X-CSRF-Token -> 403 CSRF_TOKEN_INVALID
+      const badCsrf = await agent
+        .post("/api/system/config")
+        .set("Cookie", auth.cookieHeader)
+        .set("X-CSRF-Token", "tampered-token")
+        .send({ launch_cwd_mode: "workspace" });
+      expect(badCsrf.status).toBe(403);
+      expect(badCsrf.body.error.code).toBe("CSRF_TOKEN_INVALID");
+
+      // 4. Cookie-authenticated POST with valid X-CSRF-Token -> 200
+      const okCsrf = await agent
+        .post("/api/system/config")
+        .set("Cookie", auth.cookieHeader)
+        .set("X-CSRF-Token", csrfToken)
+        .send({ launch_cwd_mode: "workspace" });
+      expect(okCsrf.status).toBe(200);
+
+      // 5. Authorization: Bearer POST without X-CSRF-Token -> 200 (Electron flow preserved)
+      const bearerPost = await request(csrfApp)
+        .post("/api/system/config")
+        .set("Authorization", `Bearer ${auth.token}`)
+        .send({ launch_cwd_mode: "workspace" });
+      expect(bearerPost.status).toBe(200);
+
+      // 6. Unauthenticated POST (no agy_session cookie) without X-CSRF-Token -> passes CSRF check
+      const unauthTx = await request(csrfApp)
+        .post("/api/auth/tx")
+        .send({ mode: "electron" });
+      expect(unauthTx.status).toBe(201);
+    });
   });
 });

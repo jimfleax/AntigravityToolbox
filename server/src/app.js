@@ -2,6 +2,9 @@ import express from "express";
 import cors from "cors";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
+import rateLimit from "express-rate-limit";
+import { doubleCsrf } from "csrf-csrf";
+import crypto from "node:crypto";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -12,7 +15,13 @@ import { createSyncRouter } from "./routes/syncRoutes.js";
 import { createRestoreRouter } from "./routes/restoreRoutes.js";
 import { createRestorePlanStore } from "./services/restore/restorePlanStore.js";
 import { authMiddleware } from "./middleware/authMiddleware.js";
-import { createRateLimiters } from "./middleware/rateLimitMiddleware.js";
+import { SESSION_COOKIE_NAME } from "./services/authService.js";
+import {
+  createApiRateLimitOptions,
+  createAuthRateLimitOptions,
+  createTxPollRateLimitOptions,
+  createSensitiveRateLimitOptions,
+} from "./middleware/rateLimitMiddleware.js";
 import { getHubDb, openHubDb } from "./db/hubConnection.js";
 import { getAntigravityPaths } from "./config/paths.js";
 import { createSecretStore } from "./utils/secretStore.js";
@@ -244,16 +253,65 @@ export function createApp(dependencies = {}) {
     app.use(morgan("dev"));
   }
 
-  const {
-    apiLimiter,
-    apiRouterLimiter,
-    authLimiter,
-    txPollLimiter,
-    sensitiveLimiter,
-  } = createRateLimiters(dependencies.rateLimit);
+  const fallbackCsrfSecretBytes = crypto.randomBytes(32);
+  const { doubleCsrfProtection } = doubleCsrf({
+    cookieName: "agy_csrf",
+    cookieOptions: {
+      sameSite: "lax",
+      path: "/",
+      httpOnly: true,
+      secure: false,
+    },
+    getSecret: (req) => {
+      const bytes =
+        req?.app?.locals?.secretStore?.getAuthSecretBytes?.() ||
+        dependencies?.secretStore?.getAuthSecretBytes?.() ||
+        fallbackCsrfSecretBytes;
+      return Buffer.from(bytes).toString("hex");
+    },
+    getSessionIdentifier: (req) =>
+      typeof req.cookies?.[SESSION_COOKIE_NAME] === "string" &&
+      req.cookies[SESSION_COOKIE_NAME]
+        ? req.cookies[SESSION_COOKIE_NAME]
+        : "anonymous",
+    getCsrfTokenFromRequest: (req) => req.headers["x-csrf-token"],
+    errorConfig: {
+      statusCode: 403,
+      message: "Invalid or missing CSRF token",
+      code: "CSRF_TOKEN_INVALID",
+    },
+    skipCsrfProtection: (req) => {
+      const auth = req.headers?.authorization;
+      if (
+        typeof auth === "string" &&
+        /^bearer\s/i.test(auth) &&
+        auth.slice(6).trim().length > 0
+      ) {
+        return true;
+      }
+      return !req.cookies?.[SESSION_COOKIE_NAME];
+    },
+  });
 
-  // Enforce Hub rate limiting and authentication on /api/* routes
+  const rateLimitOverrides =
+    dependencies.rateLimit && typeof dependencies.rateLimit === "object"
+      ? dependencies.rateLimit
+      : {};
+  const apiLimiter = rateLimit(createApiRateLimitOptions(rateLimitOverrides));
+  const apiRouterLimiter = rateLimit(
+    createApiRateLimitOptions(rateLimitOverrides),
+  );
+  const authLimiter = rateLimit(createAuthRateLimitOptions(rateLimitOverrides));
+  const txPollLimiter = rateLimit(
+    createTxPollRateLimitOptions(rateLimitOverrides),
+  );
+  const sensitiveLimiter = rateLimit(
+    createSensitiveRateLimitOptions(rateLimitOverrides),
+  );
+
+  // Enforce Hub rate limiting, scoped double-submit CSRF, and authentication on /api/* routes
   app.use("/api", apiLimiter);
+  app.use("/api", doubleCsrfProtection);
   app.use("/api", authMiddleware);
 
   // 1. Health check endpoint
@@ -272,7 +330,10 @@ export function createApp(dependencies = {}) {
   );
   app.use(
     "/api/integrations",
-    createIntegrationRouter({ resolveDriveAdapter }),
+    createIntegrationRouter({
+      resolveDriveAdapter,
+      rateLimiter: sensitiveLimiter,
+    }),
   );
   app.use(
     "/api",

@@ -4,9 +4,11 @@ import { pipeline } from "node:stream/promises";
 
 export const SALT_LENGTH = 64;
 export const IV_LENGTH = 16;
+export const COOKIE_IV_LENGTH = 12;
 export const TAG_LENGTH = 16;
 export const KEY_LENGTH = 32;
 export const ALGORITHM = "aes-256-gcm";
+export const COOKIE_SEAL_PREFIX = "enc.v1.";
 export const CANARY_PLAINTEXT = "antigravity-hub-canary-v1";
 
 function createCryptoError(code, message) {
@@ -237,5 +239,86 @@ export async function decryptFileAes256Gcm(srcPath, destPath, passphrase) {
     fs.rmSync(tmpDest, { force: true });
     fs.rmSync(destPath, { force: true });
     throw createCryptoError("CRYPTO_DECRYPT_ERROR", "Failed to decrypt file.");
+  }
+}
+
+function deriveCookieSealKey(secretBytes) {
+  if (
+    !(Buffer.isBuffer(secretBytes) || secretBytes instanceof Uint8Array) ||
+    secretBytes.length === 0
+  ) {
+    throw createCryptoError(
+      "CRYPTO_KEY_MISSING",
+      "Cookie sealing key is missing or empty.",
+    );
+  }
+  return crypto
+    .createHash("sha256")
+    .update("agy-cookie-seal-v1")
+    .update(secretBytes)
+    .digest();
+}
+
+/**
+ * Seals a cookie plaintext string with AES-256-GCM using a fast SHA-256 derived key.
+ * @param {string} plaintext
+ * @param {Buffer|Uint8Array} secretBytes
+ * @returns {string} "enc.v1.<base64url>" of [iv(12) || authTag(16) || ciphertext]
+ */
+export function sealCookieValue(plaintext, secretBytes) {
+  const key = deriveCookieSealKey(secretBytes);
+  if (typeof plaintext !== "string") {
+    throw createCryptoError(
+      "CRYPTO_ENCRYPT_ERROR",
+      "Cookie plaintext must be a string.",
+    );
+  }
+  const iv = crypto.randomBytes(COOKIE_IV_LENGTH);
+  const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
+  const encrypted = Buffer.concat([
+    cipher.update(plaintext, "utf8"),
+    cipher.final(),
+  ]);
+  const authTag = cipher.getAuthTag();
+  const payload = Buffer.concat([iv, authTag, encrypted]).toString("base64url");
+  return `${COOKIE_SEAL_PREFIX}${payload}`;
+}
+
+/**
+ * Unseals an "enc.v1." cookie value. Returns null on non-prefixed, malformed, tampered, or wrong-key values.
+ * @param {unknown} sealed
+ * @param {Buffer|Uint8Array} secretBytes
+ * @returns {string|null}
+ */
+export function unsealCookieValue(sealed, secretBytes) {
+  const key = deriveCookieSealKey(secretBytes);
+  if (typeof sealed !== "string" || !sealed.startsWith(COOKIE_SEAL_PREFIX)) {
+    return null;
+  }
+  const encoded = sealed.slice(COOKIE_SEAL_PREFIX.length);
+  if (!encoded || !/^[A-Za-z0-9_-]+$/.test(encoded)) {
+    return null;
+  }
+
+  const data = Buffer.from(encoded, "base64url");
+  const minLength = COOKIE_IV_LENGTH + TAG_LENGTH;
+  if (data.length < minLength) {
+    return null;
+  }
+
+  const iv = data.subarray(0, COOKIE_IV_LENGTH);
+  const authTag = data.subarray(COOKIE_IV_LENGTH, minLength);
+  const ciphertext = data.subarray(minLength);
+
+  try {
+    const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
+    decipher.setAuthTag(authTag);
+    const decrypted = Buffer.concat([
+      decipher.update(ciphertext),
+      decipher.final(),
+    ]);
+    return decrypted.toString("utf8");
+  } catch {
+    return null;
   }
 }

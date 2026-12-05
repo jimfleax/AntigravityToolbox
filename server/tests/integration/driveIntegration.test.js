@@ -8,7 +8,7 @@ import {
   createAuthedAgent,
 } from "../helpers/testAuth.js";
 import { createFakeDriveAdapter } from "../helpers/fakeDriveAdapter.js";
-import { decrypt, encrypt } from "../../src/utils/crypto.js";
+import { decrypt, encrypt, sha256Hex } from "../../src/utils/crypto.js";
 
 function extractCookieValue(setCookieHeaders, cookieName) {
   const list = Array.isArray(setCookieHeaders)
@@ -109,8 +109,27 @@ describe("Google Drive Integration Routes (/api/integrations/google-drive*)", ()
       "agy_integration_state",
     );
     expect(stateCookie).toBeTruthy();
+    expect(stateCookie.startsWith("enc.v1.")).toBe(true);
+
+    const txRow = hubDb.get(
+      "SELECT state, tx_secret_hash FROM oauth_transactions WHERE owner_id = ? AND flow = 'drive'",
+      auth.ownerId,
+    );
+    expect(txRow).toBeTruthy();
+    expect(stateCookie).not.toContain(txRow.state);
+    expect(txRow.tx_secret_hash).not.toBe(sha256Hex(txRow.state));
 
     const stateParam = location.searchParams.get("state");
+    // Tampered state cookie must fail cleanly
+    const tamperedCookie = `${stateCookie.slice(0, -1)}${stateCookie.endsWith("A") ? "B" : "A"}`;
+    const tamperedCbRes = await request(app)
+      .get(
+        `/api/integrations/google-drive/callback?code=auth-code-1&state=${encodeURIComponent(stateParam)}`,
+      )
+      .set("Cookie", `agy_integration_state=${tamperedCookie}`);
+    expect(tamperedCbRes.status).toBe(302);
+    expect(tamperedCbRes.headers.location).toContain("drive_error=drive_failed_state");
+
     const cbRes = await request(app)
       .get(
         `/api/integrations/google-drive/callback?code=auth-code-1&state=${encodeURIComponent(stateParam)}`,
@@ -380,6 +399,15 @@ describe("Google Drive Integration Routes (/api/integrations/google-drive*)", ()
     expect(okRes.status).toBe(302);
     expect(okRes.headers.location).toBe(
       "/sync?tab=backup&drive_error=oauth_not_configured",
+    );
+
+    // Unknown route path is mapped to "/" by the static route allowlist
+    const unknownRouteRes = await agent.get(
+      "/api/integrations/google-drive?redirectTo=%2Funknown-route%3Ftab%3D1",
+    );
+    expect(unknownRouteRes.status).toBe(302);
+    expect(unknownRouteRes.headers.location).toBe(
+      "/?tab=1&drive_error=oauth_not_configured",
     );
   });
 });
