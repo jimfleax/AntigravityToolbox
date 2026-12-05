@@ -41,7 +41,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test": "npm --prefix server test && npm --prefix client test && npm run test:electron",
-    "test:electron": "node --test electron/tests/smoke.test.js",
+    "test:electron": "node --test electron/tests/smoke.test.js electron/tests/dependencySecurity.test.js",
     "test:coverage": "npm --prefix server run test:coverage"
   },
   "build": {
@@ -182,6 +182,7 @@
     "wait-on": "^9.5.1"
   },
   "overrides": {
-    "minimatch@>=7.0.0 <11.0.1": "^11.0.1"
+    "minimatch@>=7.0.0 <11.0.10": "^11.0.10",
+    "tar": "^8.1.3"
   }
 }
