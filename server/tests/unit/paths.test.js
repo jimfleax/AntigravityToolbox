@@ -69,12 +69,17 @@ describe("Paths Configuration (server/src/config/paths.js)", () => {
 
   it("should respect ANTIGRAVITY_DATA_DIR environment variable", () => {
     const customRoot = "/var/custom/antigravity";
+    const resolvedCustomRoot = path.resolve(customRoot);
     process.env.ANTIGRAVITY_DATA_DIR = customRoot;
 
     const paths = getAntigravityPaths();
-    expect(paths.geminiRoot).toBe(customRoot);
+    expect(paths.geminiRoot).toBe(resolvedCustomRoot);
     expect(paths.cli.summariesDb).toBe(
-      path.join(customRoot, "antigravity-cli", "conversation_summaries.db"),
+      path.join(
+        resolvedCustomRoot,
+        "antigravity-cli",
+        "conversation_summaries.db",
+      ),
     );
   });
 
@@ -83,7 +88,7 @@ describe("Paths Configuration (server/src/config/paths.js)", () => {
     const explicitRoot = "/var/explicit-override";
 
     const paths = getAntigravityPaths(explicitRoot);
-    expect(paths.geminiRoot).toBe(explicitRoot);
+    expect(paths.geminiRoot).toBe(path.resolve(explicitRoot));
   });
 
   it("should correctly resolve conversation file subpaths", () => {

@@ -217,7 +217,16 @@ describe("System Service (server/src/services/systemService.js)", () => {
         xdgTerminalsListPath: xdgList,
       });
 
-      expect(result.available).toEqual(["ghostty", "kitty"]);
+      if (process.platform === "win32") {
+        // Windows NTFS does not enforce POSIX 0o644 vs 0o755 execute bits,
+        // but directories must still be ignored and xdg-terminals.list honored.
+        expect(result.available).not.toContain("ptyxis");
+        expect(result.available).toEqual(
+          expect.arrayContaining(["ghostty", "kitty"]),
+        );
+      } else {
+        expect(result.available).toEqual(["ghostty", "kitty"]);
+      }
       expect(result.detected).toBe("kitty");
       expect(result.source).toBe("xdg-terminals.list");
     });

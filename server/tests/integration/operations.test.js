@@ -603,7 +603,7 @@ describe("Operations Service (server/src/services/operationsService.js)", () => 
         platform: "linux",
       });
       expect(mockSpawn.mock.calls[4][1]).toEqual([
-        `--working-directory=${tempDir}`,
+        `--working-directory=${fs.realpathSync(tempDir)}`,
       ]);
     });
   });

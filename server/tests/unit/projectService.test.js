@@ -68,6 +68,9 @@ describe("Project & Workspace Service (server/src/services/projectService.js)", 
     expect(normalizeWorkspaceUri("file:///home/user/my%20cool%20project")).toBe(
       "/home/user/my cool project",
     );
+    expect(normalizeWorkspaceUri("file:///C:/Users/dev/my-project/")).toBe(
+      "C:\\Users\\dev\\my-project",
+    );
   });
 
   it("should parse JSON array strings and raw arrays of workspace URIs", () => {

@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import {
   createElectronSecretProvider,
@@ -11,6 +12,7 @@ import {
   isAllowedLocalAppNavigation,
 } from "../securityBridge.js";
 
+const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, "../..");
@@ -65,16 +67,11 @@ test("securityBridge: URL and navigation allowlists block non-http(s) and extern
 });
 
 test("electron --smoke-test boots embedded server, creates hub.db, and exits cleanly with no WAL/SHM locks", () => {
-  const electronBin = path.join(
-    projectRoot,
-    "node_modules",
-    ".bin",
-    "electron",
-  );
+  const electronBin = require("electron");
   assert.equal(
     fs.existsSync(electronBin),
     true,
-    "Electron binary must exist in node_modules/.bin/electron",
+    "Electron binary must exist in node_modules/electron",
   );
 
   const tmpAgyDir = fs.mkdtempSync(

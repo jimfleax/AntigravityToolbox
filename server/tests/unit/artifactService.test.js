@@ -302,7 +302,9 @@ describe("Artifact Service - Global Catalog & Content Reader", () => {
         rootDir: tempDir,
       });
       expect(res.targetPath).toBe(
-        path.join(cliBrainDir, "conv-root-1", "scratch", "flowchart.png"),
+        fs.realpathSync(
+          path.join(cliBrainDir, "conv-root-1", "scratch", "flowchart.png"),
+        ),
       );
       expect(res.mimeType).toBe("image/png");
     });

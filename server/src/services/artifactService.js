@@ -189,7 +189,7 @@ export function resolveSafeArtifactPath(conversationId, relativePath, rootDir) {
   return {
     brainDir: canonicalBrain,
     targetPath: realTarget,
-    relativePath: path.relative(canonicalBrain, realTarget),
+    relativePath: path.relative(canonicalBrain, realTarget).split(path.sep).join("/"),
   };
 }
 
@@ -214,11 +214,12 @@ export function getConversationMeta(db, conversationId, paths) {
       if (row) {
         const projectsJson = loadProjectsJson(paths?.projectsJson);
         let wsPath = resolveWorkspacePath(row.workspace_uris);
+        const normalizedWs = wsPath ? wsPath.replaceAll("\\", "/") : "";
 
         if (
           (!wsPath ||
-            wsPath.includes("/worktrees/") ||
-            wsPath.includes("/brain/")) &&
+            normalizedWs.includes("/worktrees/") ||
+            normalizedWs.includes("/brain/")) &&
           row.parent_conversation_id
         ) {
           const parentRow = db

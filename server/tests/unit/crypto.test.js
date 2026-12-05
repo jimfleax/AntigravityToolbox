@@ -230,18 +230,22 @@ describe("crypto.js & secretStore.js", () => {
 
       const keyPath = path.join(tmpDir, "antigravity-hub", "master.key");
       const stat = fs.lstatSync(keyPath);
-      expect(stat.mode & 0o077).toBe(0);
+      if (process.platform !== "win32") {
+        expect(stat.mode & 0o077).toBe(0);
+      }
 
       // Re-reading yields same key
       const storeAgain = createSecretStore({ rootDir: tmpDir, env: {} });
       expect(storeAgain.getMasterKey()).toBe(key);
 
-      // Insecure permissions 0644 rejected
-      fs.chmodSync(keyPath, 0o644);
-      const storeInsecure = createSecretStore({ rootDir: tmpDir, env: {} });
-      expect(() => storeInsecure.getMasterKey()).toThrowError(
-        /INSECURE_KEYFILE_PERMISSIONS/,
-      );
+      // Insecure permissions 0644 rejected (POSIX filesystems only)
+      if (process.platform !== "win32") {
+        fs.chmodSync(keyPath, 0o644);
+        const storeInsecure = createSecretStore({ rootDir: tmpDir, env: {} });
+        expect(() => storeInsecure.getMasterKey()).toThrowError(
+          /INSECURE_KEYFILE_PERMISSIONS/,
+        );
+      }
 
       // Symlink rejected
       fs.unlinkSync(keyPath);

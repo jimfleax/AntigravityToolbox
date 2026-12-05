@@ -37,8 +37,11 @@ export function resolveConversationWorkspace(
 ) {
   if (!row) return null;
   let ws = resolveWorkspacePathFn(row.workspace_uris);
+  const normalizedWs = ws ? ws.replaceAll("\\", "/") : "";
   if (
-    (!ws || ws.includes("/worktrees/") || ws.includes("/brain/")) &&
+    (!ws ||
+      normalizedWs.includes("/worktrees/") ||
+      normalizedWs.includes("/brain/")) &&
     row.parent_conversation_id &&
     rootWorkspaces instanceof Map
   ) {

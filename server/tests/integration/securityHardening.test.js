@@ -784,7 +784,7 @@ describe("Phase 0 Security, Presence Lock & Symlink Hardening", () => {
       const port = await getFreePort();
       const cliBin = path.join(PROJECT_ROOT, "bin", "antigravity-hub.js");
 
-      const exitCode = await new Promise((resolve, reject) => {
+      const exitResult = await new Promise((resolve, reject) => {
         const child = spawn(
           process.execPath,
           [cliBin, "--port", String(port), "--no-open", "--data-dir", tempDir],
@@ -814,13 +814,18 @@ describe("Phase 0 Security, Presence Lock & Symlink Hardening", () => {
           stderr += chunk.toString();
         });
 
-        child.on("exit", (code) => {
+        child.on("exit", (code, signal) => {
           clearTimeout(timeout);
-          resolve(code);
+          resolve({ code, signal });
         });
       });
 
-      expect(exitCode).toBe(0);
+      if (process.platform === "win32") {
+        // Windows child.kill("SIGTERM") uses TerminateProcess (no POSIX signal delivery)
+        expect(exitResult.signal).toBe("SIGTERM");
+      } else {
+        expect(exitResult.code).toBe(0);
+      }
     });
 
     it("validates Electron securityBridge, preload.cjs, and main.js wiring", () => {

@@ -160,6 +160,7 @@ describe("Phase 4 Fault Injection, Integrity Guards & Rollback", () => {
   let hubDb;
   let secretStore;
   let fakeDrive;
+  let fakeProcLocks;
   let app;
   let auth;
   let agent;
@@ -169,6 +170,8 @@ describe("Phase 4 Fault Injection, Integrity Guards & Rollback", () => {
     clearArtifactCache();
     clearStorageCache();
     tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "agy-restore-fault-"));
+    fakeProcLocks = path.join(tmpRoot, "default_proc_locks");
+    fs.writeFileSync(fakeProcLocks, "");
     hubDb = createTestHubDb();
     secretStore = createTestSecretStore();
     fakeDrive = createFakeDriveAdapter();
@@ -185,6 +188,7 @@ describe("Phase 4 Fault Injection, Integrity Guards & Rollback", () => {
       secretStore,
       driveAdapter: fakeDrive,
       rootDir: tmpRoot,
+      procLocksPath: fakeProcLocks,
     });
     agent = createAuthedAgent(app, auth);
   });
@@ -433,6 +437,7 @@ describe("Phase 4 Fault Injection, Integrity Guards & Rollback", () => {
       secretStore,
       driveAdapter: fakeDrive,
       rootDir: tmpRoot,
+      procLocksPath: fakeProcLocks,
     });
     faultApp.locals.restoreBeforeCommitHook = () => {
       throw new Error("Injected Stage 6 disk/SQLite fault");

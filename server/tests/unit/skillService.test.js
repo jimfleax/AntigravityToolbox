@@ -358,7 +358,7 @@ description: A sample test skill
       expect(result.name).toBe("sample-skill");
       expect(result.description).toBe("A sample test skill");
       expect(result.source).toBe("user");
-      expect(result.path).toBe(skillPath);
+      expect(result.path).toBe(fs.realpathSync(skillPath));
       expect(result.content).toContain("# Sample Instructions");
       expect(result.size).toBeGreaterThan(0);
       expect(result.modified_at).toBeDefined();
@@ -369,7 +369,7 @@ description: A sample test skill
         rootDir: tempDir,
       });
       expect(result.name).toBe("sample-skill");
-      expect(result.path).toBe(skillPath);
+      expect(result.path).toBe(fs.realpathSync(skillPath));
       expect(result.content).toContain("# Sample Instructions");
     });
 

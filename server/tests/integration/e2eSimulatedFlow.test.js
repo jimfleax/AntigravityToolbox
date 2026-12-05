@@ -470,11 +470,13 @@ describe("Phase 5 Real-HTTP Simulated E2E Flow", () => {
     expect(sessionRes.body.authenticated).toBe(true);
     expect(sessionRes.body.user.email).toBe("e2e@example.com");
 
-    // Verify master.key 0600 permissions
+    // Verify master.key 0600 permissions on POSIX filesystems
     const keyStat = fs.statSync(
       path.join(tmpRoot, "antigravity-hub", "master.key"),
     );
-    expect(keyStat.mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32") {
+      expect(keyStat.mode & 0o777).toBe(0o600);
+    }
 
     // 4. Electron OAuth Sign-In transaction (tx -> callback -> poll -> claim)
     const txRes = await request(baseUrl).post("/api/auth/tx").send({});

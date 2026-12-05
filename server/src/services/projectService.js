@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { PATHS, getAntigravityPaths } from "../config/paths.js";
 import {
   buildRootWorkspaceMap,
@@ -36,36 +35,81 @@ export function loadProjectsJson(projectsJsonPath = PATHS.projectsJson) {
   return { projects: loadProjectsMap(projectsJsonPath) };
 }
 
+function isWindowsLikePath(p) {
+  return /^[A-Za-z]:(?:[\\/]|$)|^\\\\/.test(p);
+}
+
+function getRelativePathForPair(fromPath, toPath) {
+  if (fromPath.startsWith("/") && toPath.startsWith("/")) {
+    return path.posix.relative(fromPath, toPath);
+  }
+  if (isWindowsLikePath(fromPath) && isWindowsLikePath(toPath)) {
+    return path.win32.relative(fromPath, toPath);
+  }
+  return path.relative(fromPath, toPath);
+}
+
+function trimTrailingSeparator(normalized, isWinPath) {
+  if (isWinPath) {
+    // Keep drive root like C:\ and UNC root
+    if (/^[A-Za-z]:\\$/.test(normalized)) return normalized;
+    if (normalized.length > 1 && normalized.endsWith("\\")) {
+      return normalized.slice(0, -1);
+    }
+    return normalized;
+  }
+  if (normalized.length > 1 && normalized.endsWith("/")) {
+    return normalized.slice(0, -1);
+  }
+  return normalized;
+}
+
 /**
  * Normalizes a file:/// URI or directory string into a clean absolute path.
+ * Preserves POSIX paths (e.g. from Linux/macOS backups) even when running on Windows.
  * @param {string} uri
  * @returns {string}
  */
 export function normalizeWorkspaceUri(uri) {
   if (!uri || typeof uri !== "string") return "";
   const trimmed = uri.trim();
-  let diskPath;
 
   if (trimmed.startsWith("file://")) {
     try {
-      diskPath = fileURLToPath(trimmed);
+      const parsed = new URL(trimmed);
+      const decodedPathname = decodeURIComponent(parsed.pathname);
+      // UNC path: file://server/share/...
+      if (parsed.hostname) {
+        const winPath = path.win32.normalize(
+          `\\\\${parsed.hostname}${decodedPathname.replaceAll("/", "\\")}`,
+        );
+        return trimTrailingSeparator(winPath, true);
+      }
+      // Windows drive URI: file:///C:/...
+      if (/^\/[A-Za-z]:(?:\/|$)/.test(decodedPathname)) {
+        const winPath = path.win32.normalize(decodedPathname.slice(1));
+        return trimTrailingSeparator(winPath, true);
+      }
+      // POSIX file:///home/user/... URI
+      return trimTrailingSeparator(path.posix.normalize(decodedPathname), false);
     } catch {
-      // Fallback manual strip and decode
-      diskPath = decodeURIComponent(trimmed.replace(/^file:\/\//, ""));
+      const stripped = decodeURIComponent(trimmed.replace(/^file:\/\//, ""));
+      if (isWindowsLikePath(stripped) || stripped.includes("\\")) {
+        return trimTrailingSeparator(path.win32.normalize(stripped), true);
+      }
+      return trimTrailingSeparator(path.posix.normalize(stripped), false);
     }
-  } else {
-    diskPath = trimmed;
   }
 
-  // Normalize path separators and remove trailing slash (except root)
-  const normalized = path.normalize(diskPath);
-  if (
-    normalized.length > 1 &&
-    (normalized.endsWith("/") || normalized.endsWith("\\"))
-  ) {
-    return normalized.slice(0, -1);
+  if (isWindowsLikePath(trimmed) || (!trimmed.startsWith("/") && trimmed.includes("\\"))) {
+    return trimTrailingSeparator(path.win32.normalize(trimmed), true);
   }
-  return normalized;
+  if (trimmed.startsWith("/")) {
+    return trimTrailingSeparator(path.posix.normalize(trimmed), false);
+  }
+
+  const normalized = path.normalize(trimmed);
+  return trimTrailingSeparator(normalized, normalized.includes("\\"));
 }
 
 /**
@@ -135,12 +179,14 @@ export function resolveProjectName(
   if (workspacePath) {
     if (map[workspacePath]) return map[workspacePath];
     for (const [configuredPath, slug] of Object.entries(map)) {
-      const relative = path.relative(configuredPath, workspacePath);
-      if (!relative.startsWith("..") && !path.isAbsolute(relative)) {
+      const relative = getRelativePathForPair(configuredPath, workspacePath);
+      if (!relative.startsWith("..") && !path.isAbsolute(relative) && !path.posix.isAbsolute(relative)) {
         return slug;
       }
     }
-    const base = path.basename(workspacePath);
+    const base = workspacePath.startsWith("/")
+      ? path.posix.basename(workspacePath)
+      : path.basename(workspacePath);
     if (
       base &&
       !base.startsWith("subagent-") &&
@@ -192,8 +238,8 @@ export function resolveProject(workspaceUrisInput, options = {}) {
 
   // 2. Parent directory match in projects.json
   for (const [configuredPath, slug] of Object.entries(projectsMap)) {
-    const relative = path.relative(configuredPath, primaryPath);
-    if (!relative.startsWith("..") && !path.isAbsolute(relative)) {
+    const relative = getRelativePathForPair(configuredPath, primaryPath);
+    if (!relative.startsWith("..") && !path.isAbsolute(relative) && !path.posix.isAbsolute(relative)) {
       return {
         slug,
         name: slug,
@@ -206,7 +252,11 @@ export function resolveProject(workspaceUrisInput, options = {}) {
 
   // 3. Fallback to folder name
   const folderName =
-    path.basename(primaryPath) || projectIdFallback || "unknown-project";
+    (primaryPath.startsWith("/")
+      ? path.posix.basename(primaryPath)
+      : path.basename(primaryPath)) ||
+    projectIdFallback ||
+    "unknown-project";
   const cleanSlug = slugify(folderName) || "unknown-project";
 
   return {

@@ -168,6 +168,26 @@ describe("Server Structural Seams & Bugfixes", () => {
     expect(resolveConversationWorkspace(rows[1], rootMap)).toBe(
       "/workspace/core",
     );
+
+    const winRows = [
+      {
+        conversation_id: "p2",
+        nesting_depth: 0,
+        workspace_uris: JSON.stringify(["file:///C:/workspace/core"]),
+      },
+      {
+        conversation_id: "c2",
+        nesting_depth: 1,
+        parent_conversation_id: "p2",
+        workspace_uris: JSON.stringify([
+          "file:///C:/workspace/core/worktrees/x",
+        ]),
+      },
+    ];
+    const winRootMap = buildRootWorkspaceMap(winRows);
+    expect(resolveConversationWorkspace(winRows[1], winRootMap)).toBe(
+      "C:\\workspace\\core",
+    );
   });
 
   it("ALLOWED_ARTIFACT_CATEGORIES exposes all 6 canonical categories", () => {

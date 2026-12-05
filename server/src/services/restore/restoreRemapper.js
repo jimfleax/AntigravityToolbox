@@ -110,10 +110,22 @@ export function remapPath(targetPath, pathRemaps = []) {
     if (targetPath === fromPrefix) {
       return toPrefix;
     }
-    const boundary = fromPrefix === "/" ? "/" : `${fromPrefix}/`;
+    const fromSep = fromPrefix.includes("\\") ? "\\" : "/";
+    const boundary =
+      fromPrefix === "/" || fromPrefix === "\\"
+        ? fromPrefix
+        : `${fromPrefix}${fromSep}`;
     if (targetPath.startsWith(boundary)) {
       const rest = targetPath.slice(fromPrefix.length);
-      return `${toPrefix}${rest}`;
+      const isWinTarget =
+        /^[A-Za-z]:(?:[\\/]|$)|^\\\\/.test(toPrefix) ||
+        toPrefix.includes("\\");
+      const normalizedRest = isWinTarget
+        ? rest.replaceAll("/", "\\")
+        : toPrefix.startsWith("/")
+          ? rest.replaceAll("\\", "/")
+          : rest;
+      return `${toPrefix}${normalizedRest}`;
     }
   }
   return targetPath;
@@ -190,9 +202,14 @@ export function detectUnmappedPrefixes({
     }
   }
 
+  const getParentDir = (p) =>
+    p.includes("\\") || /^[A-Za-z]:/.test(p)
+      ? path.win32.dirname(p)
+      : path.posix.dirname(p);
+
   const prefixSet = new Set();
   for (const mp of missingPaths) {
-    const parent = path.posix.dirname(mp);
+    const parent = getParentDir(mp);
     if (parent && parent !== ".") {
       prefixSet.add(parent);
     }
@@ -213,8 +230,11 @@ export function detectUnmappedPrefixes({
   );
 
   for (const mp of missingPaths) {
-    const base = path.basename(mp);
-    const fromPrefix = path.posix.dirname(mp);
+    const base =
+      mp.includes("\\") || /^[A-Za-z]:/.test(mp)
+        ? path.win32.basename(mp)
+        : path.posix.basename(mp);
+    const fromPrefix = getParentDir(mp);
     let toPrefix = null;
     if (localByBasename.has(base)) {
       toPrefix = path.dirname(localByBasename.get(base));

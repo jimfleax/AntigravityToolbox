@@ -60,7 +60,7 @@ describe("Storage Operations - openSystemDirectory & openDirectoryInTerminal", (
       expect(mockSpawn).toHaveBeenCalled();
       const [cmd, args, opts] = mockSpawn.mock.calls[0];
       expect(cmd).toBe("xdg-open");
-      expect(args).toEqual([tempDir]);
+      expect(args).toEqual([fs.realpathSync(tempDir)]);
       expect(opts.detached).toBe(true);
     });
   });
@@ -80,8 +80,9 @@ describe("Storage Operations - openSystemDirectory & openDirectoryInTerminal", (
       expect(result.success).toBe(true);
       expect(mockSpawn).toHaveBeenCalled();
       const [cmd, , opts] = mockSpawn.mock.calls[0];
+      const realTempDir = fs.realpathSync(tempDir);
       expect(cmd).toBe("kitty");
-      expect(opts.cwd).toBe(tempDir);
+      expect(opts.cwd).toBe(realTempDir);
     });
 
     it("passes --working-directory=<dir> when opening directory in ghostty", () => {
@@ -98,9 +99,10 @@ describe("Storage Operations - openSystemDirectory & openDirectoryInTerminal", (
       expect(result.success).toBe(true);
       expect(mockSpawn).toHaveBeenCalled();
       const [cmd, args, opts] = mockSpawn.mock.calls[0];
+      const realTempDir = fs.realpathSync(tempDir);
       expect(cmd).toBe("ghostty");
-      expect(args).toEqual([`--working-directory=${tempDir}`]);
-      expect(opts.cwd).toBe(tempDir);
+      expect(args).toEqual([`--working-directory=${realTempDir}`]);
+      expect(opts.cwd).toBe(realTempDir);
     });
   });
 });
