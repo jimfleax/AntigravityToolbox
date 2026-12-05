@@ -1,5 +1,5 @@
 import * as React from "react";
-import { m, useScroll, useSpring } from "framer-motion";
+import { m, useMotionValue, useScroll, useSpring } from "framer-motion";
 import { cn } from "../../lib/utils.js";
 import {
   EASE_OUT_EXPO,
@@ -8,6 +8,7 @@ import {
   useDocumentVisible,
   useSafeReducedMotion,
 } from "../../lib/motion.js";
+import { AntigravityIconBurst } from "./antigravity-icon-burst.jsx";
 
 export const STAGE_IDS = [
   { id: "top", label: "Intro", numeral: "01", accent: "#4285f4" },
@@ -318,6 +319,33 @@ function resolveStepFromDom(sectionRefs, stepRefs) {
   return hasMeasured ? bestStep : null;
 }
 
+function computeWorkflowProgressFromDom(sectionRefs, stepRefs, fallbackStep = 0) {
+  const fallback = clamp(fallbackStep / 2, 0, 1);
+  if (typeof window === "undefined") return fallback;
+  const vh = window.innerHeight || 800;
+
+  const wfEl = sectionRefs.get(3);
+  if (wfEl) {
+    const wfRect = wfEl.getBoundingClientRect();
+    const pinTravel = wfRect.height - vh;
+    if (pinTravel >= 180) {
+      return clamp(-wfRect.top / pinTravel, 0, 1);
+    }
+  }
+
+  const r0 = stepRefs.get(0)?.getBoundingClientRect?.();
+  const r2 = stepRefs.get(2)?.getBoundingClientRect?.();
+  if (r0 && r2 && r0.height > 0 && r2.height > 0) {
+    const topCenter = (r0.top + r0.bottom) / 2;
+    const botCenter = (r2.top + r2.bottom) / 2;
+    const span = Math.max(1, botCenter - topCenter);
+    const focalY = vh * 0.48;
+    return clamp((focalY - topCenter) / span, 0, 1);
+  }
+
+  return fallback;
+}
+
 export function ChoreographyProvider({ children }) {
   const prefersReducedMotion = useSafeReducedMotion();
   const documentVisible = useDocumentVisible();
@@ -406,6 +434,7 @@ export function ChoreographyProvider({ children }) {
     mass: 0.35,
     restDelta: 0.0005,
   });
+  const workflowProgress = useMotionValue(0);
 
   const markStageSettled = React.useCallback(
     (stageIndex) => {
@@ -416,7 +445,7 @@ export function ChoreographyProvider({ children }) {
         return { ...prev, settledStages: nextSettled };
       });
     },
-    [updateState],
+    [updateState, workflowProgress],
   );
 
   const remeasure = React.useCallback(() => {
@@ -530,7 +559,7 @@ export function ChoreographyProvider({ children }) {
         return { ...prev, bootPhase: nextBoot, settledStages: nextSettled };
       });
     },
-    [updateState],
+    [updateState, workflowProgress],
   );
 
   const setActiveStep = React.useCallback(
@@ -539,7 +568,7 @@ export function ChoreographyProvider({ children }) {
         prev.activeStep === stepIndex ? prev : { ...prev, activeStep: stepIndex },
       );
     },
-    [updateState],
+    [updateState, workflowProgress],
   );
 
   // Settle stages 1..4 strictly once emblem glide finishes
@@ -680,11 +709,22 @@ export function ChoreographyProvider({ children }) {
       }
 
       let nextStep = curr.activeStep;
-      if (nextStage === 3 && Date.now() > manualStepLockUntilRef.current) {
+      const stepLockExpired = Date.now() > manualStepLockUntilRef.current;
+      if (nextStage === 3 && stepLockExpired) {
         const domStep = resolveStepFromDom(sectionRefs.current, stepRefs.current);
         if (domStep !== null) {
           nextStep = domStep;
         }
+      }
+
+      if (stepLockExpired || nextStage === 3) {
+        workflowProgress.set(
+          computeWorkflowProgressFromDom(
+            sectionRefs.current,
+            stepRefs.current,
+            nextStep,
+          ),
+        );
       }
 
       updateState((prev) => {
@@ -709,7 +749,7 @@ export function ChoreographyProvider({ children }) {
         };
       });
     },
-    [updateState],
+    [updateState, workflowProgress],
   );
 
   // Single native passive scroll listener updating stage/step/visibility state cleanly
@@ -770,7 +810,7 @@ export function ChoreographyProvider({ children }) {
         });
       }
     },
-    [updateState],
+    [updateState, workflowProgress],
   );
 
   const scrollToStep = React.useCallback(
@@ -778,6 +818,7 @@ export function ChoreographyProvider({ children }) {
       if (typeof window === "undefined") return;
       const clamped = clamp(stepIndex, 0, 2);
       manualStepLockUntilRef.current = Date.now() + 750;
+      workflowProgress.set(clamped / 2);
       const curr = stateRef.current;
 
       updateState((prev) => {
@@ -838,7 +879,7 @@ export function ChoreographyProvider({ children }) {
         behavior: curr.prefersReducedMotion ? "auto" : "smooth",
       });
     },
-    [updateState],
+    [updateState, workflowProgress],
   );
 
   const subscribe = React.useCallback((listener) => {
@@ -855,6 +896,7 @@ export function ChoreographyProvider({ children }) {
       scrollY,
       scrollYProgress,
       smoothedProgress,
+      workflowProgress,
       setBootPhase,
       skipBootIntro,
       setActiveStep,
@@ -870,6 +912,7 @@ export function ChoreographyProvider({ children }) {
       scrollY,
       scrollYProgress,
       smoothedProgress,
+      workflowProgress,
       setBootPhase,
       skipBootIntro,
       setActiveStep,
@@ -1069,13 +1112,15 @@ export const ChoreoAnchor = React.memo(function ChoreoAnchor({
               }
               className="relative w-full h-full flex items-center justify-center"
             >
-              {/* Pure transparent icon surface */}
-              <img
-                src="/icon-512x512.png"
-                alt="Antigravity Toolbox emblem"
-                className="relative z-10 w-full h-full object-contain drop-shadow-xs select-none pointer-events-none"
-                draggable={false}
-              />
+              {/* Interactive transparent icon surface with size-adapted gas burst */}
+              <AntigravityIconBurst size={size} className="w-full h-full">
+                <img
+                  src="/icon-512x512.png"
+                  alt="Antigravity Toolbox emblem"
+                  className="relative z-10 w-full h-full object-contain drop-shadow-xs select-none pointer-events-none"
+                  draggable={false}
+                />
+              </AntigravityIconBurst>
 
               {showShadow && (
                 <m.div

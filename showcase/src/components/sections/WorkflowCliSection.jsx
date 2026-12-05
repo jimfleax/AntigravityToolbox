@@ -1,6 +1,6 @@
 import * as React from "react";
 import { m } from "framer-motion";
-import { Monitor, Terminal as TerminalIcon, CheckCircle2 } from "lucide-react";
+import { Monitor, Terminal as TerminalIcon } from "lucide-react";
 import { ElasticStepSlider } from "../ui/elastic-step-slider.jsx";
 import {
   useChoreoSelector,
@@ -14,6 +14,7 @@ import {
 } from "../ui/terminal.jsx";
 import { ModernCodeBlock } from "../ui/modern-code-block.jsx";
 import { AuroraBackground } from "../ui/aurora-background.jsx";
+import { DesktopWindowShowcase } from "../desktop-preview/DesktopWindowShowcase.jsx";
 import { cn } from "../../lib/utils.js";
 import { EASE_OUT_EXPO, ZERO_DURATION } from "../../lib/motion.js";
 
@@ -44,21 +45,6 @@ const WORKFLOW_STEPS = [
 const VIEW_MODES = [
   { id: "desktop", label: "Desktop App", icon: Monitor },
   { id: "cli", label: "CLI (antigravity-hub)", icon: TerminalIcon },
-];
-
-const DESKTOP_PLATFORMS = [
-  {
-    name: "Linux",
-    detail: "AppImage, .deb, .rpm, and portable tarballs",
-  },
-  {
-    name: "macOS",
-    detail: "Universal .dmg for Apple Silicon and Intel",
-  },
-  {
-    name: "Windows",
-    detail: "Standard installer and portable .exe",
-  },
 ];
 
 const TOGGLE_SPRING = {
@@ -98,16 +84,16 @@ export const WorkflowCliSection = React.memo(function WorkflowCliSection() {
       data-stage-settled={settled ? "true" : "false"}
       className="relative overflow-x-clip snap-start lg:snap-align-none lg:min-h-[250vh]"
     >
-      <div className="relative px-4 sm:px-6 py-20 sm:py-24 lg:sticky lg:top-0 lg:min-h-[100dvh] lg:flex lg:flex-col lg:justify-center lg:py-16">
+      <div className="relative px-4 sm:px-6 py-20 sm:py-24 lg:sticky lg:top-0 lg:min-h-[100dvh] lg:flex lg:flex-col lg:justify-center lg:py-12">
         <AuroraBackground
           variant="subtle"
           active={isVisible && !prefersReducedMotion}
           className="z-0"
         />
-        <div id="cli" className="max-w-5xl w-full mx-auto relative z-10">
+        <div id="cli" className="max-w-6xl w-full mx-auto relative z-10">
           <SectionReveal
             settled={settled}
-            className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 sm:mb-12 lg:mb-10"
+            className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 sm:mb-10 lg:mb-8"
           >
             <div>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-text-main">
@@ -158,20 +144,20 @@ export const WorkflowCliSection = React.memo(function WorkflowCliSection() {
             </div>
           </SectionReveal>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,380px)_1fr] gap-8 lg:gap-10 items-center">
             {/* Left: Shrunk Antigravity Emblem serves as the animated Step Slider Thumb */}
-            <div className="lg:col-span-5">
+            <div className="min-w-0">
               <ElasticStepSlider steps={WORKFLOW_STEPS} />
             </div>
 
-            {/* Right: Terminal or Desktop card enters cleanly after icon settles */}
+            {/* Right: Terminal or Desktop Window Replica enters cleanly after icon settles */}
             <m.div
               initial={prefersReducedMotion ? false : PANEL_INITIAL}
               animate={settled ? PANEL_SETTLED : PANEL_INITIAL}
               transition={
                 prefersReducedMotion ? ZERO_DURATION : PANEL_TRANSITION
               }
-              className="lg:col-span-7 space-y-5"
+              className="min-w-0 space-y-5"
             >
               {mode === "cli" ? (
                 <>
@@ -227,36 +213,16 @@ export const WorkflowCliSection = React.memo(function WorkflowCliSection() {
                   />
                 </>
               ) : (
-                <div className="rounded-xl border border-accent-blue-border/90 bg-white/80 backdrop-blur-md p-6 sm:p-7 shadow-sm space-y-5">
-                  <div className="space-y-1.5">
-                    <h3 className="text-lg font-bold text-text-main">
-                      Native Desktop Experience
-                    </h3>
-                    <p className="text-sm text-text-muted leading-relaxed">
-                      Includes a custom window title bar, keyboard shortcuts,
-                      right-click context menus, and instant local search across
-                      all major platforms.
-                    </p>
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                    <span className="text-xs font-medium text-text-main">
+                      Here&apos;s an interactive preview of the desktop app
+                    </span>
+                    <span className="text-[11px] font-mono text-text-muted">
+                      Click sidebar pages to explore
+                    </span>
                   </div>
-
-                  <div className="space-y-3">
-                    {DESKTOP_PLATFORMS.map((platform) => (
-                      <div
-                        key={platform.name}
-                        className="rounded-xl bg-surface-hover/70 border border-border-subtle px-4 py-3.5 flex items-center justify-between gap-3"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <CheckCircle2 className="h-4 w-4 text-presence-active shrink-0" />
-                          <span className="text-sm font-bold text-text-main">
-                            {platform.name}
-                          </span>
-                        </div>
-                        <span className="text-xs font-mono text-text-muted text-right">
-                          {platform.detail}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                  <DesktopWindowShowcase />
                 </div>
               )}
             </m.div>

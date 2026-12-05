@@ -632,9 +632,9 @@ export function SyncPage() {
         onContextMenu={handleModeStripContextMenu}
         className="rounded-xl border border-border-subtle bg-card p-2 sm:px-3 sm:py-2.5 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-3"
       >
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 w-full xl:w-auto">
           {/* Segmented Mode Pill */}
-          <div className="inline-flex rounded-lg border border-accent-blue-border/80 bg-accent-blue-surface/60 p-1">
+          <div className="flex flex-wrap sm:inline-flex w-full sm:w-auto gap-1 rounded-lg border border-accent-blue-border/80 bg-accent-blue-surface/60 p-1">
             {MODE_TABS.map((tab) => {
               const Icon = tab.icon;
               const active = mode === tab.id;
@@ -643,7 +643,7 @@ export function SyncPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setMode(tab.id)}
-                  className={`relative flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`relative flex-1 sm:flex-initial flex items-center justify-center gap-1.5 sm:gap-2 rounded-md px-2.5 sm:px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                     active
                       ? "text-white"
                       : "text-accent-blue/80 hover:text-accent-blue"
@@ -660,7 +660,7 @@ export function SyncPage() {
                       }
                     />
                   )}
-                  <Icon className="relative z-10 h-3.5 w-3.5" />
+                  <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" />
                   <span className="relative z-10">{tab.label}</span>
                 </button>
               );
@@ -668,11 +668,11 @@ export function SyncPage() {
           </div>
 
           {mode === "backup" && (
-            <div className="inline-flex items-center gap-1.5">
+            <div className="flex w-full sm:w-auto items-center gap-1.5">
               <Button
                 type="button"
                 size="sm"
-                className="h-8 text-xs"
+                className="h-8 text-xs flex-1 sm:flex-initial whitespace-nowrap"
                 variant={selectionMode === "all" ? "default" : "outline"}
                 onClick={() => setSelectionMode("all")}
               >
@@ -681,7 +681,7 @@ export function SyncPage() {
               <Button
                 type="button"
                 size="sm"
-                className="h-8 text-xs"
+                className="h-8 text-xs flex-1 sm:flex-initial whitespace-nowrap"
                 variant={selectionMode === "custom" ? "default" : "outline"}
                 onClick={() => setSelectionMode("custom")}
               >
@@ -691,7 +691,7 @@ export function SyncPage() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 xl:justify-end">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full xl:w-auto xl:justify-end">
           {syncConfigQuery.isLoading ? (
             <>
               <Skeleton className="h-8 w-40 rounded-lg" />
@@ -699,34 +699,38 @@ export function SyncPage() {
             </>
           ) : (
             <>
-              <div className="flex items-center gap-2 rounded-lg border border-accent-purple-border/80 bg-accent-purple-surface/35 px-2.5 py-1">
-                <Lock className="h-3.5 w-3.5 text-accent-purple" />
-                <label
-                  htmlFor="sync-encryption-switch"
-                  className="text-xs font-medium text-accent-purple cursor-pointer"
-                >
-                  Encrypt Backups
-                </label>
-                <Switch
-                  id="sync-encryption-switch"
-                  checked={syncConfig.encryptionEnabled}
-                  onCheckedChange={handleEncryptionToggle}
-                />
-                {syncConfig.encryptionEnabled && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="h-6 px-2 text-[11px]"
-                    onClick={() => setPassphraseDialogMode("setup")}
+              <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 rounded-lg border border-accent-purple-border/80 bg-accent-purple-surface/35 px-2.5 py-1.5 sm:py-1 w-full sm:w-auto">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-3.5 w-3.5 text-accent-purple shrink-0" />
+                  <label
+                    htmlFor="sync-encryption-switch"
+                    className="text-xs font-medium text-accent-purple cursor-pointer whitespace-nowrap"
                   >
-                    Change Passphrase
-                  </Button>
-                )}
+                    Encrypt Backups
+                  </label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="sync-encryption-switch"
+                    checked={syncConfig.encryptionEnabled}
+                    onCheckedChange={handleEncryptionToggle}
+                  />
+                  {syncConfig.encryptionEnabled && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-[11px] whitespace-nowrap"
+                      onClick={() => setPassphraseDialogMode("setup")}
+                    >
+                      Change Passphrase
+                    </Button>
+                  )}
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-medium text-accent-blue">
+              <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto">
+                <span className="text-xs font-medium text-accent-blue whitespace-nowrap">
                   Schedule:
                 </span>
                 <Select
@@ -734,7 +738,7 @@ export function SyncPage() {
                   onValueChange={handleScheduleChange}
                 >
                   <SelectTrigger
-                    className="h-8 w-[140px] text-xs bg-accent-blue-surface/25"
+                    className="h-8 w-full sm:w-[140px] text-xs bg-accent-blue-surface/25"
                     aria-label="Auto-backup schedule"
                   >
                     <SelectValue />
@@ -873,6 +877,7 @@ export function SyncPage() {
                   type="button"
                   onClick={handleStartBackupClick}
                   disabled={!isConnected || startingBackup}
+                  className="w-full sm:w-auto shrink-0 whitespace-nowrap"
                 >
                   {startingBackup ? "Starting..." : "Start Backup"}
                 </Button>

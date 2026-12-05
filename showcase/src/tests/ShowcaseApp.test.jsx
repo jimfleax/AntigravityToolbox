@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { LazyMotion, domMax } from "framer-motion";
 import App from "../App.jsx";
 import RotatingText from "../components/ui/rotating-text.jsx";
+import { AntigravityIconBurst } from "../components/ui/antigravity-icon-burst.jsx";
 import { mapRailRatioToRealRatio } from "../components/ui/magnetic-metro-rail.jsx";
 
 const FORBIDDEN_INTERNAL_ROUTE_RE =
@@ -365,8 +366,25 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
 
     const dotGrid = screen.getByTestId("dot-grid");
     expect(screen.queryByTestId("dot-grid-ripple")).not.toBeInTheDocument();
+
+    // Clicking a foreground component (e.g. heading or step card) must NOT trigger background ripple
+    fireEvent.pointerDown(
+      screen.getByRole("heading", { level: 1, name: /antigravity toolbox/i }),
+      { clientX: 160, clientY: 120 },
+    );
+    expect(screen.queryByTestId("dot-grid-ripple")).not.toBeInTheDocument();
+
+    fireEvent.pointerDown(screen.getByTestId("workflow-step-01"), {
+      clientX: 160,
+      clientY: 120,
+    });
+    expect(screen.queryByTestId("dot-grid-ripple")).not.toBeInTheDocument();
+
+    // Clicking the empty background DOES trigger the dotted ripple
     fireEvent.pointerDown(dotGrid, { clientX: 160, clientY: 120 });
-    expect(screen.getByTestId("dot-grid-ripple")).toBeInTheDocument();
+    const rippleEl = screen.getByTestId("dot-grid-ripple");
+    expect(rippleEl).toBeInTheDocument();
+    expect(rippleEl.tagName).toBe("CANVAS");
   });
 
   it("gates each section's component reveals strictly until after the emblem finishes settling", () => {
@@ -451,13 +469,19 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("updates ElasticStepSlider steps and switches workflow mode between CLI and Desktop App", async () => {
+  it("updates ElasticStepSlider steps, renders DesktopWindowShowcase with 7-page navigation, and switches to CLI mode", async () => {
     const user = userEvent.setup();
     render(<App />);
 
+    const step1 = screen.getByTestId("workflow-step-01");
     const step2 = screen.getByTestId("workflow-step-02");
+    const step3 = screen.getByTestId("workflow-step-03");
     await user.click(step2);
     expect(step2).toHaveAttribute("aria-pressed", "true");
+    expect(step2).toHaveAttribute("data-active", "true");
+    expect(step1).toHaveAttribute("aria-pressed", "false");
+    expect(step1).toHaveAttribute("data-active", "true");
+    expect(step3).toHaveAttribute("data-active", "false");
     expect(window.scrollTo).toHaveBeenCalled();
 
     const step2Notch = screen.getByTestId("choreo-anchor-3-step-1");
@@ -465,11 +489,54 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
       within(step2Notch).getByTestId("choreographed-emblem"),
     ).toHaveAttribute("data-active-step", "1");
 
-    // Desktop App is primary default tab
-    expect(screen.getByText("Native Desktop Experience")).toBeInTheDocument();
+    // Desktop App is primary default tab showing the replica Electron window
     expect(
-      screen.getByText("AppImage, .deb, .rpm, and portable tarballs"),
+      screen.getByText("Here's an interactive preview of the desktop app"),
     ).toBeInTheDocument();
+    const replica = screen.getByTestId("desktop-window-replica");
+    expect(replica).toBeInTheDocument();
+    expect(within(replica).getByTestId("desktop-window-titlebar")).toBeInTheDocument();
+    expect(within(replica).getByTestId("desktop-page-home")).toBeInTheDocument();
+    expect(within(replica).getByText("Good morning!")).toBeInTheDocument();
+    expect(within(replica).getByText("Jim Fleax")).toBeInTheDocument();
+    expect(within(replica).getByText("admin@jimfleax.in")).toBeInTheDocument();
+
+    // Non-functional TitleBar / action buttons stay disabled/preview-only
+    expect(
+      within(replica).getByRole("button", { name: /close window \(preview\)/i }),
+    ).toHaveAttribute("aria-disabled", "true");
+
+    // Sidebar navigation switches across all 7 desktop pages
+    const pageAssertions = [
+      ["conversations", "desktop-page-conversations"],
+      ["artifacts", "desktop-page-artifacts"],
+      ["skills", "desktop-page-skills"],
+      ["usage", "desktop-page-usage"],
+      ["sync", "desktop-page-sync"],
+      ["settings", "desktop-page-settings"],
+      ["home", "desktop-page-home"],
+    ];
+
+    for (const [pageId, pageTestId] of pageAssertions) {
+      const navBtn = within(replica).getByTestId(`desktop-nav-${pageId}`);
+      await user.click(navBtn);
+      expect(navBtn).toHaveAttribute("aria-current", "page");
+      expect(within(replica).getByTestId(pageTestId)).toBeInTheDocument();
+
+      if (pageId === "artifacts") {
+        const splitGrid = within(replica).getByTestId("artifacts-split-grid");
+        expect(splitGrid.className).toContain("items-start");
+        expect(splitGrid.className).not.toContain("items-stretch");
+        const listCol = within(replica).getByTestId("artifacts-list-column");
+        Array.from(listCol.children).forEach((card) => {
+          expect(card.className).not.toContain("h-full");
+        });
+      }
+      if (pageId === "sync") {
+        const controlsStrip = within(replica).getByTestId("sync-controls-strip");
+        expect(controlsStrip.className).toContain("flex-col");
+      }
+    }
 
     await user.click(
       screen.getByRole("button", { name: /cli \(antigravity-hub\)/i }),
@@ -477,7 +544,90 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
     expect(screen.getByText("antigravity-hub — local CLI")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /desktop app/i }));
-    expect(screen.getByText("Native Desktop Experience")).toBeInTheDocument();
+    expect(screen.getByTestId("desktop-window-replica")).toBeInTheDocument();
+  });
+
+  it("keeps scrolled-past steps activated and deactivates them only when scrolling upwards", async () => {
+    Object.defineProperty(window, "innerHeight", {
+      writable: true,
+      configurable: true,
+      value: 800,
+    });
+
+    render(<App />);
+
+    const workflow = screen.getByTestId("workflow-slider-section");
+    let workflowTop = 0;
+    workflow.getBoundingClientRect = () => ({
+      top: workflowTop,
+      bottom: workflowTop + 2000,
+      height: 2000,
+      left: 0,
+      width: 1024,
+    });
+
+    // Enter workflow stage and settle animations
+    window.scrollY = 2700;
+    fireEvent.scroll(window);
+    await vi.waitFor(() => {
+      expect(workflow).toHaveAttribute("data-stage-settled", "true");
+    });
+
+    const step1 = screen.getByTestId("workflow-step-01");
+    const step2 = screen.getByTestId("workflow-step-02");
+    const step3 = screen.getByTestId("workflow-step-03");
+    const progressFill = screen.getByTestId("workflow-progress-fill");
+
+    expect(step1).toHaveAttribute("data-active", "true");
+    expect(step2).toHaveAttribute("data-active", "false");
+    expect(step3).toHaveAttribute("data-active", "false");
+
+    await vi.waitFor(() => {
+      expect(Number(getComputedStyle(step1).opacity)).toBeCloseTo(1, 1);
+      expect(Number(getComputedStyle(step2).opacity)).toBeCloseTo(0.5, 1);
+      expect(Number(getComputedStyle(step3).opacity)).toBeCloseTo(0.5, 1);
+    });
+
+    // Scroll continuously within Step 01 before Step 02 threshold (0.25 of 1200 = -300)
+    workflowTop = -300;
+    window.scrollY = 2900;
+    fireEvent.scroll(window);
+
+    // Step 01 remains active, while progress fill has already advanced beyond initial 0.06
+    expect(step1).toHaveAttribute("data-active", "true");
+    await vi.waitFor(() => {
+      expect(progressFill.style.transform).not.toContain("scaleY(0.06)");
+    });
+
+    // Scroll to Step 02 (0.5 of 1200 = -600): Step 01 stays activated alongside Step 02
+    workflowTop = -600;
+    window.scrollY = 3200;
+    fireEvent.scroll(window);
+
+    expect(step1).toHaveAttribute("data-active", "true");
+    expect(step2).toHaveAttribute("data-active", "true");
+    expect(step3).toHaveAttribute("data-active", "false");
+    expect(screen.getByTestId("choreographed-emblem")).toHaveAttribute(
+      "data-active-step",
+      "1",
+    );
+    await vi.waitFor(() => {
+      expect(Number(getComputedStyle(step1).opacity)).toBeCloseTo(1, 1);
+      expect(Number(getComputedStyle(step2).opacity)).toBeCloseTo(1, 1);
+      expect(Number(getComputedStyle(step3).opacity)).toBeCloseTo(0.5, 1);
+    });
+
+    // Scroll upwards back to Step 01: Step 02 deactivates while Step 01 stays active
+    workflowTop = -200;
+    window.scrollY = 2850;
+    fireEvent.scroll(window);
+
+    expect(step1).toHaveAttribute("data-active", "true");
+    expect(step2).toHaveAttribute("data-active", "false");
+    await vi.waitFor(() => {
+      expect(Number(getComputedStyle(step1).opacity)).toBeCloseTo(1, 1);
+      expect(Number(getComputedStyle(step2).opacity)).toBeCloseTo(0.5, 1);
+    });
   });
 
   it("pins Workflow section while advancing Steps 01 -> 02 -> 03 across sticky runway scroll", () => {
@@ -677,8 +827,10 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
     const workflow = screen.getByTestId("workflow-slider-section");
     const cta = screen.getByTestId("download-cta-section");
 
-    const topAuroraLayer =
-      screen.getByTestId("hero-top-aurora").firstElementChild;
+    const topAuroraLayers = Array.from(
+      screen.getByTestId("hero-top-aurora").children,
+    );
+    expect(topAuroraLayers).toHaveLength(2);
     const heroAuroraLayer =
       within(hero).getByTestId("aurora-background").firstElementChild;
     const hubAuroraLayer =
@@ -691,7 +843,9 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
       within(cta).getByTestId("aurora-background").firstElementChild;
 
     // At initial top position, only Hero (#top) animations run actively
-    expect(topAuroraLayer).not.toHaveClass("animation-paused");
+    topAuroraLayers.forEach((layer) =>
+      expect(layer).not.toHaveClass("animation-paused"),
+    );
     expect(heroAuroraLayer).not.toHaveClass("animation-paused");
     expect(hubAuroraLayer).toHaveClass("animation-paused");
     expect(burstAuroraLayer).toHaveClass("animation-paused");
@@ -705,12 +859,49 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
       vi.advanceTimersByTime(400);
     });
 
-    expect(topAuroraLayer).toHaveClass("animation-paused");
+    topAuroraLayers.forEach((layer) =>
+      expect(layer).toHaveClass("animation-paused"),
+    );
     expect(heroAuroraLayer).toHaveClass("animation-paused");
     expect(hubAuroraLayer).toHaveClass("animation-paused");
     expect(burstAuroraLayer).not.toHaveClass("animation-paused");
     expect(workflowAuroraLayer).toHaveClass("animation-paused");
     expect(ctaAuroraLayer).toHaveClass("animation-paused");
+  });
+
+  it("releases size-adapted color gas bursts when clicking the Antigravity Toolbox icon", () => {
+    vi.useFakeTimers();
+    render(<App />);
+
+    const heroTrigger = within(
+      screen.getByTestId("choreographed-emblem"),
+    ).getByTestId("antigravity-icon-trigger");
+    expect(screen.queryByTestId("icon-gas-burst")).not.toBeInTheDocument();
+
+    fireEvent.click(heroTrigger);
+    const heroBurst = screen.getByTestId("icon-gas-burst");
+    expect(heroBurst).toBeInTheDocument();
+    expect(heroBurst.style.width).toBe("471px");
+
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.queryByTestId("icon-gas-burst")).not.toBeInTheDocument();
+
+    // Small 28px icon adapts gas burst bounds down proportionally
+    const { container } = render(
+      <LazyMotion features={domMax}>
+        <AntigravityIconBurst size={28}>
+          <img src="/antigravity-icon.png" alt="Small icon" />
+        </AntigravityIconBurst>
+      </LazyMotion>,
+    );
+    const smallTrigger = within(container).getByTestId(
+      "antigravity-icon-trigger",
+    );
+    fireEvent.click(smallTrigger);
+    const smallBurst = within(container).getByTestId("icon-gas-burst");
+    expect(smallBurst.style.width).toBe("136px");
   });
 
   it("contains zero public links pointing to internal application routes", () => {

@@ -336,8 +336,8 @@ export function DriveStatusCard({
             </div>
           ) : (
             connected && (
-              <div className="flex flex-wrap items-center gap-3 lg:justify-end">
-                <div className="flex flex-col gap-1 min-w-[210px] rounded-lg border border-accent-blue-border/80 bg-accent-blue-surface/40 px-3 py-1.5">
+              <div className="w-full lg:w-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 lg:justify-end">
+                <div className="flex flex-col gap-1 w-full sm:w-auto sm:min-w-[210px] rounded-lg border border-accent-blue-border/80 bg-accent-blue-surface/40 px-3 py-1.5">
                   <div className="flex items-center justify-between gap-3 text-[11px]">
                     <span className="font-medium text-text-main">
                       {quota
@@ -360,12 +360,12 @@ export function DriveStatusCard({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
                   {isSafeDriveFolderUrl(driveStatus?.folderUrl) && (
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-8 text-xs"
+                      className="h-8 text-xs flex-1 sm:flex-initial justify-center whitespace-nowrap"
                       asChild
                     >
                       <a
@@ -374,29 +374,29 @@ export function DriveStatusCard({
                         rel="noopener noreferrer"
                       >
                         Open Drive Folder
-                        <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                        <ExternalLink className="ml-1.5 h-3.5 w-3.5 shrink-0" />
                       </a>
                     </Button>
                   )}
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 text-xs"
+                    className="h-8 text-xs flex-1 sm:flex-initial justify-center whitespace-nowrap"
                     onClick={() => onRefreshStatus?.()}
                     disabled={isLoading}
                   >
                     <RefreshCw
-                      className={`mr-1.5 h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`}
+                      className={`mr-1.5 h-3.5 w-3.5 shrink-0 ${isLoading ? "animate-spin" : ""}`}
                     />
                     Refresh Quota
                   </Button>
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-8 text-xs text-presence-destructive hover:text-presence-destructive hover:bg-presence-destructive-surface/60"
+                    className="h-8 text-xs flex-1 sm:flex-initial justify-center whitespace-nowrap text-presence-destructive hover:text-presence-destructive hover:bg-presence-destructive-surface/60"
                     onClick={() => setDisconnectOpen(true)}
                   >
-                    <Unplug className="mr-1.5 h-3.5 w-3.5" />
+                    <Unplug className="mr-1.5 h-3.5 w-3.5 shrink-0" />
                     Disconnect
                   </Button>
                 </div>

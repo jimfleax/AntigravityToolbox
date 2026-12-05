@@ -88,6 +88,35 @@
   --animate-shiny-text: shiny-text 6s infinite;
   --animate-border-beam: border-beam calc(var(--duration) * 1s) infinite linear;
   --animate-aurora-drift: aurora-drift 28s ease-in-out infinite alternate;
+  --animate-hero-aurora-flow: hero-aurora-flow 12s ease-in-out infinite alternate;
+  --animate-hero-aurora-shift: hero-aurora-shift 14s ease-in-out infinite alternate;
+}
+
+@keyframes hero-aurora-flow {
+  0% {
+    transform: translate3d(-16%, -2%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2%, 2%, 0) scale(1.04);
+  }
+  100% {
+    transform: translate3d(16%, 0%, 0) scale(1.02);
+  }
+}
+
+@keyframes hero-aurora-shift {
+  0% {
+    opacity: 0.18;
+    transform: translate3d(14%, 2%, 0) scale(1.04);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translate3d(-2%, -1%, 0) scale(1.01);
+  }
+  100% {
+    opacity: 0.28;
+    transform: translate3d(-14%, 2%, 0) scale(1.05);
+  }
 }
 
 @keyframes aurora-drift {
@@ -104,6 +133,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-aurora-drift,
+  .animate-hero-aurora-flow,
+  .animate-hero-aurora-shift,
   .animate-shiny-text,
   .animate-border-beam::after,
   .animate-marquee {

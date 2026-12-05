@@ -1,10 +1,16 @@
 import * as React from "react";
 import { cn } from "../../lib/utils.js";
 
-const HERO_TOP_AURORA_STYLE = {
+const HERO_TOP_AURORA_PRIMARY_STYLE = {
   backgroundImage:
-    "linear-gradient(100deg, rgba(66,133,244,0.45) 0%, rgba(56,189,248,0.34) 24%, rgba(132,48,206,0.36) 50%, rgba(52,168,83,0.28) 74%, rgba(26,115,232,0.42) 100%)",
-  backgroundSize: "180% 180%",
+    "linear-gradient(100deg, rgba(66,133,244,0.48) 0%, rgba(56,189,248,0.38) 25%, rgba(132,48,206,0.4) 52%, rgba(26,115,232,0.46) 78%, rgba(52,168,83,0.34) 100%)",
+  backgroundSize: "140% 140%",
+};
+
+const HERO_TOP_AURORA_SECONDARY_STYLE = {
+  backgroundImage:
+    "linear-gradient(105deg, rgba(132,48,206,0.44) 0%, rgba(52,168,83,0.36) 28%, rgba(56,189,248,0.4) 56%, rgba(66,133,244,0.48) 82%, rgba(132,48,206,0.38) 100%)",
+  backgroundSize: "140% 140%",
 };
 
 const VARIANT_STYLES = {
@@ -62,10 +68,17 @@ export const HeroTopAurora = React.memo(function HeroTopAurora({
     >
       <div
         className={cn(
-          "absolute -inset-x-[15%] -top-[35%] -bottom-[10%] blur-[30px] opacity-80 animate-aurora-drift",
+          "absolute -inset-x-[30%] -top-[35%] -bottom-[10%] blur-[30px] opacity-85 will-change-transform animate-hero-aurora-flow",
           !active && "animation-paused",
         )}
-        style={HERO_TOP_AURORA_STYLE}
+        style={HERO_TOP_AURORA_PRIMARY_STYLE}
+      />
+      <div
+        className={cn(
+          "absolute -inset-x-[30%] -top-[35%] -bottom-[10%] blur-[30px] will-change-transform animate-hero-aurora-shift",
+          !active && "animation-paused",
+        )}
+        style={HERO_TOP_AURORA_SECONDARY_STYLE}
       />
     </div>
   );

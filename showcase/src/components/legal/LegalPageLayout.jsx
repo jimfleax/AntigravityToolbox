@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { DotGrid } from "../ui/dot-grid.jsx";
 import { AuroraBackground, HeroTopAurora } from "../ui/aurora-background.jsx";
+import { AntigravityIconBurst } from "../ui/antigravity-icon-burst.jsx";
 import { Badge } from "../ui/badge.jsx";
 import { Button } from "../ui/button.jsx";
 import { SpotlightCard } from "../ui/spotlight-card.jsx";
@@ -66,11 +67,13 @@ export const LegalPageLayout = React.memo(function LegalPageLayout({
                 to={ROUTES.HOME}
                 className="inline-flex items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue rounded-lg px-1 py-0.5"
               >
-                <img
-                  src="/antigravity-icon.png"
-                  alt="Antigravity Toolbox"
-                  className="h-7 w-7 rounded-lg border border-border-subtle/80 bg-white p-0.5 object-contain shrink-0"
-                />
+                <AntigravityIconBurst size={28} className="h-7 w-7 shrink-0">
+                  <img
+                    src="/antigravity-icon.png"
+                    alt="Antigravity Toolbox"
+                    className="h-7 w-7 rounded-lg border border-border-subtle/80 bg-white p-0.5 object-contain shrink-0"
+                  />
+                </AntigravityIconBurst>
                 <span className="text-sm sm:text-base font-bold tracking-tight truncate">
                   <span className="text-text-main">Antigravity</span>{" "}
                   <span className="text-accent-blue">Toolbox</span>
