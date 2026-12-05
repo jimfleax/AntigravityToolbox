@@ -6,7 +6,7 @@ import dotenv from "dotenv";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const ROOT_DIR = path.resolve(__dirname, "../..");
+export const ROOT_DIR = path.resolve(__dirname, "../..");
 const GENERATED_OAUTH_PATH = path.join(
   ROOT_DIR,
   "server",
@@ -29,40 +29,50 @@ const ELECTRON_REBUILD_CLI = path.join(
   "cli.js",
 );
 
-function run(cmd, args, options = {}) {
-  const result = spawnSync(cmd, args, {
+export function run(cmd, args, deps = {}) {
+  const spawnSyncFn = deps.spawnSync ?? spawnSync;
+  const exitFn = deps.exit ?? process.exit;
+  const result = spawnSyncFn(cmd, args, {
     cwd: ROOT_DIR,
     stdio: "inherit",
-    ...options,
     shell: false,
   });
   if (result.error) {
     throw result.error;
   }
   if (result.status !== 0) {
-    process.exit(result.status ?? 1);
+    exitFn(result.status ?? 1);
   }
 }
 
-function runNpm(args) {
-  const npmExecPath = process.env.npm_execpath;
-  if (
-    typeof npmExecPath === "string" &&
-    path.isAbsolute(npmExecPath) &&
-    (npmExecPath.endsWith(".js") || npmExecPath.endsWith(".cjs")) &&
-    fs.existsSync(npmExecPath)
-  ) {
-    run(process.execPath, [npmExecPath, ...args]);
-    return;
+export function resolveNpmInvocation(args, deps = {}) {
+  const platform = deps.platform ?? process.platform;
+  const execPath = deps.execPath ?? process.execPath;
+  const existsSyncFn = deps.existsSync ?? fs.existsSync;
+
+  if (platform === "win32") {
+    const pathApi = execPath.includes("\\") ? path.win32 : path;
+    const npmCliPath = pathApi.join(
+      pathApi.dirname(execPath),
+      "node_modules",
+      "npm",
+      "bin",
+      "npm-cli.js",
+    );
+    if (existsSyncFn(npmCliPath)) {
+      return { cmd: execPath, args: [npmCliPath, ...args] };
+    }
   }
-  if (process.platform === "win32") {
-    run("cmd.exe", ["/c", "npm.cmd", ...args]);
-    return;
-  }
-  run("npm", args);
+
+  return { cmd: "npm", args: [...args] };
 }
 
-function parseCliArgs(argv) {
+export function runNpm(args, deps = {}) {
+  const { cmd, args: resolvedArgs } = resolveNpmInvocation(args, deps);
+  run(cmd, resolvedArgs, deps);
+}
+
+export function parseCliArgs(argv = []) {
   let skipClientBuild = false;
   let rebuildNative = false;
   const builderArgs = [];
@@ -160,4 +170,9 @@ function main() {
   }
 }
 
-main();
+const isMainModule =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(__filename);
+if (isMainModule) {
+  main();
+}
