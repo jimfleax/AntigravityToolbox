@@ -6,12 +6,13 @@ import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import apiRouter from "./routes/api.js";
-import authRouter from "./routes/authRoutes.js";
+import { createAuthRouter } from "./routes/authRoutes.js";
 import { createIntegrationRouter } from "./routes/integrationRoutes.js";
 import { createSyncRouter } from "./routes/syncRoutes.js";
 import { createRestoreRouter } from "./routes/restoreRoutes.js";
 import { createRestorePlanStore } from "./services/restore/restorePlanStore.js";
 import { authMiddleware } from "./middleware/authMiddleware.js";
+import { createRateLimiters } from "./middleware/rateLimitMiddleware.js";
 import { getHubDb, openHubDb } from "./db/hubConnection.js";
 import { getAntigravityPaths } from "./config/paths.js";
 import { createSecretStore } from "./utils/secretStore.js";
@@ -243,7 +244,12 @@ export function createApp(dependencies = {}) {
     app.use(morgan("dev"));
   }
 
-  // Enforce Hub authentication on protected /api/* routes
+  const { apiLimiter, authLimiter, sensitiveLimiter } = createRateLimiters(
+    dependencies.rateLimit,
+  );
+
+  // Enforce Hub rate limiting and authentication on /api/* routes
+  app.use("/api", apiLimiter);
   app.use("/api", authMiddleware);
 
   // 1. Health check endpoint
@@ -256,13 +262,19 @@ export function createApp(dependencies = {}) {
   });
 
   // 2. Mount Auth, Integration, Sync & API routers
-  app.use("/api/auth", authRouter);
+  app.use("/api/auth", createAuthRouter({ rateLimiter: authLimiter }));
   app.use(
     "/api/integrations",
     createIntegrationRouter({ resolveDriveAdapter }),
   );
-  app.use("/api", createSyncRouter({ resolveDriveAdapter }));
-  app.use("/api", createRestoreRouter({ resolveDriveAdapter }));
+  app.use(
+    "/api",
+    createSyncRouter({ resolveDriveAdapter, rateLimiter: sensitiveLimiter }),
+  );
+  app.use(
+    "/api",
+    createRestoreRouter({ resolveDriveAdapter, rateLimiter: sensitiveLimiter }),
+  );
   app.use("/api", apiRouter);
 
   // 3. API 404 Guard: Ensure unknown /api or /api/* routes return JSON 404, never index.html
@@ -286,7 +298,7 @@ export function createApp(dependencies = {}) {
     app.use(express.static(clientDistDir));
 
     // SPA fallback: any non-API GET route returns index.html
-    app.get("*", (req, res, next) => {
+    app.get("*", sensitiveLimiter, (req, res, next) => {
       const indexPath = path.join(clientDistDir, "index.html");
       if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);

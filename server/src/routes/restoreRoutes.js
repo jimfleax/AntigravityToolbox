@@ -6,6 +6,7 @@ import { readRollbackRetentionFromDb } from "../db/hubConnection.js";
 import { pruneStaleRollbackDirs } from "../services/restore/restoreRollback.js";
 import { verifyPassphraseCanary } from "../utils/crypto.js";
 import { createHttpError } from "../utils/httpError.js";
+import { createRateLimiter } from "../middleware/rateLimitMiddleware.js";
 import {
   executeRestore,
   listRestoreJobs,
@@ -15,10 +16,11 @@ import {
   validateRestorePreviewInput,
 } from "../services/restoreEngine.js";
 
-export function createRestoreRouter({ resolveDriveAdapter } = {}) {
+export function createRestoreRouter({ resolveDriveAdapter, rateLimiter } = {}) {
   const router = express.Router();
+  const limiter = rateLimiter || createRateLimiter({ limit: 120 });
 
-  router.use("/restore", (_req, res, next) => {
+  router.use("/restore", limiter, (_req, res, next) => {
     res.set("Cache-Control", "no-store, max-age=0");
     next();
   });

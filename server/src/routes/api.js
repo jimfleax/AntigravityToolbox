@@ -45,8 +45,10 @@ import {
   clearUsageCacheHandler,
   launchAntigravityHandler,
 } from "../controllers/usageController.js";
+import { createRateLimiter } from "../middleware/rateLimitMiddleware.js";
 
 const router = Router();
+router.use(createRateLimiter({ limit: 1000 }));
 
 // Full-text search
 router.get("/search", searchConversations);

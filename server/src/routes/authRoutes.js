@@ -17,6 +17,7 @@ import {
   extractRequestToken,
   requireAuth,
 } from "../middleware/authMiddleware.js";
+import { createRateLimiter } from "../middleware/rateLimitMiddleware.js";
 import {
   resolveGoogleOAuthConfig,
   createDefaultOAuthProvider,
@@ -44,9 +45,16 @@ function renderElectronCallbackHtml({ success, user, errorCode }) {
   });
 }
 
-export function createAuthRouter() {
+export function createAuthRouter({ rateLimiter } = {}) {
   const router = express.Router();
+  const limiter =
+    rateLimiter ||
+    createRateLimiter({
+      limit: 120,
+      message: "Too many authentication requests. Please try again shortly.",
+    });
 
+  router.use(limiter);
   router.use((_req, res, next) => {
     res.set("Cache-Control", "no-store, max-age=0");
     next();

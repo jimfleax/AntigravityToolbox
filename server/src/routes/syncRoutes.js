@@ -1,5 +1,6 @@
 import express from "express";
 import { createHttpError } from "../utils/httpError.js";
+import { createRateLimiter } from "../middleware/rateLimitMiddleware.js";
 import { getSyncInventory } from "../services/drive/syncInventoryService.js";
 import {
   getSyncConfig,
@@ -32,8 +33,10 @@ function assertStringArray(val, fieldName) {
   return val;
 }
 
-export function createSyncRouter({ resolveDriveAdapter } = {}) {
+export function createSyncRouter({ resolveDriveAdapter, rateLimiter } = {}) {
   const router = express.Router();
+  const limiter = rateLimiter || createRateLimiter({ limit: 120 });
+  router.use("/sync", limiter);
 
   function getContext(req) {
     return {

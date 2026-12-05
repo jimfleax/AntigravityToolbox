@@ -1497,5 +1497,34 @@ describe("Phase 0 Security, Presence Lock & Symlink Hardening", () => {
         );
       }
     });
+
+    it("enforces rate limiting on /api and /api/auth endpoints with 429 RATE_LIMIT_EXCEEDED", async () => {
+      const limitedApp = createApp({
+        db,
+        rootDir: tempDir,
+        serveStatic: false,
+        rateLimit: { apiLimit: 3, authLimit: 2, sensitiveLimit: 2 },
+      });
+
+      const auth1 = await request(limitedApp).get("/api/auth/config");
+      const auth2 = await request(limitedApp).get("/api/auth/config");
+      const auth3 = await request(limitedApp).get("/api/auth/config");
+      expect(auth1.status).toBe(200);
+      expect(auth2.status).toBe(200);
+      expect(auth3.status).toBe(429);
+      expect(auth3.body.error.code).toBe("RATE_LIMIT_EXCEEDED");
+
+      const healthApp = createApp({
+        db,
+        rootDir: tempDir,
+        serveStatic: false,
+        rateLimit: { apiLimit: 2, authLimit: 10, sensitiveLimit: 10 },
+      });
+      expect((await request(healthApp).get("/api/health")).status).toBe(200);
+      expect((await request(healthApp).get("/api/health")).status).toBe(200);
+      const health3 = await request(healthApp).get("/api/health");
+      expect(health3.status).toBe(429);
+      expect(health3.body.error.code).toBe("RATE_LIMIT_EXCEEDED");
+    });
   });
 });
