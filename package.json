@@ -56,7 +56,7 @@
     "toolsets": {
       "winCodeSign": "1.1.0",
       "appimage": "1.0.3",
-      "nsis": "1.2.1",
+      "nsis": "0.0.0",
       "wine": "1.0.1"
     },
     "npmRebuild": false,

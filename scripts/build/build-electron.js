@@ -90,11 +90,36 @@ export function parseCliArgs(argv = []) {
   return { skipClientBuild, rebuildNative, builderArgs };
 }
 
+export function buildElectronArgs(builderArgs = []) {
+  const hasPublishFlag = builderArgs.some(
+    (arg) =>
+      arg === "--publish" ||
+      arg === "-p" ||
+      arg.startsWith("--publish=") ||
+      arg.startsWith("-p="),
+  );
+  return hasPublishFlag ? [...builderArgs] : [...builderArgs, "--publish", "never"];
+}
+
+export function sanitizeSigningEnv(env = process.env) {
+  for (const key of [
+    "CSC_LINK",
+    "CSC_KEY_PASSWORD",
+    "WIN_CSC_LINK",
+    "WIN_CSC_KEY_PASSWORD",
+  ]) {
+    if (typeof env[key] === "string" && env[key].trim() === "") {
+      delete env[key];
+    }
+  }
+}
+
 function main() {
   const { skipClientBuild, rebuildNative, builderArgs } = parseCliArgs(
     process.argv.slice(2),
   );
   dotenv.config({ path: path.join(ROOT_DIR, ".env") });
+  sanitizeSigningEnv(process.env);
 
   const clientId = (
     process.env.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID ||
@@ -158,7 +183,10 @@ function main() {
       );
     }
 
-    run(process.execPath, [ELECTRON_BUILDER_CLI, ...builderArgs]);
+    run(process.execPath, [
+      ELECTRON_BUILDER_CLI,
+      ...buildElectronArgs(builderArgs),
+    ]);
   } finally {
     fs.rmSync(GENERATED_OAUTH_PATH, { force: true });
     if (didRebuildNative) {

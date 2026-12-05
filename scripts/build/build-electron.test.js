@@ -7,10 +7,12 @@ import { fileURLToPath } from "node:url";
 
 import {
   ROOT_DIR,
+  buildElectronArgs,
   parseCliArgs,
   resolveNpmInvocation,
   run,
   runNpm,
+  sanitizeSigningEnv,
 } from "./build-electron.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -199,4 +201,37 @@ test("parseCliArgs preserves --linux, --win, --mac, --dir, --skip-client-build, 
       builderArgs: ["--win", "portable", "zip", "--mac", "zip", "--dir"],
     },
   );
+});
+
+test("buildElectronArgs defaults to --publish never unless --publish is provided", () => {
+  assert.deepEqual(buildElectronArgs(["--linux", "AppImage"]), [
+    "--linux",
+    "AppImage",
+    "--publish",
+    "never",
+  ]);
+  assert.deepEqual(
+    buildElectronArgs(["--linux", "AppImage", "--publish", "always"]),
+    ["--linux", "AppImage", "--publish", "always"],
+  );
+  assert.deepEqual(buildElectronArgs(["--mac", "zip", "-p", "never"]), [
+    "--mac",
+    "zip",
+    "-p",
+    "never",
+  ]);
+});
+
+test("sanitizeSigningEnv removes empty CSC_LINK variables that break macOS builds", () => {
+  const env = {
+    CSC_LINK: "",
+    CSC_KEY_PASSWORD: "   ",
+    WIN_CSC_LINK: "",
+    KEEP_ME: "value",
+  };
+  sanitizeSigningEnv(env);
+  assert.equal("CSC_LINK" in env, false);
+  assert.equal("CSC_KEY_PASSWORD" in env, false);
+  assert.equal("WIN_CSC_LINK" in env, false);
+  assert.equal(env.KEEP_ME, "value");
 });
