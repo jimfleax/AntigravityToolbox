@@ -1197,6 +1197,14 @@ describe("Phase 4 Restoration Engine, Routes & Security Guards", () => {
         expectedCode: "ZIP_SLIP_REJECTED",
       },
       {
+        name: "backslash-symlink-escape",
+        entries: [
+          { name: "A\\B/", typeFlag: "5" },
+          { name: "escape", typeFlag: "2", linkname: "A\\B/../../SENTINEL.txt" },
+        ],
+        expectedCode: "ZIP_SLIP_REJECTED",
+      },
+      {
         name: "hardlink",
         entries: [{ name: "hlink", typeFlag: "1", linkname: "/etc/passwd" }],
         expectedCode: "ZIP_SLIP_REJECTED",
