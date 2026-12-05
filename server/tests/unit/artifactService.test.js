@@ -4,10 +4,15 @@ import path from "node:path";
 import os from "node:os";
 import {
   listAllArtifacts,
+  listAllArtifactsAsync,
   getArtifactContent,
   getArtifactRawPath,
+  getConversationArtifacts,
+  findBrainDir,
+  resolveSafeArtifactPath,
   clearArtifactCache,
 } from "../../src/services/artifactService.js";
+import { assertCanonicalContainment } from "../../src/utils/pathSecurity.js";
 import { createTestDb } from "../helpers/testDb.js";
 
 describe("Artifact Service - Global Catalog & Content Reader", () => {
@@ -315,6 +320,98 @@ describe("Artifact Service - Global Catalog & Content Reader", () => {
           rootDir: tempDir,
         });
       }).toThrow("Access denied: target path escapes brain directory");
+    });
+  });
+
+  describe("findBrainDir & symlink/lexical containment hardening", () => {
+    it("blocks symlinked brain/<conversationId> pointing outside brainDir before metadata leak", () => {
+      const outsideDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), "agy-art-outside-"),
+      );
+      try {
+        fs.writeFileSync(path.join(outsideDir, "secret.md"), "TOP_SECRET");
+        fs.symlinkSync(outsideDir, path.join(cliBrainDir, "conv-evil-link"), "dir");
+
+        try {
+          findBrainDir("conv-evil-link", tempDir);
+          expect.fail("Expected PATH_TRAVERSAL");
+        } catch (err) {
+          expect(err.status).toBe(403);
+          expect(err.code).toBe("PATH_TRAVERSAL");
+        }
+
+        try {
+          resolveSafeArtifactPath("conv-evil-link", "secret.md", tempDir);
+          expect.fail("Expected PATH_TRAVERSAL");
+        } catch (err) {
+          expect(err.status).toBe(403);
+          expect(err.code).toBe("PATH_TRAVERSAL");
+        }
+      } finally {
+        fs.rmSync(outsideDir, { recursive: true, force: true });
+      }
+    });
+
+    it("blocks escaping scratch symlink inside brainDir in getConversationArtifacts", () => {
+      const outsideDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), "agy-art-scratch-out-"),
+      );
+      try {
+        fs.writeFileSync(path.join(outsideDir, "leaked.js"), "console.log(1);");
+        const convDir = path.join(cliBrainDir, "conv-scratch-escape");
+        fs.mkdirSync(convDir, { recursive: true });
+        fs.writeFileSync(path.join(convDir, "plan.md"), "# Safe plan");
+        fs.symlinkSync(outsideDir, path.join(convDir, "scratch"), "dir");
+
+        const result = getConversationArtifacts("conv-scratch-escape", {
+          rootDir: tempDir,
+          db: testDb,
+        });
+        expect(result.artifacts.map((a) => a.name)).toEqual(["plan.md"]);
+      } finally {
+        fs.rmSync(outsideDir, { recursive: true, force: true });
+      }
+    });
+
+    it("enforces lexical containment even when lexicalErrorCode: null is passed", () => {
+      const outsideDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), "agy-art-lex-out-"),
+      );
+      try {
+        const outsideMissing = path.join(outsideDir, "nonexistent.txt");
+
+        try {
+          assertCanonicalContainment(outsideMissing, [cliBrainDir], {
+            lexicalErrorCode: null,
+          });
+          expect.fail("Expected FORBIDDEN_PATH");
+        } catch (err) {
+          expect(err.status).toBe(403);
+          expect(err.code).toBe("FORBIDDEN_PATH");
+        }
+      } finally {
+        fs.rmSync(outsideDir, { recursive: true, force: true });
+      }
+    });
+
+    it("preserves catalog artifacts when rootDir has a symlinked parent directory", async () => {
+      const linkParent = fs.mkdtempSync(
+        path.join(os.tmpdir(), "agy-art-symlink-parent-"),
+      );
+      const linkedRoot = path.join(linkParent, "linked-root");
+      try {
+        fs.symlinkSync(tempDir, linkedRoot, "dir");
+
+        const syncRes = listAllArtifacts(testDb, { rootDir: linkedRoot });
+        expect(syncRes.stats.total).toBe(6);
+
+        const asyncRes = await listAllArtifactsAsync(testDb, {
+          rootDir: linkedRoot,
+        });
+        expect(asyncRes.stats.total).toBe(6);
+      } finally {
+        fs.rmSync(linkParent, { recursive: true, force: true });
+      }
     });
   });
 });

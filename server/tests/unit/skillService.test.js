@@ -8,6 +8,7 @@ import {
   listAllSkills,
   getSkillContent,
   getAllowedSkillRoots,
+  revealSkillInFolder,
 } from "../../src/services/skillService.js";
 
 describe("Skill Service (server/src/services/skillService.js)", () => {
@@ -411,6 +412,50 @@ description: A sample test skill
     it("throws 400 INVALID_PATH when path is empty or non-string", () => {
       expect(() => getSkillContent("", { rootDir: tempDir })).toThrow();
       expect(() => getSkillContent(null, { rootDir: tempDir })).toThrow();
+    });
+
+    it("blocks symlinked SKILL.md inside skill folder escaping allowed roots with 403 PATH_TRAVERSAL", () => {
+      const outsideDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), "agy-skills-out-"),
+      );
+      try {
+        const outsideSecret = path.join(outsideDir, "secret.md");
+        fs.writeFileSync(outsideSecret, "TOP SECRET");
+
+        const trickySkillDir = path.join(userConfigSkillsDir, "tricky-skill");
+        fs.mkdirSync(trickySkillDir, { recursive: true });
+        fs.symlinkSync(outsideSecret, path.join(trickySkillDir, "SKILL.md"));
+
+        try {
+          getSkillContent(trickySkillDir, { rootDir: tempDir });
+          expect.fail("Expected PATH_TRAVERSAL error");
+        } catch (err) {
+          expect(err.status).toBe(403);
+          expect(err.code).toBe("PATH_TRAVERSAL");
+        }
+
+        try {
+          getSkillContent(path.join(trickySkillDir, "SKILL.md"), {
+            rootDir: tempDir,
+          });
+          expect.fail("Expected PATH_TRAVERSAL error");
+        } catch (err) {
+          expect(err.status).toBe(403);
+          expect(err.code).toBe("PATH_TRAVERSAL");
+        }
+
+        try {
+          revealSkillInFolder(path.join(trickySkillDir, "SKILL.md"), {
+            rootDir: tempDir,
+          });
+          expect.fail("Expected PATH_TRAVERSAL error");
+        } catch (err) {
+          expect(err.status).toBe(403);
+          expect(err.code).toBe("PATH_TRAVERSAL");
+        }
+      } finally {
+        fs.rmSync(outsideDir, { recursive: true, force: true });
+      }
     });
   });
 });

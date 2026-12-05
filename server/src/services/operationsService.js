@@ -2,14 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { spawn } from "node:child_process";
-import {
-  PATHS,
-  getAntigravityPaths,
-  resolveConversationDbPath,
-  resolveBrainDirPath,
-  resolvePresenceLockPath,
-  resolveAnnotationsPath,
-} from "../config/paths.js";
+import { PATHS, getAntigravityPaths } from "../config/paths.js";
 import {
   resolveWorkspacePath,
   resolveProjectName,
@@ -29,7 +22,9 @@ import { tableExists } from "../db/sqliteHelpers.js";
 import {
   assertCanonicalContainment,
   assertValidConversationId,
+  resolveExistingEntryInDir,
 } from "../utils/pathSecurity.js";
+import { createHttpError } from "../utils/httpError.js";
 import {
   ALLOWED_TERMINALS,
   ALLOWED_CLI_BINARIES,
@@ -72,22 +67,48 @@ export function generateDeepLink(conversationId) {
  * @returns {boolean}
  */
 export function isConversationLocked(conversationId, options = {}) {
-  assertValidConversationId(conversationId);
+  const safeId = assertValidConversationId(conversationId);
   if (
     options.presenceLocks &&
     typeof options.presenceLocks.has === "function"
   ) {
-    return options.presenceLocks.has(conversationId);
+    return options.presenceLocks.has(safeId);
   }
-  const lockPath = resolvePresenceLockPath(conversationId, options.rootDir);
+  const paths = getAntigravityPaths(options.rootDir);
+  const lockPath = resolveExistingEntryInDir(
+    paths.cli.presenceDir,
+    `${safeId}.lock`,
+  );
+  if (!lockPath) {
+    return false;
+  }
+
+  let canonicalPresenceDir;
+  try {
+    canonicalPresenceDir = fs.realpathSync(paths.cli.presenceDir);
+  } catch {
+    return false;
+  }
+  const presencePrefix = canonicalPresenceDir.endsWith(path.sep)
+    ? canonicalPresenceDir
+    : canonicalPresenceDir + path.sep;
+  if (!lockPath.startsWith(presencePrefix)) {
+    throw createHttpError(
+      403,
+      "PATH_TRAVERSAL",
+      "Access denied: presence lock path resolves outside allowed directory",
+    );
+  }
   if (!fs.existsSync(lockPath)) {
     return false;
   }
+
   const verifyLive = options.verifyLive !== false;
   if (!verifyLive) {
     return true;
   }
   return isLockFileHeld(lockPath, {
+    allowedRoots: [paths.cli.presenceDir],
     heldInodes: options.heldInodes,
     procLocksPath: options.procLocksPath,
   });
@@ -101,6 +122,7 @@ export function isConversationLocked(conversationId, options = {}) {
  * @returns {object|null}
  */
 export function getConversationDetails(db, conversationId, options = {}) {
+  const safeId = assertValidConversationId(conversationId);
   const query = `
     SELECT 
       c.conversation_id, c.title, c.preview, c.step_count, c.last_modified_time,
@@ -117,7 +139,7 @@ export function getConversationDetails(db, conversationId, options = {}) {
     WHERE c.conversation_id = ?
   `;
 
-  const row = db.prepare(query).get(conversationId);
+  const row = db.prepare(query).get(safeId);
   if (!row) {
     return null;
   }
@@ -128,7 +150,7 @@ export function getConversationDetails(db, conversationId, options = {}) {
   const projectsJson = loadProjectsJson(projectsJsonPath);
   const wsPath = resolveWorkspacePath(row.workspace_uris);
   const projectName = resolveProjectName(wsPath, row.project_id, projectsJson);
-  const hasLock = isConversationLocked(conversationId, options);
+  const hasLock = isConversationLocked(safeId, options);
 
   let parsedUris;
   try {
@@ -415,22 +437,23 @@ export async function exportConversation(
  * @returns {object}
  */
 export function deleteConversation(db, conversationId, options = {}) {
-  assertValidConversationId(conversationId);
+  const safeId = assertValidConversationId(conversationId);
   // 1. Verify conversation existence
   const existing = db
     .prepare(
       "SELECT conversation_id FROM conversation_summaries WHERE conversation_id = ?",
     )
-    .get(conversationId);
+    .get(safeId);
   if (!existing) {
-    const error = new Error(`Conversation ${conversationId} not found`);
+    const error = new Error(`Conversation ${safeId} not found`);
     error.code = "CONVERSATION_NOT_FOUND";
     error.status = 404;
     throw error;
   }
+  const verifiedId = assertValidConversationId(existing.conversation_id);
 
   // 2. Presence lock check
-  const locked = isConversationLocked(conversationId, options);
+  const locked = isConversationLocked(verifiedId, options);
   if (locked && options.force !== true) {
     const error = new Error(
       "Conversation is actively running with a presence lock. Pass force: true to delete.",
@@ -440,7 +463,50 @@ export function deleteConversation(db, conversationId, options = {}) {
     throw error;
   }
 
-  // 3. Atomic SQLite Transaction
+  // 3. Pre-resolve disk purge targets cleanly before mutating SQLite
+  const paths = getAntigravityPaths(options.rootDir);
+  const candidateTargets = [];
+  for (const surface of [paths.cli, paths.ide]) {
+    for (const ext of [".db", ".db-wal", ".db-shm", ".pb"]) {
+      candidateTargets.push({
+        baseDir: surface.conversationsDir,
+        entryName: `${verifiedId}${ext}`,
+        kind: "file",
+      });
+    }
+    candidateTargets.push({
+      baseDir: surface.annotationsDir,
+      entryName: `${verifiedId}.pbtxt`,
+      kind: "file",
+    });
+    candidateTargets.push({
+      baseDir: surface.brainDir,
+      entryName: verifiedId,
+      kind: "dir",
+    });
+  }
+  candidateTargets.push({
+    baseDir: paths.cli.presenceDir,
+    entryName: `${verifiedId}.lock`,
+    kind: "file",
+  });
+
+  const resolvedPurgeTargets = [];
+  for (const target of candidateTargets) {
+    const resolvedEntry = resolveExistingEntryInDir(
+      target.baseDir,
+      target.entryName,
+    );
+    if (resolvedEntry) {
+      resolvedPurgeTargets.push({
+        targetPath: resolvedEntry,
+        allowedRoots: [target.baseDir],
+        kind: target.kind,
+      });
+    }
+  }
+
+  // 4. Atomic SQLite Transaction
   let summariesDeleted = 0;
   let ftsDeleted = 0;
   let parentsDeleted = 0;
@@ -448,13 +514,13 @@ export function deleteConversation(db, conversationId, options = {}) {
   const performDbDeletes = () => {
     const summariesRes = db
       .prepare("DELETE FROM conversation_summaries WHERE conversation_id = ?")
-      .run(conversationId);
+      .run(verifiedId);
     summariesDeleted = summariesRes?.changes ?? 1;
 
     if (tableExists(db, "conversations_fts")) {
       const ftsRes = db
         .prepare("DELETE FROM conversations_fts WHERE conversation_id = ?")
-        .run(conversationId);
+        .run(verifiedId);
       ftsDeleted = ftsRes?.changes ?? 0;
     }
 
@@ -463,7 +529,7 @@ export function deleteConversation(db, conversationId, options = {}) {
         .prepare(
           "DELETE FROM conversation_parents WHERE conversation_id = ? OR parent_id = ?",
         )
-        .run(conversationId, conversationId);
+        .run(verifiedId, verifiedId);
       parentsDeleted = parentsRes?.changes ?? 0;
     }
   };
@@ -474,81 +540,53 @@ export function deleteConversation(db, conversationId, options = {}) {
     performDbDeletes();
   }
 
-  // 4. Filesystem Purge
+  // 5. Filesystem Purge
   const deletedFiles = [];
   const deletedDirs = [];
 
-  const candidateDirs = ["antigravity-cli", "antigravity"];
-  const removeWithWarn = (targetPath, opts) => {
-    try {
-      fs.rmSync(targetPath, opts);
-      return true;
-    } catch (err) {
-      if (err && err.code !== "ENOENT") {
-        console.warn(
-          `[operationsService] Failed to delete "${targetPath}": ${err.message}`,
-        );
+  const removeWithWarn = (targetPath, opts, allowedRoots = []) => {
+    const safeTarget = path.resolve(targetPath);
+    const canonicalRoots = getCanonicalExistingRoots(allowedRoots);
+
+    for (const root of canonicalRoots) {
+      const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+      if (safeTarget.startsWith(prefix)) {
+        try {
+          if (!fs.existsSync(safeTarget)) {
+            return false;
+          }
+          fs.rmSync(safeTarget, opts);
+          return true;
+        } catch (err) {
+          if (err && err.code !== "ENOENT") {
+            console.warn(
+              `[operationsService] Failed to delete "${safeTarget}": ${err.message}`,
+            );
+          }
+          return false;
+        }
       }
-      return false;
     }
+
+    throw createHttpError(
+      403,
+      "PATH_TRAVERSAL",
+      `Access denied: deletion target "${targetPath}" resolves outside allowed directories`,
+    );
   };
 
-  for (const appDataDir of candidateDirs) {
-    // 4.1 Conversation SQLite DB file + WAL/SHM sidecars + legacy .pb trajectory
-    const convDbPath = resolveConversationDbPath(
-      conversationId,
-      appDataDir,
-      options.rootDir,
-    );
-    const dbArtifacts = [
-      convDbPath,
-      `${convDbPath}-wal`,
-      `${convDbPath}-shm`,
-      convDbPath.replace(/\.db$/, ".pb"),
-    ];
-    for (const fileCandidate of dbArtifacts) {
-      if (
-        fs.existsSync(fileCandidate) &&
-        removeWithWarn(fileCandidate, { force: true })
-      ) {
-        deletedFiles.push(fileCandidate);
+  for (const item of resolvedPurgeTargets) {
+    const rmOpts =
+      item.kind === "dir"
+        ? { recursive: true, force: true }
+        : { force: true };
+    if (removeWithWarn(item.targetPath, rmOpts, item.allowedRoots)) {
+      if (item.kind === "dir") {
+        deletedDirs.push(item.targetPath);
+      } else {
+        deletedFiles.push(item.targetPath);
       }
     }
-
-    // 4.2 Annotations protobuf file
-    const annotPath = resolveAnnotationsPath(
-      conversationId,
-      appDataDir,
-      options.rootDir,
-    );
-    if (
-      fs.existsSync(annotPath) &&
-      removeWithWarn(annotPath, { force: true })
-    ) {
-      deletedFiles.push(annotPath);
-    }
-
-    // 4.3 Brain workspace directory
-    const brainDir = resolveBrainDirPath(
-      conversationId,
-      appDataDir,
-      options.rootDir,
-    );
-    if (
-      fs.existsSync(brainDir) &&
-      removeWithWarn(brainDir, { recursive: true, force: true })
-    ) {
-      deletedDirs.push(brainDir);
-    }
-  }
-
-  // 4.4 Presence Lock file
-  const lockFilePath = resolvePresenceLockPath(conversationId, options.rootDir);
-  if (fs.existsSync(lockFilePath)) {
-    try {
-      fs.rmSync(lockFilePath, { force: true });
-      deletedFiles.push(lockFilePath);
-    } catch {}
   }
 
   // If in-memory presenceLocks Set was provided, remove ID
@@ -556,12 +594,12 @@ export function deleteConversation(db, conversationId, options = {}) {
     options.presenceLocks &&
     typeof options.presenceLocks.delete === "function"
   ) {
-    options.presenceLocks.delete(conversationId);
+    options.presenceLocks.delete(verifiedId);
   }
 
   return {
     success: true,
-    conversation_id: conversationId,
+    conversation_id: verifiedId,
     deleted: {
       database: {
         conversation_summaries: summariesDeleted,
@@ -822,6 +860,32 @@ export function launchTerminalSession(conversationId, options = {}) {
   }
 }
 
+function getAllowedDirectoryRoots(options = {}) {
+  const projectsJsonPath = options.rootDir
+    ? getAntigravityPaths(options.rootDir).projectsJson
+    : PATHS.projectsJson;
+  const projectRoots = Object.keys(loadProjectsMap(projectsJsonPath));
+
+  return [
+    os.homedir(),
+    os.tmpdir(),
+    options.rootDir ? path.resolve(options.rootDir) : PATHS.geminiRoot,
+    ...projectRoots,
+  ].map((p) => path.resolve(p));
+}
+
+function getCanonicalExistingRoots(roots) {
+  const canonical = [];
+  for (const r of roots) {
+    try {
+      canonical.push(fs.realpathSync(r));
+    } catch {
+      // Ignore non-existent configured roots
+    }
+  }
+  return canonical;
+}
+
 /**
  * Validates that dirPath exists, is a directory, and is within allowed security boundaries.
  * @param {string} dirPath
@@ -836,17 +900,7 @@ function validateDirectoryAccess(dirPath, options = {}) {
     throw error;
   }
 
-  const projectsJsonPath = options.rootDir
-    ? getAntigravityPaths(options.rootDir).projectsJson
-    : PATHS.projectsJson;
-  const projectRoots = Object.keys(loadProjectsMap(projectsJsonPath));
-
-  const allowedRoots = [
-    os.homedir(),
-    os.tmpdir(),
-    options.rootDir ? path.resolve(options.rootDir) : PATHS.geminiRoot,
-    ...projectRoots,
-  ].map((p) => path.resolve(p));
+  const allowedRoots = getAllowedDirectoryRoots(options);
 
   const canonical = assertCanonicalContainment(dirPath, allowedRoots, {
     lexicalErrorCode: "FORBIDDEN_PATH",
@@ -855,14 +909,29 @@ function validateDirectoryAccess(dirPath, options = {}) {
     notFoundMessage: `Directory not found: "${dirPath}"`,
   });
 
-  let stat;
-  try {
-    stat = fs.statSync(canonical);
-  } catch {
-    const error = new Error(`Unable to access path: "${dirPath}"`);
-    error.status = 400;
-    error.code = "PATH_ACCESS_ERROR";
-    throw error;
+  const resolvedCanonical = path.resolve(canonical);
+  let stat = null;
+  for (const root of getCanonicalExistingRoots(allowedRoots)) {
+    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+    if (resolvedCanonical === root || resolvedCanonical.startsWith(prefix)) {
+      try {
+        stat = fs.statSync(resolvedCanonical);
+      } catch {
+        const error = new Error(`Unable to access path: "${dirPath}"`);
+        error.status = 400;
+        error.code = "PATH_ACCESS_ERROR";
+        throw error;
+      }
+      break;
+    }
+  }
+
+  if (!stat) {
+    throw createHttpError(
+      403,
+      "PATH_TRAVERSAL",
+      `Access denied: path "${dirPath}" is outside allowed boundaries`,
+    );
   }
 
   if (!stat.isDirectory()) {
@@ -872,7 +941,7 @@ function validateDirectoryAccess(dirPath, options = {}) {
     throw error;
   }
 
-  return canonical;
+  return resolvedCanonical;
 }
 
 /**
@@ -948,22 +1017,36 @@ export function openDirectoryInTerminal(dirPath, options = {}) {
     };
   }
 
-  try {
-    const child = spawnDetachedProcess(spawnFn, termBin, termArgs, {
-      cwd: normalized,
-    });
-    return {
-      success: true,
-      path: normalized,
-      terminal: termBin,
-      pid: child?.pid || null,
-    };
-  } catch (err) {
-    return {
-      success: false,
-      path: normalized,
-      terminal: termBin,
-      message: err.message,
-    };
+  const safeNormalized = path.resolve(normalized);
+  for (const root of getCanonicalExistingRoots(
+    getAllowedDirectoryRoots(options),
+  )) {
+    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+    if (safeNormalized === root || safeNormalized.startsWith(prefix)) {
+      try {
+        const child = spawnDetachedProcess(spawnFn, termBin, termArgs, {
+          cwd: safeNormalized,
+        });
+        return {
+          success: true,
+          path: safeNormalized,
+          terminal: termBin,
+          pid: child?.pid || null,
+        };
+      } catch (err) {
+        return {
+          success: false,
+          path: safeNormalized,
+          terminal: termBin,
+          message: err.message,
+        };
+      }
+    }
   }
+
+  throw createHttpError(
+    403,
+    "PATH_TRAVERSAL",
+    `Access denied: path "${dirPath}" is outside allowed boundaries`,
+  );
 }

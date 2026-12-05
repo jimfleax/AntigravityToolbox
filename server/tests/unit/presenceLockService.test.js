@@ -9,6 +9,7 @@ import {
   getLivePresenceLocks,
   pruneStalePresenceLocks,
 } from "../../src/services/presenceLockService.js";
+import { resolveExistingEntryInDir } from "../../src/utils/pathSecurity.js";
 
 describe("presenceLockService (server/src/services/presenceLockService.js)", () => {
   let tempDir;
@@ -123,6 +124,116 @@ describe("presenceLockService (server/src/services/presenceLockService.js)", () 
       expect(
         isLockFileHeld(lockPath, { heldInodes: null, fallback: true }),
       ).toBe(true);
+    });
+
+    it("rejects traversal paths and paths outside allowedRoots", () => {
+      const outsideDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), "agy-lock-outside-"),
+      );
+      try {
+        const outsideLock = path.join(outsideDir, "evil.lock");
+        fs.writeFileSync(outsideLock, "");
+
+        expect(() =>
+          isLockFileHeld(path.join(presenceDir, "..", "outside.lock"), {
+            allowedRoots: [presenceDir],
+          }),
+        ).toThrow(/outside|traversal|forbidden/i);
+
+        expect(() =>
+          isLockFileHeld(outsideLock, {
+            allowedRoots: [presenceDir],
+          }),
+        ).toThrow(/outside|forbidden/i);
+
+        expect(() => isLockFileHeld("bad\0.lock")).toThrow();
+      } finally {
+        fs.rmSync(outsideDir, { recursive: true, force: true });
+      }
+    });
+
+    it("rejects escaping symlink lock paths with PATH_TRAVERSAL", () => {
+      const outsideDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), "agy-lock-sym-out-"),
+      );
+      try {
+        const outsideTarget = path.join(outsideDir, "secret.lock");
+        fs.writeFileSync(outsideTarget, "");
+        const symlinkLock = path.join(presenceDir, "escape.lock");
+        fs.symlinkSync(outsideTarget, symlinkLock);
+
+        expect(() =>
+          isLockFileHeld(symlinkLock, {
+            allowedRoots: [presenceDir],
+            heldInodes: null,
+          }),
+        ).toThrow();
+        try {
+          isLockFileHeld(symlinkLock, {
+            allowedRoots: [presenceDir],
+            heldInodes: null,
+          });
+        } catch (err) {
+          expect(err.status).toBe(403);
+          expect(err.code).toBe("PATH_TRAVERSAL");
+        }
+      } finally {
+        fs.rmSync(outsideDir, { recursive: true, force: true });
+      }
+    });
+  });
+
+  describe("resolveExistingEntryInDir", () => {
+    it("resolves existing safe entries and returns null for missing entries or dirs", () => {
+      const lockPath = path.join(presenceDir, "conv-1.lock");
+      fs.writeFileSync(lockPath, "");
+
+      expect(resolveExistingEntryInDir(presenceDir, "conv-1.lock")).toBe(
+        fs.realpathSync(lockPath),
+      );
+      expect(
+        resolveExistingEntryInDir(presenceDir, "does-not-exist.lock"),
+      ).toBeNull();
+      expect(
+        resolveExistingEntryInDir(
+          path.join(tempDir, "missing-dir"),
+          "conv-1.lock",
+        ),
+      ).toBeNull();
+    });
+
+    it("rejects traversal segments, separators, null bytes, and escaping symlinks", () => {
+      const outsideDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), "agy-entry-out-"),
+      );
+      try {
+        const outsideFile = path.join(outsideDir, "secret.txt");
+        fs.writeFileSync(outsideFile, "secret");
+        fs.symlinkSync(outsideFile, path.join(presenceDir, "evil.lock"));
+
+        for (const badName of [
+          "../evil",
+          "sub/file.lock",
+          "sub\\file.lock",
+          "..",
+          ".",
+          "bad\0.lock",
+        ]) {
+          expect(() =>
+            resolveExistingEntryInDir(presenceDir, badName),
+          ).toThrow();
+        }
+
+        try {
+          resolveExistingEntryInDir(presenceDir, "evil.lock");
+          expect.fail("Expected PATH_TRAVERSAL for escaping symlink");
+        } catch (err) {
+          expect(err.status).toBe(403);
+          expect(err.code).toBe("PATH_TRAVERSAL");
+        }
+      } finally {
+        fs.rmSync(outsideDir, { recursive: true, force: true });
+      }
     });
   });
 

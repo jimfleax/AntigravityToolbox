@@ -128,6 +128,7 @@ export async function scanDiskConversations(options = {}) {
           const isHeld = isLockFileHeld(lockFilePath, {
             heldInodes,
             procLocksPath,
+            allowedRoots: [paths.cli.presenceDir],
           });
           entry.hasPresenceLock = isHeld;
           entry.isPresenceLockStale = !isHeld;

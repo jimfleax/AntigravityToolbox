@@ -610,6 +610,18 @@ function filterAndPaginateSkills(
   };
 }
 
+function resolveExistingCanonicalRoots(dirs = []) {
+  return (dirs || [])
+    .filter(Boolean)
+    .map((r) => path.resolve(r))
+    .filter((r) => fs.existsSync(r))
+    .map((r) => fs.realpathSync(r));
+}
+
+function getCanonicalSkillRoots(options = {}) {
+  return resolveExistingCanonicalRoots(getAllowedSkillRoots(options).all);
+}
+
 /**
  * Validates that a path is safe and canonically contained inside allowed skill roots.
  * @param {string} targetPath
@@ -634,47 +646,69 @@ export function validateSafeSkillPath(targetPath, options = {}) {
  * @returns {object}
  */
 export function getSkillContent(skillPath, options = {}) {
-  let resolved = validateSafeSkillPath(skillPath, options);
+  let resolved = path.resolve(validateSafeSkillPath(skillPath, options));
+  const canonicalRoots = getCanonicalSkillRoots(options);
 
-  // If path is a directory, look for SKILL.md inside and re-validate canonical containment
-  const stat = fs.statSync(resolved);
-  if (stat.isDirectory()) {
-    const candidate = path.join(resolved, "SKILL.md");
-    resolved = validateSafeSkillPath(candidate, options);
+  let initialStat = null;
+  for (const root of canonicalRoots) {
+    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+    if (resolved === root || resolved.startsWith(prefix)) {
+      initialStat = fs.statSync(resolved);
+      break;
+    }
   }
-
-  const fileStat = fs.statSync(resolved);
-  if (!fileStat.isFile()) {
+  if (!initialStat) {
     throw createHttpError(
-      400,
-      "NOT_A_FILE",
-      `Skill path is not a readable file: ${resolved}`,
+      403,
+      "PATH_TRAVERSAL",
+      `Access denied: path "${skillPath}" is outside allowed skill directories`,
     );
   }
-  const content = fs.readFileSync(resolved, "utf8");
-  const dirName = path.basename(path.dirname(resolved));
-  const { name, description } = parseSkillFrontmatter(content, dirName);
 
-  const roots = getAllowedSkillRoots(options);
-  const canonicalBuiltinRoots = roots.builtin.map((b) => {
-    try {
-      return fs.realpathSync(b);
-    } catch {
-      return path.resolve(b);
+  // If path is a directory, look for SKILL.md inside and re-validate canonical containment
+  if (initialStat.isDirectory()) {
+    const candidate = path.join(resolved, "SKILL.md");
+    resolved = path.resolve(validateSafeSkillPath(candidate, options));
+  }
+
+  for (const root of canonicalRoots) {
+    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+    if (resolved === root || resolved.startsWith(prefix)) {
+      const fileStat = fs.statSync(resolved);
+      if (!fileStat.isFile()) {
+        throw createHttpError(
+          400,
+          "NOT_A_FILE",
+          `Skill path is not a readable file: ${resolved}`,
+        );
+      }
+      const content = fs.readFileSync(resolved, "utf8");
+      const dirName = path.basename(path.dirname(resolved));
+      const { name, description } = parseSkillFrontmatter(content, dirName);
+
+      const canonicalBuiltinRoots = resolveExistingCanonicalRoots(
+        getAllowedSkillRoots(options).builtin,
+      );
+      const isBuiltin = isPathWithinRoots(resolved, canonicalBuiltinRoots);
+      const source = isBuiltin ? "builtin" : "user";
+
+      return {
+        name,
+        description,
+        source,
+        path: resolved,
+        content,
+        size: fileStat.size,
+        modified_at: fileStat.mtime.toISOString(),
+      };
     }
-  });
-  const isBuiltin = isPathWithinRoots(resolved, canonicalBuiltinRoots);
-  const source = isBuiltin ? "builtin" : "user";
+  }
 
-  return {
-    name,
-    description,
-    source,
-    path: resolved,
-    content,
-    size: fileStat.size,
-    modified_at: fileStat.mtime.toISOString(),
-  };
+  throw createHttpError(
+    403,
+    "PATH_TRAVERSAL",
+    `Access denied: path "${skillPath}" is outside allowed skill directories`,
+  );
 }
 
 /**
@@ -715,9 +749,25 @@ export function openSkillInEditor(skillPath, options = {}) {
  * @returns {object}
  */
 export function revealSkillInFolder(skillPath, options = {}) {
-  const resolved = validateSafeSkillPath(skillPath, options);
-  const stat = fs.statSync(resolved);
-  const targetDir = stat.isDirectory() ? resolved : path.dirname(resolved);
+  const resolved = path.resolve(validateSafeSkillPath(skillPath, options));
+  const canonicalRoots = getCanonicalSkillRoots(options);
+
+  let targetDir = null;
+  for (const root of canonicalRoots) {
+    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+    if (resolved === root || resolved.startsWith(prefix)) {
+      const stat = fs.statSync(resolved);
+      targetDir = stat.isDirectory() ? resolved : path.dirname(resolved);
+      break;
+    }
+  }
+  if (!targetDir) {
+    throw createHttpError(
+      403,
+      "PATH_TRAVERSAL",
+      `Access denied: path "${skillPath}" is outside allowed skill directories`,
+    );
+  }
 
   const platform = options.platform || process.platform;
   const spawnFn = options.spawnFn || spawn;

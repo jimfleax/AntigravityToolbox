@@ -7,7 +7,6 @@ import {
   resolveBrainDirPath,
   resolveConversationDbPath,
   resolveImplicitPath,
-  resolvePresenceLockPath,
 } from "../../config/paths.js";
 import {
   closeSummariesConnections,
@@ -24,6 +23,7 @@ import { createHttpError } from "../../utils/httpError.js";
 import {
   assertCanonicalContainment,
   assertValidConversationId,
+  resolveExistingEntryInDir,
 } from "../../utils/pathSecurity.js";
 import { clearArtifactCache } from "../artifactService.js";
 import { isLockFileHeld } from "../presenceLockService.js";
@@ -294,13 +294,24 @@ export async function replayRollbackSnapshot({
   // Check active /proc/locks before manual rollback
   if (!forceBypassLocks) {
     for (const conv of manifest.conversations || []) {
-      const lockPath = resolvePresenceLockPath(conv.conversationId, rootDir);
-      if (isLockFileHeld(lockPath, { heldInodes, procLocksPath })) {
+      const safeCid = assertValidConversationId(conv.conversationId);
+      const safeLockPath = resolveExistingEntryInDir(
+        paths.cli.presenceDir,
+        `${safeCid}.lock`,
+      );
+      if (
+        safeLockPath &&
+        isLockFileHeld(safeLockPath, {
+          heldInodes,
+          procLocksPath,
+          allowedRoots: [paths.cli.presenceDir],
+        })
+      ) {
         throw createHttpError(
           409,
           "BLOCKED_ACTIVE_LOCK",
-          `Cannot rollback while conversation "${conv.conversationId}" is locked by an active process`,
-          { details: { conversationId: conv.conversationId } },
+          `Cannot rollback while conversation "${safeCid}" is locked by an active process`,
+          { details: { conversationId: safeCid } },
         );
       }
     }
@@ -367,7 +378,10 @@ export async function replayRollbackSnapshot({
 
   // Restore or remove projects.json
   if (manifest.projectsJson?.existed && manifest.projectsJson.backupFile) {
-    const projBackup = path.join(rollbackDir, manifest.projectsJson.backupFile);
+    const projBackup = assertCanonicalContainment(
+      path.join(rollbackDir, manifest.projectsJson.backupFile),
+      [rollbackDir],
+    );
     const tmpProj = `${paths.projectsJson}.rb-${process.pid}-${Date.now()}`;
     fs.mkdirSync(path.dirname(paths.projectsJson), { recursive: true });
     fs.copyFileSync(projBackup, tmpProj);
@@ -421,7 +435,7 @@ export async function replayRollbackSnapshot({
             : null;
 
           for (const conv of manifest.conversations || []) {
-            const cid = conv.conversationId;
+            const cid = assertValidConversationId(conv.conversationId);
             const rowBundle = dbRowsData[cid];
             if (!conv.existedInSummariesDb || !rowBundle?.summary) {
               delSumStmt.run(cid);

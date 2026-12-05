@@ -2,7 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import { findBrainDir } from "./artifactService.js";
-import { assertCanonicalContainment } from "../utils/pathSecurity.js";
+import {
+  assertCanonicalContainment,
+  resolveExistingEntryInDir,
+} from "../utils/pathSecurity.js";
+import { createHttpError } from "../utils/httpError.js";
 
 /**
  * Strips XML wrapping and metadata tags to extract the user's explicit prompt.
@@ -297,10 +301,29 @@ function sliceParsedTranscript(
  * Streams `transcript_full.jsonl` line-by-line only for line indices that have truncated fields,
  * avoiding synchronous whole-file `readFileSync` spikes on large conversations.
  */
-async function hydrateTruncatedSteps(safeFullPath, truncatedByLineIdx) {
+async function hydrateTruncatedSteps(
+  safeFullPath,
+  truncatedByLineIdx,
+  brainDir,
+) {
   if (!safeFullPath || truncatedByLineIdx.size === 0) return;
 
-  const fullStream = fs.createReadStream(safeFullPath, { encoding: "utf8" });
+  const canonicalRoot = fs.realpathSync(brainDir);
+  const rootPrefix = canonicalRoot.endsWith(path.sep)
+    ? canonicalRoot
+    : canonicalRoot + path.sep;
+  const resolvedFullPath = path.resolve(safeFullPath);
+  if (!resolvedFullPath.startsWith(rootPrefix)) {
+    throw createHttpError(
+      403,
+      "PATH_TRAVERSAL",
+      "Access denied: transcript_full.jsonl escapes brain directory",
+    );
+  }
+
+  const fullStream = fs.createReadStream(resolvedFullPath, {
+    encoding: "utf8",
+  });
   const fullRl = readline.createInterface({
     input: fullStream,
     crlfDelay: Infinity,
@@ -357,50 +380,54 @@ export async function getConversationTranscript(conversationId, options = {}) {
     throw error;
   }
 
-  const rawTranscriptPath = path.join(
-    brainDir,
-    ".system_generated",
-    "logs",
-    "transcript.jsonl",
-  );
-  const rawFullTranscriptPath = path.join(
-    brainDir,
-    ".system_generated",
-    "logs",
+  const rawLogsDir = path.join(brainDir, ".system_generated", "logs");
+  const logsDir = assertCanonicalContainment(rawLogsDir, [brainDir], {
+    notFoundCode: "TRANSCRIPT_NOT_FOUND",
+    notFoundMessage: `Transcript file missing for conversation ${conversationId}`,
+  });
+
+  const transcriptPath = resolveExistingEntryInDir(logsDir, "transcript.jsonl");
+  if (!transcriptPath) {
+    throw createHttpError(
+      404,
+      "TRANSCRIPT_NOT_FOUND",
+      `Transcript file missing for conversation ${conversationId}`,
+    );
+  }
+
+  const safeFullPath = resolveExistingEntryInDir(
+    logsDir,
     "transcript_full.jsonl",
   );
 
-  const transcriptPath = assertCanonicalContainment(
-    rawTranscriptPath,
-    [brainDir],
-    {
-      notFoundCode: "TRANSCRIPT_NOT_FOUND",
-      notFoundMessage: `Transcript file missing for conversation ${conversationId}`,
-    },
-  );
+  const canonicalBrainDir = fs.realpathSync(brainDir);
+  const brainPrefix = canonicalBrainDir.endsWith(path.sep)
+    ? canonicalBrainDir
+    : canonicalBrainDir + path.sep;
 
-  let safeFullPath;
   let fullMtimeMs = 0;
-  try {
-    safeFullPath = assertCanonicalContainment(
-      rawFullTranscriptPath,
-      [brainDir],
-      {
-        notFoundCode: "TRANSCRIPT_NOT_FOUND",
-      },
-    );
-    fullMtimeMs = fs.statSync(safeFullPath).mtimeMs;
-  } catch (err) {
-    if (
-      err &&
-      (err.code === "PATH_TRAVERSAL" || err.code === "FORBIDDEN_PATH")
-    ) {
-      throw err;
+  if (safeFullPath) {
+    const resolvedFull = path.resolve(safeFullPath);
+    if (!resolvedFull.startsWith(brainPrefix)) {
+      throw createHttpError(
+        403,
+        "PATH_TRAVERSAL",
+        "Access denied: transcript_full.jsonl escapes brain directory",
+      );
     }
-    safeFullPath = null;
+    fullMtimeMs = fs.statSync(resolvedFull).mtimeMs;
   }
 
-  const stat = fs.statSync(transcriptPath);
+  const resolvedTranscript = path.resolve(transcriptPath);
+  if (!resolvedTranscript.startsWith(brainPrefix)) {
+    throw createHttpError(
+      403,
+      "PATH_TRAVERSAL",
+      "Access denied: transcript.jsonl escapes brain directory",
+    );
+  }
+
+  const stat = fs.statSync(resolvedTranscript);
   const cacheKey = `${brainDir}:${conversationId}:${stat.mtimeMs}:${stat.size}:${fullMtimeMs}`;
   const cached = getCachedTranscript(cacheKey);
   if (cached) {
@@ -413,7 +440,9 @@ export async function getConversationTranscript(conversationId, options = {}) {
 
   const rawSteps = [];
   const truncatedByLineIdx = new Map();
-  const fileStream = fs.createReadStream(transcriptPath, { encoding: "utf8" });
+  const fileStream = fs.createReadStream(resolvedTranscript, {
+    encoding: "utf8",
+  });
   const rl = readline.createInterface({
     input: fileStream,
     crlfDelay: Infinity,
@@ -447,7 +476,7 @@ export async function getConversationTranscript(conversationId, options = {}) {
     lineIdx++;
   }
 
-  await hydrateTruncatedSteps(safeFullPath, truncatedByLineIdx);
+  await hydrateTruncatedSteps(safeFullPath, truncatedByLineIdx, brainDir);
 
   const structured = structureTurns(conversationId, rawSteps, { offset: 0 });
   const entry = { rawSteps, structured };

@@ -9,7 +9,6 @@ import {
   resolveBrainDirPath,
   resolveConversationDbPath,
   resolveImplicitPath,
-  resolvePresenceLockPath,
 } from "../config/paths.js";
 import {
   closeSummariesConnections,
@@ -25,6 +24,7 @@ import { redactSecrets } from "../utils/oauth/google.js";
 import {
   assertCanonicalContainment,
   assertValidConversationId,
+  resolveExistingEntryInDir,
 } from "../utils/pathSecurity.js";
 import { clearArtifactCache } from "./artifactService.js";
 import { getSnapshotManifest } from "./drive/backupEngine.js";
@@ -204,24 +204,39 @@ function getLockPid(
   rootDir,
   { heldInodes, procLocksPath } = {},
 ) {
-  const lockPath = resolvePresenceLockPath(conversationId, rootDir);
-  if (!fs.existsSync(lockPath)) {
+  const safeCid = assertValidConversationId(conversationId);
+  const paths = getAntigravityPaths(rootDir);
+  const safeLockPath = resolveExistingEntryInDir(
+    paths.cli.presenceDir,
+    `${safeCid}.lock`,
+  );
+  if (!safeLockPath) {
     return { locked: false, pid: null };
   }
   const resolvedInodes =
     heldInodes !== undefined ? heldInodes : getHeldInodes(procLocksPath);
-  const locked = isLockFileHeld(lockPath, {
+  const locked = isLockFileHeld(safeLockPath, {
     heldInodes: resolvedInodes,
     procLocksPath,
+    allowedRoots: [paths.cli.presenceDir],
   });
   if (!locked) {
     return { locked: false, pid: null };
   }
   let pid = null;
   try {
-    const stat = fs.statSync(lockPath);
-    if (resolvedInodes?.pids instanceof Map) {
-      pid = resolvedInodes.pids.get(stat.ino) ?? null;
+    const canonicalPresence = fs.realpathSync(paths.cli.presenceDir);
+    const presencePrefix = canonicalPresence.endsWith(path.sep)
+      ? canonicalPresence
+      : canonicalPresence + path.sep;
+    if (
+      safeLockPath === canonicalPresence ||
+      safeLockPath.startsWith(presencePrefix)
+    ) {
+      const stat = fs.statSync(safeLockPath);
+      if (resolvedInodes?.pids instanceof Map) {
+        pid = resolvedInodes.pids.get(stat.ino) ?? null;
+      }
     }
   } catch {}
   return { locked: true, pid };
@@ -229,7 +244,7 @@ function getLockPid(
 
 function localItemExists(item, localSummaries, paths, rootDir) {
   if (item.entityType === "chat") {
-    const cid = item.conversationId;
+    const cid = assertValidConversationId(item.conversationId);
     const appDataDir = item.appDataDir || "antigravity-cli";
     const convDir =
       appDataDir === "antigravity"
@@ -251,19 +266,22 @@ function localItemExists(item, localSummaries, paths, rootDir) {
     };
   }
   if (item.entityType === "artifact") {
-    const brainDir = resolveBrainDirPath(
-      item.conversationId,
-      item.appDataDir,
+    const { safeTargetFile } = resolveSafeArtifactTarget({
+      conversationId: item.conversationId,
+      appDataDir: item.appDataDir,
+      relativePath: item.relativePath,
+      paths,
+      resolveBrainDirPathFn: resolveBrainDirPath,
       rootDir,
-    );
-    const exists = fs.existsSync(path.join(brainDir, item.relativePath));
+    });
+    const exists = fs.existsSync(safeTargetFile);
     return { exists, localRow: null, hasDiskDb: false, hasBrainDir: exists };
   }
   if (item.entityType === "skill") {
     const roots = getBackupSkillRoots({ rootDir });
     const rootEntry = roots.find((r) => r.sourceRoot === item.sourceRoot);
     const exists = Boolean(
-      rootEntry && fs.existsSync(path.join(rootEntry.dir, item.slug)),
+      rootEntry && fs.existsSync(resolveSafeSkillDir(item.slug, rootEntry)),
     );
     return { exists, localRow: null, hasDiskDb: false, hasBrainDir: false };
   }
@@ -702,11 +720,19 @@ export async function executeRestore({
         const { item, extractDir, metaObj, isUpdate } = staged;
 
         if (item.entityType === "chat") {
-          const lockPath = resolvePresenceLockPath(
-            item.conversationId,
-            rootDir,
+          const safeCid = assertValidConversationId(item.conversationId);
+          const safeLockPath = resolveExistingEntryInDir(
+            paths.cli.presenceDir,
+            `${safeCid}.lock`,
           );
-          if (isLockFileHeld(lockPath, { heldInodes, procLocksPath })) {
+          if (
+            safeLockPath &&
+            isLockFileHeld(safeLockPath, {
+              heldInodes,
+              procLocksPath,
+              allowedRoots: [paths.cli.presenceDir],
+            })
+          ) {
             blockedCount += 1;
             continue;
           }

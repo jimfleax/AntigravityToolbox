@@ -1333,4 +1333,147 @@ describe("Phase 4 Restoration Engine, Routes & Security Guards", () => {
       ),
     ).toBe(true);
   });
+
+  it("rejects crafted snapshot manifest or rollback manifest with traversal conversationId or escaping symlink lock", async () => {
+    const { previewRestore, executeRestore } = await import(
+      "../../src/services/restoreEngine.js"
+    );
+    const { replayRollbackSnapshot } = await import(
+      "../../src/services/restore/restoreRollback.js"
+    );
+    const { getAntigravityPaths } = await import("../../src/config/paths.js");
+
+    const outsideDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), "agy-restore-sec-out-"),
+    );
+    try {
+      const outsideLock = path.join(outsideDir, "secret.lock");
+      fs.writeFileSync(outsideLock, "");
+
+      const rootFolderId = await fakeDrive.ensureRootFolder(auth.ownerId);
+      const malManifest = {
+        manifestVersion: 1,
+        snapshotId: "snap-malicious-cid",
+        schemaCompatibility: { searchSchemaVersion: 3 },
+        encryption: { enabled: false },
+        projects: {},
+        items: [
+          {
+            entityType: "chat",
+            entityKey: "antigravity-cli:../../outside",
+            conversationId: "../../outside",
+            appDataDir: "antigravity-cli",
+          },
+        ],
+      };
+      const manifestTmp = path.join(tmpRoot, "mal-manifest.json");
+      fs.writeFileSync(manifestTmp, JSON.stringify(malManifest));
+      await fakeDrive.uploadBundle(auth.ownerId, {
+        filePath: manifestTmp,
+        fileName: "manifest.json",
+        mimeType: "application/json",
+        parentFolderId: rootFolderId,
+        appProperties: {
+          hubManaged: "true",
+          kind: "manifest",
+          snapshotId: "snap-malicious-cid",
+        },
+      });
+
+      const restorePlanStore = createRestorePlanStore();
+      await expect(
+        previewRestore({
+          ownerId: auth.ownerId,
+          snapshotId: "snap-malicious-cid",
+          selectionMode: "all",
+          conflictPolicy: "skip",
+          hubDb,
+          driveAdapter: fakeDrive,
+          rootDir: tmpRoot,
+          restorePlanStore,
+        }),
+      ).rejects.toMatchObject({ code: "INVALID_CONVERSATION_ID" });
+
+      // executeRestore rejects escaping symlink lock in presenceDir
+      const paths = getAntigravityPaths(tmpRoot);
+      fs.mkdirSync(paths.cli.presenceDir, { recursive: true });
+      fs.symlinkSync(
+        outsideLock,
+        path.join(paths.cli.presenceDir, "chat-symlink-lock.lock"),
+      );
+      const fakePlan = {
+        planId: "plan-mal-lock",
+        snapshotId: "snap-mal-lock",
+        manifest: { projects: {} },
+        selectedItems: [
+          {
+            entityType: "chat",
+            entityKey: "antigravity-cli:chat-symlink-lock",
+            conversationId: "chat-symlink-lock",
+            appDataDir: "antigravity-cli",
+            driveFileId: "nonexistent",
+            contentSha256: "0".repeat(64),
+          },
+        ],
+        classification: { new: [], conflicts: [], blocked: [] },
+      };
+      // Use a valid drive bundle for chat-symlink-lock so executeRestore reaches Stage 5 lock check
+      const bundleTmp = path.join(tmpRoot, "empty-bundle.tar.gz");
+      const { createDeterministicTarGz, computeDeterministicContentSha256 } =
+        await import("../../src/services/drive/bundlePackager.js");
+      const stageDir = path.join(tmpRoot, "stage-src");
+      fs.mkdirSync(stageDir, { recursive: true });
+      const metaObj = { conversationId: "chat-symlink-lock" };
+      fs.writeFileSync(
+        path.join(stageDir, "meta.json"),
+        JSON.stringify(metaObj),
+      );
+      await createDeterministicTarGz(stageDir, bundleTmp);
+      const bundleSha = computeDeterministicContentSha256(stageDir, metaObj);
+      const upBundle = await fakeDrive.uploadBundle(auth.ownerId, {
+        filePath: bundleTmp,
+        fileName: "chat-symlink-lock.tar.gz",
+        mimeType: "application/gzip",
+        parentFolderId: rootFolderId,
+        appProperties: { hubManaged: "true", kind: "bundle" },
+      });
+      fakePlan.selectedItems[0].driveFileId = upBundle.driveFileId;
+      fakePlan.selectedItems[0].contentSha256 = bundleSha;
+      fakePlan.selectedItems[0].archiveBytes = upBundle.size;
+      fakePlan.selectedItems[0].uncompressedBytes = 1024;
+
+      await expect(
+        executeRestore({
+          ownerId: auth.ownerId,
+          plan: fakePlan,
+          conflictPolicy: "force",
+          hubDb,
+          driveAdapter: fakeDrive,
+          rootDir: tmpRoot,
+        }),
+      ).rejects.toMatchObject({ code: "PATH_TRAVERSAL" });
+
+      // replayRollbackSnapshot rejects traversal conversationId in rollback-manifest.json
+      const rbDir = path.join(tmpRoot, "antigravity-hub", "rollback", "rb-mal");
+      fs.mkdirSync(rbDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(rbDir, "rollback-manifest.json"),
+        JSON.stringify({
+          version: 1,
+          conversations: [{ conversationId: "../../outside" }],
+          files: [],
+        }),
+      );
+      await expect(
+        replayRollbackSnapshot({
+          rollbackDir: rbDir,
+          paths,
+          rootDir: tmpRoot,
+          forceBypassLocks: false,
+        }),
+      ).rejects.toMatchObject({ code: "INVALID_CONVERSATION_ID" });
+    } finally {
+      fs.rmSync(outsideDir, { recursive: true, force: true });
+    }
+  });
 });

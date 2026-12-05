@@ -1,6 +1,9 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { PATHS } from "../config/paths.js";
+import { getAntigravityPaths, PATHS } from "../config/paths.js";
+import { createHttpError } from "../utils/httpError.js";
+import { assertCanonicalContainment } from "../utils/pathSecurity.js";
 
 /**
  * Parses Linux /proc/locks content to extract held file locks.
@@ -82,24 +85,103 @@ export function getHeldInodes(procLocksPath = "/proc/locks") {
  * @returns {boolean}
  */
 export function isLockFileHeld(filePath, options = {}) {
+  if (
+    !filePath ||
+    typeof filePath !== "string" ||
+    !filePath.trim() ||
+    filePath.includes("\0")
+  ) {
+    throw createHttpError(
+      400,
+      "INVALID_PATH",
+      "Lock file path must be a valid non-empty string",
+    );
+  }
+
+  if (filePath.split(/[/\\]/).includes("..")) {
+    throw createHttpError(
+      403,
+      "FORBIDDEN_PATH",
+      "Access denied: traversal segments are not allowed in lock file path",
+    );
+  }
+
+  const resolvedPath = path.resolve(filePath);
+  const hasExplicitRoots = options.allowedRoots !== undefined;
+  let containmentRoots;
+  let untaintedRoots;
+
+  if (hasExplicitRoots) {
+    if (
+      !Array.isArray(options.allowedRoots) ||
+      options.allowedRoots.length === 0
+    ) {
+      throw createHttpError(
+        403,
+        "FORBIDDEN_PATH",
+        "Access denied: no allowed lock directories configured",
+      );
+    }
+    containmentRoots = options.allowedRoots;
+    untaintedRoots = options.allowedRoots;
+  } else {
+    containmentRoots = [path.dirname(resolvedPath)];
+    untaintedRoots = [
+      getAntigravityPaths().cli.presenceDir,
+      PATHS.cli.presenceDir,
+      os.tmpdir(),
+    ];
+  }
+
+  let safeFilePath;
   try {
-    if (!fs.existsSync(filePath)) {
+    safeFilePath = assertCanonicalContainment(resolvedPath, containmentRoots, {
+      notFoundCode: "LOCK_NOT_FOUND",
+    });
+  } catch (err) {
+    if (err && err.code === "LOCK_NOT_FOUND") {
       return false;
     }
-    const stat = fs.statSync(filePath);
-    const heldInodes =
-      options.heldInodes !== undefined
-        ? options.heldInodes
-        : getHeldInodes(options.procLocksPath);
-
-    if (heldInodes === null) {
-      return options.fallback !== undefined ? Boolean(options.fallback) : true;
-    }
-
-    return heldInodes.has(stat.ino);
-  } catch {
-    return false;
+    throw err;
   }
+
+  const canonicalUntaintedRoots = untaintedRoots
+    .filter(Boolean)
+    .map((r) => path.resolve(r))
+    .filter((r) => fs.existsSync(r))
+    .map((r) => fs.realpathSync(r));
+
+  for (const root of canonicalUntaintedRoots) {
+    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+    if (safeFilePath === root || safeFilePath.startsWith(prefix)) {
+      try {
+        if (!fs.existsSync(safeFilePath)) {
+          return false;
+        }
+        const stat = fs.statSync(safeFilePath);
+        const heldInodes =
+          options.heldInodes !== undefined
+            ? options.heldInodes
+            : getHeldInodes(options.procLocksPath);
+
+        if (heldInodes === null) {
+          return options.fallback !== undefined
+            ? Boolean(options.fallback)
+            : true;
+        }
+
+        return heldInodes.has(stat.ino);
+      } catch {
+        return false;
+      }
+    }
+  }
+
+  throw createHttpError(
+    403,
+    "FORBIDDEN_PATH",
+    "Access denied: lock file path is outside allowed directories",
+  );
 }
 
 /**
@@ -144,15 +226,29 @@ export function getLivePresenceLocks(
       return liveIds;
     }
 
+    const canonicalDir = fs.realpathSync(presenceDir);
+    const dirPrefix = canonicalDir.endsWith(path.sep)
+      ? canonicalDir
+      : canonicalDir + path.sep;
+
     for (const file of lockFiles) {
-      const filePath = path.join(presenceDir, file);
+      const rawFilePath = path.join(canonicalDir, file);
       try {
-        const stat = fs.statSync(filePath);
+        const safeFilePath = assertCanonicalContainment(rawFilePath, [
+          canonicalDir,
+        ]);
+        if (
+          safeFilePath !== canonicalDir &&
+          !safeFilePath.startsWith(dirPrefix)
+        ) {
+          continue;
+        }
+        const stat = fs.statSync(safeFilePath);
         if (heldInodes.has(stat.ino)) {
           liveIds.add(file.slice(0, -5));
         }
       } catch {
-        // Ignore files that disappeared concurrently
+        // Ignore escaping symlinks or files that disappeared concurrently
       }
     }
   } catch (err) {
@@ -203,22 +299,36 @@ export function pruneStalePresenceLocks(
       return { pruned, active, total: lockFiles.length };
     }
 
+    const canonicalDir = fs.realpathSync(presenceDir);
+    const dirPrefix = canonicalDir.endsWith(path.sep)
+      ? canonicalDir
+      : canonicalDir + path.sep;
+
     for (const file of lockFiles) {
       const id = file.slice(0, -5);
-      const filePath = path.join(presenceDir, file);
+      const rawFilePath = path.join(canonicalDir, file);
 
       try {
-        const stat = fs.statSync(filePath);
+        const safeFilePath = assertCanonicalContainment(rawFilePath, [
+          canonicalDir,
+        ]);
+        if (
+          safeFilePath !== canonicalDir &&
+          !safeFilePath.startsWith(dirPrefix)
+        ) {
+          continue;
+        }
+        const stat = fs.statSync(safeFilePath);
         if (heldInodes.has(stat.ino)) {
           active.push(id);
         } else {
           if (!options.dryRun) {
-            fs.unlinkSync(filePath);
+            fs.unlinkSync(safeFilePath);
           }
           pruned.push(id);
         }
       } catch {
-        // File may have been removed concurrently
+        // Ignore escaping symlinks or files removed concurrently
       }
     }
   } catch (err) {

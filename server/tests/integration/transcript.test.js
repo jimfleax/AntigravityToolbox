@@ -566,5 +566,73 @@ describe("Transcript & Artifact Services", () => {
       expect(updated.total_turns).toBe(2);
       expect(updated.turns[1].clean_prompt).toBe("Second prompt");
     });
+
+    it("rejects symlinked logs directory and symlinked transcript_full.jsonl escaping brainDir with 403 PATH_TRAVERSAL", async () => {
+      clearTranscriptCache();
+      const outsideDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), "agy-transcript-out-"),
+      );
+      try {
+        // 1. Symlinked logs directory pointing outside brainDir
+        const convSymlinkLogs = "conv-symlink-logs";
+        const sysGenDir = path.join(
+          cliBrainDir,
+          convSymlinkLogs,
+          ".system_generated",
+        );
+        fs.mkdirSync(sysGenDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(outsideDir, "transcript.jsonl"),
+          JSON.stringify({ step_index: 0, type: "USER_INPUT", content: "hi" }) +
+            "\n",
+        );
+        fs.symlinkSync(outsideDir, path.join(sysGenDir, "logs"), "dir");
+
+        await expect(
+          getConversationTranscript(convSymlinkLogs, { rootDir: tempDir }),
+        ).rejects.toMatchObject({
+          status: 403,
+          code: "PATH_TRAVERSAL",
+        });
+
+        // 2. Valid logs dir with symlinked transcript_full.jsonl pointing outside
+        const convSymlinkFull = "conv-symlink-full";
+        const logsDir = path.join(
+          cliBrainDir,
+          convSymlinkFull,
+          ".system_generated",
+          "logs",
+        );
+        fs.mkdirSync(logsDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(logsDir, "transcript.jsonl"),
+          JSON.stringify({
+            step_index: 0,
+            type: "USER_INPUT",
+            content: "short...",
+            truncated_fields: ["content"],
+          }) + "\n",
+        );
+        const outsideFull = path.join(outsideDir, "secret_full.jsonl");
+        fs.writeFileSync(
+          outsideFull,
+          JSON.stringify({
+            step_index: 0,
+            type: "USER_INPUT",
+            content: "LEAKED",
+          }) + "\n",
+        );
+        fs.symlinkSync(outsideFull, path.join(logsDir, "transcript_full.jsonl"));
+
+        await expect(
+          getConversationTranscript(convSymlinkFull, { rootDir: tempDir }),
+        ).rejects.toMatchObject({
+          status: 403,
+          code: "PATH_TRAVERSAL",
+        });
+      } finally {
+        fs.rmSync(outsideDir, { recursive: true, force: true });
+      }
+    });
   });
 });

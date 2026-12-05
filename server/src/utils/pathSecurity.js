@@ -31,6 +31,29 @@ export function assertValidConversationId(id) {
 }
 
 /**
+ * Checks whether targetPath is lexically equal to or inside rootDir using a separator-bounded prefix check.
+ * @param {string} targetPath
+ * @param {string} rootDir
+ * @returns {boolean}
+ */
+export function isWithinResolvedRoot(targetPath, rootDir) {
+  if (
+    !targetPath ||
+    typeof targetPath !== "string" ||
+    !rootDir ||
+    typeof rootDir !== "string"
+  ) {
+    return false;
+  }
+  const resolvedTarget = path.resolve(targetPath);
+  const resolvedRoot = path.resolve(rootDir);
+  const prefix = resolvedRoot.endsWith(path.sep)
+    ? resolvedRoot
+    : resolvedRoot + path.sep;
+  return resolvedTarget === resolvedRoot || resolvedTarget.startsWith(prefix);
+}
+
+/**
  * Checks whether targetPath is lexically equal to or inside at least one root.
  * @param {string} targetPath
  * @param {string[]} roots
@@ -45,18 +68,17 @@ export function isPathWithinRoots(targetPath, roots = []) {
   ) {
     return false;
   }
-  const resolvedTarget = path.resolve(targetPath);
-  return roots.some((root) => {
-    if (!root || typeof root !== "string") return false;
-    const resolvedRoot = path.resolve(root);
-    const rel = path.relative(resolvedRoot, resolvedTarget);
-    return (
-      rel === "" ||
-      (rel !== ".." &&
-        !rel.startsWith(".." + path.sep) &&
-        !path.isAbsolute(rel))
-    );
-  });
+  return roots.some((root) => isWithinResolvedRoot(targetPath, root));
+}
+
+function hasPrefixMatch(target, roots) {
+  for (const root of roots) {
+    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+    if (target === root || target.startsWith(prefix)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -104,6 +126,7 @@ function canonicalizePathWithAncestors(targetPath) {
 function resolveWithAncestorCheck(
   resolvedTarget,
   canonicalRoots,
+  resolvedRoots = canonicalRoots,
   visited = new Set(),
   depth = 0,
 ) {
@@ -115,24 +138,68 @@ function resolveWithAncestorCheck(
     );
   }
 
+  const checkRoots = Array.from(new Set([...resolvedRoots, ...canonicalRoots]));
+  if (!hasPrefixMatch(resolvedTarget, checkRoots)) {
+    throw createHttpError(
+      403,
+      "PATH_TRAVERSAL",
+      "Access denied: target path resolves outside allowed directories",
+    );
+  }
+
   let current = resolvedTarget;
   const remaining = [];
 
   while (true) {
     let lstat;
-    try {
-      lstat = fs.lstatSync(current);
-    } catch (err) {
-      if (err && err.code === "ENOENT") {
+    let lstatErr = null;
+    let matchedCheckRoot = null;
+    for (const root of checkRoots) {
+      const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+      if (current === root || current.startsWith(prefix)) {
+        matchedCheckRoot = root;
+        try {
+          lstat = fs.lstatSync(current);
+        } catch (err) {
+          lstatErr = err;
+        }
+        break;
+      }
+    }
+
+    if (!matchedCheckRoot) {
+      throw createHttpError(
+        403,
+        "PATH_TRAVERSAL",
+        "Access denied: target path resolves outside allowed directories",
+      );
+    }
+
+    if (lstatErr) {
+      if (lstatErr.code === "ENOENT") {
         const parent = path.dirname(current);
-        if (parent === current) {
-          return { exists: false, resolvedPath: resolvedTarget };
+        if (parent === current || !hasPrefixMatch(parent, checkRoots)) {
+          const rootIdx = resolvedRoots.indexOf(current);
+          const canonicalBase =
+            rootIdx !== -1 ? canonicalRoots[rootIdx] : current;
+          const combined =
+            remaining.length > 0
+              ? path.join(canonicalBase, ...remaining)
+              : canonicalBase;
+          if (!hasPrefixMatch(combined, canonicalRoots)) {
+            throw createHttpError(
+              403,
+              "PATH_TRAVERSAL",
+              "Access denied: target path resolves outside allowed directories",
+            );
+          }
+          return { exists: false, resolvedPath: combined };
         }
         remaining.unshift(path.basename(current));
         current = parent;
         continue;
       }
-      if (err && err.code === "ELOOP") {
+      if (lstatErr.code === "ELOOP") {
         throw createHttpError(
           403,
           "PATH_TRAVERSAL",
@@ -152,7 +219,7 @@ function resolveWithAncestorCheck(
         remaining.length > 0
           ? path.join(realCurrent, ...remaining)
           : realCurrent;
-      if (!isPathWithinRoots(combined, canonicalRoots)) {
+      if (!hasPrefixMatch(combined, canonicalRoots)) {
         throw createHttpError(
           403,
           "PATH_TRAVERSAL",
@@ -183,7 +250,22 @@ function resolveWithAncestorCheck(
         nextVisited.add(current);
 
         // Dangling symlink: inspect link target relative to its containing directory
-        const linkDest = fs.readlinkSync(current);
+        let linkDest = null;
+        for (const root of checkRoots) {
+          const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+          if (current === root || current.startsWith(prefix)) {
+            linkDest = fs.readlinkSync(current);
+            break;
+          }
+        }
+        if (linkDest === null) {
+          throw createHttpError(
+            403,
+            "PATH_TRAVERSAL",
+            "Access denied: symlink resolves outside allowed directories",
+          );
+        }
+
         const linkBaseDir = path.dirname(current);
         let realLinkBaseDir = linkBaseDir;
         try {
@@ -192,17 +274,37 @@ function resolveWithAncestorCheck(
           // Use lexical base if parent also unresolvable
         }
         const linkedTarget = path.resolve(realLinkBaseDir, linkDest);
-        const { resolvedPath: canonicalLinked } = resolveWithAncestorCheck(
-          linkedTarget,
-          canonicalRoots,
-          nextVisited,
-          depth + 1,
-        );
+        let canonicalLinked = null;
+        for (const canonicalRoot of canonicalRoots) {
+          const prefix = canonicalRoot.endsWith(path.sep)
+            ? canonicalRoot
+            : canonicalRoot + path.sep;
+          if (
+            linkedTarget === canonicalRoot ||
+            linkedTarget.startsWith(prefix)
+          ) {
+            ({ resolvedPath: canonicalLinked } = resolveWithAncestorCheck(
+              linkedTarget,
+              canonicalRoots,
+              canonicalRoots,
+              nextVisited,
+              depth + 1,
+            ));
+            break;
+          }
+        }
+        if (canonicalLinked === null) {
+          throw createHttpError(
+            403,
+            "PATH_TRAVERSAL",
+            "Access denied: dangling symlink target escapes allowed directories",
+          );
+        }
         const combined =
           remaining.length > 0
             ? path.join(canonicalLinked, ...remaining)
             : canonicalLinked;
-        if (!isPathWithinRoots(combined, canonicalRoots)) {
+        if (!hasPrefixMatch(combined, canonicalRoots)) {
           throw createHttpError(
             403,
             "PATH_TRAVERSAL",
@@ -228,7 +330,7 @@ function resolveWithAncestorCheck(
  * @param {string[]} allowedRoots
  * @param {object} [options]
  * @param {boolean} [options.allowNonExistent=false]
- * @param {string|null} [options.lexicalErrorCode='FORBIDDEN_PATH']
+ * @param {string} [options.lexicalErrorCode='FORBIDDEN_PATH']
  * @param {string} [options.lexicalErrorMessage]
  * @param {string} [options.notFoundCode='NOT_FOUND']
  * @param {string} [options.notFoundMessage]
@@ -259,6 +361,7 @@ export function assertCanonicalContainment(
     notFoundCode = "NOT_FOUND",
     notFoundMessage = `Path not found: "${targetPath}"`,
   } = options;
+  const effectiveLexicalCode = lexicalErrorCode || "FORBIDDEN_PATH";
 
   const resolvedRoots = (allowedRoots || [])
     .filter(Boolean)
@@ -267,24 +370,119 @@ export function assertCanonicalContainment(
     canonicalizePathWithAncestors(r),
   );
 
+  if (canonicalRoots.length === 0) {
+    throw createHttpError(403, effectiveLexicalCode, lexicalErrorMessage);
+  }
+
   const resolvedTarget = path.resolve(targetPath.trim());
 
   if (
-    lexicalErrorCode &&
-    !isPathWithinRoots(resolvedTarget, resolvedRoots) &&
-    !isPathWithinRoots(resolvedTarget, canonicalRoots)
+    !hasPrefixMatch(resolvedTarget, resolvedRoots) &&
+    !hasPrefixMatch(resolvedTarget, canonicalRoots)
   ) {
-    throw createHttpError(403, lexicalErrorCode, lexicalErrorMessage);
+    throw createHttpError(403, effectiveLexicalCode, lexicalErrorMessage);
   }
 
   const { exists, resolvedPath } = resolveWithAncestorCheck(
     resolvedTarget,
     canonicalRoots,
+    resolvedRoots,
   );
 
   if (!exists && !allowNonExistent) {
     throw createHttpError(404, notFoundCode, notFoundMessage);
   }
 
-  return resolvedPath;
+  for (const canonicalRoot of canonicalRoots) {
+    const prefix = canonicalRoot.endsWith(path.sep)
+      ? canonicalRoot
+      : canonicalRoot + path.sep;
+    if (resolvedPath === canonicalRoot || resolvedPath.startsWith(prefix)) {
+      return resolvedPath;
+    }
+  }
+
+  throw createHttpError(
+    403,
+    "PATH_TRAVERSAL",
+    "Access denied: target path resolves outside allowed directories",
+  );
+}
+
+/**
+ * Resolves a single-segment entry inside baseDir via fs.readdirSync enumeration
+ * and canonical containment verification.
+ *
+ * @param {string} baseDir
+ * @param {string} entryName
+ * @returns {string|null} Canonical path if entry exists and is contained; null if directory or entry is absent.
+ */
+export function resolveExistingEntryInDir(baseDir, entryName) {
+  if (
+    !baseDir ||
+    typeof baseDir !== "string" ||
+    !baseDir.trim() ||
+    baseDir.includes("\0")
+  ) {
+    throw createHttpError(
+      400,
+      "INVALID_PATH",
+      "Base directory must be a valid non-empty string",
+    );
+  }
+  if (
+    !entryName ||
+    typeof entryName !== "string" ||
+    entryName.includes("\0")
+  ) {
+    throw createHttpError(
+      400,
+      "INVALID_PATH",
+      "Entry name must be a valid non-empty string",
+    );
+  }
+  if (
+    entryName === "." ||
+    entryName === ".." ||
+    entryName.includes("/") ||
+    entryName.includes("\\")
+  ) {
+    throw createHttpError(
+      403,
+      "FORBIDDEN_PATH",
+      "Access denied: entry name must be a single safe path segment",
+    );
+  }
+
+  const resolvedBase = path.resolve(baseDir);
+  let entries;
+  try {
+    entries = fs.readdirSync(resolvedBase);
+  } catch (err) {
+    if (err && (err.code === "ENOENT" || err.code === "ENOTDIR")) {
+      return null;
+    }
+    throw createHttpError(
+      400,
+      "PATH_ACCESS_ERROR",
+      `Unable to read directory: "${resolvedBase}"`,
+    );
+  }
+
+  const matched = entries.find((entry) => entry === entryName);
+  if (!matched) {
+    return null;
+  }
+
+  const candidatePath = path.join(resolvedBase, matched);
+  try {
+    return assertCanonicalContainment(candidatePath, [resolvedBase], {
+      notFoundCode: "NOT_FOUND",
+    });
+  } catch (err) {
+    if (err && err.code === "NOT_FOUND") {
+      return null;
+    }
+    throw err;
+  }
 }

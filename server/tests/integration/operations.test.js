@@ -78,6 +78,16 @@ describe("Operations Service (server/src/services/operationsService.js)", () => 
       const details = getConversationDetails(db, "unknown-conv-id");
       expect(details).toBeNull();
     });
+
+    it("rejects invalid conversationId with 400 INVALID_CONVERSATION_ID", () => {
+      expect(() => getConversationDetails(db, "../../evil")).toThrow();
+      try {
+        getConversationDetails(db, "../../evil");
+      } catch (err) {
+        expect(err.status).toBe(400);
+        expect(err.code).toBe("INVALID_CONVERSATION_ID");
+      }
+    });
   });
 
   describe("Transcript Turn Parsing & Export Formatters", () => {
@@ -444,6 +454,99 @@ describe("Operations Service (server/src/services/operationsService.js)", () => 
       expect(fs.existsSync(brainDirPath)).toBe(false);
       expect(fs.existsSync(annotPath)).toBe(false);
       expect(fs.existsSync(lockPath)).toBe(false);
+    });
+
+    it("rejects escaping symlink in isConversationLocked with 403 PATH_TRAVERSAL", () => {
+      const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-ops-out-"));
+      try {
+        const outsideTarget = path.join(outsideDir, "secret.lock");
+        fs.writeFileSync(outsideTarget, "outside");
+
+        const presenceDir = path.join(tempDir, "antigravity-cli", "presence");
+        fs.mkdirSync(presenceDir, { recursive: true });
+        fs.symlinkSync(
+          outsideTarget,
+          path.join(presenceDir, "conv-root-1.lock"),
+        );
+
+        expect(() =>
+          isConversationLocked("conv-root-1", {
+            rootDir: tempDir,
+            verifyLive: false,
+          }),
+        ).toThrow();
+
+        try {
+          isConversationLocked("conv-root-1", {
+            rootDir: tempDir,
+            verifyLive: false,
+          });
+        } catch (err) {
+          expect(err.status).toBe(403);
+          expect(err.code).toBe("PATH_TRAVERSAL");
+        }
+      } finally {
+        fs.rmSync(outsideDir, { recursive: true, force: true });
+      }
+    });
+
+    it("blocks escaping symlink in brain/<id> or .lock during deleteConversation with 403 PATH_TRAVERSAL", () => {
+      const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-ops-out-"));
+      try {
+        const outsideSecret = path.join(outsideDir, "keep-me.txt");
+        fs.writeFileSync(outsideSecret, "IMPORTANT");
+
+        const brainParent = path.join(tempDir, "antigravity-cli", "brain");
+        fs.mkdirSync(brainParent, { recursive: true });
+        fs.symlinkSync(outsideDir, path.join(brainParent, "conv-root-1"), "dir");
+
+        expect(() =>
+          deleteConversation(db, "conv-root-1", {
+            rootDir: tempDir,
+            force: true,
+          }),
+        ).toThrow();
+
+        try {
+          deleteConversation(db, "conv-root-1", {
+            rootDir: tempDir,
+            force: true,
+          });
+        } catch (err) {
+          expect(err.status).toBe(403);
+          expect(err.code).toBe("PATH_TRAVERSAL");
+        }
+
+        expect(fs.existsSync(outsideSecret)).toBe(true);
+        const stillInDb = db
+          .prepare(
+            "SELECT 1 FROM conversation_summaries WHERE conversation_id = ?",
+          )
+          .get("conv-root-1");
+        expect(stillInDb).toBeDefined();
+
+        // Also test escaping .lock symlink
+        fs.rmSync(path.join(brainParent, "conv-root-1"), { force: true });
+        const presenceDir = path.join(tempDir, "antigravity-cli", "presence");
+        fs.mkdirSync(presenceDir, { recursive: true });
+        fs.symlinkSync(
+          outsideSecret,
+          path.join(presenceDir, "conv-root-1.lock"),
+        );
+
+        try {
+          deleteConversation(db, "conv-root-1", {
+            rootDir: tempDir,
+            force: true,
+          });
+          expect.fail("Expected PATH_TRAVERSAL");
+        } catch (err) {
+          expect(err.status).toBe(403);
+          expect(err.code).toBe("PATH_TRAVERSAL");
+        }
+      } finally {
+        fs.rmSync(outsideDir, { recursive: true, force: true });
+      }
     });
   });
 

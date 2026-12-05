@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import path from "node:path";
+import { getAntigravityPaths } from "../config/paths.js";
 import {
   listAllArtifactsAsync,
   getArtifactContent as getArtifactContentService,
@@ -127,8 +129,30 @@ export function getArtifactRaw(req, res, next) {
       },
     );
 
-    res.setHeader("Content-Type", mimeType);
-    const stream = fs.createReadStream(targetPath);
+    const paths = getAntigravityPaths(req.app.locals.rootDir);
+    const allowedRoots = [paths.cli.brainDir, paths.ide.brainDir]
+      .filter((dir) => fs.existsSync(dir))
+      .map((dir) => fs.realpathSync(dir));
+    const resolvedTarget = path.resolve(targetPath);
+
+    let stream = null;
+    for (const root of allowedRoots) {
+      const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+      if (resolvedTarget === root || resolvedTarget.startsWith(prefix)) {
+        res.setHeader("Content-Type", mimeType);
+        stream = fs.createReadStream(resolvedTarget);
+        break;
+      }
+    }
+    if (!stream) {
+      return sendApiError(
+        res,
+        403,
+        "FORBIDDEN_PATH",
+        "Access denied: artifact path escapes brain directory",
+      );
+    }
+
     stream.on("error", (err) => next(err));
     stream.pipe(res);
   } catch (err) {

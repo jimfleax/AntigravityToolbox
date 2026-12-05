@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { resolveBrainDirPath, getAntigravityPaths } from "../config/paths.js";
+import { getAntigravityPaths } from "../config/paths.js";
 import {
   resolveWorkspacePath,
   resolveProjectName,
@@ -11,10 +11,19 @@ import {
   resolveConversationWorkspace,
 } from "./shared/workspaceResolution.js";
 import { getDb, getSummariesDb } from "../db/connection.js";
+import { createHttpError } from "../utils/httpError.js";
 import {
   assertCanonicalContainment,
   assertValidConversationId,
+  resolveExistingEntryInDir,
 } from "../utils/pathSecurity.js";
+
+function getExistingCanonicalBrainRoots(rootDir) {
+  const paths = getAntigravityPaths(rootDir);
+  return [paths.cli.brainDir, paths.ide.brainDir]
+    .filter((dir) => fs.existsSync(dir))
+    .map((dir) => fs.realpathSync(dir));
+}
 
 function readSafeCompanionMetadata(
   metaPath,
@@ -26,7 +35,22 @@ function readSafeCompanionMetadata(
       lexicalErrorCode: "FORBIDDEN_PATH",
       notFoundCode: "METADATA_NOT_FOUND",
     });
-    return JSON.parse(fs.readFileSync(safeMetaPath, "utf8"));
+    const canonicalRoots = (allowedRoots || [])
+      .filter(Boolean)
+      .map((r) => path.resolve(r))
+      .filter((r) => fs.existsSync(r))
+      .map((r) => fs.realpathSync(r));
+    for (const root of canonicalRoots) {
+      const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+      if (safeMetaPath === root || safeMetaPath.startsWith(prefix)) {
+        return JSON.parse(fs.readFileSync(safeMetaPath, "utf8"));
+      }
+    }
+    throw createHttpError(
+      403,
+      "FORBIDDEN_PATH",
+      "Access denied: metadata path escapes allowed directories",
+    );
   } catch (err) {
     if (
       throwOnEscape &&
@@ -96,21 +120,32 @@ export function getSafeDb(db, rootDir) {
  * @returns {string|null}
  */
 export function findBrainDir(conversationId, rootDir) {
-  assertValidConversationId(conversationId);
+  const safeId = assertValidConversationId(conversationId);
   const paths = getAntigravityPaths(rootDir);
-  const allowedBrainRoots = [paths.cli.brainDir, paths.ide.brainDir];
+  const brainRoots = [paths.cli.brainDir, paths.ide.brainDir];
 
-  for (const appDataDir of ["antigravity-cli", "antigravity"]) {
-    const candidate = resolveBrainDirPath(conversationId, appDataDir, rootDir);
+  for (const brainRoot of brainRoots) {
+    const resolvedDir = resolveExistingEntryInDir(brainRoot, safeId);
+    if (!resolvedDir) {
+      continue;
+    }
+    let canonicalRoot;
     try {
-      fs.lstatSync(candidate);
+      canonicalRoot = fs.realpathSync(brainRoot);
     } catch {
       continue;
     }
-    return assertCanonicalContainment(candidate, allowedBrainRoots, {
-      lexicalErrorCode: "FORBIDDEN_PATH",
-      notFoundCode: "CONVERSATION_NOT_FOUND",
-    });
+    const rootPrefix = canonicalRoot.endsWith(path.sep)
+      ? canonicalRoot
+      : canonicalRoot + path.sep;
+    if (resolvedDir !== canonicalRoot && !resolvedDir.startsWith(rootPrefix)) {
+      throw createHttpError(
+        403,
+        "FORBIDDEN_PATH",
+        "Access denied: brain directory resolves outside allowed directories",
+      );
+    }
+    return resolvedDir;
   }
 
   return null;
@@ -169,15 +204,49 @@ export function resolveSafeArtifactPath(conversationId, relativePath, rootDir) {
   }
 
   const normalizedBrain = path.resolve(brainDir);
-  const canonicalBrain = fs.realpathSync(normalizedBrain);
-  const targetPath = path.resolve(normalizedBrain, relativePath || "");
+  const allowedBrainRoots = getExistingCanonicalBrainRoots(rootDir);
+  let canonicalBrain = null;
+  for (const root of allowedBrainRoots) {
+    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+    if (normalizedBrain === root || normalizedBrain.startsWith(prefix)) {
+      canonicalBrain = fs.realpathSync(normalizedBrain);
+      break;
+    }
+  }
+  if (!canonicalBrain) {
+    throw createHttpError(
+      403,
+      "FORBIDDEN_PATH",
+      "Access denied: brain directory resolves outside allowed directories",
+    );
+  }
 
-  const realTarget = assertCanonicalContainment(targetPath, [normalizedBrain], {
+  const brainPrefix = canonicalBrain.endsWith(path.sep)
+    ? canonicalBrain
+    : canonicalBrain + path.sep;
+  const targetPath = path.resolve(canonicalBrain, relativePath || "");
+  if (targetPath !== canonicalBrain && !targetPath.startsWith(brainPrefix)) {
+    throw createHttpError(
+      403,
+      "FORBIDDEN_PATH",
+      "Access denied: target path escapes brain directory",
+    );
+  }
+
+  const realTarget = assertCanonicalContainment(targetPath, [canonicalBrain], {
     lexicalErrorCode: "FORBIDDEN_PATH",
     lexicalErrorMessage: "Access denied: target path escapes brain directory",
     notFoundCode: "ARTIFACT_NOT_FOUND",
     notFoundMessage: `Artifact file not found: ${relativePath}`,
   });
+
+  if (realTarget !== canonicalBrain && !realTarget.startsWith(brainPrefix)) {
+    throw createHttpError(
+      403,
+      "FORBIDDEN_PATH",
+      "Access denied: target path escapes brain directory",
+    );
+  }
 
   if (!fs.statSync(realTarget).isFile()) {
     const error = new Error(`Artifact file not found: ${relativePath}`);
@@ -298,7 +367,22 @@ export function getConversationMeta(db, conversationId, paths) {
         }
       }
       if (transcriptFile) {
-        const content = fs.readFileSync(transcriptFile, "utf8");
+        const resolvedBrain = path.resolve(brainDir);
+        const brainPrefix = resolvedBrain.endsWith(path.sep)
+          ? resolvedBrain
+          : resolvedBrain + path.sep;
+        const resolvedTranscript = path.resolve(transcriptFile);
+        if (
+          resolvedTranscript !== resolvedBrain &&
+          !resolvedTranscript.startsWith(brainPrefix)
+        ) {
+          throw createHttpError(
+            403,
+            "FORBIDDEN_PATH",
+            "Access denied: transcript path escapes brain directory",
+          );
+        }
+        const content = fs.readFileSync(resolvedTranscript, "utf8");
         let title = "";
         const lines = content.split("\n");
         for (const line of lines.slice(0, 15)) {
@@ -381,7 +465,28 @@ export function getConversationArtifacts(conversationId, options = {}) {
       : "antigravity",
   };
 
-  const entries = fs.readdirSync(brainDir, { withFileTypes: true });
+  const allowedBrainRoots = getExistingCanonicalBrainRoots(rootDir);
+  const resolvedBrain = path.resolve(brainDir);
+  let safeBrain = null;
+  for (const root of allowedBrainRoots) {
+    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+    if (resolvedBrain === root || resolvedBrain.startsWith(prefix)) {
+      safeBrain = resolvedBrain;
+      break;
+    }
+  }
+  if (!safeBrain) {
+    throw createHttpError(
+      403,
+      "FORBIDDEN_PATH",
+      "Access denied: brain directory resolves outside allowed directories",
+    );
+  }
+  const brainPrefix = safeBrain.endsWith(path.sep)
+    ? safeBrain
+    : safeBrain + path.sep;
+
+  const entries = fs.readdirSync(safeBrain, { withFileTypes: true });
   const artifacts = [];
 
   for (const ent of entries) {
@@ -390,18 +495,35 @@ export function getConversationArtifacts(conversationId, options = {}) {
     }
 
     if (ent.isDirectory() && ent.name === "scratch") {
-      const scratchDir = path.join(brainDir, "scratch");
-      if (fs.existsSync(scratchDir)) {
-        const scratchFiles = fs.readdirSync(scratchDir, {
+      const rawScratchDir = path.join(safeBrain, "scratch");
+      let safeScratchDir;
+      try {
+        safeScratchDir = assertCanonicalContainment(rawScratchDir, [safeBrain]);
+      } catch {
+        continue;
+      }
+      if (
+        safeScratchDir !== safeBrain &&
+        !safeScratchDir.startsWith(brainPrefix)
+      ) {
+        continue;
+      }
+      if (fs.existsSync(safeScratchDir)) {
+        const scratchFiles = fs.readdirSync(safeScratchDir, {
           withFileTypes: true,
         });
         for (const sf of scratchFiles) {
           if (sf.isFile() && !sf.name.startsWith(".")) {
-            const rawScratchPath = path.join(scratchDir, sf.name);
+            const rawScratchPath = path.join(safeScratchDir, sf.name);
             let filePath;
             try {
-              filePath = assertCanonicalContainment(rawScratchPath, [brainDir]);
+              filePath = assertCanonicalContainment(rawScratchPath, [
+                safeBrain,
+              ]);
             } catch {
+              continue;
+            }
+            if (filePath !== safeBrain && !filePath.startsWith(brainPrefix)) {
               continue;
             }
             const stat = fs.statSync(filePath);
@@ -427,16 +549,19 @@ export function getConversationArtifacts(conversationId, options = {}) {
         continue;
       }
 
-      const rawFilePath = path.join(brainDir, ent.name);
+      const rawFilePath = path.join(safeBrain, ent.name);
       let filePath;
       try {
-        filePath = assertCanonicalContainment(rawFilePath, [brainDir]);
+        filePath = assertCanonicalContainment(rawFilePath, [safeBrain]);
       } catch {
         continue;
       }
+      if (filePath !== safeBrain && !filePath.startsWith(brainPrefix)) {
+        continue;
+      }
       const stat = fs.statSync(filePath);
-      const metaPath = path.join(brainDir, `${ent.name}.metadata.json`);
-      const metadata = readSafeCompanionMetadata(metaPath, [brainDir], {
+      const metaPath = path.join(safeBrain, `${ent.name}.metadata.json`);
+      const metadata = readSafeCompanionMetadata(metaPath, [safeBrain], {
         throwOnEscape: false,
       });
 
@@ -480,15 +605,48 @@ export function getArtifactContent(conversationId, relativePath, options = {}) {
     relativePath: safeRelPath,
   } = resolveSafeArtifactPath(conversationId, relativePath, rootDir);
 
-  const stat = fs.statSync(targetPath);
-  const ext = path.extname(targetPath).replace(".", "").toLowerCase();
+  const resolvedBrain = path.resolve(brainDir);
+  const brainPrefix = resolvedBrain.endsWith(path.sep)
+    ? resolvedBrain
+    : resolvedBrain + path.sep;
+  const resolvedTarget = path.resolve(targetPath);
+  if (
+    resolvedTarget !== resolvedBrain &&
+    !resolvedTarget.startsWith(brainPrefix)
+  ) {
+    throw createHttpError(
+      403,
+      "FORBIDDEN_PATH",
+      "Access denied: target path escapes brain directory",
+    );
+  }
+
+  const allowedBrainRoots = getExistingCanonicalBrainRoots(rootDir);
+  let safeTargetPath = null;
+  for (const root of allowedBrainRoots) {
+    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+    if (resolvedTarget === root || resolvedTarget.startsWith(prefix)) {
+      safeTargetPath = resolvedTarget;
+      break;
+    }
+  }
+  if (!safeTargetPath) {
+    throw createHttpError(
+      403,
+      "FORBIDDEN_PATH",
+      "Access denied: target path escapes brain directory",
+    );
+  }
+
+  const stat = fs.statSync(safeTargetPath);
+  const ext = path.extname(safeTargetPath).replace(".", "").toLowerCase();
   const isScratch =
     safeRelPath.startsWith("scratch") || safeRelPath.includes("/scratch/");
-  const category = categorizeFile(path.basename(targetPath), isScratch);
+  const category = categorizeFile(path.basename(safeTargetPath), isScratch);
 
   // Check companion metadata if present (enforce canonical containment before reading)
-  const metaPath = path.join(brainDir, `${safeRelPath}.metadata.json`);
-  const metadata = readSafeCompanionMetadata(metaPath, [brainDir], {
+  const metaPath = path.join(resolvedBrain, `${safeRelPath}.metadata.json`);
+  const metadata = readSafeCompanionMetadata(metaPath, [resolvedBrain], {
     throwOnEscape: true,
   });
 
@@ -496,7 +654,7 @@ export function getArtifactContent(conversationId, relativePath, options = {}) {
   const isImage = ["png", "jpg", "jpeg", "gif", "svg", "webp"].includes(ext);
   let content = "";
   if (!isImage) {
-    content = fs.readFileSync(targetPath, "utf8");
+    content = fs.readFileSync(safeTargetPath, "utf8");
   }
 
   // Resolve conversation metadata for title, project name, etc.
@@ -598,12 +756,17 @@ export function listAllArtifacts(db, options = {}) {
         continue;
       }
 
+      let canonicalConvRoot;
       let convDirs;
       try {
-        convDirs = fs.readdirSync(brainRoot, { withFileTypes: true });
+        canonicalConvRoot = fs.realpathSync(brainRoot);
+        convDirs = fs.readdirSync(canonicalConvRoot, { withFileTypes: true });
       } catch {
         continue;
       }
+      const convPrefix = canonicalConvRoot.endsWith(path.sep)
+        ? canonicalConvRoot
+        : canonicalConvRoot + path.sep;
 
       for (const ent of convDirs) {
         if (!ent.isDirectory() || ent.name.startsWith(".")) {
@@ -611,7 +774,25 @@ export function listAllArtifacts(db, options = {}) {
         }
 
         const cid = ent.name;
-        const convDir = path.join(brainRoot, cid);
+        const convDir = path.join(canonicalConvRoot, cid);
+        let canonicalConvDir;
+        try {
+          canonicalConvDir = assertCanonicalContainment(convDir, [
+            canonicalConvRoot,
+          ]);
+        } catch {
+          continue;
+        }
+        if (
+          canonicalConvDir !== canonicalConvRoot &&
+          !canonicalConvDir.startsWith(convPrefix)
+        ) {
+          continue;
+        }
+        const convDirPrefix = canonicalConvDir.endsWith(path.sep)
+          ? canonicalConvDir
+          : canonicalConvDir + path.sep;
+
         let fallbackMeta = null;
         if (!convMap.has(cid)) {
           try {
@@ -632,7 +813,7 @@ export function listAllArtifacts(db, options = {}) {
 
         let files;
         try {
-          files = fs.readdirSync(convDir, { withFileTypes: true });
+          files = fs.readdirSync(canonicalConvDir, { withFileTypes: true });
         } catch {
           continue;
         }
@@ -643,12 +824,22 @@ export function listAllArtifacts(db, options = {}) {
           }
 
           if (fileEnt.isDirectory() && fileEnt.name === "scratch") {
-            const scratchDir = path.join(convDir, "scratch");
+            let scratchDir;
             let scratchFiles = [];
             try {
-              scratchFiles = fs.readdirSync(scratchDir, {
-                withFileTypes: true,
-              });
+              scratchDir = assertCanonicalContainment(
+                path.join(canonicalConvDir, "scratch"),
+                [canonicalConvDir],
+                { notFoundCode: "SCRATCH_NOT_FOUND" },
+              );
+              if (
+                scratchDir === canonicalConvDir ||
+                scratchDir.startsWith(convDirPrefix)
+              ) {
+                scratchFiles = fs.readdirSync(scratchDir, {
+                  withFileTypes: true,
+                });
+              }
             } catch {}
 
             for (const sf of scratchFiles) {
@@ -657,7 +848,15 @@ export function listAllArtifacts(db, options = {}) {
                 let filePath;
                 let stat;
                 try {
-                  filePath = assertCanonicalContainment(rawFilePath, [convDir]);
+                  filePath = assertCanonicalContainment(rawFilePath, [
+                    canonicalConvDir,
+                  ]);
+                  if (
+                    filePath !== canonicalConvDir &&
+                    !filePath.startsWith(convDirPrefix)
+                  ) {
+                    continue;
+                  }
                   stat = fs.statSync(filePath);
                 } catch {
                   continue;
@@ -687,23 +886,35 @@ export function listAllArtifacts(db, options = {}) {
               continue;
             }
 
-            const rawFilePath = path.join(convDir, fileEnt.name);
+            const rawFilePath = path.join(canonicalConvDir, fileEnt.name);
             let filePath;
             let stat;
             try {
-              filePath = assertCanonicalContainment(rawFilePath, [convDir]);
+              filePath = assertCanonicalContainment(rawFilePath, [
+                canonicalConvDir,
+              ]);
+              if (
+                filePath !== canonicalConvDir &&
+                !filePath.startsWith(convDirPrefix)
+              ) {
+                continue;
+              }
               stat = fs.statSync(filePath);
             } catch {
               continue;
             }
 
             const metaPath = path.join(
-              convDir,
+              canonicalConvDir,
               `${fileEnt.name}.metadata.json`,
             );
-            const fileMeta = readSafeCompanionMetadata(metaPath, [convDir], {
-              throwOnEscape: false,
-            });
+            const fileMeta = readSafeCompanionMetadata(
+              metaPath,
+              [canonicalConvDir],
+              {
+                throwOnEscape: false,
+              },
+            );
 
             const ext = path
               .extname(fileEnt.name)
@@ -812,8 +1023,19 @@ async function readSafeCompanionMetadataAsync(metaPath, allowedRoots) {
       lexicalErrorCode: "FORBIDDEN_PATH",
       notFoundCode: "METADATA_NOT_FOUND",
     });
-    const raw = await fs.promises.readFile(safeMetaPath, "utf8");
-    return JSON.parse(raw);
+    const canonicalRoots = (allowedRoots || [])
+      .filter(Boolean)
+      .map((r) => path.resolve(r))
+      .filter((r) => fs.existsSync(r))
+      .map((r) => fs.realpathSync(r));
+    for (const root of canonicalRoots) {
+      const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+      if (safeMetaPath === root || safeMetaPath.startsWith(prefix)) {
+        const raw = await fs.promises.readFile(safeMetaPath, "utf8");
+        return JSON.parse(raw);
+      }
+    }
+    return null;
   } catch {
     return null;
   }
@@ -831,7 +1053,19 @@ async function scanSingleBrainDirAsync(
   if (!ent.isDirectory() || ent.name.startsWith(".")) return items;
 
   const cid = ent.name;
-  const convDir = path.join(brainRoot, cid);
+  let convDir;
+  let canonicalBrainRoot;
+  try {
+    canonicalBrainRoot = fs.realpathSync(brainRoot);
+    const rawConvDir = path.join(canonicalBrainRoot, cid);
+    convDir = assertCanonicalContainment(rawConvDir, [canonicalBrainRoot]);
+  } catch {
+    return items;
+  }
+  const convDirPrefix = convDir.endsWith(path.sep)
+    ? convDir
+    : convDir + path.sep;
+
   let fallbackMeta = null;
   if (!convMap.has(cid)) {
     try {
@@ -861,12 +1095,19 @@ async function scanSingleBrainDirAsync(
     if (fileEnt.name.startsWith(".")) continue;
 
     if (fileEnt.isDirectory() && fileEnt.name === "scratch") {
-      const scratchDir = path.join(convDir, "scratch");
+      let scratchDir;
       let scratchFiles = [];
       try {
-        scratchFiles = await fs.promises.readdir(scratchDir, {
-          withFileTypes: true,
-        });
+        scratchDir = assertCanonicalContainment(
+          path.join(convDir, "scratch"),
+          [convDir],
+          { notFoundCode: "SCRATCH_NOT_FOUND" },
+        );
+        if (scratchDir === convDir || scratchDir.startsWith(convDirPrefix)) {
+          scratchFiles = await fs.promises.readdir(scratchDir, {
+            withFileTypes: true,
+          });
+        }
       } catch {}
 
       for (const sf of scratchFiles) {
@@ -874,6 +1115,9 @@ async function scanSingleBrainDirAsync(
           const rawFilePath = path.join(scratchDir, sf.name);
           try {
             const filePath = assertCanonicalContainment(rawFilePath, [convDir]);
+            if (filePath !== convDir && !filePath.startsWith(convDirPrefix)) {
+              continue;
+            }
             const stat = await fs.promises.stat(filePath);
             items.push({
               name: sf.name,
@@ -896,6 +1140,9 @@ async function scanSingleBrainDirAsync(
       const rawFilePath = path.join(convDir, fileEnt.name);
       try {
         const filePath = assertCanonicalContainment(rawFilePath, [convDir]);
+        if (filePath !== convDir && !filePath.startsWith(convDirPrefix)) {
+          continue;
+        }
         const stat = await fs.promises.stat(filePath);
         const metaPath = path.join(convDir, `${fileEnt.name}.metadata.json`);
         const fileMeta = await readSafeCompanionMetadataAsync(metaPath, [
