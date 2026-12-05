@@ -5,7 +5,7 @@ import cookieParser from "cookie-parser";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
-import apiRouter from "./routes/api.js";
+import { createApiRouter } from "./routes/api.js";
 import { createAuthRouter } from "./routes/authRoutes.js";
 import { createIntegrationRouter } from "./routes/integrationRoutes.js";
 import { createSyncRouter } from "./routes/syncRoutes.js";
@@ -244,9 +244,13 @@ export function createApp(dependencies = {}) {
     app.use(morgan("dev"));
   }
 
-  const { apiLimiter, authLimiter, sensitiveLimiter } = createRateLimiters(
-    dependencies.rateLimit,
-  );
+  const {
+    apiLimiter,
+    apiRouterLimiter,
+    authLimiter,
+    txPollLimiter,
+    sensitiveLimiter,
+  } = createRateLimiters(dependencies.rateLimit);
 
   // Enforce Hub rate limiting and authentication on /api/* routes
   app.use("/api", apiLimiter);
@@ -262,7 +266,10 @@ export function createApp(dependencies = {}) {
   });
 
   // 2. Mount Auth, Integration, Sync & API routers
-  app.use("/api/auth", createAuthRouter({ rateLimiter: authLimiter }));
+  app.use(
+    "/api/auth",
+    createAuthRouter({ rateLimiter: authLimiter, txPollLimiter }),
+  );
   app.use(
     "/api/integrations",
     createIntegrationRouter({ resolveDriveAdapter }),
@@ -275,7 +282,7 @@ export function createApp(dependencies = {}) {
     "/api",
     createRestoreRouter({ resolveDriveAdapter, rateLimiter: sensitiveLimiter }),
   );
-  app.use("/api", apiRouter);
+  app.use("/api", createApiRouter({ rateLimiter: apiRouterLimiter }));
 
   // 3. API 404 Guard: Ensure unknown /api or /api/* routes return JSON 404, never index.html
   app.use("/api", (req, res) => {

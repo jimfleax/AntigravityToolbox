@@ -17,7 +17,10 @@ import {
   extractRequestToken,
   requireAuth,
 } from "../middleware/authMiddleware.js";
-import { createRateLimiter } from "../middleware/rateLimitMiddleware.js";
+import {
+  createRateLimiter,
+  isAuthTxPollRequest,
+} from "../middleware/rateLimitMiddleware.js";
 import {
   resolveGoogleOAuthConfig,
   createDefaultOAuthProvider,
@@ -45,13 +48,20 @@ function renderElectronCallbackHtml({ success, user, errorCode }) {
   });
 }
 
-export function createAuthRouter({ rateLimiter } = {}) {
+export function createAuthRouter({ rateLimiter, txPollLimiter } = {}) {
   const router = express.Router();
   const limiter =
     rateLimiter ||
     createRateLimiter({
       limit: 120,
       message: "Too many authentication requests. Please try again shortly.",
+      skip: isAuthTxPollRequest,
+    });
+  const pollLimiter =
+    txPollLimiter ||
+    createRateLimiter({
+      limit: 600,
+      message: "Too many transaction poll requests. Please try again shortly.",
     });
 
   router.use(limiter);
@@ -134,7 +144,7 @@ export function createAuthRouter({ rateLimiter } = {}) {
     }
   });
 
-  router.get("/tx/:txId", (req, res, next) => {
+  router.get("/tx/:txId", pollLimiter, (req, res, next) => {
     try {
       const { hubDb } = getContext(req);
       const txSecret = req.get("X-Tx-Secret");

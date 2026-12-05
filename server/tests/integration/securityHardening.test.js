@@ -1526,5 +1526,118 @@ describe("Phase 0 Security, Presence Lock & Symlink Hardening", () => {
       expect(health3.status).toBe(429);
       expect(health3.body.error.code).toBe("RATE_LIMIT_EXCEEDED");
     });
+
+    it("scopes apiLimiter per createApp instance without cross-instance counter sharing", async () => {
+      const appA = createApp({
+        db,
+        rootDir: tempDir,
+        serveStatic: false,
+        rateLimit: { apiLimit: 2, authLimit: 10, sensitiveLimit: 10 },
+      });
+      const appB = createApp({
+        db,
+        rootDir: tempDir,
+        serveStatic: false,
+        rateLimit: { apiLimit: 2, authLimit: 10, sensitiveLimit: 10 },
+      });
+      const auth = await createAuthenticatedSession(
+        appA.locals.hubDb,
+        appA.locals.secretStore,
+        { ownerId: "owner-iso-a" },
+      );
+      const authB = await createAuthenticatedSession(
+        appB.locals.hubDb,
+        appB.locals.secretStore,
+        { ownerId: "owner-iso-b" },
+      );
+
+      expect(
+        (
+          await request(appA)
+            .get("/api/projects")
+            .set("Authorization", `Bearer ${auth.token}`)
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await request(appA)
+            .get("/api/projects")
+            .set("Authorization", `Bearer ${auth.token}`)
+        ).status,
+      ).toBe(200);
+      const thirdA = await request(appA)
+        .get("/api/projects")
+        .set("Authorization", `Bearer ${auth.token}`);
+      expect(thirdA.status).toBe(429);
+      expect(thirdA.body.error.code).toBe("RATE_LIMIT_EXCEEDED");
+
+      // Separate appB must have its own fresh apiLimit budget
+      const firstB = await request(appB)
+        .get("/api/projects")
+        .set("Authorization", `Bearer ${authB.token}`);
+      expect(firstB.status).toBe(200);
+    });
+
+    it("does not exhaust authLimiter during Electron tx polling before claim completes", async () => {
+      const txApp = createApp({
+        db,
+        rootDir: tempDir,
+        serveStatic: false,
+        env: {
+          ...process.env,
+          ANTIGRAVITY_GOOGLE_CLIENT_ID: "cid",
+          ANTIGRAVITY_GOOGLE_CLIENT_SECRET: "csec",
+        },
+        rateLimit: { apiLimit: 500, authLimit: 3, txPollLimit: 20, sensitiveLimit: 20 },
+      });
+
+      const txRes = await request(txApp).post("/api/auth/tx").send({});
+      expect(txRes.status).toBe(201);
+      const { txId, txSecret } = txRes.body;
+
+      // Poll tx 5 times (> authLimit: 3) — must not exhaust authLimiter or fail with 429
+      for (let i = 0; i < 5; i += 1) {
+        const pollRes = await request(txApp)
+          .get(`/api/auth/tx/${txId}`)
+          .set("X-Tx-Secret", txSecret);
+        expect(pollRes.status).toBe(200);
+      }
+
+      // Subsequent auth endpoints (/config) must still have authLimit budget left
+      const cfgRes = await request(txApp).get("/api/auth/config");
+      expect(cfgRes.status).toBe(200);
+    });
+
+    it("applies sensitiveLimit to POST /api/backups as well as /api/sync/*", async () => {
+      const syncApp = createApp({
+        db,
+        rootDir: tempDir,
+        serveStatic: false,
+        rateLimit: { apiLimit: 20, authLimit: 20, sensitiveLimit: 2 },
+      });
+      const auth = await createAuthenticatedSession(
+        syncApp.locals.hubDb,
+        syncApp.locals.secretStore,
+        { ownerId: "owner-backup-rl" },
+      );
+
+      const b1 = await request(syncApp)
+        .post("/api/backups")
+        .set("Authorization", `Bearer ${auth.token}`)
+        .send({});
+      const b2 = await request(syncApp)
+        .post("/api/backups")
+        .set("Authorization", `Bearer ${auth.token}`)
+        .send({});
+      const b3 = await request(syncApp)
+        .post("/api/backups")
+        .set("Authorization", `Bearer ${auth.token}`)
+        .send({});
+
+      expect(b1.status).not.toBe(429);
+      expect(b2.status).not.toBe(429);
+      expect(b3.status).toBe(429);
+      expect(b3.body.error.code).toBe("RATE_LIMIT_EXCEEDED");
+    });
   });
 });

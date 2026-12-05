@@ -36,7 +36,7 @@ function assertStringArray(val, fieldName) {
 export function createSyncRouter({ resolveDriveAdapter, rateLimiter } = {}) {
   const router = express.Router();
   const limiter = rateLimiter || createRateLimiter({ limit: 120 });
-  router.use("/sync", limiter);
+  router.use(["/sync", "/backups"], limiter);
 
   function getContext(req) {
     return {
