@@ -41,3 +41,7 @@ tmp/
 temp/
 prd/
 scratch/
+
+# Local project Antigravity skills
+.agent/skills/
+.agents/skills/
