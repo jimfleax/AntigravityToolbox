@@ -5,10 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { pipeline } from "node:stream/promises";
+import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
 const require = createRequire(import.meta.url);
-const projectRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
+const __filename = fileURLToPath(import.meta.url);
+const projectRoot = path.resolve(path.dirname(__filename), "../..");
 const appBuilderRequire = createRequire(
   path.join(projectRoot, "node_modules", "app-builder-lib", "package.json"),
 );
