@@ -12,6 +12,8 @@ import App from "../App.jsx";
 import RotatingText from "../components/ui/rotating-text.jsx";
 import { AntigravityIconBurst } from "../components/ui/antigravity-icon-burst.jsx";
 import { mapRailRatioToRealRatio } from "../components/ui/magnetic-metro-rail.jsx";
+import { DownloadCtaSection } from "../components/sections/DownloadCtaSection.jsx";
+import { ChoreographyProvider } from "../components/ui/choreography-stage.jsx";
 import releaseDownloads from "../data/releaseDownloads.json";
 
 const FORBIDDEN_INTERNAL_ROUTE_RE =
@@ -697,7 +699,7 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
     expect(screen.getByTestId("choreographed-emblem")).toHaveAttribute("data-active-step", "2");
   });
 
-  it("opens large targeted-OS download modal with minimal sleek cards linked to GitHub Release installer files", async () => {
+  it("opens large targeted-OS download modal with minimal sleek cards linked to all released GitHub Release installer files", async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -724,6 +726,10 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
         href: `${releaseBase}/antigravity-toolbox-${ver}.x86_64.rpm`,
       },
       {
+        filename: `antigravity-toolbox-${ver}.pacman`,
+        href: `${releaseBase}/antigravity-toolbox-${ver}.pacman`,
+      },
+      {
         filename: `antigravity-toolbox-${ver}.tar.gz`,
         href: `${releaseBase}/antigravity-toolbox-${ver}.tar.gz`,
       },
@@ -740,44 +746,69 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
     // Switch to macOS tab inside modal
     await user.click(within(modal).getByTestId("modal-os-tab-macos"));
     expect(within(modal).getByText("Download for macOS")).toBeInTheDocument();
-    expect(
-      within(modal).getByRole("link", {
-        name: `Download Antigravity Toolbox-${ver}-arm64-mac.zip`,
-      }),
-    ).toHaveAttribute(
-      "href",
-      `${releaseBase}/Antigravity.Toolbox-${ver}-arm64-mac.zip`,
-    );
-    expect(
-      within(modal).getByRole("link", {
-        name: `Download Antigravity Toolbox-${ver}-mac.zip`,
-      }),
-    ).toHaveAttribute(
-      "href",
-      `${releaseBase}/Antigravity.Toolbox-${ver}-mac.zip`,
-    );
+    const macExpected = [
+      {
+        filename: `Antigravity Toolbox-${ver}-arm64.dmg`,
+        href: `${releaseBase}/Antigravity.Toolbox-${ver}-arm64.dmg`,
+      },
+      {
+        filename: `Antigravity Toolbox-${ver}-x64.dmg`,
+        href: `${releaseBase}/Antigravity.Toolbox-${ver}-x64.dmg`,
+      },
+      {
+        filename: `Antigravity Toolbox-${ver}-arm64-mac.zip`,
+        href: `${releaseBase}/Antigravity.Toolbox-${ver}-arm64-mac.zip`,
+      },
+      {
+        filename: `Antigravity Toolbox-${ver}-mac.zip`,
+        href: `${releaseBase}/Antigravity.Toolbox-${ver}-mac.zip`,
+      },
+    ];
+    for (const item of macExpected) {
+      const link = within(modal).getByRole("link", {
+        name: `Download ${item.filename}`,
+      });
+      expect(link).toHaveAttribute("href", item.href);
+      expect(link).toHaveAttribute("download", item.filename);
+    }
 
     // Switch to Windows tab inside modal
     await user.click(within(modal).getByTestId("modal-os-tab-windows"));
     expect(
       within(modal).getByText("Download for Windows"),
     ).toBeInTheDocument();
-    expect(
-      within(modal).getByRole("link", {
-        name: `Download Antigravity Toolbox-Portable-${ver}-x64.exe`,
-      }),
-    ).toHaveAttribute(
-      "href",
-      `${releaseBase}/Antigravity.Toolbox-Portable-${ver}-x64.exe`,
+    const winExpected = [
+      {
+        filename: `Antigravity Toolbox-Setup-${ver}-x64.exe`,
+        href: `${releaseBase}/Antigravity.Toolbox-Setup-${ver}-x64.exe`,
+      },
+      {
+        filename: `Antigravity Toolbox-Portable-${ver}-x64.exe`,
+        href: `${releaseBase}/Antigravity.Toolbox-Portable-${ver}-x64.exe`,
+      },
+      {
+        filename: `Antigravity Toolbox-${ver}-win.zip`,
+        href: `${releaseBase}/Antigravity.Toolbox-${ver}-win.zip`,
+      },
+    ];
+    for (const item of winExpected) {
+      const link = within(modal).getByRole("link", {
+        name: `Download ${item.filename}`,
+      });
+      expect(link).toHaveAttribute("href", item.href);
+      expect(link).toHaveAttribute("download", item.filename);
+    }
+
+    // Switch to All Files tab and confirm exact parity with manifest files
+    await user.click(within(modal).getByTestId("modal-os-tab-all"));
+    const totalFiles = releaseDownloads.groups.reduce(
+      (sum, group) => sum + group.files.length,
+      0,
     );
+    expect(totalFiles).toBe(12);
     expect(
-      within(modal).getByRole("link", {
-        name: `Download Antigravity Toolbox-${ver}-win.zip`,
-      }),
-    ).toHaveAttribute(
-      "href",
-      `${releaseBase}/Antigravity.Toolbox-${ver}-win.zip`,
-    );
+      within(modal).getAllByTestId(/^download-file-card-/),
+    ).toHaveLength(totalFiles);
 
     // Close modal cleanly, then open directly via Windows card
     await user.click(within(modal).getByRole("button", { name: /close/i }));
@@ -789,6 +820,72 @@ describe("Antigravity Toolbox Choreographed Showcase App", () => {
         "Download for Windows",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("omits OS cards, modal tabs, and file cards for executables not included in the release", async () => {
+    const user = userEvent.setup();
+    const partialManifest = {
+      releaseTag: "v1.1.1",
+      releasesUrl: "https://github.com/jimfleax/AntigravityToolbox/releases",
+      downloadBaseUrl:
+        "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.1",
+      groups: [
+        {
+          id: "linux",
+          os: "Linux",
+          formats: "AppImage",
+          description: "Linux build",
+          files: [
+            {
+              id: "linux-appimage",
+              format: "AppImage",
+              title: "Portable AppImage",
+              filename: "antigravity-toolbox-1.1.1-x86_64.AppImage",
+              arch: "x86_64",
+              size: "126.1 MB",
+              note: "Single binary",
+              url: "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.1/antigravity-toolbox-1.1.1-x86_64.AppImage",
+            },
+            {
+              id: "linux-missing",
+              format: ".deb",
+              title: "Missing File",
+              filename: "",
+              arch: "amd64",
+              size: "100 MB",
+              note: "Should be omitted",
+            },
+          ],
+        },
+        {
+          id: "macos",
+          os: "macOS",
+          formats: "",
+          description: "Empty OS group",
+          files: [],
+        },
+      ],
+    };
+
+    render(
+      <LazyMotion features={domMax}>
+        <ChoreographyProvider>
+          <DownloadCtaSection downloads={partialManifest} />
+        </ChoreographyProvider>
+      </LazyMotion>,
+    );
+
+    expect(screen.getByTestId("os-download-card-linux")).toBeInTheDocument();
+    expect(screen.queryByTestId("os-download-card-macos")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("os-download-card-windows")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("os-download-card-linux"));
+    const modal = screen.getByTestId("download-files-modal");
+    expect(within(modal).getByTestId("modal-os-tab-linux")).toBeInTheDocument();
+    expect(within(modal).queryByTestId("modal-os-tab-macos")).not.toBeInTheDocument();
+    expect(within(modal).queryByTestId("modal-os-tab-windows")).not.toBeInTheDocument();
+    expect(within(modal).getByTestId("download-file-card-linux-appimage")).toBeInTheDocument();
+    expect(within(modal).queryByTestId("download-file-card-linux-missing")).not.toBeInTheDocument();
   });
 
   it("renders developer details and legal policy links in the footer", () => {

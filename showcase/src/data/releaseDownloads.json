@@ -6,7 +6,7 @@
     {
       "id": "linux",
       "os": "Linux",
-      "formats": "AppImage · .deb · .rpm · .tar.gz",
+      "formats": "AppImage · .deb · .rpm · .pacman · .tar.gz",
       "description": "x86_64 & amd64 packages ready for every major distribution.",
       "files": [
         {
@@ -41,6 +41,16 @@
           "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.1/antigravity-toolbox-1.1.1.x86_64.rpm"
         },
         {
+          "id": "linux-pacman",
+          "format": ".pacman",
+          "title": "Arch Linux Package",
+          "filename": "antigravity-toolbox-1.1.1.pacman",
+          "arch": "x86_64",
+          "size": "122.6 MB",
+          "note": "Install via pacman -U on Arch Linux, Manjaro, and EndeavourOS.",
+          "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.1/antigravity-toolbox-1.1.1.pacman"
+        },
+        {
           "id": "linux-targz",
           "format": ".tar.gz",
           "title": "Compressed Archive",
@@ -55,9 +65,30 @@
     {
       "id": "macos",
       "os": "macOS",
-      "formats": "App Bundle · arm64 & x64 .zip",
+      "formats": ".dmg · .zip",
       "description": "Pre-packaged macOS desktop application archives for Apple Silicon and Intel.",
       "files": [
+        {
+          "id": "macos-arm64-dmg",
+          "format": ".dmg",
+          "title": "Apple Silicon Disk Image",
+          "filename": "Antigravity Toolbox-1.1.1-arm64.dmg",
+          "arch": "arm64",
+          "size": "131.3 MB",
+          "note": "For M-series Macs — open the .dmg and drag Antigravity Toolbox into Applications.",
+          "recommended": true,
+          "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.1/Antigravity.Toolbox-1.1.1-arm64.dmg"
+        },
+        {
+          "id": "macos-x64-dmg",
+          "format": ".dmg",
+          "title": "Intel Disk Image",
+          "filename": "Antigravity Toolbox-1.1.1-x64.dmg",
+          "arch": "x64",
+          "size": "135.2 MB",
+          "note": "For Intel Macs — open the .dmg and drag Antigravity Toolbox into Applications.",
+          "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.1/Antigravity.Toolbox-1.1.1-x64.dmg"
+        },
         {
           "id": "macos-arm64-zip",
           "format": ".zip",
@@ -66,7 +97,6 @@
           "arch": "arm64",
           "size": "126.6 MB",
           "note": "For M-series Macs — unzip and drag Antigravity Toolbox.app into Applications.",
-          "recommended": true,
           "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.1/Antigravity.Toolbox-1.1.1-arm64-mac.zip"
         },
         {
@@ -84,9 +114,20 @@
     {
       "id": "windows",
       "os": "Windows",
-      "formats": "Portable .exe · .zip",
+      "formats": "Setup .exe · Portable .exe · .zip",
       "description": "64-bit standalone executable and unpacked archive builds.",
       "files": [
+        {
+          "id": "windows-nsis",
+          "format": ".exe",
+          "title": "Windows Setup Installer",
+          "filename": "Antigravity Toolbox-Setup-1.1.1-x64.exe",
+          "arch": "x64",
+          "size": "122.8 MB",
+          "note": "Guided installer with Start Menu and Desktop shortcuts.",
+          "recommended": true,
+          "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.1/Antigravity.Toolbox-Setup-1.1.1-x64.exe"
+        },
         {
           "id": "windows-exe",
           "format": ".exe",
@@ -95,7 +136,6 @@
           "arch": "x64",
           "size": "111.1 MB",
           "note": "Zero-install executable — launch directly from anywhere.",
-          "recommended": true,
           "url": "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.1/Antigravity.Toolbox-Portable-1.1.1-x64.exe"
         },
         {

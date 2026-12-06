@@ -19,6 +19,165 @@ const PLATFORM_BUILD_SCRIPTS = Object.freeze({
   pacman: "dist:pacman",
 });
 
+const IGNORED_SIDE_CAR_RE = /\.(?:blockmap|ya?ml|sig|asc|sha256|sha512)$/i;
+
+const RELEASE_GROUP_CATALOG = Object.freeze([
+  {
+    id: "linux",
+    os: "Linux",
+    description: "x86_64 & amd64 packages ready for every major distribution.",
+  },
+  {
+    id: "macos",
+    os: "macOS",
+    description: "macOS disk images and application bundles for Apple Silicon and Intel.",
+  },
+  {
+    id: "windows",
+    os: "Windows",
+    description: "64-bit Windows installer, portable executable, and unpacked archive builds.",
+  },
+]);
+
+const RELEASE_SLOT_CATALOG = Object.freeze([
+  {
+    id: "linux-appimage",
+    groupId: "linux",
+    format: "AppImage",
+    title: "Portable AppImage",
+    arch: "x86_64",
+    note: "Single executable binary — run directly with chmod +x.",
+    recommended: true,
+    match: ({ pkgRe, verRe }) => new RegExp(`^${pkgRe}-${verRe}-.+\\.AppImage$`),
+  },
+  {
+    id: "linux-deb",
+    groupId: "linux",
+    format: ".deb",
+    title: "Debian / Ubuntu Package",
+    arch: "amd64",
+    note: "Install via apt or dpkg on Debian, Ubuntu, and Pop!_OS.",
+    match: ({ pkgRe, verRe }) => new RegExp(`^${pkgRe}_${verRe}_.+\\.deb$`),
+  },
+  {
+    id: "linux-rpm",
+    groupId: "linux",
+    format: ".rpm",
+    title: "Fedora / RHEL Package",
+    arch: "x86_64",
+    note: "Install via dnf or rpm on Fedora, RHEL, and openSUSE.",
+    match: ({ pkgRe, verRe }) => new RegExp(`^${pkgRe}-${verRe}\\..+\\.rpm$`),
+  },
+  {
+    id: "linux-pacman",
+    groupId: "linux",
+    format: ".pacman",
+    title: "Arch Linux Package",
+    arch: "x86_64",
+    note: "Install via pacman -U on Arch Linux, Manjaro, and EndeavourOS.",
+    match: ({ pkgRe, verRe }) =>
+      new RegExp(`^${pkgRe}-${verRe}(?:[-.].+)?\\.pacman$`),
+  },
+  {
+    id: "linux-targz",
+    groupId: "linux",
+    format: ".tar.gz",
+    title: "Compressed Archive",
+    arch: "x86_64",
+    note: "Portable tarball archive for custom installs and scripts.",
+    match: ({ pkgRe, verRe }) => new RegExp(`^${pkgRe}-${verRe}\\.tar\\.gz$`),
+  },
+  {
+    id: "macos-arm64-dmg",
+    groupId: "macos",
+    format: ".dmg",
+    title: "Apple Silicon Disk Image",
+    arch: "arm64",
+    note: "For M-series Macs — open the .dmg and drag Antigravity Toolbox into Applications.",
+    recommended: true,
+    match: ({ productRe, verRe }) =>
+      new RegExp(`^${productRe}-${verRe}-arm64\\.dmg$`),
+  },
+  {
+    id: "macos-x64-dmg",
+    groupId: "macos",
+    format: ".dmg",
+    title: "Intel Disk Image",
+    arch: "x64",
+    note: "For Intel Macs — open the .dmg and drag Antigravity Toolbox into Applications.",
+    match: ({ productRe, verRe }) =>
+      new RegExp(`^${productRe}-${verRe}-x64\\.dmg$`),
+  },
+  {
+    id: "macos-arm64-zip",
+    groupId: "macos",
+    format: ".zip",
+    title: "Apple Silicon Application Bundle",
+    arch: "arm64",
+    note: "For M-series Macs — unzip and drag Antigravity Toolbox.app into Applications.",
+    match: ({ productRe, verRe }) =>
+      new RegExp(`^${productRe}-${verRe}-arm64-mac\\.zip$`),
+  },
+  {
+    id: "macos-zip",
+    groupId: "macos",
+    format: ".zip",
+    title: "Intel Application Bundle",
+    arch: "x64",
+    note: "For Intel Macs — unzip and drag Antigravity Toolbox.app into Applications.",
+    match: ({ productRe, verRe }) =>
+      new RegExp(`^${productRe}-${verRe}-mac\\.zip$`),
+  },
+  {
+    id: "windows-nsis",
+    groupId: "windows",
+    format: ".exe",
+    title: "Windows Setup Installer",
+    arch: "x64",
+    note: "Guided installer with Start Menu and Desktop shortcuts.",
+    recommended: true,
+    match: ({ productRe, verRe }) =>
+      new RegExp(`^${productRe}-Setup-${verRe}-.+\\.exe$`),
+  },
+  {
+    id: "windows-exe",
+    groupId: "windows",
+    format: ".exe",
+    title: "Portable Executable",
+    arch: "x64",
+    note: "Zero-install executable — launch directly from anywhere.",
+    match: ({ productRe, verRe }) =>
+      new RegExp(`^${productRe}-Portable-${verRe}-.+\\.exe$`),
+  },
+  {
+    id: "windows-zip",
+    groupId: "windows",
+    format: ".zip",
+    title: "Windows Archive",
+    arch: "x64",
+    note: "Extracted application directory packaged as a zip archive.",
+    match: ({ productRe, verRe }) =>
+      new RegExp(`^${productRe}-${verRe}-win\\.zip$`),
+  },
+]);
+
+export function resolvePlatformBuildScript(
+  platform,
+  { hostPlatform = process.platform, hasBsdtar = false, selectedPlatforms = [] } = {},
+) {
+  if (platform === "linux") {
+    const includePacman = !selectedPlatforms.includes("pacman") && hasBsdtar;
+    return includePacman ? "dist:linux:all" : "dist:linux";
+  }
+  if (platform === "win") {
+    return hostPlatform === "win32" ? "dist:win" : "dist:win:cross";
+  }
+  if (platform === "mac") {
+    return hostPlatform === "darwin" ? "dist:mac" : "dist:mac:zip";
+  }
+  return PLATFORM_BUILD_SCRIPTS[platform];
+}
+
 function createReleaseError(code, message, step = "preflight", details = {}) {
   const err = new Error(message);
   err.code = code;
@@ -81,6 +240,7 @@ export function parseCliArgs(argv = []) {
     draft: false,
     skipBuild: false,
     skipUpload: false,
+    syncFromRelease: false,
     skipShowcaseVerify: false,
     skipClientBuild: false,
     allowDirty: false,
@@ -122,6 +282,9 @@ export function parseCliArgs(argv = []) {
       opts.skipBuild = true;
     } else if (arg === "--skip-upload") {
       opts.skipUpload = true;
+    } else if (arg === "--sync-from-release") {
+      opts.syncFromRelease = true;
+      opts.skipBuild = true;
     } else if (arg === "--skip-showcase-verify") {
       opts.skipShowcaseVerify = true;
     } else if (arg === "--skip-client-build") {
@@ -205,6 +368,142 @@ function resolveReleasesUrl(pkg, explicitRepo) {
   );
 }
 
+function buildSlotMatchers({
+  version,
+  pkgName = "antigravity-toolbox",
+  productName = "Antigravity Toolbox",
+}) {
+  const pkgRe = escapeRegExp(pkgName);
+  const productRe = escapeRegExp(productName).replace(/(?:\\ | )+/g, "[ .]");
+  const verRe = escapeRegExp(version);
+  return RELEASE_SLOT_CATALOG.map((slot) => ({
+    ...slot,
+    re: slot.match({ pkgRe, productRe, verRe }),
+  }));
+}
+
+function restoreDisplayFilename(filename, productName = "Antigravity Toolbox") {
+  const normalizedProduct = normalizeGitHubAssetName(productName);
+  if (normalizedProduct !== productName && filename.startsWith(normalizedProduct)) {
+    return `${productName}${filename.slice(normalizedProduct.length)}`;
+  }
+  return filename;
+}
+
+function inferExtraReleaseEntry(
+  filename,
+  { bytes = null, size = null, url = null, productName = "Antigravity Toolbox" } = {},
+) {
+  const lower = filename.toLowerCase();
+  let groupId = null;
+  let format = path.extname(filename) || "binary";
+  let title = "Desktop Package";
+  let note = "Direct desktop release archive hosted on GitHub Releases.";
+
+  if (lower.endsWith(".tar.gz")) {
+    groupId = "linux";
+    format = ".tar.gz";
+    title = "Compressed Archive";
+  } else if (lower.endsWith(".appimage")) {
+    groupId = "linux";
+    format = "AppImage";
+    title = "Portable AppImage";
+  } else if (lower.endsWith(".deb")) {
+    groupId = "linux";
+    format = ".deb";
+    title = "Debian / Ubuntu Package";
+  } else if (lower.endsWith(".rpm")) {
+    groupId = "linux";
+    format = ".rpm";
+    title = "Fedora / RHEL Package";
+  } else if (lower.endsWith(".pacman")) {
+    groupId = "linux";
+    format = ".pacman";
+    title = "Arch Linux Package";
+  } else if (lower.endsWith(".dmg")) {
+    groupId = "macos";
+    format = ".dmg";
+    title = "macOS Disk Image";
+  } else if (lower.endsWith(".pkg")) {
+    groupId = "macos";
+    format = ".pkg";
+    title = "macOS Installer Package";
+  } else if (lower.includes("mac") && lower.endsWith(".zip")) {
+    groupId = "macos";
+    format = ".zip";
+    title = "macOS Application Bundle";
+  } else if (lower.endsWith(".exe")) {
+    groupId = "windows";
+    format = ".exe";
+    title = lower.includes("setup")
+      ? "Windows Setup Installer"
+      : lower.includes("portable")
+        ? "Portable Executable"
+        : "Windows Executable";
+  } else if (lower.endsWith(".msi")) {
+    groupId = "windows";
+    format = ".msi";
+    title = "Windows MSI Installer";
+  } else if (lower.includes("win") && lower.endsWith(".zip")) {
+    groupId = "windows";
+    format = ".zip";
+    title = "Windows Archive";
+  }
+
+  if (!groupId) return null;
+
+  let arch = "x64";
+  if (lower.includes("arm64") || lower.includes("aarch64")) {
+    arch = "arm64";
+  } else if (lower.includes("universal")) {
+    arch = "universal";
+  } else if (lower.includes("amd64")) {
+    arch = "amd64";
+  } else if (lower.includes("x86_64")) {
+    arch = "x86_64";
+  }
+
+  const displayName = restoreDisplayFilename(filename, productName);
+  const slug = displayName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+  return {
+    groupId,
+    file: {
+      id: `${groupId}-extra-${slug}`,
+      format,
+      title,
+      filename: displayName,
+      arch,
+      size: size || (bytes != null ? formatMiB(bytes) : "Unknown"),
+      note,
+      ...(url ? { url } : {}),
+    },
+  };
+}
+
+function formatSummaryForGroup(groupId, files) {
+  if (groupId === "windows") {
+    const labels = [];
+    if (files.some((f) => f.id === "windows-nsis")) labels.push("Setup .exe");
+    if (files.some((f) => f.id === "windows-exe")) labels.push("Portable .exe");
+    for (const f of files) {
+      if (f.id !== "windows-nsis" && f.id !== "windows-exe" && !labels.includes(f.format)) {
+        labels.push(f.format);
+      }
+    }
+    return labels.join(" · ");
+  }
+
+  const seen = [];
+  for (const f of files) {
+    if (!seen.includes(f.format)) seen.push(f.format);
+  }
+  return seen.join(" · ");
+}
+
 /**
  * Discovers built installer artifacts in dist-electron/ matching the target version and app identity.
  */
@@ -219,47 +518,13 @@ export function discoverBuiltArtifacts({
   }
 
   const entries = fs.readdirSync(distDir, { withFileTypes: true });
-  const escapedPkg = escapeRegExp(pkgName);
-  const escapedProduct = escapeRegExp(productName);
-  const escapedVer = escapeRegExp(version);
-
-  const slotMatchers = [
-    {
-      slot: "linux-appimage",
-      re: new RegExp(`^${escapedPkg}-${escapedVer}-.+\\.AppImage$`),
-    },
-    {
-      slot: "linux-deb",
-      re: new RegExp(`^${escapedPkg}_${escapedVer}_.+\\.deb$`),
-    },
-    {
-      slot: "linux-rpm",
-      re: new RegExp(`^${escapedPkg}-${escapedVer}\\..+\\.rpm$`),
-    },
-    {
-      slot: "linux-targz",
-      re: new RegExp(`^${escapedPkg}-${escapedVer}\\.tar\\.gz$`),
-    },
-    {
-      slot: "macos-arm64-zip",
-      re: new RegExp(`^${escapedProduct}-${escapedVer}-arm64-mac\\.zip$`),
-    },
-    {
-      slot: "macos-zip",
-      re: new RegExp(`^${escapedProduct}-${escapedVer}-mac\\.zip$`),
-    },
-    {
-      slot: "windows-exe",
-      re: new RegExp(`^${escapedProduct}-Portable-${escapedVer}-.+\\.exe$`),
-    },
-    {
-      slot: "windows-zip",
-      re: new RegExp(`^${escapedProduct}-${escapedVer}-win\\.zip$`),
-    },
-  ];
+  const slotMatchers = buildSlotMatchers({ version, pkgName, productName });
+  const pkgRe = escapeRegExp(pkgName);
+  const productRe = escapeRegExp(productName).replace(/(?:\\ | )+/g, "[ .]");
+  const verRe = escapeRegExp(version);
 
   const extraMatcher = new RegExp(
-    `^(?:${escapedPkg}|${escapedProduct}).*${escapedVer}.*\\.(?:pacman|dmg|exe)$`,
+    `^(?:${pkgRe}|${productRe}).*${verRe}.*\\.(?:AppImage|deb|rpm|pacman|tar\\.gz|dmg|pkg|exe|msi|zip)$`,
   );
 
   const bySlot = {};
@@ -268,7 +533,7 @@ export function discoverBuiltArtifacts({
   for (const ent of entries) {
     if (!ent.isFile()) continue;
     const filename = ent.name;
-    if (filename.endsWith(".blockmap") || filename.endsWith(".yml")) continue;
+    if (IGNORED_SIDE_CAR_RE.test(filename)) continue;
 
     const fullPath = path.join(distDir, filename);
     const stat = fs.statSync(fullPath);
@@ -277,13 +542,13 @@ export function discoverBuiltArtifacts({
     for (const matcher of slotMatchers) {
       if (matcher.re.test(filename)) {
         const record = {
-          slot: matcher.slot,
+          slot: matcher.id,
           filename,
           path: fullPath,
           bytes: stat.size,
           size: formatMiB(stat.size),
         };
-        bySlot[matcher.slot] = record;
+        bySlot[matcher.id] = record;
         uploadMap.set(filename, record);
         matched = true;
         break;
@@ -308,52 +573,174 @@ export function discoverBuiltArtifacts({
 }
 
 /**
- * Updates showcase releaseDownloads.json data cleanly with uploaded GitHub Release asset URLs and sizes.
+ * Builds showcase releaseDownloads.json strictly from executables present in the release.
+ * Never retains stale cards or empty OS groups for executables absent from the release.
  */
 export function buildShowcaseManifest({
-  existingManifest,
+  existingManifest = {},
   tag,
   releasesUrl,
-  discoveredArtifacts,
+  discoveredArtifacts = { bySlot: {}, uploadFiles: [] },
   uploadedAssets = [],
+  version = null,
+  pkgName = "antigravity-toolbox",
+  productName = "Antigravity Toolbox",
 }) {
   const cleanReleasesUrl = releasesUrl.replace(/\/+$/, "");
   const downloadBaseUrl = `${cleanReleasesUrl}/download/${tag}`;
+  const targetVersion = version || tag.replace(/^v/, "");
+  const slotMatchers = buildSlotMatchers({
+    version: targetVersion,
+    pkgName,
+    productName,
+  });
 
-  const assetByName = new Map();
-  for (const asset of uploadedAssets) {
-    if (asset?.name && asset?.url) {
-      assetByName.set(asset.name, asset.url);
+  const existingGroupsById = new Map(
+    (existingManifest.groups || []).map((g) => [g.id, g]),
+  );
+  const existingFilesById = new Map();
+  for (const g of existingManifest.groups || []) {
+    for (const f of g.files || []) {
+      existingFilesById.set(f.id, f);
     }
   }
 
+  const groupBuckets = new Map(
+    RELEASE_GROUP_CATALOG.map((group) => [
+      group.id,
+      {
+        id: group.id,
+        os: existingGroupsById.get(group.id)?.os || group.os,
+        description:
+          existingGroupsById.get(group.id)?.description || group.description,
+        files: [],
+      },
+    ]),
+  );
+
   const updatedSlots = [];
   const missingSlots = [];
+  const unmatchedAssets = [];
+  const hasRemoteAssets = Array.isArray(uploadedAssets) && uploadedAssets.length > 0;
 
-  const groups = (existingManifest.groups || []).map((group) => ({
-    ...group,
-    files: (group.files || []).map((file) => {
-      const built = discoveredArtifacts?.bySlot?.[file.id];
-      if (!built) {
-        missingSlots.push(file.id);
-        return { ...file };
+  if (hasRemoteAssets) {
+    const assetBySlot = new Map();
+    const extraAssets = [];
+
+    for (const asset of uploadedAssets) {
+      if (!asset?.name || IGNORED_SIDE_CAR_RE.test(asset.name)) continue;
+      const matcher = slotMatchers.find((m) => m.re.test(asset.name));
+      if (matcher) {
+        assetBySlot.set(matcher.id, asset);
+      } else {
+        extraAssets.push(asset);
+      }
+    }
+
+    for (const slot of RELEASE_SLOT_CATALOG) {
+      const asset = assetBySlot.get(slot.id);
+      if (!asset) {
+        missingSlots.push(slot.id);
+        continue;
       }
 
-      const ghName = normalizeGitHubAssetName(built.filename);
+      const localBuilt = discoveredArtifacts?.bySlot?.[slot.id];
+      const existingFile = existingFilesById.get(slot.id);
+      const displayFilename =
+        localBuilt?.filename || restoreDisplayFilename(asset.name, productName);
+      const size =
+        asset.size != null
+          ? formatMiB(asset.size)
+          : localBuilt?.size || existingFile?.size || "Unknown";
       const url =
-        assetByName.get(built.filename) ||
-        assetByName.get(ghName) ||
-        `${downloadBaseUrl}/${encodeURIComponent(ghName)}`;
+        asset.url ||
+        `${downloadBaseUrl}/${encodeURIComponent(normalizeGitHubAssetName(asset.name))}`;
 
-      updatedSlots.push(file.id);
-      return {
-        ...file,
-        filename: built.filename,
-        size: built.size,
+      const entry = {
+        id: slot.id,
+        format: slot.format,
+        title: existingFile?.title || slot.title,
+        filename: displayFilename,
+        arch: existingFile?.arch || slot.arch,
+        size,
+        note: existingFile?.note || slot.note,
+        ...(slot.recommended ? { recommended: true } : {}),
         url,
       };
-    }),
-  }));
+      groupBuckets.get(slot.groupId).files.push(entry);
+      updatedSlots.push(slot.id);
+    }
+
+    for (const asset of extraAssets) {
+      const url =
+        asset.url ||
+        `${downloadBaseUrl}/${encodeURIComponent(normalizeGitHubAssetName(asset.name))}`;
+      const inferred = inferExtraReleaseEntry(asset.name, {
+        bytes: asset.size,
+        url,
+        productName,
+      });
+      if (!inferred) {
+        unmatchedAssets.push(asset.name);
+        continue;
+      }
+      groupBuckets.get(inferred.groupId).files.push(inferred.file);
+      updatedSlots.push(inferred.file.id);
+    }
+  } else {
+    for (const slot of RELEASE_SLOT_CATALOG) {
+      const built = discoveredArtifacts?.bySlot?.[slot.id];
+      if (!built) {
+        missingSlots.push(slot.id);
+        continue;
+      }
+
+      const existingFile = existingFilesById.get(slot.id);
+      const ghName = normalizeGitHubAssetName(built.filename);
+      const entry = {
+        id: slot.id,
+        format: slot.format,
+        title: existingFile?.title || slot.title,
+        filename: built.filename,
+        arch: existingFile?.arch || slot.arch,
+        size: built.size,
+        note: existingFile?.note || slot.note,
+        ...(slot.recommended ? { recommended: true } : {}),
+        url: `${downloadBaseUrl}/${encodeURIComponent(ghName)}`,
+      };
+      groupBuckets.get(slot.groupId).files.push(entry);
+      updatedSlots.push(slot.id);
+    }
+
+    for (const extra of discoveredArtifacts?.uploadFiles || []) {
+      if (extra.slot) continue;
+      const ghName = normalizeGitHubAssetName(extra.filename);
+      const inferred = inferExtraReleaseEntry(extra.filename, {
+        bytes: extra.bytes,
+        size: extra.size,
+        url: `${downloadBaseUrl}/${encodeURIComponent(ghName)}`,
+        productName,
+      });
+      if (!inferred) {
+        unmatchedAssets.push(extra.filename);
+        continue;
+      }
+      groupBuckets.get(inferred.groupId).files.push(inferred.file);
+      updatedSlots.push(inferred.file.id);
+    }
+  }
+
+  const groups = [];
+  for (const group of groupBuckets.values()) {
+    if (group.files.length === 0) continue;
+    groups.push({
+      id: group.id,
+      os: group.os,
+      formats: formatSummaryForGroup(group.id, group.files),
+      description: group.description,
+      files: group.files,
+    });
+  }
 
   return {
     manifest: {
@@ -364,6 +751,7 @@ export function buildShowcaseManifest({
     },
     updatedSlots,
     missingSlots,
+    unmatchedAssets,
   };
 }
 
@@ -393,7 +781,8 @@ export function runRelease(options, deps = {}) {
 
   const pkgPath = path.join(rootDir, "package.json");
   const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
-  const targetVersion = options.version || pkg.version;
+  const targetVersion =
+    options.version || (options.tag ? options.tag.replace(/^v/, "") : pkg.version);
   const tag = options.tag || `v${targetVersion}`;
   const releasesUrl = resolveReleasesUrl(pkg, options.repo);
   const repoSlug =
@@ -401,6 +790,8 @@ export function runRelease(options, deps = {}) {
     releasesUrl
       .replace(/^https:\/\/github\.com\//, "")
       .replace(/\/releases$/, "");
+  const pkgName = pkg.name || "antigravity-toolbox";
+  const productName = pkg.productName || "Antigravity Toolbox";
 
   const warnings = [];
 
@@ -421,7 +812,7 @@ export function runRelease(options, deps = {}) {
     }
   }
 
-  if (!options.skipUpload && !options.dryRun) {
+  if ((!options.skipUpload || options.syncFromRelease) && !options.dryRun) {
     assertCommandOk(
       execFn("gh", ["auth", "status"], { cwd: rootDir, quiet: true }),
       "GH_AUTH_REQUIRED",
@@ -439,9 +830,19 @@ export function runRelease(options, deps = {}) {
   // 2. Build desktop executables
   const executedScripts = [];
   if (!options.skipBuild) {
+    let hasBsdtar = false;
+    if (options.platforms.includes("linux") && !options.platforms.includes("pacman")) {
+      const bsdtarCheck = execFn("which", ["bsdtar"], { cwd: rootDir, quiet: true });
+      hasBsdtar = bsdtarCheck.status === 0;
+    }
+
     let clientBuilt = Boolean(options.skipClientBuild);
     for (const platform of options.platforms) {
-      const scriptName = PLATFORM_BUILD_SCRIPTS[platform];
+      const scriptName = resolvePlatformBuildScript(platform, {
+        hostPlatform: deps.hostPlatform || process.platform,
+        hasBsdtar,
+        selectedPlatforms: options.platforms,
+      });
       const npmArgs = ["run", scriptName];
       if (clientBuilt) {
         npmArgs.push("--", "--skip-client-build");
@@ -467,11 +868,15 @@ export function runRelease(options, deps = {}) {
   const discovered = discoverBuiltArtifacts({
     distDir,
     version: targetVersion,
-    pkgName: pkg.name || "antigravity-toolbox",
-    productName: pkg.productName || "Antigravity Toolbox",
+    pkgName,
+    productName,
   });
 
-  if (discovered.uploadFiles.length === 0 && !options.dryRun) {
+  if (
+    discovered.uploadFiles.length === 0 &&
+    !options.dryRun &&
+    !options.syncFromRelease
+  ) {
     throw createReleaseError(
       "NO_ARTIFACTS",
       `No built artifacts found for version ${targetVersion} in ${distDir}`,
@@ -479,17 +884,39 @@ export function runRelease(options, deps = {}) {
     );
   }
 
-  if (!options.dryRun) {
+  if (!options.dryRun && !options.syncFromRelease) {
     for (const file of discovered.uploadFiles) {
       file.sha256 = sha256File(file.path);
     }
   }
 
-  // 4. Upload to GitHub Releases
+  // 4. Upload to GitHub Releases (or fetch existing release assets in --sync-from-release mode)
   let releaseUrl = `${releasesUrl}/tag/${tag}`;
   let uploadedAssets = [];
 
-  if (!options.skipUpload && !options.dryRun) {
+  if (options.syncFromRelease && !options.dryRun) {
+    log(`[release] Fetching live release assets for ${tag}...`);
+    const syncView = assertCommandOk(
+      execFn(
+        "gh",
+        ["release", "view", tag, "--repo", repoSlug, "--json", "tagName,url,assets"],
+        { cwd: rootDir, quiet: true },
+      ),
+      "RELEASE_SYNC_FAILED",
+      `Failed to fetch GitHub release ${tag}`,
+      "upload",
+    );
+    const parsedRelease = JSON.parse(syncView.stdout);
+    releaseUrl = parsedRelease.url || releaseUrl;
+    uploadedAssets = Array.isArray(parsedRelease.assets) ? parsedRelease.assets : [];
+    if (uploadedAssets.length === 0) {
+      throw createReleaseError(
+        "NO_RELEASE_ASSETS",
+        `GitHub release ${tag} has no uploaded assets`,
+        "upload",
+      );
+    }
+  } else if (!options.skipUpload && !options.dryRun) {
     const viewExisting = execFn(
       "gh",
       ["release", "view", tag, "--repo", repoSlug, "--json", "tagName,url,isDraft"],
@@ -594,17 +1021,26 @@ export function runRelease(options, deps = {}) {
   const existingManifest = JSON.parse(
     fs.readFileSync(showcaseManifestPath, "utf8"),
   );
-  const { manifest, updatedSlots, missingSlots } = buildShowcaseManifest({
-    existingManifest,
-    tag,
-    releasesUrl,
-    discoveredArtifacts: discovered,
-    uploadedAssets,
-  });
+  const { manifest, updatedSlots, missingSlots, unmatchedAssets } =
+    buildShowcaseManifest({
+      existingManifest,
+      tag,
+      releasesUrl,
+      discoveredArtifacts: discovered,
+      uploadedAssets,
+      version: targetVersion,
+      pkgName,
+      productName,
+    });
 
   if (missingSlots.length > 0) {
     warnings.push(
-      `Showcase slots not present in current dist-electron/ build (kept existing metadata): ${missingSlots.join(", ")}`,
+      `Catalog slots absent from ${tag} release (omitted from showcase): ${missingSlots.join(", ")}`,
+    );
+  }
+  if (unmatchedAssets.length > 0) {
+    warnings.push(
+      `Release assets could not be mapped to an OS group: ${unmatchedAssets.join(", ")}`,
     );
   }
 
@@ -654,6 +1090,7 @@ export function runRelease(options, deps = {}) {
     showcaseManifestPath: path.relative(rootDir, showcaseManifestPath),
     updatedSlots,
     missingSlots,
+    unmatchedAssets,
     showcaseVerified,
     warnings,
   };
@@ -673,6 +1110,7 @@ function printHelp(jsonMode) {
       "--draft": "Create release as draft",
       "--skip-build": "Reuse existing installers in dist-electron/",
       "--skip-upload": "Skip GitHub release create/upload (update showcase locally only)",
+      "--sync-from-release": "Sync showcase manifest directly from existing GitHub Release assets",
       "--skip-showcase-verify": "Skip showcase Vitest & Vite build verification",
       "--skip-client-build": "Pass --skip-client-build to build-electron.js",
       "--allow-dirty": "Allow running with uncommitted git changes",

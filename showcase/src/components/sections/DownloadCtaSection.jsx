@@ -24,30 +24,33 @@ import { ROUTES, ShowcaseLink } from "../../lib/router.jsx";
 import { EASE_OUT_EXPO, ZERO_DURATION } from "../../lib/motion.js";
 import releaseDownloads from "../../data/releaseDownloads.json";
 
-const RELEASE_TAG = releaseDownloads.releaseTag;
-const RELEASES_URL = releaseDownloads.releasesUrl;
-const RELEASE_DOWNLOAD_BASE_URL = releaseDownloads.downloadBaseUrl;
 const REPO_URL = "https://github.com/jimfleax/AntigravityToolbox";
 const DEVELOPER_PORTFOLIO_URL = "https://jimfleax.in";
 const DEVELOPER_GITHUB_URL = "https://github.com/jimfleax";
 
-function buildDownloadHref(file) {
+function buildDownloadHref(file, downloadBaseUrl) {
   if (file.url) return file.url;
-  return `${RELEASE_DOWNLOAD_BASE_URL}/${encodeURIComponent(file.filename.replace(/\s+/g, "."))}`;
+  return `${downloadBaseUrl}/${encodeURIComponent(file.filename.replace(/\s+/g, "."))}`;
 }
 
-const OS_DOWNLOADS = releaseDownloads.groups;
+function normalizeDownloadsManifest(manifest) {
+  const releaseTag = manifest?.releaseTag ?? "";
+  const releasesUrl = manifest?.releasesUrl ?? `${REPO_URL}/releases`;
+  const downloadBaseUrl =
+    manifest?.downloadBaseUrl ??
+    (releaseTag ? `${releasesUrl.replace(/\/+$/, "")}/download/${releaseTag}` : "");
 
-const OS_TABS = [
-  { id: "linux", label: "Linux" },
-  { id: "macos", label: "macOS" },
-  { id: "windows", label: "Windows" },
-  { id: "all", label: "All Files" },
-];
+  const groups = (manifest?.groups ?? [])
+    .map((group) => {
+      const files = (group?.files ?? []).filter((file) =>
+        Boolean(file?.filename && (file?.url || downloadBaseUrl)),
+      );
+      return { ...group, files };
+    })
+    .filter((group) => group.files.length > 0);
 
-const ALL_RELEASE_FILES = OS_DOWNLOADS.flatMap((group) =>
-  group.files.map((file) => ({ ...file, osLabel: group.os })),
-);
+  return { releaseTag, releasesUrl, downloadBaseUrl, groups };
+}
 
 const OS_CARD_INITIAL = { opacity: 0, y: 18, scale: 0.96 };
 const OS_CARD_SETTLED = { opacity: 1, y: 0, scale: 1 };
@@ -71,24 +74,53 @@ const HEART_PULSE_TRANSITION = {
  * Section 5: The Antigravity emblem glides centered and grows back to 108px
  * first; only after it settles do the headline, OS cards, CTAs, and footer reveal.
  */
-export const DownloadCtaSection = React.memo(function DownloadCtaSection() {
+export const DownloadCtaSection = React.memo(function DownloadCtaSection({
+  downloads = releaseDownloads,
+} = {}) {
   const { sectionRef, settled, isVisible, prefersReducedMotion } =
     useStageSection(4);
   const [selectedOs, setSelectedOs] = React.useState(null);
 
+  const normalizedDownloads = React.useMemo(
+    () => normalizeDownloadsManifest(downloads),
+    [downloads],
+  );
+  const {
+    releaseTag,
+    releasesUrl,
+    downloadBaseUrl,
+    groups: osDownloads,
+  } = normalizedDownloads;
+
+  const osTabs = React.useMemo(() => {
+    if (osDownloads.length === 0) return [];
+    return [
+      ...osDownloads.map((group) => ({ id: group.id, label: group.os })),
+      { id: "all", label: "All Files" },
+    ];
+  }, [osDownloads]);
+
+  const allReleaseFiles = React.useMemo(
+    () =>
+      osDownloads.flatMap((group) =>
+        group.files.map((file) => ({ ...file, osLabel: group.os })),
+      ),
+    [osDownloads],
+  );
+
   const activeOsGroup = React.useMemo(
-    () => OS_DOWNLOADS.find((group) => group.id === selectedOs) ?? null,
-    [selectedOs],
+    () => osDownloads.find((group) => group.id === selectedOs) ?? null,
+    [osDownloads, selectedOs],
   );
 
   const visibleFiles = React.useMemo(() => {
     if (!selectedOs) return [];
-    if (selectedOs === "all") return ALL_RELEASE_FILES;
+    if (selectedOs === "all") return allReleaseFiles;
     return (activeOsGroup?.files ?? []).map((file) => ({
       ...file,
       osLabel: activeOsGroup?.os,
     }));
-  }, [activeOsGroup, selectedOs]);
+  }, [activeOsGroup, allReleaseFiles, selectedOs]);
 
   const shouldBeatHeart = isVisible && settled && !prefersReducedMotion;
 
@@ -125,41 +157,52 @@ export const DownloadCtaSection = React.memo(function DownloadCtaSection() {
             </SectionReveal>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
-            {OS_DOWNLOADS.map((item, idx) => (
-              <m.button
-                key={item.id}
-                type="button"
-                data-testid={`os-download-card-${item.id}`}
-                onClick={() => setSelectedOs(item.id)}
-                initial={prefersReducedMotion ? false : OS_CARD_INITIAL}
-                animate={settled ? OS_CARD_SETTLED : OS_CARD_INITIAL}
-                transition={{
-                  type: "spring",
-                  stiffness: 270,
-                  damping: 23,
-                  delay: prefersReducedMotion ? 0 : 0.04 + idx * 0.04,
-                }}
-                className="group rounded-xl border border-accent-blue-border/90 bg-white/85 backdrop-blur-md hover:bg-white hover:border-google-blue p-5 text-left transition-colors shadow-xs hover:shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-text-main group-hover:text-accent-blue transition-colors">
-                      {item.os}
-                    </span>
-                    <span className="text-[11px] font-mono text-text-muted/80 px-1.5 py-0.5 rounded bg-canvas border border-border-subtle/70">
-                      {item.files.length}{" "}
-                      {item.files.length === 1 ? "file" : "files"}
-                    </span>
+          {osDownloads.length > 0 && (
+            <div
+              className={cn(
+                "mt-6 grid grid-cols-1 gap-4 w-full",
+                osDownloads.length === 1
+                  ? "sm:grid-cols-1 max-w-md mx-auto"
+                  : osDownloads.length === 2
+                    ? "sm:grid-cols-2 max-w-3xl mx-auto"
+                    : "sm:grid-cols-3",
+              )}
+            >
+              {osDownloads.map((item, idx) => (
+                <m.button
+                  key={item.id}
+                  type="button"
+                  data-testid={`os-download-card-${item.id}`}
+                  onClick={() => setSelectedOs(item.id)}
+                  initial={prefersReducedMotion ? false : OS_CARD_INITIAL}
+                  animate={settled ? OS_CARD_SETTLED : OS_CARD_INITIAL}
+                  transition={{
+                    type: "spring",
+                    stiffness: 270,
+                    damping: 23,
+                    delay: prefersReducedMotion ? 0 : 0.04 + idx * 0.04,
+                  }}
+                  className="group rounded-xl border border-accent-blue-border/90 bg-white/85 backdrop-blur-md hover:bg-white hover:border-google-blue p-5 text-left transition-colors shadow-xs hover:shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-text-main group-hover:text-accent-blue transition-colors">
+                        {item.os}
+                      </span>
+                      <span className="text-[11px] font-mono text-text-muted/80 px-1.5 py-0.5 rounded bg-canvas border border-border-subtle/70">
+                        {item.files.length}{" "}
+                        {item.files.length === 1 ? "file" : "files"}
+                      </span>
+                    </div>
+                    <Download className="h-4 w-4 text-accent-blue transition-transform duration-200 group-hover:translate-y-0.5" />
                   </div>
-                  <Download className="h-4 w-4 text-accent-blue transition-transform duration-200 group-hover:translate-y-0.5" />
-                </div>
-                <p className="text-xs font-mono text-text-muted mt-1.5">
-                  {item.formats}
-                </p>
-              </m.button>
-            ))}
-          </div>
+                  <p className="text-xs font-mono text-text-muted mt-1.5">
+                    {item.formats}
+                  </p>
+                </m.button>
+              ))}
+            </div>
+          )}
 
           <m.div
             initial={prefersReducedMotion ? false : CTA_INITIAL}
@@ -167,15 +210,17 @@ export const DownloadCtaSection = React.memo(function DownloadCtaSection() {
             transition={prefersReducedMotion ? ZERO_DURATION : CTA_TRANSITION}
             className="mt-8 flex flex-wrap items-center justify-center gap-3.5"
           >
-            <Button
-              type="button"
-              size="lg"
-              onClick={() => setSelectedOs("all")}
-              className="gap-2 rounded-xl"
-            >
-              <Download className="h-4 w-4" />
-              <span>Browse All Releases</span>
-            </Button>
+            {allReleaseFiles.length > 0 && (
+              <Button
+                type="button"
+                size="lg"
+                onClick={() => setSelectedOs("all")}
+                className="gap-2 rounded-xl"
+              >
+                <Download className="h-4 w-4" />
+                <span>Browse All Releases</span>
+              </Button>
+            )}
             <Button
               asChild
               variant="outline"
@@ -295,7 +340,7 @@ export const DownloadCtaSection = React.memo(function DownloadCtaSection() {
             <div className="flex items-center gap-2 text-[11px] font-mono text-accent-blue">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-blue/10 border border-accent-blue-border/70 px-2.5 py-0.5 font-semibold">
                 <Monitor className="h-3 w-3" />
-                <span>{RELEASE_TAG} · Desktop Builds</span>
+                <span>{releaseTag} · Desktop Builds</span>
               </span>
             </div>
 
@@ -306,7 +351,7 @@ export const DownloadCtaSection = React.memo(function DownloadCtaSection() {
             </DialogTitle>
             <DialogDescription className="text-xs sm:text-sm text-text-muted">
               {selectedOs === "all"
-                ? "Direct desktop builds verified and packaged for Linux, macOS, and Windows."
+                ? `Direct desktop builds verified and packaged for ${osDownloads.map((g) => g.os).join(", ")}.`
                 : activeOsGroup?.description}
             </DialogDescription>
 
@@ -315,7 +360,7 @@ export const DownloadCtaSection = React.memo(function DownloadCtaSection() {
               aria-label="Target operating system"
               className="mt-4 inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-canvas/90 p-1 border border-border-subtle/80 self-start"
             >
-              {OS_TABS.map((tab) => {
+              {osTabs.map((tab) => {
                 const isSelected = selectedOs === tab.id;
                 return (
                   <button
@@ -397,7 +442,7 @@ export const DownloadCtaSection = React.memo(function DownloadCtaSection() {
 
                   <div className="pt-3 border-t border-border-subtle/65">
                     <a
-                      href={buildDownloadHref(file)}
+                      href={buildDownloadHref(file, downloadBaseUrl)}
                       download={file.filename}
                       aria-label={`Download ${file.filename}`}
                       className={cn(
@@ -423,10 +468,10 @@ export const DownloadCtaSection = React.memo(function DownloadCtaSection() {
 
           <div className="px-6 py-3.5 border-t border-border-subtle/75 bg-white flex flex-wrap items-center justify-between gap-3 text-xs text-text-muted shrink-0">
             <span className="font-mono text-[11px]">
-              Direct packages hosted on GitHub Releases ({RELEASE_TAG})
+              Direct packages hosted on GitHub Releases ({releaseTag})
             </span>
             <a
-              href={RELEASES_URL}
+              href={releasesUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-medium text-text-muted hover:text-accent-blue transition-colors"

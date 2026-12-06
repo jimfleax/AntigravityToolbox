@@ -30,6 +30,7 @@
     "dist:pacman": "node scripts/build/build-electron.js --linux pacman",
     "dist:tar": "node scripts/build/build-electron.js --linux tar.gz",
     "dist:linux": "node scripts/build/build-electron.js --linux AppImage deb rpm tar.gz",
+    "dist:linux:all": "node scripts/build/build-electron.js --linux AppImage deb rpm pacman tar.gz",
     "dist:win": "node scripts/build/build-electron.js --win nsis portable zip",
     "dist:win:cross": "node scripts/build/build-electron.js --win portable zip",
     "dist:win:nsis": "node scripts/build/build-electron.js --win nsis",

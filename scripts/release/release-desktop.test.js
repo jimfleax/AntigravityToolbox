@@ -11,6 +11,7 @@ import {
   formatMiB,
   discoverBuiltArtifacts,
   buildShowcaseManifest,
+  resolvePlatformBuildScript,
   runRelease,
 } from "./release-desktop.js";
 
@@ -98,7 +99,7 @@ test("discoverBuiltArtifacts matches Antigravity Toolbox installers, ignores unr
   }
 });
 
-test("buildShowcaseManifest attaches authoritative GitHub Release URLs and updates sizes/filenames", () => {
+test("buildShowcaseManifest includes only released executables and omits missing cards and empty OS groups", () => {
   const existing = JSON.parse(
     fs.readFileSync(
       path.join(projectRoot, "showcase/src/data/releaseDownloads.json"),
@@ -141,22 +142,96 @@ test("buildShowcaseManifest attaches authoritative GitHub Release URLs and updat
     manifest.downloadBaseUrl,
     "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.0",
   );
-  const linuxAppImage = manifest.groups[0].files.find(
-    (f) => f.id === "linux-appimage",
+  assert.deepEqual(
+    manifest.groups.map((g) => g.id),
+    ["linux", "windows"],
   );
+  assert.equal(manifest.groups[0].files.length, 1);
+  assert.equal(manifest.groups[1].files.length, 1);
+
+  const linuxAppImage = manifest.groups[0].files[0];
+  assert.equal(linuxAppImage.id, "linux-appimage");
   assert.equal(linuxAppImage.filename, "antigravity-toolbox-1.1.0-x86_64.AppImage");
   assert.equal(linuxAppImage.size, "142.5 MB");
   assert.equal(
     linuxAppImage.url,
     "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.0/antigravity-toolbox-1.1.0-x86_64.AppImage",
   );
-  const winExe = manifest.groups[2].files.find((f) => f.id === "windows-exe");
+  const winExe = manifest.groups[1].files[0];
+  assert.equal(winExe.id, "windows-exe");
   assert.equal(
     winExe.url,
     "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.0/Antigravity.Toolbox-Portable-1.1.0-x64.exe",
   );
   assert.deepEqual(updatedSlots, ["linux-appimage", "windows-exe"]);
   assert.ok(missingSlots.includes("linux-deb"));
+});
+
+test("discoverBuiltArtifacts and buildShowcaseManifest include all 12 executables including pacman, dmg, and setup exe", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-rel-all12-"));
+  try {
+    const filenames = [
+      "antigravity-toolbox-1.1.1-x86_64.AppImage",
+      "antigravity-toolbox_1.1.1_amd64.deb",
+      "antigravity-toolbox-1.1.1.x86_64.rpm",
+      "antigravity-toolbox-1.1.1.pacman",
+      "antigravity-toolbox-1.1.1.tar.gz",
+      "Antigravity Toolbox-1.1.1-arm64.dmg",
+      "Antigravity Toolbox-1.1.1-x64.dmg",
+      "Antigravity Toolbox-1.1.1-arm64-mac.zip",
+      "Antigravity Toolbox-1.1.1-mac.zip",
+      "Antigravity Toolbox-Setup-1.1.1-x64.exe",
+      "Antigravity Toolbox-Portable-1.1.1-x64.exe",
+      "Antigravity Toolbox-1.1.1-win.zip",
+    ];
+    for (const name of filenames) {
+      fs.writeFileSync(path.join(tmpDir, name), Buffer.alloc(1024 * 1024));
+    }
+
+    const found = discoverBuiltArtifacts({
+      distDir: tmpDir,
+      version: "1.1.1",
+    });
+    assert.equal(Object.keys(found.bySlot).length, 12);
+    assert.equal(found.uploadFiles.length, 12);
+    assert.equal(found.bySlot["linux-pacman"].filename, "antigravity-toolbox-1.1.1.pacman");
+    assert.equal(found.bySlot["macos-arm64-dmg"].filename, "Antigravity Toolbox-1.1.1-arm64.dmg");
+    assert.equal(found.bySlot["macos-x64-dmg"].filename, "Antigravity Toolbox-1.1.1-x64.dmg");
+    assert.equal(found.bySlot["windows-nsis"].filename, "Antigravity Toolbox-Setup-1.1.1-x64.exe");
+
+    const uploadedAssets = filenames.map((name) => {
+      const ghName = name.replace(/\s+/g, ".");
+      return {
+        name: ghName,
+        size: 1024 * 1024 * 2,
+        url: `https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.1/${ghName}`,
+      };
+    });
+
+    const { manifest, updatedSlots, missingSlots, unmatchedAssets } = buildShowcaseManifest({
+      existingManifest: {},
+      tag: "v1.1.1",
+      releasesUrl: "https://github.com/jimfleax/AntigravityToolbox/releases",
+      discoveredArtifacts: found,
+      uploadedAssets,
+    });
+
+    assert.equal(updatedSlots.length, 12);
+    assert.deepEqual(missingSlots, []);
+    assert.deepEqual(unmatchedAssets, []);
+    assert.deepEqual(
+      manifest.groups.map((g) => g.id),
+      ["linux", "macos", "windows"],
+    );
+    assert.equal(manifest.groups[0].files.length, 5);
+    assert.equal(manifest.groups[1].files.length, 4);
+    assert.equal(manifest.groups[2].files.length, 3);
+    assert.equal(manifest.groups[0].formats, "AppImage · .deb · .rpm · .pacman · .tar.gz");
+    assert.equal(manifest.groups[1].formats, ".dmg · .zip");
+    assert.equal(manifest.groups[2].formats, "Setup .exe · Portable .exe · .zip");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 test("runRelease orchestrates build, GitHub release upload, showcase update, and verification cleanly with mocked runner", () => {
@@ -255,8 +330,12 @@ test("runRelease orchestrates build, GitHub release upload, showcase update, and
       ),
     );
     assert.equal(updatedShowcase.releaseTag, "v1.0.1");
+    assert.deepEqual(
+      updatedShowcase.groups.map((g) => g.id),
+      ["linux", "windows"],
+    );
     assert.equal(
-      updatedShowcase.groups[2].files[0].url,
+      updatedShowcase.groups[1].files[0].url,
       "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.0.1/Antigravity.Toolbox-Portable-1.0.1-x64.exe",
     );
     assert.ok(
@@ -401,4 +480,113 @@ test("runRelease creates draft, uploads assets sequentially with retry, and publ
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
+});
+
+test("runRelease --sync-from-release updates showcase manifest directly from GitHub Release assets", () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "agy-rel-sync-"));
+  try {
+    fs.mkdirSync(path.join(tmpRoot, "showcase/src/data"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpRoot, "package.json"),
+      JSON.stringify({
+        name: "antigravity-toolbox",
+        productName: "Antigravity Toolbox",
+        version: "1.1.1",
+        homepage: "https://github.com/jimfleax/AntigravityToolbox",
+      }),
+    );
+    fs.copyFileSync(
+      path.join(projectRoot, "showcase/src/data/releaseDownloads.json"),
+      path.join(tmpRoot, "showcase/src/data/releaseDownloads.json"),
+    );
+
+    const mockRun = (cmd, args) => {
+      if (cmd === "git" && args[0] === "status") {
+        return { status: 0, stdout: "", stderr: "" };
+      }
+      if (cmd === "gh" && args[0] === "auth") {
+        return { status: 0, stdout: "Logged in", stderr: "" };
+      }
+      if (cmd === "gh" && args[0] === "release" && args[1] === "view") {
+        return {
+          status: 0,
+          stdout: JSON.stringify({
+            tagName: "v1.1.1",
+            url: "https://github.com/jimfleax/AntigravityToolbox/releases/tag/v1.1.1",
+            assets: [
+              {
+                name: "antigravity-toolbox-1.1.1.pacman",
+                size: 128505336,
+                url: "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.1/antigravity-toolbox-1.1.1.pacman",
+              },
+              {
+                name: "Antigravity.Toolbox-Setup-1.1.1-x64.exe",
+                size: 128718363,
+                url: "https://github.com/jimfleax/AntigravityToolbox/releases/download/v1.1.1/Antigravity.Toolbox-Setup-1.1.1-x64.exe",
+              },
+            ],
+          }),
+          stderr: "",
+        };
+      }
+      return { status: 0, stdout: "", stderr: "" };
+    };
+
+    const report = runRelease(
+      {
+        tag: "v1.1.1",
+        syncFromRelease: true,
+        skipBuild: true,
+        skipShowcaseVerify: true,
+        json: true,
+      },
+      { rootDir: tmpRoot, execFn: mockRun },
+    );
+
+    assert.equal(report.ok, true);
+    assert.deepEqual(report.updatedSlots, ["linux-pacman", "windows-nsis"]);
+    const updatedShowcase = JSON.parse(
+      fs.readFileSync(
+        path.join(tmpRoot, "showcase/src/data/releaseDownloads.json"),
+        "utf8",
+      ),
+    );
+    assert.deepEqual(
+      updatedShowcase.groups.map((g) => g.id),
+      ["linux", "windows"],
+    );
+    assert.equal(
+      updatedShowcase.groups[1].files[0].filename,
+      "Antigravity Toolbox-Setup-1.1.1-x64.exe",
+    );
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test("resolvePlatformBuildScript adapts to host OS capabilities", () => {
+  assert.equal(
+    resolvePlatformBuildScript("linux", { hasBsdtar: true, selectedPlatforms: ["linux"] }),
+    "dist:linux:all",
+  );
+  assert.equal(
+    resolvePlatformBuildScript("linux", { hasBsdtar: false, selectedPlatforms: ["linux"] }),
+    "dist:linux",
+  );
+  assert.equal(
+    resolvePlatformBuildScript("win", { hostPlatform: "win32" }),
+    "dist:win",
+  );
+  assert.equal(
+    resolvePlatformBuildScript("win", { hostPlatform: "linux" }),
+    "dist:win:cross",
+  );
+  assert.equal(
+    resolvePlatformBuildScript("mac", { hostPlatform: "darwin" }),
+    "dist:mac",
+  );
+  assert.equal(
+    resolvePlatformBuildScript("mac", { hostPlatform: "linux" }),
+    "dist:mac:zip",
+  );
 });

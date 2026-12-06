@@ -79,7 +79,7 @@ jobs:
         include:
           - platform: linux
             os: ubuntu-latest
-            script: dist:linux
+            script: dist:linux:all
           - platform: windows
             os: windows-latest
             script: dist:win
@@ -153,13 +153,6 @@ jobs:
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' && 'true' || 'false' }}
         run: npm run ${{ matrix.script }}
-
-      - name: Build Pacman package (Linux)
-        if: matrix.platform == 'linux'
-        env:
-          ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID: ${{ secrets.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID }}
-          ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET: ${{ secrets.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET }}
-        run: npm run dist:pacman -- --skip-client-build
 
       - name: Upload packaged artifacts
         uses: actions/upload-artifact@v7
@@ -246,7 +239,39 @@ jobs:
             args+=("--draft")
           fi
 
-          node "${args[@]}"
+          report_file="$(mktemp)"
+          node "${args[@]}" > "$report_file"
+          cat "$report_file"
+
+          REPORT_FILE="$report_file" node -e '
+            const fs = require("fs");
+            const report = JSON.parse(fs.readFileSync(process.env.REPORT_FILE, "utf8"));
+            const manifest = JSON.parse(fs.readFileSync("showcase/src/data/releaseDownloads.json", "utf8"));
+            if (!report.ok) throw new Error("Release script reported ok=false");
+            if (Array.isArray(report.unmatchedAssets) && report.unmatchedAssets.length > 0) {
+              throw new Error("Unmatched release assets omitted from showcase: " + report.unmatchedAssets.join(", "));
+            }
+            const manifestUrls = new Set(
+              manifest.groups.flatMap((g) => g.files.map((f) => f.url)),
+            );
+            const assetUrls = new Set(
+              (report.uploadedAssets || [])
+                .filter((a) => !/\.(?:blockmap|ya?ml|sig|asc|sha256|sha512)$/i.test(a.name || ""))
+                .map((a) => a.url),
+            );
+            for (const url of assetUrls) {
+              if (!manifestUrls.has(url)) {
+                throw new Error("Released asset missing from showcase manifest: " + url);
+              }
+            }
+            for (const url of manifestUrls) {
+              if (!assetUrls.has(url)) {
+                throw new Error("Showcase card points to asset not in release: " + url);
+              }
+            }
+            console.log(`Verified 1:1 parity across ${manifestUrls.size} released executable(s).`);
+          '
+          rm -f "$report_file"
 
       - name: Commit and push updated release metadata to main
         if: inputs.draft != true
