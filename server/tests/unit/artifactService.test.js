@@ -301,6 +301,69 @@ describe("Artifact Service - Global Catalog & Content Reader", () => {
     });
   });
 
+  describe("resolveSafeArtifactPath", () => {
+    it("resolves nested artifact path and normalizes relative segments", () => {
+      const resolved = resolveSafeArtifactPath(
+        "conv-root-1",
+        "scratch/./test-token.js",
+        tempDir,
+      );
+      expect(resolved.brainDir).toBe(
+        fs.realpathSync(path.join(cliBrainDir, "conv-root-1")),
+      );
+      expect(resolved.targetPath).toBe(
+        fs.realpathSync(
+          path.join(cliBrainDir, "conv-root-1", "scratch", "test-token.js"),
+        ),
+      );
+      expect(resolved.relativePath).toBe("scratch/test-token.js");
+    });
+
+    it("resolves valid internal symlink contained inside brain directory", () => {
+      const conv1Dir = path.join(cliBrainDir, "conv-root-1");
+      fs.symlinkSync(
+        path.join(conv1Dir, "scratch", "test-token.js"),
+        path.join(conv1Dir, "internal-alias.js"),
+      );
+
+      const resolved = resolveSafeArtifactPath(
+        "conv-root-1",
+        "internal-alias.js",
+        tempDir,
+      );
+      expect(resolved.targetPath).toBe(
+        fs.realpathSync(path.join(conv1Dir, "scratch", "test-token.js")),
+      );
+      expect(resolved.relativePath).toBe("scratch/test-token.js");
+    });
+
+    it("throws 404 ARTIFACT_NOT_FOUND when target is a directory", () => {
+      for (const dirRel of ["scratch", "."]) {
+        try {
+          resolveSafeArtifactPath("conv-root-1", dirRel, tempDir);
+          expect.fail(`Expected ARTIFACT_NOT_FOUND for ${dirRel}`);
+        } catch (err) {
+          expect(err.status).toBe(404);
+          expect(err.code).toBe("ARTIFACT_NOT_FOUND");
+        }
+      }
+    });
+
+    it("throws 400 INVALID_PATH when relativePath contains a null byte", () => {
+      try {
+        resolveSafeArtifactPath(
+          "conv-root-1",
+          "auth_refactor_plan.md\0.txt",
+          tempDir,
+        );
+        expect.fail("Expected INVALID_PATH");
+      } catch (err) {
+        expect(err.status).toBe(400);
+        expect(err.code).toBe("INVALID_PATH");
+      }
+    });
+  });
+
   describe("getArtifactRawPath", () => {
     it("returns resolved absolute path and mime type for safe files", () => {
       const res = getArtifactRawPath("conv-root-1", "scratch/flowchart.png", {
@@ -312,6 +375,18 @@ describe("Artifact Service - Global Catalog & Content Reader", () => {
         ),
       );
       expect(res.mimeType).toBe("image/png");
+    });
+
+    it("throws 404 ARTIFACT_NOT_FOUND for missing or directory raw path", () => {
+      for (const badRel of ["missing.png", "scratch"]) {
+        try {
+          getArtifactRawPath("conv-root-1", badRel, { rootDir: tempDir });
+          expect.fail(`Expected ARTIFACT_NOT_FOUND for ${badRel}`);
+        } catch (err) {
+          expect(err.status).toBe(404);
+          expect(err.code).toBe("ARTIFACT_NOT_FOUND");
+        }
+      }
     });
 
     it("throws 403 FORBIDDEN_PATH for path traversal in raw path", () => {

@@ -188,6 +188,25 @@ describe("Artifacts API Endpoints (/api/artifacts, /api/artifacts/content, /api/
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe("FORBIDDEN_PATH");
     });
+
+    it("returns nested scratch artifact content and rejects null-byte paths with 400", async () => {
+      const okRes = await authed.get(
+        "/api/artifacts/content?conversationId=conv-root-1&path=scratch/schema.json",
+      );
+      expect(okRes.status).toBe(200);
+      expect(okRes.body.relative_path).toBe("scratch/schema.json");
+      expect(okRes.body.category).toBe("scratch");
+      expect(JSON.parse(okRes.body.content)).toEqual({
+        type: "object",
+        properties: { id: { type: "string" } },
+      });
+
+      const badRes = await authed.get(
+        "/api/artifacts/content?conversationId=conv-root-1&path=scratch%2Fschema.json%00.txt",
+      );
+      expect(badRes.status).toBe(400);
+      expect(badRes.body.error.code).toBe("INVALID_PATH");
+    });
   });
 
   describe("GET /api/artifacts/raw", () => {
@@ -198,6 +217,21 @@ describe("Artifacts API Endpoints (/api/artifacts, /api/artifacts/content, /api/
       expect(res.status).toBe(200);
       expect(res.headers["content-type"]).toContain("text/markdown");
       expect(res.text).toContain("# API Migration Plan");
+    });
+
+    it("streams nested scratch file and returns 404 for missing raw artifact", async () => {
+      const okRes = await authed.get(
+        "/api/artifacts/raw?conversationId=conv-root-1&path=scratch/schema.json",
+      );
+      expect(okRes.status).toBe(200);
+      expect(okRes.headers["content-type"]).toContain("application/json");
+      expect(okRes.text).toContain('"properties"');
+
+      const missingRes = await authed.get(
+        "/api/artifacts/raw?conversationId=conv-root-1&path=scratch/missing.json",
+      );
+      expect(missingRes.status).toBe(404);
+      expect(missingRes.body.error.code).toBe("ARTIFACT_NOT_FOUND");
     });
 
     it("returns 403 for path traversal in raw endpoint", async () => {

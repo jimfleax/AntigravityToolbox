@@ -114,21 +114,236 @@ function canonicalizePathWithAncestors(targetPath) {
   }
 }
 
+function assertWithinCanonicalRoots(candidatePath, canonicalRoots) {
+  if (!hasPrefixMatch(candidatePath, canonicalRoots)) {
+    throw createHttpError(
+      403,
+      "PATH_TRAVERSAL",
+      "Access denied: target path resolves outside allowed directories",
+    );
+  }
+  return candidatePath;
+}
+
+function isSafeSegment(seg) {
+  return (
+    typeof seg === "string" &&
+    seg.length > 0 &&
+    seg !== "." &&
+    seg !== ".." &&
+    !seg.includes("/") &&
+    !seg.includes("\\") &&
+    !seg.includes("\0")
+  );
+}
+
 /**
- * Resolves a path by walking up to its nearest existing ancestor and calling realpathSync.
- * Detects escaping symlinks (including dangling symlinks, cyclic symlinks, and symlinked ancestors).
+ * Finds the most specific matching root pair for targetPath among resolvedRoots and canonicalRoots.
+ * @param {string} targetPath
+ * @param {string[]} resolvedRoots
+ * @param {string[]} canonicalRoots
+ * @returns {{ canonicalRoot: string, segments: string[] } | null}
+ */
+function findBestMatchingRoot(targetPath, resolvedRoots, canonicalRoots) {
+  let bestMatch = null;
+  let bestLen = -1;
+
+  for (let i = 0; i < resolvedRoots.length; i += 1) {
+    const candidates = [resolvedRoots[i], canonicalRoots[i]];
+    for (const root of candidates) {
+      if (!root) continue;
+      const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+      if (targetPath === root || targetPath.startsWith(prefix)) {
+        if (root.length > bestLen) {
+          bestLen = root.length;
+          const rel = path.relative(root, targetPath);
+          const segments = rel ? rel.split(path.sep).filter(Boolean) : [];
+          bestMatch = { canonicalRoot: canonicalRoots[i], segments };
+        }
+      }
+    }
+  }
+
+  if (bestMatch) {
+    for (const seg of bestMatch.segments) {
+      if (!isSafeSegment(seg)) {
+        throw createHttpError(
+          403,
+          "FORBIDDEN_PATH",
+          "Access denied: unsafe path segment",
+        );
+      }
+    }
+  }
+
+  return bestMatch;
+}
+
+/**
+ * Resolves a dangling symlink entry safely relative to its canonical parent directory.
+ * @param {string} candidate
+ * @param {string} parentCanonicalDir
+ * @param {string[]} resolvedRoots
+ * @param {string[]} canonicalRoots
+ * @param {Set<string>} visited
+ * @param {number} depth
+ * @param {string} errorTargetLabel
+ * @returns {{ exists: false, resolvedPath: string }}
+ */
+function inspectDanglingSymlink(
+  candidate,
+  parentCanonicalDir,
+  resolvedRoots,
+  canonicalRoots,
+  visited,
+  depth,
+  errorTargetLabel,
+) {
+  if (visited.has(candidate)) {
+    throw createHttpError(
+      403,
+      "PATH_TRAVERSAL",
+      "Access denied: cyclic dangling symlink detected",
+    );
+  }
+  const nextVisited = new Set(visited);
+  nextVisited.add(candidate);
+
+  const linkDest = fs.readlinkSync(candidate);
+  const linkedTarget = path.resolve(parentCanonicalDir, linkDest);
+  const rootMatch = findBestMatchingRoot(
+    linkedTarget,
+    resolvedRoots,
+    canonicalRoots,
+  );
+  if (!rootMatch) {
+    throw createHttpError(
+      403,
+      "PATH_TRAVERSAL",
+      "Access denied: dangling symlink target escapes allowed directories",
+    );
+  }
+
+  const { resolvedPath: canonicalLinked } = resolveDownwardFromRoots(
+    linkedTarget,
+    resolvedRoots,
+    canonicalRoots,
+    nextVisited,
+    depth + 1,
+    errorTargetLabel,
+  );
+  return { exists: false, resolvedPath: canonicalLinked };
+}
+
+/**
+ * Inspects a single untainted candidate path (canonical root or readdir-matched child)
+ * and resolves symlinks (including dangling and cyclic symlinks) within canonicalRoots.
+ * @param {string} candidate
+ * @param {string} parentCanonicalDir
+ * @param {string[]} resolvedRoots
+ * @param {string[]} canonicalRoots
+ * @param {Set<string>} visited
+ * @param {number} depth
+ * @param {string} errorTargetLabel
+ * @returns {{ exists: boolean, resolvedPath: string }}
+ */
+function resolveCanonicalCandidate(
+  candidate,
+  parentCanonicalDir,
+  resolvedRoots,
+  canonicalRoots,
+  visited,
+  depth,
+  errorTargetLabel,
+) {
+  let lstat;
+  try {
+    lstat = fs.lstatSync(candidate);
+  } catch (err) {
+    if (err && err.code === "ENOENT") {
+      return { exists: false, resolvedPath: candidate };
+    }
+    if (err && err.code === "ELOOP") {
+      throw createHttpError(
+        403,
+        "PATH_TRAVERSAL",
+        "Access denied: cyclic symlink detected",
+      );
+    }
+    throw createHttpError(
+      400,
+      "PATH_ACCESS_ERROR",
+      `Unable to access path: "${errorTargetLabel}"`,
+    );
+  }
+
+  if (lstat.isSymbolicLink() && visited.has(candidate)) {
+    throw createHttpError(
+      403,
+      "PATH_TRAVERSAL",
+      "Access denied: cyclic dangling symlink detected",
+    );
+  }
+
+  try {
+    const realCandidate = fs.realpathSync(candidate);
+    if (!hasPrefixMatch(realCandidate, canonicalRoots)) {
+      throw createHttpError(
+        403,
+        "PATH_TRAVERSAL",
+        "Access denied: target path resolves outside allowed directories",
+      );
+    }
+    return { exists: true, resolvedPath: realCandidate };
+  } catch (err) {
+    if (err && err.code === "PATH_TRAVERSAL") {
+      throw err;
+    }
+    if (err && err.code === "ELOOP") {
+      throw createHttpError(
+        403,
+        "PATH_TRAVERSAL",
+        "Access denied: cyclic symlink detected",
+      );
+    }
+    if (err && err.code === "ENOENT" && lstat.isSymbolicLink()) {
+      return inspectDanglingSymlink(
+        candidate,
+        parentCanonicalDir,
+        resolvedRoots,
+        canonicalRoots,
+        visited,
+        depth,
+        errorTargetLabel,
+      );
+    }
+    throw createHttpError(
+      400,
+      "PATH_ACCESS_ERROR",
+      `Unable to resolve path: "${errorTargetLabel}"`,
+    );
+  }
+}
+
+/**
+ * Resolves a path downward from canonicalized allowedRoots using fs.readdirSync + exact entry
+ * matching so all fs.lstatSync / fs.readlinkSync / fs.realpathSync calls operate on
+ * canonical-root-derived directory entries rather than user-supplied path strings.
  * @param {string} resolvedTarget
+ * @param {string[]} resolvedRoots
  * @param {string[]} canonicalRoots
  * @param {Set<string>} [visited]
  * @param {number} [depth]
+ * @param {string} [errorTargetLabel]
  * @returns {{ exists: boolean, resolvedPath: string }}
  */
-function resolveWithAncestorCheck(
+function resolveDownwardFromRoots(
   resolvedTarget,
+  resolvedRoots,
   canonicalRoots,
-  resolvedRoots = canonicalRoots,
   visited = new Set(),
   depth = 0,
+  errorTargetLabel = resolvedTarget,
 ) {
   if (depth > MAX_SYMLINK_DEPTH) {
     throw createHttpError(
@@ -138,8 +353,12 @@ function resolveWithAncestorCheck(
     );
   }
 
-  const checkRoots = Array.from(new Set([...resolvedRoots, ...canonicalRoots]));
-  if (!hasPrefixMatch(resolvedTarget, checkRoots)) {
+  const rootMatch = findBestMatchingRoot(
+    resolvedTarget,
+    resolvedRoots,
+    canonicalRoots,
+  );
+  if (!rootMatch) {
     throw createHttpError(
       403,
       "PATH_TRAVERSAL",
@@ -147,89 +366,44 @@ function resolveWithAncestorCheck(
     );
   }
 
-  let current = resolvedTarget;
-  const remaining = [];
+  const { canonicalRoot, segments } = rootMatch;
+  if (segments.length === 0) {
+    const resolvedRoot = resolveCanonicalCandidate(
+      canonicalRoot,
+      path.dirname(canonicalRoot),
+      resolvedRoots,
+      canonicalRoots,
+      visited,
+      depth,
+      errorTargetLabel,
+    );
+    assertWithinCanonicalRoots(resolvedRoot.resolvedPath, canonicalRoots);
+    return resolvedRoot;
+  }
 
-  while (true) {
-    let lstat;
-    let lstatErr = null;
-    let matchedCheckRoot = null;
-    for (const root of checkRoots) {
-      const prefix = root.endsWith(path.sep) ? root : root + path.sep;
-      if (current === root || current.startsWith(prefix)) {
-        matchedCheckRoot = root;
-        try {
-          lstat = fs.lstatSync(current);
-        } catch (err) {
-          lstatErr = err;
-        }
-        break;
-      }
-    }
+  let cursor = canonicalRoot;
 
-    if (!matchedCheckRoot) {
-      throw createHttpError(
-        403,
-        "PATH_TRAVERSAL",
-        "Access denied: target path resolves outside allowed directories",
-      );
-    }
-
-    if (lstatErr) {
-      if (lstatErr.code === "ENOENT") {
-        const parent = path.dirname(current);
-        if (parent === current || !hasPrefixMatch(parent, checkRoots)) {
-          const rootIdx = resolvedRoots.indexOf(current);
-          const canonicalBase =
-            rootIdx !== -1 ? canonicalRoots[rootIdx] : current;
-          const combined =
-            remaining.length > 0
-              ? path.join(canonicalBase, ...remaining)
-              : canonicalBase;
-          if (!hasPrefixMatch(combined, canonicalRoots)) {
-            throw createHttpError(
-              403,
-              "PATH_TRAVERSAL",
-              "Access denied: target path resolves outside allowed directories",
-            );
-          }
-          return { exists: false, resolvedPath: combined };
-        }
-        remaining.unshift(path.basename(current));
-        current = parent;
-        continue;
-      }
-      if (lstatErr.code === "ELOOP") {
-        throw createHttpError(
-          403,
-          "PATH_TRAVERSAL",
-          "Access denied: cyclic symlink detected",
-        );
-      }
-      throw createHttpError(
-        400,
-        "PATH_ACCESS_ERROR",
-        `Unable to access path: "${resolvedTarget}"`,
-      );
-    }
-
+  for (let i = 0; i < segments.length; i += 1) {
+    let entries;
     try {
-      const realCurrent = fs.realpathSync(current);
-      const combined =
-        remaining.length > 0
-          ? path.join(realCurrent, ...remaining)
-          : realCurrent;
-      if (!hasPrefixMatch(combined, canonicalRoots)) {
-        throw createHttpError(
-          403,
-          "PATH_TRAVERSAL",
-          "Access denied: target path resolves outside allowed directories",
-        );
-      }
-      return { exists: remaining.length === 0, resolvedPath: combined };
+      entries = fs.readdirSync(cursor);
     } catch (err) {
-      if (err && err.code === "PATH_TRAVERSAL") {
-        throw err;
+      if (err && err.code === "ENOENT") {
+        // Distinguish non-existent directory from a dangling symlink at cursor
+        const baseResult = resolveCanonicalCandidate(
+          cursor,
+          path.dirname(cursor),
+          resolvedRoots,
+          canonicalRoots,
+          visited,
+          depth,
+          errorTargetLabel,
+        );
+        const combined = path.join(baseResult.resolvedPath, ...segments.slice(i));
+        return {
+          exists: false,
+          resolvedPath: assertWithinCanonicalRoots(combined, canonicalRoots),
+        };
       }
       if (err && err.code === "ELOOP") {
         throw createHttpError(
@@ -238,88 +412,51 @@ function resolveWithAncestorCheck(
           "Access denied: cyclic symlink detected",
         );
       }
-      if (err && err.code === "ENOENT" && lstat.isSymbolicLink()) {
-        if (visited.has(current)) {
-          throw createHttpError(
-            403,
-            "PATH_TRAVERSAL",
-            "Access denied: cyclic dangling symlink detected",
-          );
-        }
-        const nextVisited = new Set(visited);
-        nextVisited.add(current);
-
-        // Dangling symlink: inspect link target relative to its containing directory
-        let linkDest = null;
-        for (const root of checkRoots) {
-          const prefix = root.endsWith(path.sep) ? root : root + path.sep;
-          if (current === root || current.startsWith(prefix)) {
-            linkDest = fs.readlinkSync(current);
-            break;
-          }
-        }
-        if (linkDest === null) {
-          throw createHttpError(
-            403,
-            "PATH_TRAVERSAL",
-            "Access denied: symlink resolves outside allowed directories",
-          );
-        }
-
-        const linkBaseDir = path.dirname(current);
-        let realLinkBaseDir = linkBaseDir;
-        try {
-          realLinkBaseDir = fs.realpathSync(linkBaseDir);
-        } catch {
-          // Use lexical base if parent also unresolvable
-        }
-        const linkedTarget = path.resolve(realLinkBaseDir, linkDest);
-        let canonicalLinked = null;
-        for (const canonicalRoot of canonicalRoots) {
-          const prefix = canonicalRoot.endsWith(path.sep)
-            ? canonicalRoot
-            : canonicalRoot + path.sep;
-          if (
-            linkedTarget === canonicalRoot ||
-            linkedTarget.startsWith(prefix)
-          ) {
-            ({ resolvedPath: canonicalLinked } = resolveWithAncestorCheck(
-              linkedTarget,
-              canonicalRoots,
-              canonicalRoots,
-              nextVisited,
-              depth + 1,
-            ));
-            break;
-          }
-        }
-        if (canonicalLinked === null) {
-          throw createHttpError(
-            403,
-            "PATH_TRAVERSAL",
-            "Access denied: dangling symlink target escapes allowed directories",
-          );
-        }
-        const combined =
-          remaining.length > 0
-            ? path.join(canonicalLinked, ...remaining)
-            : canonicalLinked;
-        if (!hasPrefixMatch(combined, canonicalRoots)) {
-          throw createHttpError(
-            403,
-            "PATH_TRAVERSAL",
-            "Access denied: dangling symlink target escapes allowed directories",
-          );
-        }
-        return { exists: false, resolvedPath: combined };
-      }
       throw createHttpError(
         400,
         "PATH_ACCESS_ERROR",
-        `Unable to resolve path: "${resolvedTarget}"`,
+        `Unable to access path: "${errorTargetLabel}"`,
       );
     }
+
+    const seg = segments[i];
+    const matched = entries.find((entry) => entry === seg);
+    if (!matched) {
+      const combined = path.join(cursor, ...segments.slice(i));
+      return {
+        exists: false,
+        resolvedPath: assertWithinCanonicalRoots(combined, canonicalRoots),
+      };
+    }
+
+    const candidate = path.join(cursor, matched);
+    const resolved = resolveCanonicalCandidate(
+      candidate,
+      cursor,
+      resolvedRoots,
+      canonicalRoots,
+      visited,
+      depth,
+      errorTargetLabel,
+    );
+    if (!resolved.exists) {
+      const remaining = segments.slice(i + 1);
+      const combined =
+        remaining.length > 0
+          ? path.join(resolved.resolvedPath, ...remaining)
+          : resolved.resolvedPath;
+      return {
+        exists: false,
+        resolvedPath: assertWithinCanonicalRoots(combined, canonicalRoots),
+      };
+    }
+    cursor = resolved.resolvedPath;
   }
+
+  return {
+    exists: true,
+    resolvedPath: assertWithinCanonicalRoots(cursor, canonicalRoots),
+  };
 }
 
 /**
@@ -383,30 +520,17 @@ export function assertCanonicalContainment(
     throw createHttpError(403, effectiveLexicalCode, lexicalErrorMessage);
   }
 
-  const { exists, resolvedPath } = resolveWithAncestorCheck(
+  const { exists, resolvedPath } = resolveDownwardFromRoots(
     resolvedTarget,
-    canonicalRoots,
     resolvedRoots,
+    canonicalRoots,
   );
 
   if (!exists && !allowNonExistent) {
     throw createHttpError(404, notFoundCode, notFoundMessage);
   }
 
-  for (const canonicalRoot of canonicalRoots) {
-    const prefix = canonicalRoot.endsWith(path.sep)
-      ? canonicalRoot
-      : canonicalRoot + path.sep;
-    if (resolvedPath === canonicalRoot || resolvedPath.startsWith(prefix)) {
-      return resolvedPath;
-    }
-  }
-
-  throw createHttpError(
-    403,
-    "PATH_TRAVERSAL",
-    "Access denied: target path resolves outside allowed directories",
-  );
+  return assertWithinCanonicalRoots(resolvedPath, canonicalRoots);
 }
 
 /**

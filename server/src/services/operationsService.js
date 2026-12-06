@@ -887,6 +887,63 @@ function getCanonicalExistingRoots(roots) {
 }
 
 /**
+ * Reconstructs a verified canonical path downward from an untainted canonical root
+ * using fs.readdirSync-backed entry matching via resolveExistingEntryInDir.
+ * @param {string} canonicalPath
+ * @param {string[]} allowedRoots
+ * @param {string} rawDirPath
+ * @returns {string}
+ */
+function resolveDirectoryFromCanonicalRoots(
+  canonicalPath,
+  allowedRoots,
+  rawDirPath,
+) {
+  const canonicalRoots = getCanonicalExistingRoots(allowedRoots);
+  const resolvedCanonical = path.resolve(canonicalPath);
+
+  let bestRoot = null;
+  for (const root of canonicalRoots) {
+    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+    if (resolvedCanonical === root || resolvedCanonical.startsWith(prefix)) {
+      if (!bestRoot || root.length > bestRoot.length) {
+        bestRoot = root;
+      }
+    }
+  }
+
+  if (!bestRoot) {
+    throw createHttpError(
+      403,
+      "PATH_TRAVERSAL",
+      `Access denied: path "${rawDirPath}" is outside allowed boundaries`,
+    );
+  }
+
+  if (resolvedCanonical === bestRoot) {
+    return bestRoot;
+  }
+
+  const rel = path.relative(bestRoot, resolvedCanonical);
+  const segments = rel ? rel.split(path.sep).filter(Boolean) : [];
+  let cursor = bestRoot;
+
+  for (const seg of segments) {
+    const next = resolveExistingEntryInDir(cursor, seg);
+    if (!next) {
+      throw createHttpError(
+        404,
+        "DIRECTORY_NOT_FOUND",
+        `Directory not found: "${rawDirPath}"`,
+      );
+    }
+    cursor = next;
+  }
+
+  return cursor;
+}
+
+/**
  * Validates that dirPath exists, is a directory, and is within allowed security boundaries.
  * @param {string} dirPath
  * @param {object} [options]
@@ -909,29 +966,20 @@ function validateDirectoryAccess(dirPath, options = {}) {
     notFoundMessage: `Directory not found: "${dirPath}"`,
   });
 
-  const resolvedCanonical = path.resolve(canonical);
-  let stat = null;
-  for (const root of getCanonicalExistingRoots(allowedRoots)) {
-    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
-    if (resolvedCanonical === root || resolvedCanonical.startsWith(prefix)) {
-      try {
-        stat = fs.statSync(resolvedCanonical);
-      } catch {
-        const error = new Error(`Unable to access path: "${dirPath}"`);
-        error.status = 400;
-        error.code = "PATH_ACCESS_ERROR";
-        throw error;
-      }
-      break;
-    }
-  }
+  const verifiedPath = resolveDirectoryFromCanonicalRoots(
+    canonical,
+    allowedRoots,
+    dirPath,
+  );
 
-  if (!stat) {
-    throw createHttpError(
-      403,
-      "PATH_TRAVERSAL",
-      `Access denied: path "${dirPath}" is outside allowed boundaries`,
-    );
+  let stat;
+  try {
+    stat = fs.statSync(verifiedPath);
+  } catch {
+    const error = new Error(`Unable to access path: "${dirPath}"`);
+    error.status = 400;
+    error.code = "PATH_ACCESS_ERROR";
+    throw error;
   }
 
   if (!stat.isDirectory()) {
@@ -941,7 +989,7 @@ function validateDirectoryAccess(dirPath, options = {}) {
     throw error;
   }
 
-  return resolvedCanonical;
+  return verifiedPath;
 }
 
 /**
@@ -1017,36 +1065,28 @@ export function openDirectoryInTerminal(dirPath, options = {}) {
     };
   }
 
-  const safeNormalized = path.resolve(normalized);
-  for (const root of getCanonicalExistingRoots(
+  const safeNormalized = resolveDirectoryFromCanonicalRoots(
+    normalized,
     getAllowedDirectoryRoots(options),
-  )) {
-    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
-    if (safeNormalized === root || safeNormalized.startsWith(prefix)) {
-      try {
-        const child = spawnDetachedProcess(spawnFn, termBin, termArgs, {
-          cwd: safeNormalized,
-        });
-        return {
-          success: true,
-          path: safeNormalized,
-          terminal: termBin,
-          pid: child?.pid || null,
-        };
-      } catch (err) {
-        return {
-          success: false,
-          path: safeNormalized,
-          terminal: termBin,
-          message: err.message,
-        };
-      }
-    }
-  }
-
-  throw createHttpError(
-    403,
-    "PATH_TRAVERSAL",
-    `Access denied: path "${dirPath}" is outside allowed boundaries`,
+    dirPath,
   );
+
+  try {
+    const child = spawnDetachedProcess(spawnFn, termBin, termArgs, {
+      cwd: safeNormalized,
+    });
+    return {
+      success: true,
+      path: safeNormalized,
+      terminal: termBin,
+      pid: child?.pid || null,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      path: safeNormalized,
+      terminal: termBin,
+      message: err.message,
+    };
+  }
 }

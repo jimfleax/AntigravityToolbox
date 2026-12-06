@@ -201,6 +201,27 @@ description: Containerization and Docker Compose setup
       expect(res.body.error.code).toBe("FORBIDDEN_PATH");
     });
 
+    it("returns 200 with skill content when given a skill directory path", async () => {
+      const skillDir = path.join(userConfigSkillsDir, "react-expert");
+      const res = await authed.get(
+        `/api/skills/content?path=${encodeURIComponent(skillDir)}`,
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.body.name).toBe("react-expert");
+      expect(res.body.content).toContain("# React Best Practices");
+    });
+
+    it("returns 404 SKILL_NOT_FOUND when skill directory has no SKILL.md", async () => {
+      const emptyDir = path.join(userConfigSkillsDir, "empty-skill");
+      fs.mkdirSync(emptyDir, { recursive: true });
+      const res = await authed.get(
+        `/api/skills/content?path=${encodeURIComponent(emptyDir)}`,
+      );
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe("SKILL_NOT_FOUND");
+    });
+
     it("returns 404 SKILL_NOT_FOUND when file does not exist", async () => {
       const nonExistent = path.join(
         userConfigSkillsDir,
@@ -212,6 +233,63 @@ description: Containerization and Docker Compose setup
       );
       expect(res.status).toBe(404);
       expect(res.body.error.code).toBe("SKILL_NOT_FOUND");
+    });
+  });
+
+  describe("POST /api/skills/reveal", () => {
+    it("returns 200 and spawns file manager for valid skill file and directory", async () => {
+      const skillDir = path.join(userConfigSkillsDir, "react-expert");
+      const skillFile = path.join(skillDir, "SKILL.md");
+
+      const fileRes = await authed
+        .post("/api/skills/reveal")
+        .send({ path: skillFile });
+      expect(fileRes.status).toBe(200);
+      expect(fileRes.body.success).toBe(true);
+      expect(fileRes.body.path).toBe(fs.realpathSync(skillDir));
+      expect(mockSpawn).toHaveBeenCalledWith(
+        expect.any(String),
+        [fs.realpathSync(skillDir)],
+        expect.any(Object),
+      );
+
+      mockSpawn.mockClear();
+      const dirRes = await authed
+        .post("/api/skills/reveal")
+        .send({ path: skillDir });
+      expect(dirRes.status).toBe(200);
+      expect(dirRes.body.success).toBe(true);
+      expect(dirRes.body.path).toBe(fs.realpathSync(skillDir));
+      expect(mockSpawn).toHaveBeenCalledTimes(1);
+    });
+
+    it("returns 400 INVALID_BODY when path is missing or empty", async () => {
+      const res = await authed.post("/api/skills/reveal").send({ path: "  " });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("INVALID_BODY");
+    });
+
+    it("returns 403 FORBIDDEN_PATH on directory traversal attack", async () => {
+      const res = await authed
+        .post("/api/skills/reveal")
+        .send({ path: "../../../../etc/passwd" });
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe("FORBIDDEN_PATH");
+      expect(mockSpawn).not.toHaveBeenCalled();
+    });
+
+    it("returns 404 SKILL_NOT_FOUND when path does not exist", async () => {
+      const nonExistent = path.join(
+        userConfigSkillsDir,
+        "ghost-skill",
+        "SKILL.md",
+      );
+      const res = await authed
+        .post("/api/skills/reveal")
+        .send({ path: nonExistent });
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe("SKILL_NOT_FOUND");
+      expect(mockSpawn).not.toHaveBeenCalled();
     });
   });
 });

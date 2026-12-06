@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import {
   assertCanonicalContainment,
   isPathWithinRoots,
+  resolveExistingEntryInDir,
 } from "../utils/pathSecurity.js";
 import { createHttpError } from "../utils/httpError.js";
 import { spawnDetachedProcess } from "../utils/commandSecurity.js";
@@ -623,6 +624,60 @@ function getCanonicalSkillRoots(options = {}) {
 }
 
 /**
+ * Walks a verified canonical path downward from its matched canonical skill root
+ * segment-by-segment using resolveExistingEntryInDir so the returned path is
+ * assembled strictly from an untainted canonical root and fs.readdirSync entries.
+ * @param {string} verifiedPath
+ * @param {string[]} canonicalRoots
+ * @param {string} targetLabel
+ * @returns {string}
+ */
+function resolveFromCanonicalSkillRoots(
+  verifiedPath,
+  canonicalRoots,
+  targetLabel,
+) {
+  let matchedRoot = null;
+  let bestLen = -1;
+
+  for (const root of canonicalRoots) {
+    const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+    if (verifiedPath === root || verifiedPath.startsWith(prefix)) {
+      if (root.length > bestLen) {
+        bestLen = root.length;
+        matchedRoot = root;
+      }
+    }
+  }
+
+  if (!matchedRoot) {
+    throw createHttpError(
+      403,
+      "PATH_TRAVERSAL",
+      `Access denied: path "${targetLabel}" is outside allowed skill directories`,
+    );
+  }
+
+  const rel = path.relative(matchedRoot, verifiedPath);
+  const segments = rel ? rel.split(path.sep).filter(Boolean) : [];
+  let cursor = matchedRoot;
+
+  for (const seg of segments) {
+    const nextCursor = resolveExistingEntryInDir(cursor, seg);
+    if (!nextCursor) {
+      throw createHttpError(
+        404,
+        "SKILL_NOT_FOUND",
+        `Skill not found at path: ${targetLabel}`,
+      );
+    }
+    cursor = nextCursor;
+  }
+
+  return cursor;
+}
+
+/**
  * Validates that a path is safe and canonically contained inside allowed skill roots.
  * @param {string} targetPath
  * @param {object} [options]
@@ -631,12 +686,18 @@ function getCanonicalSkillRoots(options = {}) {
 export function validateSafeSkillPath(targetPath, options = {}) {
   const roots = getAllowedSkillRoots(options);
 
-  return assertCanonicalContainment(targetPath, roots.all, {
+  const verifiedPath = assertCanonicalContainment(targetPath, roots.all, {
     lexicalErrorCode: "FORBIDDEN_PATH",
     lexicalErrorMessage: `Access denied: path "${targetPath}" is outside allowed skill directories`,
     notFoundCode: "SKILL_NOT_FOUND",
     notFoundMessage: `Skill not found at path: ${targetPath}`,
   });
+
+  return resolveFromCanonicalSkillRoots(
+    verifiedPath,
+    getCanonicalSkillRoots(options),
+    targetPath,
+  );
 }
 
 /**
@@ -646,7 +707,7 @@ export function validateSafeSkillPath(targetPath, options = {}) {
  * @returns {object}
  */
 export function getSkillContent(skillPath, options = {}) {
-  let resolved = path.resolve(validateSafeSkillPath(skillPath, options));
+  let resolved = validateSafeSkillPath(skillPath, options);
   const canonicalRoots = getCanonicalSkillRoots(options);
 
   let initialStat = null;
@@ -665,10 +726,17 @@ export function getSkillContent(skillPath, options = {}) {
     );
   }
 
-  // If path is a directory, look for SKILL.md inside and re-validate canonical containment
+  // If path is a directory, resolve SKILL.md via directory-entry matching
   if (initialStat.isDirectory()) {
-    const candidate = path.join(resolved, "SKILL.md");
-    resolved = path.resolve(validateSafeSkillPath(candidate, options));
+    const skillMdResolved = resolveExistingEntryInDir(resolved, "SKILL.md");
+    if (!skillMdResolved) {
+      throw createHttpError(
+        404,
+        "SKILL_NOT_FOUND",
+        `Skill not found at path: ${skillPath}`,
+      );
+    }
+    resolved = skillMdResolved;
   }
 
   for (const root of canonicalRoots) {
@@ -749,7 +817,7 @@ export function openSkillInEditor(skillPath, options = {}) {
  * @returns {object}
  */
 export function revealSkillInFolder(skillPath, options = {}) {
-  const resolved = path.resolve(validateSafeSkillPath(skillPath, options));
+  const resolved = validateSafeSkillPath(skillPath, options);
   const canonicalRoots = getCanonicalSkillRoots(options);
 
   let targetDir = null;

@@ -6,6 +6,7 @@ import {
   getSkillDirectories,
   parseSkillFrontmatter,
   listAllSkills,
+  validateSafeSkillPath,
   getSkillContent,
   getAllowedSkillRoots,
   revealSkillInFolder,
@@ -455,6 +456,155 @@ description: A sample test skill
         }
       } finally {
         fs.rmSync(outsideDir, { recursive: true, force: true });
+      }
+    });
+
+    it("throws 404 SKILL_NOT_FOUND when directory does not contain SKILL.md", () => {
+      const emptySkillDir = path.join(userConfigSkillsDir, "empty-skill");
+      fs.mkdirSync(emptySkillDir, { recursive: true });
+
+      try {
+        getSkillContent(emptySkillDir, { rootDir: tempDir });
+        expect.fail("Expected SKILL_NOT_FOUND error");
+      } catch (err) {
+        expect(err.status).toBe(404);
+        expect(err.code).toBe("SKILL_NOT_FOUND");
+      }
+    });
+
+    it("throws 400 NOT_A_FILE when SKILL.md is a directory", () => {
+      const badSkillDir = path.join(userConfigSkillsDir, "dir-as-md");
+      fs.mkdirSync(path.join(badSkillDir, "SKILL.md"), { recursive: true });
+
+      try {
+        getSkillContent(badSkillDir, { rootDir: tempDir });
+        expect.fail("Expected NOT_A_FILE error");
+      } catch (err) {
+        expect(err.status).toBe(400);
+        expect(err.code).toBe("NOT_A_FILE");
+      }
+    });
+
+    it("resolves nested multi-segment skill paths and symlinked skill folders within allowed roots", () => {
+      const nestedDir = path.join(userConfigSkillsDir, "category", "deep-skill");
+      fs.mkdirSync(nestedDir, { recursive: true });
+      const nestedFile = path.join(nestedDir, "SKILL.md");
+      fs.writeFileSync(
+        nestedFile,
+        `---
+name: deep-skill
+description: Nested skill
+---
+# Deep`,
+      );
+
+      const nestedResult = getSkillContent(nestedFile, { rootDir: tempDir });
+      expect(nestedResult.name).toBe("deep-skill");
+      expect(nestedResult.path).toBe(fs.realpathSync(nestedFile));
+
+      const linkedAlias = path.join(userGlobalSkillsDir, "alias-skill");
+      fs.symlinkSync(path.dirname(skillPath), linkedAlias, "dir");
+      const linkedResult = getSkillContent(
+        path.join(linkedAlias, "SKILL.md"),
+        { rootDir: tempDir },
+      );
+      expect(linkedResult.name).toBe("sample-skill");
+      expect(linkedResult.path).toBe(fs.realpathSync(skillPath));
+    });
+  });
+
+  describe("validateSafeSkillPath", () => {
+    it("returns canonical path for existing file and directory inside allowed roots", () => {
+      const skillDir = path.join(userConfigSkillsDir, "valid-skill");
+      fs.mkdirSync(skillDir, { recursive: true });
+      const skillFile = path.join(skillDir, "SKILL.md");
+      fs.writeFileSync(skillFile, "# Valid");
+
+      expect(validateSafeSkillPath(skillFile, { rootDir: tempDir })).toBe(
+        fs.realpathSync(skillFile),
+      );
+      expect(validateSafeSkillPath(skillDir, { rootDir: tempDir })).toBe(
+        fs.realpathSync(skillDir),
+      );
+    });
+
+    it("rejects empty/null, traversal, missing, and escaping symlink paths", () => {
+      expect(() => validateSafeSkillPath("", { rootDir: tempDir })).toThrow();
+      try {
+        validateSafeSkillPath(path.join(tempDir, "..", "outside"), {
+          rootDir: tempDir,
+        });
+        expect.fail("Expected FORBIDDEN_PATH");
+      } catch (err) {
+        expect(err.status).toBe(403);
+        expect(err.code).toBe("FORBIDDEN_PATH");
+      }
+
+      try {
+        validateSafeSkillPath(path.join(userConfigSkillsDir, "missing.md"), {
+          rootDir: tempDir,
+        });
+        expect.fail("Expected SKILL_NOT_FOUND");
+      } catch (err) {
+        expect(err.status).toBe(404);
+        expect(err.code).toBe("SKILL_NOT_FOUND");
+      }
+    });
+  });
+
+  describe("revealSkillInFolder", () => {
+    it("reveals parent folder for a skill file and directory itself for a skill folder", () => {
+      const skillDir = path.join(userConfigSkillsDir, "reveal-skill");
+      fs.mkdirSync(skillDir, { recursive: true });
+      const skillFile = path.join(skillDir, "SKILL.md");
+      fs.writeFileSync(skillFile, "# Reveal");
+
+      const spawned = [];
+      const mockSpawnFn = (bin, args) => {
+        spawned.push({ bin, args });
+        return { pid: 12345, on: () => {}, unref: () => {} };
+      };
+
+      const fileRes = revealSkillInFolder(skillFile, {
+        rootDir: tempDir,
+        platform: "linux",
+        spawnFn: mockSpawnFn,
+      });
+      expect(fileRes.success).toBe(true);
+      expect(fileRes.path).toBe(fs.realpathSync(skillDir));
+      expect(spawned[0]).toEqual({
+        bin: "xdg-open",
+        args: [fs.realpathSync(skillDir)],
+      });
+
+      const dirRes = revealSkillInFolder(skillDir, {
+        rootDir: tempDir,
+        platform: "linux",
+        spawnFn: mockSpawnFn,
+      });
+      expect(dirRes.success).toBe(true);
+      expect(dirRes.path).toBe(fs.realpathSync(skillDir));
+    });
+
+    it("throws 403 FORBIDDEN_PATH on traversal and 404 SKILL_NOT_FOUND when missing", () => {
+      try {
+        revealSkillInFolder(path.join(tempDir, "..", "etc", "passwd"), {
+          rootDir: tempDir,
+        });
+        expect.fail("Expected FORBIDDEN_PATH");
+      } catch (err) {
+        expect(err.status).toBe(403);
+        expect(err.code).toBe("FORBIDDEN_PATH");
+      }
+
+      try {
+        revealSkillInFolder(path.join(userConfigSkillsDir, "missing-skill"), {
+          rootDir: tempDir,
+        });
+        expect.fail("Expected SKILL_NOT_FOUND");
+      } catch (err) {
+        expect(err.status).toBe(404);
+        expect(err.code).toBe("SKILL_NOT_FOUND");
       }
     });
   });

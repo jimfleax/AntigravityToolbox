@@ -248,7 +248,26 @@ export function resolveSafeArtifactPath(conversationId, relativePath, rootDir) {
     );
   }
 
-  if (!fs.statSync(realTarget).isFile()) {
+  // Reconstruct target from canonicalBrain via directory-entry matching so no user-derived string flows to fs sinks.
+  const verifiedRelative = path.relative(canonicalBrain, realTarget);
+  const segments = verifiedRelative
+    ? verifiedRelative.split(path.sep).filter(Boolean)
+    : [];
+
+  let safeTarget = canonicalBrain;
+  for (const seg of segments) {
+    const resolvedEntry = resolveExistingEntryInDir(safeTarget, seg);
+    if (!resolvedEntry) {
+      throw createHttpError(
+        404,
+        "ARTIFACT_NOT_FOUND",
+        `Artifact file not found: ${relativePath}`,
+      );
+    }
+    safeTarget = resolvedEntry;
+  }
+
+  if (!fs.statSync(safeTarget).isFile()) {
     const error = new Error(`Artifact file not found: ${relativePath}`);
     error.code = "ARTIFACT_NOT_FOUND";
     error.status = 404;
@@ -257,8 +276,8 @@ export function resolveSafeArtifactPath(conversationId, relativePath, rootDir) {
 
   return {
     brainDir: canonicalBrain,
-    targetPath: realTarget,
-    relativePath: path.relative(canonicalBrain, realTarget).split(path.sep).join("/"),
+    targetPath: safeTarget,
+    relativePath: path.relative(canonicalBrain, safeTarget).split(path.sep).join("/"),
   };
 }
 
