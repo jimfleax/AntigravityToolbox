@@ -248,5 +248,3 @@ export function createIntegrationRouter({
 
   return router;
 }
-
-export default createIntegrationRouter();

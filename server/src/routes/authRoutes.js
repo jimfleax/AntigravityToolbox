@@ -272,5 +272,3 @@ export function createAuthRouter({ rateLimiter, txPollLimiter } = {}) {
 
   return router;
 }
-
-export default createAuthRouter();

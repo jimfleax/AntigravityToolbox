@@ -244,11 +244,6 @@ export function createApp(dependencies = {}) {
     next();
   });
 
-  // Enforce loopback Origin/Referer on mutating /api endpoints before body parsing
-  app.use("/api", requireLoopbackOriginOnMutations);
-
-  app.use(cookieParser());
-  app.use(express.json());
   if (process.env.NODE_ENV !== "test") {
     app.use(morgan("dev"));
   }
@@ -309,13 +304,17 @@ export function createApp(dependencies = {}) {
     createSensitiveRateLimitOptions(rateLimitOverrides),
   );
 
-  // Enforce Hub rate limiting, scoped double-submit CSRF, and authentication on /api/* routes
-  app.use("/api", apiLimiter);
-  app.use("/api", doubleCsrfProtection);
-  app.use("/api", authMiddleware);
+  // Scope cookie parsing, origin checks, rate limiting, double-submit CSRF, and auth strictly to /api
+  const apiRouter = express.Router();
+  apiRouter.use(requireLoopbackOriginOnMutations);
+  apiRouter.use(cookieParser());
+  apiRouter.use(express.json());
+  apiRouter.use(apiLimiter);
+  apiRouter.use(doubleCsrfProtection);
+  apiRouter.use(authMiddleware);
 
   // 1. Health check endpoint
-  app.get("/api/health", (req, res) => {
+  apiRouter.get("/health", (req, res) => {
     res.json({
       status: "ok",
       timestamp: new Date().toISOString(),
@@ -324,29 +323,27 @@ export function createApp(dependencies = {}) {
   });
 
   // 2. Mount Auth, Integration, Sync & API routers
-  app.use(
-    "/api/auth",
+  apiRouter.use(
+    "/auth",
     createAuthRouter({ rateLimiter: authLimiter, txPollLimiter }),
   );
-  app.use(
-    "/api/integrations",
+  apiRouter.use(
+    "/integrations",
     createIntegrationRouter({
       resolveDriveAdapter,
       rateLimiter: sensitiveLimiter,
     }),
   );
-  app.use(
-    "/api",
+  apiRouter.use(
     createSyncRouter({ resolveDriveAdapter, rateLimiter: sensitiveLimiter }),
   );
-  app.use(
-    "/api",
+  apiRouter.use(
     createRestoreRouter({ resolveDriveAdapter, rateLimiter: sensitiveLimiter }),
   );
-  app.use("/api", createApiRouter({ rateLimiter: apiRouterLimiter }));
+  apiRouter.use(createApiRouter({ rateLimiter: apiRouterLimiter }));
 
   // 3. API 404 Guard: Ensure unknown /api or /api/* routes return JSON 404, never index.html
-  app.use("/api", (req, res) => {
+  apiRouter.use((req, res) => {
     return sendApiError(
       res,
       404,
@@ -354,6 +351,8 @@ export function createApp(dependencies = {}) {
       `API endpoint not found: ${req.method} ${req.originalUrl || req.path}`,
     );
   });
+
+  app.use("/api", apiRouter);
 
   // 4. Production Static File & SPA Fallback
   const defaultDistDir = path.resolve(__dirname, "../../client/dist");

@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import request from "supertest";
 import { createApp } from "../../src/app.js";
 import { decrypt } from "../../src/utils/crypto.js";
@@ -554,6 +557,184 @@ describe("authRoutes.js", () => {
       );
       expect(csrfCookie).toBeTruthy();
       expect(csrfCookie).toContain("HttpOnly");
+    });
+  });
+
+  describe("CSRF & Cookie Scope Enforcement Across /api and Static/SPA Routes", () => {
+    it("enforces double-submit CSRF on cookie-authenticated POST /api/auth/signout while preserving unauthenticated 401", async () => {
+      const app = createApp({
+        hubDb,
+        secretStore,
+        env: {},
+        serveStatic: false,
+      });
+
+      const unauthSignout = await request(app).post("/api/auth/signout");
+      expect(unauthSignout.status).toBe(401);
+      expect(unauthSignout.body.error.code).toBe("UNAUTHENTICATED");
+
+      const session = await createAuthenticatedSession(hubDb, secretStore, {
+        ownerId: "owner-csrf-signout",
+        email: "signout@example.com",
+      });
+
+      const noCsrf = await request(app)
+        .post("/api/auth/signout")
+        .set("Cookie", session.cookieHeader);
+      expect(noCsrf.status).toBe(403);
+      expect(noCsrf.body.error.code).toBe("CSRF_TOKEN_INVALID");
+
+      // Session remains active after rejected CSRF request
+      const stillAuthed = await request(app)
+        .get("/api/auth/session")
+        .set("Cookie", session.cookieHeader);
+      expect(stillAuthed.status).toBe(200);
+      expect(stillAuthed.body.authenticated).toBe(true);
+
+      const agent = request.agent(app);
+      const csrfRes = await agent
+        .get("/api/auth/csrf")
+        .set("Cookie", session.cookieHeader);
+      expect(csrfRes.status).toBe(200);
+      const csrfToken = csrfRes.body.csrfToken;
+      expect(csrfToken).toBeTruthy();
+
+      const badCsrf = await agent
+        .post("/api/auth/signout")
+        .set("Cookie", session.cookieHeader)
+        .set("X-CSRF-Token", "invalid-csrf-token");
+      expect(badCsrf.status).toBe(403);
+      expect(badCsrf.body.error.code).toBe("CSRF_TOKEN_INVALID");
+
+      const okSignout = await agent
+        .post("/api/auth/signout")
+        .set("Cookie", session.cookieHeader)
+        .set("X-CSRF-Token", csrfToken);
+      expect(okSignout.status).toBe(200);
+      expect(okSignout.body).toEqual({ ok: true });
+      expect(
+        (okSignout.headers["set-cookie"] || []).some(
+          (c) => c.startsWith("agy_session=") && c.includes("Max-Age=0"),
+        ),
+      ).toBe(true);
+
+      const afterSignout = await request(app)
+        .get("/api/auth/session")
+        .set("Cookie", session.cookieHeader);
+      expect(afterSignout.status).toBe(200);
+      expect(afterSignout.body.authenticated).toBe(false);
+    });
+
+    it("enforces double-submit CSRF on cookie-authenticated POST /api/integrations/google-drive/tx while preserving Bearer auth", async () => {
+      const app = createApp({
+        hubDb,
+        secretStore,
+        oauthProvider: createMockOAuthProvider(),
+        env: {
+          ANTIGRAVITY_GOOGLE_CLIENT_ID: "drive-client-id",
+          ANTIGRAVITY_GOOGLE_CLIENT_SECRET: "drive-client-secret",
+        },
+        serveStatic: false,
+      });
+
+      const unauthTx = await request(app)
+        .post("/api/integrations/google-drive/tx")
+        .send({});
+      expect(unauthTx.status).toBe(401);
+      expect(unauthTx.body.error.code).toBe("UNAUTHENTICATED");
+
+      const session = await createAuthenticatedSession(hubDb, secretStore, {
+        ownerId: "owner-csrf-drive-tx",
+        email: "drivetx@example.com",
+      });
+
+      const noCsrf = await request(app)
+        .post("/api/integrations/google-drive/tx")
+        .set("Cookie", session.cookieHeader)
+        .send({});
+      expect(noCsrf.status).toBe(403);
+      expect(noCsrf.body.error.code).toBe("CSRF_TOKEN_INVALID");
+
+      const agent = request.agent(app);
+      const csrfRes = await agent
+        .get("/api/auth/csrf")
+        .set("Cookie", session.cookieHeader);
+      expect(csrfRes.status).toBe(200);
+
+      const badCsrf = await agent
+        .post("/api/integrations/google-drive/tx")
+        .set("Cookie", session.cookieHeader)
+        .set("X-CSRF-Token", "tampered-token")
+        .send({});
+      expect(badCsrf.status).toBe(403);
+      expect(badCsrf.body.error.code).toBe("CSRF_TOKEN_INVALID");
+
+      const okCookieTx = await agent
+        .post("/api/integrations/google-drive/tx")
+        .set("Host", "127.0.0.1:4555")
+        .set("Cookie", session.cookieHeader)
+        .set("X-CSRF-Token", csrfRes.body.csrfToken)
+        .send({});
+      expect(okCookieTx.status).toBe(201);
+      expect(okCookieTx.body.txId).toBeTruthy();
+
+      const okBearerTx = await request(app)
+        .post("/api/integrations/google-drive/tx")
+        .set("Host", "127.0.0.1:4555")
+        .set("Authorization", `Bearer ${session.token}`)
+        .send({});
+      expect(okBearerTx.status).toBe(201);
+      expect(okBearerTx.body.txId).toBeTruthy();
+    });
+
+    it("serves non-/api static/SPA routes without cookie/CSRF side effects and rejects non-/api POST mutations", async () => {
+      const tempDistDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), "agy-csrf-static-"),
+      );
+      try {
+        fs.writeFileSync(
+          path.join(tempDistDir, "index.html"),
+          "<!doctype html><html><body>SPA</body></html>",
+        );
+        fs.writeFileSync(
+          path.join(tempDistDir, "asset.txt"),
+          "static-asset-ok",
+        );
+
+        const app = createApp({
+          hubDb,
+          secretStore,
+          env: {},
+          clientDistDir: tempDistDir,
+          serveStatic: true,
+        });
+        const session = await createAuthenticatedSession(hubDb, secretStore, {
+          ownerId: "owner-static-1",
+        });
+
+        const assetRes = await request(app)
+          .get("/asset.txt")
+          .set("Cookie", session.cookieHeader);
+        expect(assetRes.status).toBe(200);
+        expect(assetRes.text).toBe("static-asset-ok");
+        expect(assetRes.headers["set-cookie"]).toBeUndefined();
+
+        const spaGet = await request(app)
+          .get("/settings")
+          .set("Cookie", session.cookieHeader);
+        expect(spaGet.status).toBe(200);
+        expect(spaGet.text).toContain("SPA");
+        expect(spaGet.headers["set-cookie"]).toBeUndefined();
+
+        const nonApiPost = await request(app)
+          .post("/settings")
+          .set("Cookie", session.cookieHeader)
+          .send({ test: true });
+        expect(nonApiPost.status).toBe(404);
+        expect(nonApiPost.headers["set-cookie"]).toBeUndefined();
+      } finally {
+        fs.rmSync(tempDistDir, { recursive: true, force: true });
+      }
     });
   });
 });
