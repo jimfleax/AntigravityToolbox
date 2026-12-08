@@ -158,7 +158,11 @@ export function DriveStatusCard({
       }
     } catch (err) {
       if (err?.name !== "AbortError") {
-        setConnectError(err?.message || OPAQUE_DRIVE_ERROR);
+        setConnectError(
+          err?.code === "OAUTH_NOT_CONFIGURED"
+            ? getSafeDriveErrorMessage("oauth_not_configured")
+            : err?.message || OPAQUE_DRIVE_ERROR,
+        );
         setElectronTx(null);
         setConnecting(false);
       }

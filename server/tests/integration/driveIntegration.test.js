@@ -410,4 +410,31 @@ describe("Google Drive Integration Routes (/api/integrations/google-drive*)", ()
       "/?tab=1&drive_error=oauth_not_configured",
     );
   });
+
+  it("returns 503 OAUTH_NOT_CONFIGURED with clear safe message on POST /api/integrations/google-drive/tx when OAuth is unconfigured", async () => {
+    const unconfiguredApp = createApp({
+      hubDb,
+      secretStore,
+      driveAdapter: fakeDrive,
+      oauthProvider,
+      electronHooks,
+      env: {},
+      serveStatic: false,
+    });
+    const auth = await createAuthenticatedSession(hubDb, secretStore, {
+      ownerId: "owner-unconfigured-tx",
+    });
+    const agent = createAuthedAgent(unconfiguredApp, auth);
+
+    const res = await agent.post("/api/integrations/google-drive/tx").send({});
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({
+      error: {
+        code: "OAUTH_NOT_CONFIGURED",
+        message: "Google OAuth credentials are not configured",
+        retryable: false,
+        details: {},
+      },
+    });
+  });
 });

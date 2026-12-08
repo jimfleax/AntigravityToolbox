@@ -518,4 +518,40 @@ describe("SignInPage", () => {
     );
     expect(signInBtn).not.toBeDisabled();
   });
+
+  it("maps Electron POST /api/auth/tx 503 OAUTH_NOT_CONFIGURED to oauth_not_configured message and setup hint", async () => {
+    window.electronAPI = {
+      isElectron: true,
+      openExternal: vi.fn(),
+    };
+
+    globalThis.fetch = mockFetchHandlers({
+      txCreate: async () => ({
+        ok: false,
+        status: 503,
+        headers: { get: () => "application/json" },
+        json: async () => ({
+          error: {
+            code: "OAUTH_NOT_CONFIGURED",
+            message: "Google OAuth credentials are not configured",
+            retryable: false,
+            details: {},
+          },
+        }),
+      }),
+    });
+
+    const user = userEvent.setup();
+    renderSignIn("/signin");
+
+    const signInBtn = await screen.findByRole("button", {
+      name: /continue with google/i,
+    });
+    await user.click(signInBtn);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(SIGNIN_ERROR_MESSAGES.oauth_not_configured);
+    expect(alert).toHaveTextContent(/ANTIGRAVITY_GOOGLE_CLIENT_ID/);
+    expect(alert).not.toHaveTextContent(/Internal Server Error/i);
+  });
 });

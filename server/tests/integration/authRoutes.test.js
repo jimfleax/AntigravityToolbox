@@ -353,6 +353,31 @@ describe("authRoutes.js", () => {
   });
 
   describe("Electron txSecret OAuth Flow & Signout", () => {
+    it("returns 503 OAUTH_NOT_CONFIGURED with clear safe message when OAuth is unconfigured", async () => {
+      const app = createApp({
+        hubDb,
+        secretStore,
+        oauthProvider: createMockOAuthProvider(),
+        env: {},
+        serveStatic: false,
+      });
+
+      const res = await request(app)
+        .post("/api/auth/tx")
+        .set("Host", "127.0.0.1:4555")
+        .send({ mode: "electron" });
+
+      expect(res.status).toBe(503);
+      expect(res.body).toEqual({
+        error: {
+          code: "OAUTH_NOT_CONFIGURED",
+          message: "Google OAuth credentials are not configured",
+          retryable: false,
+          details: {},
+        },
+      });
+    });
+
     it("enforces txSecret on poll/claim/cancel, renders escaped HTML, claims once, and signs out", async () => {
       const provider = createMockOAuthProvider();
       const app = createApp({

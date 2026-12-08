@@ -132,6 +132,18 @@ jobs:
             }
           '
 
+      - name: Verify built-in OAuth credentials for release builds
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+        shell: bash
+        env:
+          ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID: ${{ secrets.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID }}
+          ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET: ${{ secrets.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET }}
+        run: |
+          if [[ -z "${ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID// /}" || -z "${ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET// /}" ]]; then
+            echo "::error::ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID and ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET secrets must be configured for release builds."
+            exit 1
+          fi
+
       - name: Install Linux packaging tools (rpmbuild, bsdtar)
         if: matrix.platform == 'linux'
         run: sudo apt-get update && sudo apt-get install -y rpm libarchive-tools
@@ -149,10 +161,15 @@ jobs:
         env:
           ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID: ${{ secrets.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID }}
           ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET: ${{ secrets.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET }}
+          ANTIGRAVITY_REQUIRE_BUILTIN_OAUTH: ${{ (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)) && '1' || '0' }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' && 'true' || 'false' }}
         run: npm run ${{ matrix.script }}
+
+      - name: Verify packaged executables embed OAuth credentials
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+        run: node --test electron/tests/release-packaged.test.js
 
       - name: Upload packaged artifacts
         uses: actions/upload-artifact@v7

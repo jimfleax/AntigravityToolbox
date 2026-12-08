@@ -9,6 +9,7 @@ import {
   ROOT_DIR,
   buildElectronArgs,
   parseCliArgs,
+  resolveBuiltinOAuthBuildConfig,
   resolveNpmInvocation,
   run,
   runNpm,
@@ -171,10 +172,11 @@ test("run always enforces static shell: false, ROOT_DIR cwd, stdio: inherit, and
   assert.deepEqual(exits, [2]);
 });
 
-test("parseCliArgs preserves --linux, --win, --mac, --dir, --skip-client-build, and --rebuild-native", () => {
+test("parseCliArgs preserves --linux, --win, --mac, --dir, --skip-client-build, --rebuild-native, and --require-builtin-oauth", () => {
   assert.deepEqual(parseCliArgs([]), {
     skipClientBuild: false,
     rebuildNative: false,
+    requireBuiltinOAuth: false,
     builderArgs: [],
   });
 
@@ -185,10 +187,12 @@ test("parseCliArgs preserves --linux, --win, --mac, --dir, --skip-client-build, 
       "deb",
       "--skip-client-build",
       "--rebuild-native",
+      "--require-builtin-oauth",
     ]),
     {
       skipClientBuild: true,
       rebuildNative: true,
+      requireBuiltinOAuth: true,
       builderArgs: ["--linux", "AppImage", "deb"],
     },
   );
@@ -198,8 +202,38 @@ test("parseCliArgs preserves --linux, --win, --mac, --dir, --skip-client-build, 
     {
       skipClientBuild: false,
       rebuildNative: false,
+      requireBuiltinOAuth: false,
       builderArgs: ["--win", "portable", "zip", "--mac", "zip", "--dir"],
     },
+  );
+});
+
+test("resolveBuiltinOAuthBuildConfig resolves builtin > standard env and enforces requireBuiltinOAuth", () => {
+  assert.deepEqual(
+    resolveBuiltinOAuthBuildConfig({
+      ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID: " builtin-id ",
+      ANTIGRAVITY_GOOGLE_CLIENT_ID: "env-id",
+      ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET: " builtin-sec ",
+    }),
+    { clientId: "builtin-id", clientSecret: "builtin-sec" },
+  );
+
+  assert.deepEqual(
+    resolveBuiltinOAuthBuildConfig({
+      ANTIGRAVITY_GOOGLE_CLIENT_ID: "env-id",
+    }),
+    { clientId: "env-id", clientSecret: null },
+  );
+
+  assert.deepEqual(resolveBuiltinOAuthBuildConfig({}), {
+    clientId: "",
+    clientSecret: null,
+  });
+
+  assert.throws(
+    () =>
+      resolveBuiltinOAuthBuildConfig({}, { requireBuiltinOAuth: true }),
+    /Built-in Google OAuth client ID is required/,
   );
 });
 

@@ -75,6 +75,7 @@ export function runNpm(args, deps = {}) {
 export function parseCliArgs(argv = []) {
   let skipClientBuild = false;
   let rebuildNative = false;
+  let requireBuiltinOAuth = false;
   const builderArgs = [];
 
   for (const arg of argv) {
@@ -82,12 +83,14 @@ export function parseCliArgs(argv = []) {
       skipClientBuild = true;
     } else if (arg === "--rebuild-native") {
       rebuildNative = true;
+    } else if (arg === "--require-builtin-oauth") {
+      requireBuiltinOAuth = true;
     } else {
       builderArgs.push(arg);
     }
   }
 
-  return { skipClientBuild, rebuildNative, builderArgs };
+  return { skipClientBuild, rebuildNative, requireBuiltinOAuth, builderArgs };
 }
 
 export function buildElectronArgs(builderArgs = []) {
@@ -114,23 +117,46 @@ export function sanitizeSigningEnv(env = process.env) {
   }
 }
 
-function main() {
-  const { skipClientBuild, rebuildNative, builderArgs } = parseCliArgs(
-    process.argv.slice(2),
-  );
-  dotenv.config({ path: path.join(ROOT_DIR, ".env") });
-  sanitizeSigningEnv(process.env);
-
+export function resolveBuiltinOAuthBuildConfig(
+  env = process.env,
+  { requireBuiltinOAuth = false } = {},
+) {
   const clientId = (
-    process.env.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID ||
-    process.env.ANTIGRAVITY_GOOGLE_CLIENT_ID ||
+    env.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID ||
+    env.ANTIGRAVITY_GOOGLE_CLIENT_ID ||
     ""
   ).trim();
   const clientSecret = (
-    process.env.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET ||
-    process.env.ANTIGRAVITY_GOOGLE_CLIENT_SECRET ||
+    env.ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_SECRET ||
+    env.ANTIGRAVITY_GOOGLE_CLIENT_SECRET ||
     ""
   ).trim();
+
+  if (requireBuiltinOAuth && !clientId) {
+    throw new Error(
+      "Built-in Google OAuth client ID is required for this packaged build, but neither ANTIGRAVITY_BUILTIN_GOOGLE_CLIENT_ID nor ANTIGRAVITY_GOOGLE_CLIENT_ID is set.",
+    );
+  }
+
+  return { clientId, clientSecret: clientSecret || null };
+}
+
+function main() {
+  const {
+    skipClientBuild,
+    rebuildNative,
+    requireBuiltinOAuth: requireOAuthFlag,
+    builderArgs,
+  } = parseCliArgs(process.argv.slice(2));
+  dotenv.config({ path: path.join(ROOT_DIR, ".env") });
+  sanitizeSigningEnv(process.env);
+
+  const requireBuiltinOAuth =
+    requireOAuthFlag || process.env.ANTIGRAVITY_REQUIRE_BUILTIN_OAUTH === "1";
+  const { clientId, clientSecret } = resolveBuiltinOAuthBuildConfig(
+    process.env,
+    { requireBuiltinOAuth },
+  );
 
   let didRebuildNative = false;
 

@@ -306,6 +306,47 @@ describe("SyncPage & Cloud Sync Hub", () => {
     ).toBe(false);
   });
 
+  it("displays safe OAuth unconfigured message when Electron Drive tx returns 503 OAUTH_NOT_CONFIGURED", async () => {
+    window.electronAPI = {
+      isElectron: true,
+      openExternal: vi.fn(),
+      focusWindow: vi.fn(),
+    };
+
+    globalThis.fetch = setupDefaultFetch({
+      extra: async (urlStr, options) => {
+        if (
+          urlStr.includes("/api/integrations/google-drive/tx") &&
+          options.method === "POST"
+        ) {
+          return jsonResp(503, {
+            error: {
+              code: "OAUTH_NOT_CONFIGURED",
+              message: "Google OAuth credentials are not configured",
+              retryable: false,
+              details: {},
+            },
+          });
+        }
+        return null;
+      },
+    });
+
+    const user = userEvent.setup();
+    renderSyncPage("/sync");
+
+    const connectBtn = await screen.findByRole("button", {
+      name: /Connect Google Drive/i,
+    });
+    await user.click(connectBtn);
+
+    expect(
+      await screen.findByText(
+        /Google OAuth credentials are not configured in the server environment/i,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("supports connected quota bar, Disconnect dialog, and immediate Reconnect banner on 401 INTEGRATION_ERROR", async () => {
     let returnRevoked = false;
     let isConnected = true;

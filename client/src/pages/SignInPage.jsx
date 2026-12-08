@@ -243,8 +243,13 @@ export function SignInPage() {
         startElectronPolling(tx);
       } catch (err) {
         setElectronTx(null);
-        setLocalErrorCode(null);
-        setLocalErrorMessage(err?.message || GENERIC_SIGNIN_ERROR);
+        if (err?.code === "OAUTH_NOT_CONFIGURED") {
+          setLocalErrorCode("oauth_not_configured");
+          setLocalErrorMessage("");
+        } else {
+          setLocalErrorCode(null);
+          setLocalErrorMessage(err?.message || GENERIC_SIGNIN_ERROR);
+        }
       } finally {
         setIsCreatingElectronTx(false);
       }

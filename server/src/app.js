@@ -25,7 +25,11 @@ import {
 import { getHubDb, openHubDb } from "./db/hubConnection.js";
 import { getAntigravityPaths } from "./config/paths.js";
 import { createSecretStore } from "./utils/secretStore.js";
-import { TokenRevokedError, redactSecrets } from "./utils/oauth/google.js";
+import {
+  OAuthNotConfiguredError,
+  TokenRevokedError,
+  redactSecrets,
+} from "./utils/oauth/google.js";
 import { sendApiError } from "./utils/httpError.js";
 import { LOOPBACK_ORIGIN_REGEX, isLoopbackOrigin } from "./utils/network.js";
 import { createSyncJobManager } from "./services/drive/syncJobManager.js";
@@ -396,6 +400,17 @@ export function createApp(dependencies = {}) {
         401,
         "INTEGRATION_ERROR",
         "Google Drive authorization was revoked or expired. Please reconnect Drive.",
+      );
+    }
+    if (
+      err instanceof OAuthNotConfiguredError ||
+      err?.code === "OAUTH_NOT_CONFIGURED"
+    ) {
+      return sendApiError(
+        res,
+        503,
+        "OAUTH_NOT_CONFIGURED",
+        "Google OAuth credentials are not configured",
       );
     }
     const status = err.status || 500;
