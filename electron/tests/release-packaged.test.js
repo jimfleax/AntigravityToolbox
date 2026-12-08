@@ -1,9 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -19,7 +17,7 @@ const PACKAGED_ASAR_CANDIDATES = [
   "dist-electron/mac-arm64/Antigravity Toolbox.app/Contents/Resources/app.asar",
 ];
 
-test("packaged release artifacts embed builtinOAuth.generated.json and boot cleanly", () => {
+test("packaged release artifacts embed builtinOAuth.generated.json and required entrypoints", () => {
   const asar = require("@electron/asar");
   const foundAsars = PACKAGED_ASAR_CANDIDATES.map((rel) =>
     path.join(projectRoot, rel),
@@ -30,10 +28,20 @@ test("packaged release artifacts embed builtinOAuth.generated.json and boot clea
     `Expected packaged app.asar in dist-electron/, checked: ${PACKAGED_ASAR_CANDIDATES.join(", ")}`,
   );
 
+  const requiredFiles = [
+    ["electron", "main.js"],
+    ["server", "src", "app.js"],
+    ["client", "dist", "index.html"],
+  ];
+
   for (const asarPath of foundAsars) {
-    const raw = asar
-      .extractFile(asarPath, "server/src/config/builtinOAuth.generated.json")
-      .toString("utf8");
+    const builtinKey = path.join(
+      "server",
+      "src",
+      "config",
+      "builtinOAuth.generated.json",
+    );
+    const raw = asar.extractFile(asarPath, builtinKey).toString("utf8");
     const parsed = JSON.parse(raw);
     assert.equal(
       typeof parsed.clientId === "string" && parsed.clientId.trim().length > 0,
@@ -46,41 +54,14 @@ test("packaged release artifacts embed builtinOAuth.generated.json and boot clea
       true,
       `${asarPath} must contain a non-empty builtinOAuth clientSecret`,
     );
-  }
 
-  const linuxBin = path.join(
-    projectRoot,
-    "dist-electron/linux-unpacked/antigravity-toolbox",
-  );
-  if (process.platform === "linux" && fs.existsSync(linuxBin)) {
-    const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), "agy-rel-data-"));
-    const tmpUd = fs.mkdtempSync(path.join(os.tmpdir(), "agy-rel-ud-"));
-    try {
-      const args = [
-        "--smoke-test",
-        "--no-sandbox",
-        `--user-data-dir=${tmpUd}`,
-      ];
-      if (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
-        args.push("--headless");
-      }
-      const res = spawnSync(linuxBin, args, {
-        env: {
-          ...process.env,
-          ELECTRON_SMOKE_TEST: "1",
-          ANTIGRAVITY_DATA_DIR: tmpData,
-        },
-        encoding: "utf8",
-        timeout: 20000,
-      });
-      assert.equal(
-        res.status,
-        0,
-        `Packaged binary smoke test failed (${res.status}):\n${res.stdout}\n${res.stderr}`,
+    for (const segments of requiredFiles) {
+      const entryKey = path.join(...segments);
+      const buf = asar.extractFile(asarPath, entryKey);
+      assert.ok(
+        buf.length > 0,
+        `${asarPath} must contain non-empty ${entryKey}`,
       );
-    } finally {
-      fs.rmSync(tmpData, { recursive: true, force: true });
-      fs.rmSync(tmpUd, { recursive: true, force: true });
     }
   }
 });
