@@ -222,6 +222,21 @@ export const ModernCodeBlock = React.memo(function ModernCodeBlock({
   );
 });
 
+const InPreBlockContext = React.createContext(false);
+
+/**
+ * ReactMarkdown `pre` component that unwraps the outer `<pre>` (since
+ * `ModernCodeBlock` renders its own `<pre>`) while signaling block context
+ * to descendant `MarkdownCodeBlock` elements.
+ */
+export function MarkdownPreBlock({ children }) {
+  return (
+    <InPreBlockContext.Provider value={true}>
+      {children}
+    </InPreBlockContext.Provider>
+  );
+}
+
 /**
  * ReactMarkdown `code` component that keeps inline snippets inline and renders
  * fenced or multi-line code blocks with ModernCodeBlock.
@@ -233,12 +248,15 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   node: _node,
   ...props
 }) {
+  const inPreBlock = React.useContext(InPreBlockContext);
   const match = /language-([\w-]+)/.exec(className || "");
   const lang = match ? match[1] : "";
   const rawCode = String(children ?? "");
-  // react-markdown v9 removed the `inline` prop; detect inline snippets by absence of language class and newlines.
+  // react-markdown v9 removed the `inline` prop; detect block code via <pre> context, language class, or newlines.
   const isInline =
-    typeof inline === "boolean" ? inline : !match && !rawCode.includes("\n");
+    typeof inline === "boolean"
+      ? inline
+      : !inPreBlock && !match && !rawCode.includes("\n");
 
   if (isInline) {
     return (

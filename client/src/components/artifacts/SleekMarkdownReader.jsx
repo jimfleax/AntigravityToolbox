@@ -27,7 +27,11 @@ import { useContextMenu } from "../ui/context-menu.jsx";
 import { formatFileSize, formatDate } from "../../lib/formatters.js";
 import { downloadBlobFile } from "../../lib/download.js";
 import { cn } from "../../lib/utils.js";
-import { ModernCodeBlock } from "../ui/ModernCodeBlock.jsx";
+import {
+  ModernCodeBlock,
+  MarkdownCodeBlock,
+  MarkdownPreBlock,
+} from "../ui/ModernCodeBlock.jsx";
 
 import {
   Copy,
@@ -54,26 +58,6 @@ import {
   FolderOpen,
   MoreVertical,
 } from "lucide-react";
-
-// Custom Markdown Code Block with Prism Syntax Highlighting and Copy
-function ReaderCodeBlock({ inline, className, children, ...props }) {
-  const match = /language-(\w+)/.exec(className || "");
-  const lang = match ? match[1] : "";
-  const codeString = String(children).replace(/\n$/, "");
-
-  if (inline) {
-    return (
-      <code
-        className="bg-surface-hover border border-border-subtle px-1.5 py-0.5 rounded text-accent-blue font-mono text-[11px]"
-        {...props}
-      >
-        {children}
-      </code>
-    );
-  }
-
-  return <ModernCodeBlock code={codeString} language={lang || "text"} />;
-}
 
 // GitHub Alert Callouts: NOTE, TIP, IMPORTANT, WARNING, CAUTION
 const ALERT_TYPES = {
@@ -232,7 +216,8 @@ const LinkRenderer = ({ href, children, ...props }) => (
 
 const REMARK_PLUGINS = [remarkGfm];
 const READER_MARKDOWN_COMPONENTS = {
-  code: ReaderCodeBlock,
+  pre: MarkdownPreBlock,
+  code: MarkdownCodeBlock,
   blockquote: ReaderBlockquote,
   h1: Heading1,
   h2: Heading2,
@@ -964,11 +949,12 @@ export const SleekMarkdownReader = React.memo(function SleekMarkdownReader({
         ) : effectiveTab === "raw" || !isMarkdown ? (
           /* Raw / Source Code Viewer */
           <div className="max-w-4xl mx-auto">
-            <ReaderCodeBlock
-              className={`language-${activeArtifact.extension || (isSkill ? "markdown" : "text")}`}
-            >
-              {rawContent || "/* Empty file */"}
-            </ReaderCodeBlock>
+            <ModernCodeBlock
+              code={String(rawContent || "/* Empty file */").replace(/\n$/, "")}
+              language={
+                activeArtifact.extension || (isSkill ? "markdown" : "text")
+              }
+            />
           </div>
         ) : (
           /* Rendered Markdown Reader */
