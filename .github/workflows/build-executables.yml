@@ -257,8 +257,15 @@ jobs:
           fi
 
           report_file="$(mktemp)"
+          set +e
           node "${args[@]}" > "$report_file"
+          release_status=$?
+          set -e
           cat "$report_file"
+          if [[ "$release_status" -ne 0 ]]; then
+            rm -f "$report_file"
+            exit "$release_status"
+          fi
 
           REPORT_FILE="$report_file" node -e '
             const fs = require("fs");
